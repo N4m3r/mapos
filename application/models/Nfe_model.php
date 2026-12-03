@@ -35,6 +35,25 @@ class Nfe_model extends CI_Model
         if (!in_array($campo, ['proximo_numero_nfe', 'proximo_numero_nfce', 'proximo_numero_dps'])) {
             return false;
         }
+        // Mapa fixo campo => [tipo, coluna da série]; nada vem de input.
+        $mapa = [
+            'proximo_numero_dps'  => ['nfse', 'serie_dps'],
+            'proximo_numero_nfe'  => ['nfe', 'serie_nfe'],
+            'proximo_numero_nfce' => ['nfce', 'serie_nfce'],
+        ];
+        [$tipo, $serieCol] = $mapa[$campo];
+
+        // Nunca fica no mesmo número (ou abaixo) de uma nota já gravada (contador
+        // pode ter sido revertido pelo formulário de configurações). Atômico.
+        if ($this->db->field_exists($serieCol, 'configuracoes_nfe')) {
+            $this->db->query(
+                "UPDATE configuracoes_nfe c SET c.{$campo} = GREATEST(c.{$campo}, "
+                . '(SELECT COALESCE(MAX(n.numero), 0) + 1 FROM notas_fiscais n '
+                . "WHERE n.tipo = ? AND CAST(n.serie AS UNSIGNED) = CAST(c.{$serieCol} AS UNSIGNED) "
+                . 'AND n.ambiente = c.ambiente)) WHERE c.id = 1',
+                [$tipo]
+            );
+        }
         $this->db->query("UPDATE configuracoes_nfe SET {$campo} = LAST_INSERT_ID({$campo}) + 1 WHERE id = 1");
 
         return (int) $this->db->query('SELECT LAST_INSERT_ID() as numero')->row()->numero;
@@ -144,6 +163,9 @@ class Nfe_model extends CI_Model
     /**
      * Última nota rejeitada/erro de uma origem (OS/Venda), para reaproveitar o
      * número ao retransmitir após corrigir os dados — evita queimar numeração.
+     * Ignora notas cujo motivo indica número já usado (E0014 no Sefin, Duplicidade
+     * no SEFAZ): reaproveitar esse número repetiria a rejeição para sempre.
+     * motivo NULL continua reaproveitável.
      */
     public function getNotaReaproveitavel($tipo, $campo, $id)
     {
@@ -151,6 +173,13 @@ class Nfe_model extends CI_Model
             ->where('tipo', $tipo)
             ->where($campo, $id)
             ->where_in('status', ['rejeitada', 'erro'])
+            ->group_start()
+                ->where('motivo IS NULL', null, false)
+                ->or_group_start()
+                    ->not_like('motivo', 'E0014')
+                    ->not_like('motivo', 'uplicidade')
+                ->group_end()
+            ->group_end()
             ->order_by('idNota', 'DESC')
             ->get('notas_fiscais')
             ->row();
