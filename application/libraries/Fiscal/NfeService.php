@@ -139,7 +139,8 @@ class NfeService
         $std->mod = $this->modelo;
         $std->serie = (int) ($nfce ? ($this->config->serie_nfce ?? 1) : $this->config->serie_nfe);
         $std->nNF = $numero;
-        $std->dhEmi = date('Y-m-d\TH:i:sP');
+        // 60s de folga: a SEFAZ rejeita dhEmi posterior ao seu relógio.
+        $std->dhEmi = date('Y-m-d\TH:i:sP', time() - 60);
         $std->tpNF = 1;                                   // saída
         $std->idDest = $interestadual ? 2 : 1;
         $std->cMunFG = (int) $this->config->codigo_municipio;

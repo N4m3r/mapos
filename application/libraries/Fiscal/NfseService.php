@@ -359,11 +359,14 @@ class NfseService
         $std = new stdClass();
         $std->infDPS = new stdClass();
         $std->infDPS->tpAmb = (int) $this->config->ambiente;
-        $std->infDPS->dhEmi = date('Y-m-d\TH:i:sP');
+        // 60s de folga: a Sefin rejeita (E0008) dhEmi posterior ao seu relógio.
+        // dCompet usa o mesmo instante para nunca ficar depois de dhEmi perto da meia-noite.
+        $emissao = time() - 60;
+        $std->infDPS->dhEmi = date('Y-m-d\TH:i:sP', $emissao);
         $std->infDPS->verAplic = self::VER_APLIC;
         $std->infDPS->serie = (string) $this->config->serie_dps;
         $std->infDPS->nDPS = (string) $numeroDps;
-        $std->infDPS->dCompet = date('Y-m-d');
+        $std->infDPS->dCompet = date('Y-m-d', $emissao);
         $std->infDPS->tpEmit = 1; // emitida pelo prestador
         $std->infDPS->cLocEmi = (string) $this->config->codigo_municipio;
 

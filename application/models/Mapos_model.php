@@ -40,6 +40,11 @@ class Mapos_model extends CI_Model
         if ($this->db->field_exists('senha_forca', 'usuarios')) {
             $this->db->set('senha_forca', senha_forca($senha));
         }
+        // A pessoa escolheu a propria senha: acabou a senha temporaria
+        if ($this->db->field_exists('senha_temporaria', 'usuarios')) {
+            $this->db->set('senha_temporaria', 0);
+            $this->db->set('senha_temporaria_expira', null);
+        }
         $this->db->where('idUsuarios', $this->session->userdata('id_admin'));
         $this->db->update('usuarios');
 
