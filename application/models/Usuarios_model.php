@@ -92,14 +92,29 @@ class Usuarios_model extends CI_Model
      *
      * @return array<string, mixed>
      */
-    public function camposSenha($senha)
+    public function camposSenha($senha, $temporaria = false)
     {
         $campos = ['senha' => password_hash((string) $senha, PASSWORD_DEFAULT)];
         if ($this->db->field_exists('senha_forca', 'usuarios')) {
             $campos['senha_forca'] = senha_forca($senha);
         }
 
+        // Toda senha definida desliga ou liga a senha temporária do primeiro acesso
+        if ($this->db->field_exists('senha_temporaria', 'usuarios')) {
+            if (! class_exists('Senha_temporaria', false)) {
+                require_once APPPATH . 'libraries/Senha_temporaria.php';
+            }
+            $campos['senha_temporaria'] = $temporaria ? 1 : 0;
+            $campos['senha_temporaria_expira'] = $temporaria ? Senha_temporaria::expiraEm() : null;
+        }
+
         return $campos;
+    }
+
+    /** O banco já tem as colunas da senha temporária (migration rodada)? */
+    public function suportaSenhaTemporaria()
+    {
+        return $this->db->field_exists('senha_temporaria', 'usuarios');
     }
 
     /** E-mail já usado por outra conta (o próprio cadastro não conta). */
@@ -184,7 +199,8 @@ class Usuarios_model extends CI_Model
     {
         $this->db->insert($table, $data);
         if ($this->db->affected_rows() == '1') {
-            return true;
+            // Id da conta criada (sempre > 0, continua valendo como true)
+            return (int) $this->db->insert_id() ?: true;
         }
 
         return false;
