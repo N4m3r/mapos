@@ -8,80 +8,45 @@
  *
  * Variáveis: $pendencias (Atividade_pendencias_model::listar)
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
+$semAssinatura = count(array_filter($pendencias, static fn ($p) => $p['falta_assinatura']));
+$semChamado = count(array_filter($pendencias, static fn ($p) => $p['falta_chamado']));
 
-$semAssinatura = count(array_filter($pendencias, static function ($p) {
-    return $p['falta_assinatura'];
-}));
-$semChamado = count(array_filter($pendencias, static function ($p) {
-    return $p['falta_chamado'];
-}));
+$colunas = [
+    ['label' => 'OS', 'nowrap' => true, 'render' => fn ($p) => component('link', ['label' => '#' . sprintf('%04d', (int) $p['idOs']), 'href' => site_url('os/visualizar/' . (int) $p['idOs'])])],
+    ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($p) => (string) ($p['cliente'] ?: '—')],
+    ['label' => 'Técnico', 'hide_until' => 'lg', 'render' => fn ($p) => (string) ($p['tecnico'] ?: '—')],
+    ['label' => 'Data', 'nowrap' => true, 'render' => fn ($p) => $p['data'] ? date('d/m/Y', strtotime($p['data'])) : '—'],
+    ['label' => 'Pendência', 'render' => function ($p) {
+        $pills = [];
+        if ($p['falta_assinatura']) {
+            $pills[] = component('pill-status', ['label' => 'Sem assinatura', 'variant' => 'warning']);
+        }
+        if ($p['falta_chamado']) {
+            $pills[] = component('pill-status', ['label' => 'Sem Nº do chamado', 'variant' => 'danger']);
+        }
+        $pills[] = new HtmlSeguro('<small class="block w-full text-caption text-muted">' . e((string) $p['status']) . '</small>');
+
+        return $pills;
+    }],
+];
 ?>
-
-<div class="nt-visao-geral">
-    <div class="nt-visao-item <?= $pendencias ? 'nt-falha' : 'nt-ok' ?>">
-        <span>Atividades com pendência</span>
-        <strong><?= count($pendencias) ?></strong>
-    </div>
-    <div class="nt-visao-item nt-pendente">
-        <span>Sem assinatura</span>
-        <strong><?= (int) $semAssinatura ?></strong>
-    </div>
-    <div class="nt-visao-item nt-pendente">
-        <span>Sem Nº do chamado</span>
-        <strong><?= (int) $semChamado ?></strong>
-    </div>
+<div class="grid gap-3 sm:grid-cols-3">
+    <?= component('kpi-card', ['label' => 'Atividades com pendência', 'value' => count($pendencias), 'icon' => 'circle-alert', 'accent' => $pendencias ? 'warning' : 'success']) ?>
+    <?= component('kpi-card', ['label' => 'Sem assinatura', 'value' => $semAssinatura, 'icon' => 'pencil', 'accent' => 'warning']) ?>
+    <?= component('kpi-card', ['label' => 'Sem Nº do chamado', 'value' => $semChamado, 'icon' => 'file-text', 'accent' => 'warning']) ?>
 </div>
 
-<p class="ui-subtitulo" style="margin:8px 0 12px">
+<p class="text-caption text-muted">
     Atividades não programadas dos últimos 90 dias. Falta de assinatura conta depois que a OS foi finalizada ou passou do dia;
     o chamado é cobrado dos clientes marcados com "Exige Nº do chamado" no cadastro.
 </p>
 
-<div class="widget-box">
-    <div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="nt-tabela">
-            <thead>
-                <tr>
-                    <th style="width:84px">OS</th>
-                    <th>Cliente</th>
-                    <th>Técnico</th>
-                    <th style="width:92px">Data</th>
-                    <th>Pendência</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($pendencias)) { ?>
-                    <tr>
-                        <td colspan="5">
-                            <div class="ui-vazio">
-                                <i class="bx bx-check-shield"></i>
-                                <strong>Nenhuma pendência</strong>
-                                Todas as atividades não programadas estão assinadas e com chamado quando o cliente exige.
-                            </div>
-                        </td>
-                    </tr>
-                <?php } ?>
-                <?php foreach ($pendencias as $p) { ?>
-                    <tr>
-                        <td><a href="<?= site_url('os/visualizar/' . (int) $p['idOs']) ?>">#<?= sprintf('%04d', (int) $p['idOs']) ?></a></td>
-                        <td><?= $e($p['cliente'] ?: '—') ?></td>
-                        <td><?= $e($p['tecnico'] ?: '—') ?></td>
-                        <td class="nt-dat"><?= $p['data'] ? $e(date('d/m/Y', strtotime($p['data']))) : '—' ?></td>
-                        <td>
-                            <?php if ($p['falta_assinatura']) { ?>
-                                <span class="ui-selo alerta"><i class="bx bx-pen"></i> Sem assinatura</span>
-                            <?php } ?>
-                            <?php if ($p['falta_chamado']) { ?>
-                                <span class="ui-selo perigo"><i class="bx bx-hash"></i> Sem Nº do chamado</span>
-                            <?php } ?>
-                            <span style="display:block;font-size:11px;opacity:.75"><?= $e($p['status']) ?></span>
-                        </td>
-                    </tr>
-                <?php } ?>
-            </tbody>
-        </table>
-    </div>
-</div>
+<?php if (empty($pendencias)) { ?>
+    <?= component('empty-state', [
+        'title' => 'Nenhuma pendência',
+        'message' => 'Todas as atividades não programadas estão assinadas e com chamado quando o cliente exige.',
+        'icon' => 'circle-check',
+    ]) ?>
+<?php } else { ?>
+    <?= component('data-table', ['columns' => $colunas, 'rows' => $pendencias, 'caption' => 'Atividades com pendência']) ?>
+<?php } ?>

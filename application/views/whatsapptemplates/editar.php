@@ -1,73 +1,49 @@
 <?php
-$tokenName = $this->security->get_csrf_token_name();
-$tokenHash = $this->security->get_csrf_hash();
+/**
+ * Edição de um modelo de WhatsApp (Whatsapptemplates::editar). POST comum com
+ * CSRF para Whatsapptemplates::salvar; o slug vai oculto e é conferido no
+ * servidor.
+ *
+ * @var object $tpl
+ */
 $tags = array_filter(array_map('trim', explode(',', (string) $tpl->tags)));
 ?>
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-comment-edit"></i> Modelo de WhatsApp: <?= html_escape($tpl->nome) ?></h1>
-        <p class="ui-subtitulo">Edite o texto da mensagem e as tags que ela usa.</p>
-    </div>
-</div>
-<div class="widget-box">
-    <div class="widget-content">
-        <p style="color:#6b7191; margin-top:0"><?= html_escape($tpl->descricao) ?></p>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('whatsapptemplates/formulario') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Modelo de WhatsApp: <?= e($tpl->nome) ?></h1>
+        <p class="text-caption text-muted"><?= e($tpl->descricao ?: 'Edite o texto da mensagem e as tags que ela usa.') ?></p>
+    </header>
 
-        <form action="<?= site_url('whatsapptemplates/salvar') ?>" method="post">
-            <input type="hidden" name="<?= $tokenName ?>" value="<?= $tokenHash ?>">
-            <input type="hidden" name="slug" value="<?= html_escape($tpl->slug) ?>">
+    <form action="<?= e(site_url('whatsapptemplates/salvar')) ?>" method="post" novalidate class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="slug" value="<?= e($tpl->slug) ?>">
 
-            <div class="mb-3">
-                <label class="form-label" style="display:flex; align-items:center; gap:8px;">
-                    <input class="form-check-input" type="checkbox" name="ativo" value="1" <?= (int) $tpl->ativo === 1 ? 'checked' : '' ?>>
-                    Modelo ativo (desmarque para usar a mensagem padrão do sistema)
-                </label>
-            </div>
+        <?= component('switch', ['name' => 'ativo', 'value' => '1', 'label' => 'Modelo ativo', 'checked' => (int) $tpl->ativo === 1, 'help' => 'Desligado, o sistema usa a mensagem padrão.']) ?>
 
-            <div class="mb-3">
-                <label class="form-label" for="conteudo">Mensagem</label>
-                <div class="">
-                    <textarea class="form-control" id="conteudo" name="conteudo" rows="8" style="width:100%; box-sizing:border-box;"><?= html_escape($tpl->conteudo) ?></textarea>
+        <?= component('textarea', [
+            'name' => 'conteudo',
+            'label' => 'Mensagem',
+            'rows' => 8,
+            'value' => (string) $tpl->conteudo !== '' ? $tpl->conteudo : null,
+            'help' => 'Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~. Enter cria nova linha.',
+            'attrs' => ['data-whatsapp-mensagem' => true],
+        ]) ?>
+
+        <?php if ($tags) { ?>
+            <div class="flex flex-col gap-2">
+                <p class="text-label-md text-text">Tags disponíveis</p>
+                <p class="text-caption text-muted">Clique para inserir no texto.</p>
+                <div class="flex flex-wrap gap-2">
+                    <?php foreach ($tags as $tag) { ?>
+                        <?= component('button', ['label' => $tag, 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-tag' => $tag]]) ?>
+                    <?php } ?>
                 </div>
             </div>
+        <?php } ?>
 
-            <?php if ($tags) { ?>
-                <div class="mb-3">
-                    <label class="form-label">Tags disponíveis</label>
-                    <div class="">
-                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                            <?php foreach ($tags as $tag) { ?>
-                                <button type="button" class="btn btn-sm tag-btn" data-tag="<?= html_escape($tag) ?>"><?= html_escape($tag) ?></button>
-                            <?php } ?>
-                        </div>
-                        <span class="form-text">Clique para inserir no texto. Formatação do WhatsApp: <strong>*negrito*</strong>, _itálico_, ~riscado~. Enter cria nova linha.</span>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <div class="ui-rodape-form">
-                <button type="submit" class="button btn btn-success">
-                    <span class="button__icon"><i class="bx bx-save"></i></span>
-                    <span class="button__text2">Salvar modelo</span>
-                </button>
-                <a href="<?= site_url('notificacoes?aba=modelos') ?>" class="button btn btn-warning">
-                    <span class="button__icon"><i class="bx bx-arrow-back"></i></span>
-                    <span class="button__text2">Voltar</span>
-                </a>
-            </div>
-        </form>
-    </div>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'href' => site_url('notificacoes?aba=modelos')]) ?>
+            <?= component('button', ['label' => 'Salvar modelo', 'icon' => 'save', 'type' => 'submit']) ?>
+        </div>
+    </form>
 </div>
-
-<script nonce="<?= csp_nonce() ?>">
-    $(function () {
-        $('.tag-btn').on('click', function () {
-            var tag = String($(this).data('tag'));
-            var el = document.getElementById('conteudo');
-            var start = el.selectionStart, end = el.selectionEnd, v = el.value;
-            el.value = v.substring(0, start) + tag + v.substring(end);
-            el.focus();
-            el.selectionStart = el.selectionEnd = start + tag.length;
-        });
-    });
-</script>

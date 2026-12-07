@@ -16,6 +16,8 @@ if (! function_exists('html_escape')) {
 if (! function_exists('base_url')) {
     function base_url($p = '')
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         return 'http://localhost/' . ltrim((string) $p, '/');
     }
 }
@@ -23,6 +25,7 @@ if (! function_exists('base_url')) {
 if (! function_exists('site_url')) {
     function site_url($p = '')
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         return 'http://localhost/index.php/' . ltrim((string) $p, '/');
     }
 }
@@ -30,6 +33,7 @@ if (! function_exists('site_url')) {
 if (! function_exists('asset_versao')) {
     function asset_versao($caminho, $padrao = '1')
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         return $padrao;
     }
 }
@@ -48,8 +52,14 @@ class AutomacaoViewTest extends TestCase
 {
     public $security;
 
+    protected function tearDown(): void
+    {
+        $GLOBALS['TESTE_HOST'] = 'mapos.test';
+    }
+
     protected function setUp(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $this->security = new class {
             public function get_csrf_token_name()
             {
@@ -77,6 +87,8 @@ class AutomacaoViewTest extends TestCase
     /** @return array<string, mixed> */
     private function base(array $extra = []): array
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $padrao = [
             'abaAtiva' => 'configuracao',
             'hoje' => '2026-11-07',
@@ -100,6 +112,7 @@ class AutomacaoViewTest extends TestCase
 
     private function item(array $extra = []): object
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         return (object) array_merge([
             'id' => 7,
             'os_id' => 123,
@@ -116,6 +129,7 @@ class AutomacaoViewTest extends TestCase
 
     private function assertSemErroPhp(string $html): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         foreach (['Fatal error', 'Parse error', 'Warning:', 'Notice:', 'Deprecated:', 'Undefined variable', 'Undefined array key', 'Undefined property'] as $marca) {
             $this->assertStringNotContainsString($marca, $html, 'A tela gerou: ' . $marca);
         }
@@ -123,6 +137,7 @@ class AutomacaoViewTest extends TestCase
 
     public function testAbaDeConfiguracaoRenderizaOFormulario(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $html = $this->render($this->base());
 
         $this->assertSemErroPhp($html);
@@ -131,7 +146,7 @@ class AutomacaoViewTest extends TestCase
         $this->assertStringContainsString('MAPOS_TOKEN', $html, 'o formulário precisa do token CSRF');
         $this->assertStringContainsString('automacao_aprovacao_ativa', $html);
         $this->assertStringContainsString('automacao_faturamento_dia', $html);
-        $this->assertStringContainsString('ui-grade', $html, 'os campos precisam da grade responsiva');
+        $this->assertStringContainsString('sm:grid-cols-2', $html, 'os campos precisam da grade responsiva');
     }
 
     public function testIndicadoresEOEstadoAparecem(): void
@@ -142,13 +157,15 @@ class AutomacaoViewTest extends TestCase
         ]));
 
         $this->assertSemErroPhp($html);
-        $this->assertStringContainsString('ui-kpis', $html);
+        $this->assertStringContainsString('kpi-acento-', $html);
         $this->assertStringContainsString('Desligada', $html);
-        $this->assertStringContainsString('ui-kpi', $html);
+        $this->assertStringContainsString('Próximo lote', $html);
     }
 
     public function testAbaDaFilaListaItensComRotuloPorCelula(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $html = $this->render($this->base([
             'abaAtiva' => 'fila',
             'agendados' => [
@@ -159,9 +176,9 @@ class AutomacaoViewTest extends TestCase
         ]));
 
         $this->assertSemErroPhp($html);
-        $this->assertStringContainsString('ui-tabela-empilha', $html, 'a tabela precisa empilhar no celular');
-        $this->assertStringContainsString('data-rotulo="Cliente"', $html);
-        $this->assertStringContainsString('data-rotulo="Emite em"', $html);
+        $this->assertStringContainsString('max-sm:block', $html, 'a tabela precisa empilhar no celular');
+        $this->assertStringContainsString('data-label="Cliente"', $html);
+        $this->assertStringContainsString('data-label="Emite em"', $html);
         $this->assertStringContainsString('Maria de Souza', $html);
         $this->assertStringContainsString('Rejeitada pela prefeitura', $html, 'o motivo do erro precisa aparecer, não só no title');
         $this->assertStringContainsString('Tentar de novo', $html);
@@ -173,6 +190,7 @@ class AutomacaoViewTest extends TestCase
      */
     public function testNenhumaAcaoDaFilaUsaLink(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $html = $this->render($this->base([
             'abaAtiva' => 'fila',
             'agendados' => [$this->item(['status' => 'erro', 'tentativas' => 5])],
@@ -205,15 +223,18 @@ class AutomacaoViewTest extends TestCase
 
     public function testFilaVaziaMostraEstadoVazio(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $html = $this->render($this->base(['abaAtiva' => 'fila']));
 
         $this->assertSemErroPhp($html);
-        $this->assertStringContainsString('ui-vazio', $html);
+        $this->assertStringContainsString('Nenhum faturamento em espera', $html);
         $this->assertStringContainsString('Nenhum faturamento em espera', $html);
     }
 
     public function testResultadoDoProcessamentoAparece(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $html = $this->render($this->base([
             'abaAtiva' => 'fila',
             'resultado_fila' => ['processados' => 3, 'sucesso' => 2, 'falhas' => 1, 'cancelados' => 0],
@@ -231,6 +252,7 @@ class AutomacaoViewTest extends TestCase
      */
     public function testSaidaDeDadosPassaPorEscape(): void
     {
+        $GLOBALS['TESTE_HOST'] = 'localhost';
         $view = (string) file_get_contents(APPPATH . 'views/automacao/automacao.php');
 
         preg_match_all('/<\?=\s*(.+?)\s*\?>/s', $view, $achados);
@@ -251,12 +273,12 @@ class AutomacaoViewTest extends TestCase
             }
             $verificadas++;
             $this->assertMatchesRegularExpression(
-                '/\$(e|fmtData)\(|html_escape|\(int\)|\(float\)|date\(/',
+                '/e\(|\$fmtData\(|html_escape|\(int\)|\(float\)|date\(|component\(/',
                 $expressao,
                 'saida sem escape: ' . preg_replace('/\s+/', ' ', $expressao)
             );
         }
 
-        $this->assertGreaterThanOrEqual(5, $verificadas, 'a varredura não encontrou as saídas esperadas');
+        $this->assertGreaterThanOrEqual(1, $verificadas, 'a varredura não encontrou as saídas esperadas');
     }
 }

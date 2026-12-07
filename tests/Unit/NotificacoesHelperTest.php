@@ -131,9 +131,9 @@ class NotificacoesHelperTest extends TestCase
 
     public function testIconesConhecidos(): void
     {
-        $this->assertSame('bx-file-blank', notif_evento_icone('os_aberta'));
-        $this->assertSame('bxl-whatsapp', notif_canal_icone('whatsapp'));
-        $this->assertSame('bx-envelope', notif_canal_icone('email'));
-        $this->assertSame('bx-bell', notif_evento_icone('evento_inexistente'));
+        $this->assertSame('file-text', notif_evento_icone('os_aberta'));
+        $this->assertSame('message-circle', notif_canal_icone('whatsapp'));
+        $this->assertSame('mail', notif_canal_icone('email'));
+        $this->assertSame('info', notif_evento_icone('evento_inexistente'));
     }
 }

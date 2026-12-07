@@ -42,42 +42,42 @@ if (! function_exists('notif_ordem_grupos')) {
 
 if (! function_exists('notif_evento_icone')) {
     /**
-     * Icone (Boxicons) de cada evento do catalogo.
+     * Icone (Lucide, assets/src/icones.json) de cada evento do catalogo.
      */
     function notif_evento_icone($evento)
     {
         $icones = [
-            'os_aberta' => 'bx-file-blank',
-            'os_editada' => 'bx-edit',
-            'os_aprovada' => 'bx-check-circle',
-            'os_finalizada' => 'bx-check-square',
-            'os_aceite' => 'bx-pen',
-            'atividade_np_finalizada' => 'bx-task',
-            'aceite_concluido' => 'bx-badge-check',
-            'aceite_recusado' => 'bx-x-circle',
-            'aceite_esgotado' => 'bx-time-five',
-            'os_tecnico_a_caminho' => 'bx-run',
-            'os_tecnico_chegou' => 'bx-map-pin',
-            'os_nao_realizada' => 'bx-block',
-            'os_reagendada' => 'bx-calendar-edit',
-            'os_tecnico_definido' => 'bx-user-check',
-            'rdo_registrado' => 'bx-clipboard',
-            'cobranca_gerada' => 'bx-receipt',
-            'cobranca_enviada' => 'bx-mail-send',
-            'pagamento_confirmado' => 'bx-dollar-circle',
-            'nota_emitida' => 'bx-file',
-            'cliente_novo' => 'bx-user-plus',
+            'os_aberta' => 'file-text',
+            'os_editada' => 'pencil',
+            'os_aprovada' => 'circle-check',
+            'os_finalizada' => 'check',
+            'os_aceite' => 'fingerprint',
+            'atividade_np_finalizada' => 'wrench',
+            'aceite_concluido' => 'shield-check',
+            'aceite_recusado' => 'x',
+            'aceite_esgotado' => 'history',
+            'os_tecnico_a_caminho' => 'user',
+            'os_tecnico_chegou' => 'house',
+            'os_nao_realizada' => 'shield-off',
+            'os_reagendada' => 'history',
+            'os_tecnico_definido' => 'circle-user',
+            'rdo_registrado' => 'file',
+            'cobranca_gerada' => 'receipt',
+            'cobranca_enviada' => 'mail',
+            'pagamento_confirmado' => 'circle-dollar-sign',
+            'nota_emitida' => 'file',
+            'cliente_novo' => 'users',
         ];
 
-        return $icones[$evento] ?? 'bx-bell';
+        return $icones[$evento] ?? 'info';
     }
 }
 
 if (! function_exists('notif_canal_icone')) {
-    /** Icone de cada canal. */
+    /** Icone (Lucide) de cada canal. */
     function notif_canal_icone($canal)
     {
-        return $canal === 'whatsapp' ? 'bxl-whatsapp' : 'bx-envelope';
+        return $canal === 'whatsapp' ? 'message-circle' : 'mail';
     }
 }
 

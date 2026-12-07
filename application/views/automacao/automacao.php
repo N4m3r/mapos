@@ -1,18 +1,14 @@
 <?php
 /**
- * Automação de faturamento — configuração e fila (Automacao::index).
+ * Automação de faturamento: configuração e fila (Automacao::index).
  *
- * Variaveis: $abaAtiva, $hoje, $agendados, $resumo, $proxima_data,
+ * Variáveis: $abaAtiva, $hoje, $agendados, $resumo, $proxima_data,
  * $automacao_ativa, $resultado_fila e as chaves automacao_*.
  *
- * Escrita so por POST: as acoes da fila sao formularios com o token CSRF.
- * A tabela usa ui-tabela-empilha, que vira cartao no celular (data-rotulo).
+ * Escrita só por POST: as ações da fila são formulários com o token CSRF,
+ * confirmados num modal (o id do item vai pelo botão da linha, data-valor-id).
  */
 require_once APPPATH . 'helpers/automacao_regras_helper.php';
-
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
 
 $tokenName = $this->security->get_csrf_token_name();
 $tokenHash = $this->security->get_csrf_hash();
@@ -22,10 +18,10 @@ $hoje = $hoje ?? date('Y-m-d');
 $agendados = $agendados ?? [];
 $resumo = $resumo ?? ['total' => 0, 'aguardando' => 0, 'vencidos' => 0, 'futuros' => 0, 'erro' => 0];
 $proxima_data = $proxima_data ?? '';
-$automacao_ativa = !empty($automacao_ativa);
+$automacao_ativa = ! empty($automacao_ativa);
 $resultado_fila = $resultado_fila ?? null;
 
-$fmtData = function ($valor, $comHora = false) {
+$fmtData = static function ($valor, $comHora = false) {
     if (empty($valor)) {
         return '—';
     }
@@ -35,275 +31,213 @@ $fmtData = function ($valor, $comHora = false) {
 };
 
 $rotuloSituacao = [
-    'erro' => ['Erro', 'perigo', 'bx-error-circle'],
-    'vencido' => ['Vencido', 'alerta', 'bx-time-five'],
-    'futuro' => ['Aguardando', 'info', 'bx-calendar'],
-    'resolvido' => ['Resolvido', 'neutro', 'bx-check-circle'],
+    'erro' => ['Erro', 'danger'],
+    'vencido' => ['Vencido', 'warning'],
+    'futuro' => ['Aguardando', 'info'],
+    'resolvido' => ['Resolvido', 'neutral'],
+];
+
+$caixa = 'flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'grid gap-4 sm:grid-cols-2';
+$vencidos = (int) ($resumo['vencidos'] ?? 0);
+$haErro = (int) ($resumo['erro'] ?? 0);
+
+$colunas = [
+    ['label' => 'OS', 'nowrap' => true, 'render' => fn ($a) => component('link', ['label' => '#' . (int) $a->os_id, 'href' => site_url('os/visualizar/' . (int) $a->os_id)])],
+    ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($a) => (string) ($a->nomeCliente ?? '—')],
+    ['label' => 'Aprovada em', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($a) => $fmtData($a->data_aprovacao, true)],
+    ['label' => 'Emite em', 'nowrap' => true, 'render' => fn ($a) => $fmtData($a->data_agendada)],
+    ['label' => 'Situação', 'class' => 'min-w-36', 'render' => function ($a) use ($hoje, $rotuloSituacao) {
+        $situacao = AutomacaoRegras::situacaoItem($a->status ?? '', $a->data_agendada ?? '', $hoje);
+        [$rot, $variante] = $rotuloSituacao[$situacao] ?? $rotuloSituacao['futuro'];
+        $pill = component('pill-status', [
+            'label' => $rot . ($situacao === 'erro' ? ' (' . (int) $a->tentativas . 'x)' : ''),
+            'variant' => $variante,
+            'attrs' => ['title' => (string) ($a->motivo ?? '')],
+        ]);
+        $motivo = ! empty($a->motivo) ? '<small class="mt-1 block text-caption text-danger-ink">' . e(mb_substr((string) $a->motivo, 0, 160)) . '</small>' : '';
+
+        return new HtmlSeguro($pill . $motivo);
+    }],
+    ['label' => 'Ações', 'align' => 'right', 'class' => 'sm:min-w-44', 'render' => function ($a) {
+        $acoes = [];
+        if (AutomacaoRegras::podeRetentar($a->status ?? '')) {
+            $acoes[] = component('button', ['label' => 'Tentar de novo', 'icon' => 'history', 'variant' => 'outline', 'size' => 'sm', 'attrs' => [
+                'data-modal-abrir' => 'retentar-agendado',
+                'data-valor-id' => (string) (int) $a->id,
+                'data-valor-nome' => '#' . (int) $a->os_id,
+            ]]);
+        }
+        if (AutomacaoRegras::podeCancelar($a->status ?? '')) {
+            $acoes[] = component('button', ['label' => 'Cancelar', 'icon' => 'x', 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'cancelar-agendado',
+                'data-valor-id' => (string) (int) $a->id,
+                'data-valor-nome' => '#' . (int) $a->os_id,
+            ]]);
+        }
+
+        return $acoes;
+    }],
 ];
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/automacao.css') ?>?v=<?= asset_versao('assets/css/automacao.css', '1') ?>" />
-
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-bot"></i> Automação de faturamento</h1>
-        <p class="ui-subtitulo">
-            Emissão de NFS-e e geração de boleto quando o cliente aceita a OS.
-            <?php if ($automacao_ativa): ?>
-                <span class="ui-selo sucesso aut-estado"><i class="bx bx-check-circle"></i> Ativa</span>
-            <?php else: ?>
-                <span class="ui-selo neutro aut-estado"><i class="bx bx-pause-circle"></i> Desligada</span>
-            <?php endif; ?>
-        </p>
-    </div>
-    <div class="ui-acoes">
-        <a href="<?= site_url('nfe/gerenciar') ?>" class="btn btn-outline-secondary">
-            <i class="bx bx-receipt"></i> Notas fiscais
-        </a>
-    </div>
-</div>
-
-<div class="ui-kpis">
-    <div class="ui-kpi">
-        <div class="ui-kpi-rotulo">Aguardando</div>
-        <div class="ui-kpi-valor"><?= (int) ($resumo['futuros'] ?? 0) ?></div>
-        <div class="ui-kpi-extra"><?= (int) ($resumo['aguardando'] ?? 0) ?> em fila no total</div>
-    </div>
-    <div class="ui-kpi <?= ((int) ($resumo['vencidos'] ?? 0)) > 0 ? 'alerta' : '' ?>">
-        <div class="ui-kpi-rotulo">Vencidos</div>
-        <div class="ui-kpi-valor"><?= (int) ($resumo['vencidos'] ?? 0) ?></div>
-        <div class="ui-kpi-extra">Serão emitidos no próximo processamento</div>
-    </div>
-    <div class="ui-kpi <?= ((int) ($resumo['erro'] ?? 0)) > 0 ? 'perigo' : '' ?>">
-        <div class="ui-kpi-rotulo">Com erro</div>
-        <div class="ui-kpi-valor"><?= (int) ($resumo['erro'] ?? 0) ?></div>
-        <div class="ui-kpi-extra">Precisam de decisão manual</div>
-    </div>
-    <div class="ui-kpi info">
-        <div class="ui-kpi-rotulo">Próximo lote</div>
-        <div class="ui-kpi-valor"><?= $e($fmtData($proxima_data)) ?></div>
-        <div class="ui-kpi-extra">Dia <?= (int) $automacao_faturamento_dia ?> de cada mês</div>
-    </div>
-</div>
-
-<nav class="ui-abas" aria-label="Seções da automação">
-    <a class="ui-aba" href="<?= site_url('automacao') ?>" aria-selected="<?= $abaAtiva === 'configuracao' ? 'true' : 'false' ?>">
-        <i class="bx bx-slider-alt"></i> Configuração
-    </a>
-    <a class="ui-aba" href="<?= site_url('automacao?aba=fila') ?>" aria-selected="<?= $abaAtiva === 'fila' ? 'true' : 'false' ?>">
-        <i class="bx bx-list-check"></i> Fila de faturamento
-        <span class="ui-aba-num"><?= (int) ($resumo['aguardando'] ?? 0) + (int) ($resumo['erro'] ?? 0) ?></span>
-    </a>
-</nav>
-
-<?php if ($abaAtiva === 'configuracao'): ?>
-    <div class="ui-dica alerta">
-        <i class="bx bx-error"></i>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <strong>Emissão fiscal é ação real.</strong>
-            Quando ligada, ao cliente aceitar a resolução do serviço pelo link público, o sistema
-            emite a NFS-e e gera o boleto. Teste primeiro em homologação e habilite só para os
-            clientes desejados (checkbox na ficha do cliente).
+            <h1 class="font-display text-heading-xl text-text">Automação de faturamento</h1>
+            <p class="flex flex-wrap items-center gap-2 text-caption text-muted">
+                Emissão de NFS-e e geração de boleto quando o cliente aceita a OS.
+                <?= component('pill-status', ['label' => $automacao_ativa ? 'Ativa' : 'Desligada', 'variant' => $automacao_ativa ? 'success' : 'neutral', 'dot' => true]) ?>
+            </p>
         </div>
+        <?= component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'outline', 'href' => site_url('nfe/gerenciar')]) ?>
+    </header>
+
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <?= component('kpi-card', ['label' => 'Aguardando', 'value' => (int) ($resumo['futuros'] ?? 0), 'icon' => 'history', 'accent' => 'info', 'caption' => (int) ($resumo['aguardando'] ?? 0) . ' em fila no total']) ?>
+        <?= component('kpi-card', ['label' => 'Vencidos', 'value' => $vencidos, 'icon' => 'triangle-alert', 'accent' => $vencidos > 0 ? 'warning' : 'neutral', 'caption' => 'Serão emitidos no próximo processamento']) ?>
+        <?= component('kpi-card', ['label' => 'Com erro', 'value' => $haErro, 'icon' => 'circle-alert', 'accent' => $haErro > 0 ? 'warning' : 'neutral', 'caption' => 'Precisam de decisão manual']) ?>
+        <?= component('kpi-card', ['label' => 'Próximo lote', 'value' => $fmtData($proxima_data), 'icon' => 'file-text', 'accent' => 'info', 'caption' => 'Dia ' . (int) $automacao_faturamento_dia . ' de cada mês']) ?>
     </div>
 
-    <form action="<?= site_url('automacao/salvar') ?>" method="post">
-        <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
+    <?= component('tabs', [
+        'label' => 'Seções da automação',
+        'items' => [
+            ['label' => 'Configuração', 'icon' => 'settings', 'url' => site_url('automacao'), 'active' => $abaAtiva === 'configuracao'],
+            ['label' => 'Fila de faturamento', 'icon' => 'receipt', 'url' => site_url('automacao?aba=fila'), 'active' => $abaAtiva === 'fila', 'count' => (int) ($resumo['aguardando'] ?? 0) + $haErro],
+        ],
+    ]) ?>
 
-        <div class="aut-liga">
-            <input class="form-check-input" type="checkbox" id="automacao_aprovacao_ativa" name="automacao_aprovacao_ativa" value="1"
-                <?= $automacao_ativa ? 'checked' : '' ?>>
-            <label class="aut-liga-txt" for="automacao_aprovacao_ativa">
-                <strong>Ativar automação (NFS-e + boleto) no aceite da OS</strong>
-                <span>Master global. Mesmo ligada, só roda para clientes com a automação habilitada na ficha.</span>
-            </label>
-        </div>
+<?php if ($abaAtiva === 'configuracao') { ?>
+    <?= component('alert', [
+        'variant' => 'warning',
+        'title' => 'Emissão fiscal é ação real',
+        'message' => 'Quando ligada, ao cliente aceitar a resolução do serviço pelo link público, o sistema emite a NFS-e e gera o boleto. Teste primeiro em homologação e habilite só para os clientes desejados (checkbox na ficha do cliente).',
+    ]) ?>
 
-        <div class="ui-secao">
-            <h4><i class="bx bx-file"></i> Padrões da NFS-e</h4>
-            <p class="ui-subtitulo">Campos vazios usam o padrão do módulo fiscal ou do serviço.</p>
-            <div class="aut-tags" aria-label="Tags disponíveis">
-                <code>{os_numero}</code>
-                <code>{os_descricao}</code>
-                <code>{os_observacoes}</code>
-                <code>{os_defeito}</code>
-                <code>{os_laudo}</code>
-                <code>{os_aprovador}</code>
+    <form action="<?= e(site_url('automacao/salvar')) ?>" method="post" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="aut-liga">
+            <h2 id="aut-liga" class="sr-only">Ativação</h2>
+            <?= component('switch', [
+                'name' => 'automacao_aprovacao_ativa',
+                'value' => '1',
+                'label' => 'Ativar automação (NFS-e + boleto) no aceite da OS',
+                'checked' => $automacao_ativa,
+                'help' => 'Master global. Mesmo ligada, só roda para clientes com a automação habilitada na ficha.',
+            ]) ?>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="aut-nfse">
+            <h2 id="aut-nfse" class="text-heading-sm text-text">Padrões da NFS-e</h2>
+            <p class="text-caption text-muted">Campos vazios usam o padrão do módulo fiscal ou do serviço. Tags disponíveis nos textos:</p>
+            <ul class="flex flex-wrap gap-2" aria-label="Tags disponíveis">
+                <?php foreach (['{os_numero}', '{os_descricao}', '{os_observacoes}', '{os_defeito}', '{os_laudo}', '{os_aprovador}'] as $tag) { ?>
+                    <li><code class="rounded-sm bg-surface-subtle px-2 py-1 font-mono text-caption text-text"><?= e($tag) ?></code></li>
+                <?php } ?>
+            </ul>
+            <div class="<?= e($grade) ?>">
+                <?= component('textarea', ['name' => 'automacao_desc_servico', 'label' => 'Descrição do serviço', 'rows' => 3, 'value' => (string) $automacao_desc_servico !== '' ? $automacao_desc_servico : null]) ?>
+                <?= component('textarea', ['name' => 'automacao_info_complementar', 'label' => 'Informações complementares', 'rows' => 3, 'value' => (string) $automacao_info_complementar !== '' ? $automacao_info_complementar : null]) ?>
+                <?= component('input', ['name' => 'automacao_ctribnac', 'label' => 'Cód. tributação nacional', 'placeholder' => 'Padrão: 010701', 'value' => (string) $automacao_ctribnac !== '' ? $automacao_ctribnac : null, 'attrs' => ['maxlength' => 6]]) ?>
+                <?= component('input', ['name' => 'automacao_ctribmun', 'label' => 'Cód. tributação municipal', 'placeholder' => 'Padrão: 100', 'value' => (string) $automacao_ctribmun !== '' ? $automacao_ctribmun : null, 'attrs' => ['maxlength' => 10]]) ?>
+                <?= component('input', ['name' => 'automacao_aliquota_iss', 'label' => 'Alíquota ISS (%)', 'placeholder' => 'ex.: 5', 'value' => (string) $automacao_aliquota_iss !== '' ? $automacao_aliquota_iss : null]) ?>
+                <?= component('select', ['name' => 'automacao_tp_ret_issqn', 'label' => 'Retenção de ISS', 'selected' => (string) $automacao_tp_ret_issqn, 'options' => ['' => '— padrão do config fiscal —', '1' => 'Não retido', '2' => 'Retido']]) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="ui-secao">
-            <div class="ui-grade">
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_desc_servico">Descrição do serviço</label>
-                    <div class="">
-                        <textarea class="form-control" id="automacao_desc_servico" name="automacao_desc_servico" rows="3"><?= $e($automacao_desc_servico) ?></textarea>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_info_complementar">Informações complementares</label>
-                    <div class="">
-                        <textarea class="form-control" id="automacao_info_complementar" name="automacao_info_complementar" rows="3"><?= $e($automacao_info_complementar) ?></textarea>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_ctribnac">Cód. tributação nacional</label>
-                    <div class="">
-                        <input class="form-control" id="automacao_ctribnac" type="text" name="automacao_ctribnac" maxlength="6"
-                            value="<?= $e($automacao_ctribnac) ?>" placeholder="Padrão: 010701">
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_ctribmun">Cód. tributação municipal</label>
-                    <div class="">
-                        <input class="form-control" id="automacao_ctribmun" type="text" name="automacao_ctribmun" maxlength="10"
-                            value="<?= $e($automacao_ctribmun) ?>" placeholder="Padrão: 100">
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_aliquota_iss">Alíquota ISS (%)</label>
-                    <div class="">
-                        <input class="form-control" id="automacao_aliquota_iss" type="text" name="automacao_aliquota_iss"
-                            value="<?= $e($automacao_aliquota_iss) ?>" placeholder="ex.: 5">
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_tp_ret_issqn">Retenção de ISS</label>
-                    <div class="">
-                        <select class="form-select" id="automacao_tp_ret_issqn" name="automacao_tp_ret_issqn">
-                            <option value="" <?= $automacao_tp_ret_issqn === '' ? 'selected' : '' ?>>— padrão do config fiscal —</option>
-                            <option value="1" <?= (string) $automacao_tp_ret_issqn === '1' ? 'selected' : '' ?>>Não retido</option>
-                            <option value="2" <?= (string) $automacao_tp_ret_issqn === '2' ? 'selected' : '' ?>>Retido</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="ui-secao">
-            <h4><i class="bx bx-calendar-event"></i> Faturamento agendado</h4>
-            <p class="ui-subtitulo">
-                Para clientes marcados com <strong>“Faturamento agendado”</strong> na ficha, o aceite no meio do mês
+        <section class="<?= e($caixa) ?>" aria-labelledby="aut-agendado">
+            <h2 id="aut-agendado" class="text-heading-sm text-text">Faturamento agendado</h2>
+            <p class="text-caption text-muted">
+                Para clientes marcados com “Faturamento agendado” na ficha, o aceite no meio do mês
                 não emite na hora: a NFS-e e o boleto ficam em espera e entram no lote do dia abaixo.
             </p>
-            <div class="ui-grade">
-                <div class="mb-3">
-                    <label class="form-label" for="automacao_faturamento_dia">Dia do lote</label>
-                    <div class="">
-                        <input class="form-control" id="automacao_faturamento_dia" type="number" min="1" max="28"
-                            name="automacao_faturamento_dia" value="<?= $e($automacao_faturamento_dia) ?>">
-                    </div>
-                    <span class="form-text">De 1 a 28, para existir em todos os meses. Próximo lote: <?= $e($fmtData($proxima_data)) ?>.</span>
-                </div>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', [
+                    'name' => 'automacao_faturamento_dia',
+                    'label' => 'Dia do lote',
+                    'type' => 'number',
+                    'value' => (string) $automacao_faturamento_dia !== '' ? $automacao_faturamento_dia : null,
+                    'help' => 'De 1 a 28, para existir em todos os meses. Próximo lote: ' . $fmtData($proxima_data) . '.',
+                    'attrs' => ['min' => 1, 'max' => 28],
+                ]) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="ui-rodape-form">
-            <button type="submit" class="btn btn-success">
-                <i class="bx bx-save"></i> Salvar automação
-            </button>
+        <div class="flex justify-end">
+            <?= component('button', ['label' => 'Salvar automação', 'icon' => 'save', 'type' => 'submit']) ?>
         </div>
     </form>
-<?php else: ?>
-    <?php if (is_array($resultado_fila) && (int) ($resultado_fila['processados'] ?? 0) > 0): ?>
-        <div class="aut-resultado" role="status">
-            <span><b><?= (int) $resultado_fila['processados'] ?></b> processado(s)</span>
-            <span class="ui-positivo"><b><?= (int) ($resultado_fila['sucesso'] ?? 0) ?></b> emitido(s)</span>
-            <span class="ui-negativo"><b><?= (int) ($resultado_fila['falhas'] ?? 0) ?></b> falha(s)</span>
-            <span><b><?= (int) ($resultado_fila['cancelados'] ?? 0) ?></b> cancelado(s)</span>
-        </div>
-    <?php endif; ?>
+<?php } else { ?>
+    <?php if (is_array($resultado_fila) && (int) ($resultado_fila['processados'] ?? 0) > 0) { ?>
+        <?= component('alert', [
+            'variant' => (int) ($resultado_fila['falhas'] ?? 0) > 0 ? 'warning' : 'success',
+            'message' => new HtmlSeguro('<span class="aut-resultado"><strong>' . (int) $resultado_fila['processados'] . '</strong> processado(s) · <strong>' . (int) ($resultado_fila['sucesso'] ?? 0) . '</strong> emitido(s) · <strong>' . (int) ($resultado_fila['falhas'] ?? 0) . '</strong> falha(s) · <strong>' . (int) ($resultado_fila['cancelados'] ?? 0) . '</strong> cancelado(s)</span>'),
+        ]) ?>
+    <?php } ?>
 
-    <div class="ui-dica">
-        <i class="bx bx-info-circle"></i>
-        <div>
-            A fila é processada sozinha a cada ~2 minutos quando chega o dia. Use o botão para
-            emitir <strong>agora</strong> os itens que já venceram.
-            <?php if ((int) ($resumo['erro'] ?? 0) > 0): ?>
-                Há <strong><?= (int) $resumo['erro'] ?></strong> item(ns) em erro: abra a linha, veja o motivo e devolva à fila.
-            <?php endif; ?>
-        </div>
+    <?= component('alert', [
+        'variant' => 'info',
+        'message' => new HtmlSeguro('A fila é processada sozinha a cada ~2 minutos quando chega o dia. Use o botão para emitir <strong>agora</strong> os itens que já venceram.' . ($haErro > 0 ? ' Há <strong>' . $haErro . '</strong> item(ns) em erro: veja o motivo e devolva à fila.' : '')),
+    ]) ?>
+
+    <div class="flex justify-end">
+        <?= component('button', [
+            'label' => 'Processar vencidos' . ($vencidos > 0 ? ' (' . $vencidos . ')' : ''),
+            'icon' => 'history',
+            'disabled' => $vencidos === 0,
+            'attrs' => ['data-modal-abrir' => 'processar-agendados'],
+        ]) ?>
     </div>
 
-    <div class="ui-acoes ui-mb">
-        <form action="<?= site_url('automacao/processarAgendados') ?>" method="post"
-            data-confirmar="Emitir agora todos os itens já vencidos? A emissão fiscal é definitiva.">
-            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-            <button type="submit" class="btn btn-primary" <?= (int) ($resumo['vencidos'] ?? 0) === 0 ? 'disabled' : '' ?>>
-                <i class="bx bx-play"></i> Processar vencidos
-                <?php if ((int) ($resumo['vencidos'] ?? 0) > 0): ?>
-                    (<?= (int) $resumo['vencidos'] ?>)
-                <?php endif; ?>
-            </button>
-        </form>
-    </div>
+    <?php if (empty($agendados)) { ?>
+        <?= component('empty-state', [
+            'title' => 'Nenhum faturamento em espera',
+            'message' => 'Quando houver OS aceitas aguardando a data de emissão, elas aparecem aqui.',
+            'icon' => 'circle-check',
+        ]) ?>
+    <?php } else { ?>
+        <?= component('data-table', ['columns' => $colunas, 'rows' => $agendados, 'caption' => 'Faturamentos agendados']) ?>
+    <?php } ?>
 
-    <?php if (empty($agendados)): ?>
-        <div class="ui-vazio">
-            <i class="bx bx-check-circle"></i>
-            <strong>Nenhum faturamento em espera</strong>
-            Quando houver OS aceitas aguardando a data de emissão, elas aparecem aqui.
-        </div>
-    <?php else: ?>
-        <div class="ui-tabela-rolagem">
-            <table class="table table-striped table-bordered ui-tabela-empilha">
-                <thead>
-                    <tr>
-                        <th>OS</th>
-                        <th>Cliente</th>
-                        <th>Aprovada em</th>
-                        <th>Emite em</th>
-                        <th>Situação</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($agendados as $a): ?>
-                        <?php
-                        $situacao = AutomacaoRegras::situacaoItem($a->status ?? '', $a->data_agendada ?? '', $hoje);
-                        [$rot, $tom, $ico] = $rotuloSituacao[$situacao] ?? $rotuloSituacao['futuro'];
-                        ?>
-                        <tr class="<?= $situacao === 'erro' ? 'ui-linha-perigo' : ($situacao === 'vencido' ? 'ui-linha-alerta' : '') ?>">
-                            <td data-rotulo="OS">
-                                <a href="<?= site_url('os/visualizar/' . (int) $a->os_id) ?>">#<?= (int) $a->os_id ?></a>
-                            </td>
-                            <td data-rotulo="Cliente"><?= $e($a->nomeCliente ?? '—') ?></td>
-                            <td data-rotulo="Aprovada em"><?= $e($fmtData($a->data_aprovacao, true)) ?></td>
-                            <td data-rotulo="Emite em"><?= $e($fmtData($a->data_agendada)) ?></td>
-                            <td data-rotulo="Situação">
-                                <span class="ui-selo <?= $e($tom) ?>" title="<?= $e($a->motivo ?? '') ?>">
-                                    <i class="bx <?= $e($ico) ?>"></i> <?= $e($rot) ?>
-                                    <?php if ($situacao === 'erro'): ?>
-                                        (<?= (int) $a->tentativas ?>x)
-                                    <?php endif; ?>
-                                </span>
-                                <?php if (!empty($a->motivo)): ?>
-                                    <br><small class="ui-negativo"><?= $e(mb_substr((string) $a->motivo, 0, 160)) ?></small>
-                                <?php endif; ?>
-                            </td>
-                            <td class="ui-tabela-acoes">
-                                <div class="aut-fila-acoes">
-                                    <?php if (AutomacaoRegras::podeRetentar($a->status ?? '')): ?>
-                                        <form action="<?= site_url('automacao/retentarAgendado') ?>" method="post"
-                                            data-confirmar="Devolver este item para a fila? Ele será tentado de novo automaticamente.">
-                                            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                            <input type="hidden" name="id" value="<?= (int) $a->id ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bx bx-refresh"></i> Tentar de novo</button>
-                                        </form>
-                                    <?php endif; ?>
-                                    <?php if (AutomacaoRegras::podeCancelar($a->status ?? '')): ?>
-                                        <form action="<?= site_url('automacao/cancelarAgendado') ?>" method="post"
-                                            data-confirmar="Cancelar este faturamento agendado? A nota não será emitida.">
-                                            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                            <input type="hidden" name="id" value="<?= (int) $a->id ?>">
-                                            <button type="submit" class="btn btn-danger btn-sm"><i class="bx bx-x"></i> Cancelar</button>
-                                        </form>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
-<?php endif; ?>
+    <form id="form-processar-agendados" method="post" action="<?= e(site_url('automacao/processarAgendados')) ?>" hidden>
+        <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'processar-agendados',
+        'title' => 'Emitir os itens vencidos agora?',
+        'message' => 'A emissão fiscal é definitiva: cada item vencido da fila gera a NFS-e e o boleto.',
+        'confirm_label' => 'Emitir agora',
+        'cancel_label' => 'Voltar',
+        'confirm_attrs' => ['form' => 'form-processar-agendados'],
+    ]) ?>
+
+    <form id="form-retentar-agendado" method="post" action="<?= e(site_url('automacao/retentarAgendado')) ?>" hidden>
+        <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="retentar-agendado" data-modal-valor="id">
+    </form>
+    <?= component('modal', [
+        'id' => 'retentar-agendado',
+        'title' => 'Devolver para a fila?',
+        'size' => 'sm',
+        'body' => ['A OS ', new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'), ' será tentada de novo automaticamente.'],
+        'footer' => [
+            component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Tentar de novo', 'icon' => 'history', 'type' => 'submit', 'attrs' => ['form' => 'form-retentar-agendado']]),
+        ],
+    ]) ?>
+
+    <form id="form-cancelar-agendado" method="post" action="<?= e(site_url('automacao/cancelarAgendado')) ?>" hidden>
+        <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="cancelar-agendado" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'cancelar-agendado',
+        'title' => 'Cancelar o faturamento agendado?',
+        'message' => ['A nota da OS ', new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'), ' não será emitida.'],
+        'confirm_label' => 'Cancelar faturamento',
+        'cancel_label' => 'Voltar',
+        'confirm_attrs' => ['form' => 'form-cancelar-agendado'],
+    ]) ?>
+<?php } ?>
+</div>

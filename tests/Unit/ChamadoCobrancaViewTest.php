@@ -170,7 +170,7 @@ class ChamadoCobrancaViewTest extends TestCase
         $this->assertSemErroPhp($html);
         $this->assertStringContainsString('Nada pendente com estes filtros', $html);
         $this->assertStringNotContainsString('<tbody>', $html, 'sem itens nao deve montar a tabela');
-        $this->assertStringNotContainsString('<svg ', $html, 'sem dados nao ha grafico');
+        $this->assertStringNotContainsString('Valor por situação', $html, 'sem dados nao ha grafico');
     }
 
     public function testAmbienteSemMigrationAvisa(): void

@@ -1,267 +1,155 @@
 <?php
 /**
- * Painel de cobranca dos chamados (OS).
+ * Painel de cobrança dos chamados (OS).
  *
  * Dados: $itens, $kpis, $emAberto, $pontosStatus, $topClientes, $filtro, $disponivel.
- * Sem handler inline (CSP): impressao por data-acao, filtros e lotes por form.
+ * Filtros por GET; ações em lote por POST com CSRF; JS em chamadoscobranca/painel.
+ * Os gráficos são barras SVG feitas aqui com os tokens (acompanham o modo escuro).
  */
-require_once APPPATH . 'libraries/Grafico_svg.php';
-
 $perm = function ($p) {
     return $this->permission->checkPermission($this->session->userdata('permissao'), $p);
 };
-$e = function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$brl = fn ($v) => Chamado_cobranca::moeda($v);
-$data = fn ($d) => ! empty($d) && strpos((string) $d, '0000') !== 0 ? date('d/m/Y', strtotime($d)) : '—';
+$brl = static fn ($v) => Chamado_cobranca::moeda($v);
+$data = static fn ($d) => ! empty($d) && strpos((string) $d, '0000') !== 0 ? date('d/m/Y', strtotime($d)) : '—';
 $selecionados = Chamado_cobranca::filtro((array) $filtro['status']);
 $podeAprovar = $perm('vOs');
 $podeCobranca = $perm('eCobranca');
 $chips = Chamado_cobranca::STATUS;
-?>
+$variante = ['alerta' => 'warning', 'info' => 'info', 'perigo' => 'danger', 'sucesso' => 'success', 'neutro' => 'neutral'];
+$acento = ['alerta' => 'warning', 'info' => 'info', 'perigo' => 'warning', 'sucesso' => 'success', 'neutro' => 'neutral'];
+$varianteDe = static fn ($status) => $variante[Chamado_cobranca::classe($status)] ?? 'neutral';
+$tokenName = $this->security->get_csrf_token_name();
+$tokenHash = $this->security->get_csrf_hash();
+$temFiltro = $filtro['busca'] !== '' || $filtro['chamado'] !== '' || $selecionados !== [];
 
-<style>
-    .cc-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; order: -1; align-items: center; }
-    .cc-chips > span { font-size: 12px; font-weight: 600; color: var(--ui-texto-2); margin-right: 4px; }
-    .cc-chip { position: relative; cursor: pointer; margin: 0; }
-    .cc-chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .cc-chip .ui-selo { font-size: 13px; padding: 6px 12px; border: 1px solid var(--ui-borda); opacity: .8; }
-    .cc-chip:hover .ui-selo { opacity: 1; }
-    .cc-chip input:checked + .ui-selo { opacity: 1; box-shadow: inset 0 0 0 2px currentColor; }
-    .cc-chip input:focus-visible + .ui-selo { outline: 2px solid var(--ui-info); outline-offset: 2px; }
-    .cc-destaque { border-width: 2px; border-color: var(--ui-info); }
-    .cc-graficos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
-    .cc-fig { margin: 0; padding: 10px 12px; border: 1px solid var(--ui-borda); border-radius: var(--ui-raio); background: var(--ui-suave); }
-    .cc-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .cc-lote { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--ui-borda); border-radius: var(--ui-raio); background: var(--ui-suave); }
-    .cc-lote[hidden] { display: none; }
-    .cc-lote strong { margin-right: auto; }
-    .cc-col-sel { width: 34px; }
-    .cc-num { white-space: nowrap; text-align: right; }
-    .cc-so-impressao { display: none; }
-    @media (max-width: 900px) { .cc-graficos { grid-template-columns: minmax(0, 1fr); } }
-
-    @media print {
-        #sidebar, #header, #user-nav, #userr, #footer, #breadcrumb, .breadcrumb, .ui-filtros, .ui-acoes, .ui-dica,
-        button, .btn, .cc-lote, .cc-graficos { display: none !important; }
-        a[href]:after { content: none !important; }
-        html body #content, html body .container-fluid, .new122 { margin: 0 !important; padding: 0 !important; left: 0 !important; position: static !important; width: auto !important; max-width: none !important; }
-        html body { padding: 0 !important; margin: 0 !important; }
-        .ui-cabecalho { display: none !important; }
-        @page { size: A4 landscape; margin: 10mm; }
-        .cc-so-impressao { display: block !important; margin-bottom: 12px; }
-        .cc-so-impressao h2 { margin: 0 0 4px; font-size: 18px; color: #000 !important; }
-        .cc-so-impressao p { margin: 0; font-size: 12px; color: #000 !important; }
-        body, #content, #content-header, .container-fluid, .row, .col-md-12 {
-            background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important;
-            width: 100% !important; min-height: 0 !important;
-        }
-        #content { margin-left: 0 !important; }
-        * { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
-        a { color: #000 !important; text-decoration: none; }
-        .ui-kpi, .ui-kpi * { color: #000 !important; background: #fff !important; }
-        .ui-kpi { border: 1px solid #000 !important; }
-        .ui-kpis { display: flex; flex-wrap: wrap; gap: 6px; }
-        .ui-kpi { flex: 1 1 110px; }
-        .ui-tabela-rolagem { overflow: visible !important; max-height: none !important; }
-        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
-        table { border-collapse: collapse !important; width: 100% !important; font-size: 11px; }
-        .ui-selo { background: #fff !important; color: #000 !important; border: 1px solid #000 !important; }
-        .ui-vazio { color: #000 !important; }
-        .cc-col-sel { display: none !important; }
+/** Lista de barras horizontais em SVG: pontos [['rotulo' => , 'valor' => ], ...]. */
+$barras = static function (array $pontos) use ($brl) {
+    $max = 0.0;
+    foreach ($pontos as $p) {
+        $max = max($max, (float) ($p['valor'] ?? 0));
     }
-</style>
+    $html = '<ul class="flex flex-col gap-2">';
+    foreach ($pontos as $p) {
+        $v = (float) ($p['valor'] ?? 0);
+        $pct = $max > 0 ? round($v / $max * 100, 1) : 0;
+        $html .= '<li class="flex flex-col gap-1"><span class="flex justify-between gap-2 text-caption text-text"><span>' . e((string) ($p['rotulo'] ?? '')) . '</span><span class="tabular-nums">' . e($brl($v)) . '</span></span>'
+            . '<svg class="h-2 w-full" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="' . e(($p['rotulo'] ?? '') . ': ' . $brl($v)) . '"><rect width="100" height="8" rx="2" class="fill-surface-subtle"/><rect width="' . $pct . '" height="8" rx="2" class="fill-info"/></svg></li>';
+    }
 
-<div class="row" style="margin-top: 0">
-    <div class="col-md-12">
-        <div class="cc-so-impressao">
-            <h2>Cobrança dos chamados</h2>
-            <p>
-                Situações: <?= $selecionados ? $e(implode(', ', array_map(fn ($s) => $chips[$s]['rotulo'], $selecionados))) : 'Todas' ?> |
-                Cliente: <?= $e($filtro['busca'] ?: 'Todos') ?> |
-                Chamado: <?= $e($filtro['chamado'] ?: 'Todos') ?> |
-                Emitido em <?= date('d/m/Y H:i') ?>
-            </p>
+    return new HtmlSeguro($html . '</ul>');
+};
+
+$colunas = [
+    ['label' => 'Selecionar', 'class' => 'w-10', 'render' => function ($i) {
+        if (! in_array($i['tipo'], ['os', 'cob'], true)) {
+            return '';
+        }
+
+        return component('checkbox', ['name' => 'selecionados[]', 'id' => 'sel-' . md5($i['chave']), 'value' => (string) $i['chave'], 'label' => 'Selecionar ' . ($i['tipo'] === 'cob' ? 'cobrança #' : 'OS #') . (int) $i['ref_id']]);
+    }],
+    ['label' => 'Chamado', 'nowrap' => true, 'render' => fn ($i) => $i['chamado'] ? (string) $i['chamado'] : '—'],
+    ['label' => 'OS / Cobrança', 'nowrap' => true, 'render' => fn ($i) => component('link', ['label' => ($i['tipo'] === 'cob' ? 'Cobrança #' : 'OS #') . (int) $i['ref_id'], 'href' => site_url($i['link'])])],
+    ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($i) => (string) $i['cliente']],
+    ['label' => 'Data', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($i) => $data($i['data_ref'])],
+    ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($i) => new HtmlSeguro('<strong class="font-semibold tabular-nums">' . e($brl($i['valor'])) . '</strong>')],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($i) => component('pill-status', ['label' => Chamado_cobranca::rotulo($i['status']), 'variant' => $varianteDe($i['status'])])],
+    ['label' => 'Detalhe', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'hide_until' => 'xl', 'render' => fn ($i) => (string) $i['detalhe']],
+    ['label' => 'Ações', 'align' => 'right', 'render' => function ($i) use ($podeAprovar) {
+        $acoes = [];
+        if ($i['tipo'] === 'os' && $podeAprovar) {
+            $acoes[] = component('button', ['label' => 'Solicitar aprovação da OS #' . (int) $i['ref_id'], 'icon' => 'shield-check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit', 'name' => 'selecionados[]', 'value' => (string) $i['chave'], 'attrs' => ['formaction' => site_url('chamadoscobranca/solicitarAprovacao')]]);
+        }
+        $acoes[] = component('button', ['label' => $i['tipo'] === 'cob' ? 'Ver cobrança' : 'Abrir documento', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url($i['link'])]);
+
+        return $acoes;
+    }],
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('chamadoscobranca/painel') ?>>
+    <div class="hidden print:block">
+        <h2 class="text-heading-md text-text">Cobrança dos chamados</h2>
+        <p class="text-caption text-text">
+            Situações: <?= e($selecionados ? implode(', ', array_map(fn ($s) => $chips[$s]['rotulo'], $selecionados)) : 'Todas') ?> |
+            Cliente: <?= e($filtro['busca'] ?: 'Todos') ?> |
+            Chamado: <?= e($filtro['chamado'] ?: 'Todos') ?> |
+            Emitido em <?= e(date('d/m/Y H:i')) ?>
+        </p>
+    </div>
+
+    <header class="flex flex-wrap items-start justify-between gap-3 print:hidden">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Cobrança dos chamados</h1>
+            <p class="text-caption text-muted">O que aguarda aprovação, o que falta cobrar e o que está em cobrança, numa lista só.</p>
         </div>
-
-        <div class="ui-cabecalho">
-            <div>
-                <h1><i class="bx bx-receipt"></i> Cobrança dos chamados</h1>
-                <p>O que aguarda aprovação, o que falta cobrar e o que está em cobrança, numa lista só.</p>
-            </div>
-            <div class="ui-acoes">
-                <button type="button" class="button btn btn-sm btn-dark" data-acao="imprimir"><span class="button__icon"><i class="bx bx-printer"></i></span><span class="button__text">Imprimir</span></button>
-                <a class="button btn btn-sm btn-primary" href="<?= site_url('chamadoscobranca/csv') ?>" data-csv="1"><span class="button__icon"><i class="bx bx-spreadsheet"></i></span><span class="button__text">CSV</span></a>
-            </div>
+        <div class="flex flex-wrap gap-2">
+            <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'attrs' => ['data-acao' => 'imprimir']]) ?>
+            <?= component('button', ['label' => 'CSV', 'icon' => 'download', 'variant' => 'outline', 'href' => site_url('chamadoscobranca/csv'), 'attrs' => ['data-csv' => '1']]) ?>
         </div>
+    </header>
 
-        <?php if (! $disponivel) { ?>
-            <div class="ui-dica alerta"><i class="bx bx-info-circle"></i><div>O campo de chamado ainda não existe neste banco. Rode as migrations (<code>php index.php tools migrate</code>) para preencher e filtrar por ele.</div></div>
-        <?php } ?>
+    <?php if (! $disponivel) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => new HtmlSeguro('O campo de chamado ainda não existe neste banco. Rode as migrations (<code>php index.php tools migrate</code>) para preencher e filtrar por ele.')]) ?>
+    <?php } ?>
 
-        <form method="get" action="<?= site_url('chamadoscobranca') ?>" class="ui-filtros">
-            <div class="ui-campo">
-                <label for="q">Cliente</label>
-                <input class="form-control" type="text" id="q" name="q" value="<?= $e($filtro['busca']) ?>" placeholder="Nome do cliente" />
-            </div>
-            <div class="ui-campo">
-                <label for="chamado">Chamado</label>
-                <input class="form-control" type="text" id="chamado" name="chamado" value="<?= $e($filtro['chamado']) ?>" placeholder="Número do chamado" />
-            </div>
-            <div class="ui-campo ui-campo-acao">
-                <button class="button btn btn-dark"><span class="button__icon"><i class="bx bx-filter-alt"></i></span><span class="button__text">Filtrar</span></button>
-                <a class="btn btn-outline-secondary" href="<?= site_url('chamadoscobranca') ?>" title="Limpar filtros"><i class="bx bx-x"></i> Limpar</a>
-            </div>
-            <div class="cc-chips">
-                <span>Situação:</span>
-                <?php foreach ($chips as $chave => $cfg) { ?>
-                    <label class="cc-chip">
-                        <input class="form-check-input" type="checkbox" name="status[]" value="<?= $e($chave) ?>"<?= in_array($chave, $selecionados, true) ? ' checked' : '' ?> />
-                        <span class="ui-selo <?= $e($cfg['classe']) ?>"><?= $e($cfg['rotulo']) ?> (<?= (int) ($kpis[$chave]['qtd'] ?? 0) ?>)</span>
-                    </label>
+    <form method="get" action="<?= e(site_url('chamadoscobranca')) ?>" role="search" aria-label="Filtrar cobrança dos chamados" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 print:hidden">
+        <div class="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <?= component('input', ['name' => 'q', 'label' => 'Cliente', 'type' => 'search', 'value' => $filtro['busca'] !== '' ? $filtro['busca'] : null, 'placeholder' => 'Nome do cliente']) ?>
+            <?= component('input', ['name' => 'chamado', 'label' => 'Chamado', 'value' => $filtro['chamado'] !== '' ? $filtro['chamado'] : null, 'placeholder' => 'Número do chamado']) ?>
+            <div class="flex gap-2">
+                <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+                <?php if ($temFiltro) { ?>
+                    <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('chamadoscobranca')]) ?>
                 <?php } ?>
             </div>
-        </form>
-
-        <div class="ui-kpis">
-            <?php foreach ($chips as $chave => $cfg) { ?>
-                <div class="ui-kpi <?= $e($cfg['classe']) ?>">
-                    <div class="ui-kpi-rotulo"><?= $e($cfg['rotulo']) ?></div>
-                    <div class="ui-kpi-valor"><?= $brl($kpis[$chave]['valor'] ?? 0) ?></div>
-                    <div class="ui-kpi-extra"><?= (int) ($kpis[$chave]['qtd'] ?? 0) ?> item(ns)</div>
-                </div>
-            <?php } ?>
-            <div class="ui-kpi cc-destaque">
-                <div class="ui-kpi-rotulo">Em aberto</div>
-                <div class="ui-kpi-valor"><?= $brl($emAberto) ?></div>
-                <div class="ui-kpi-extra">Aguardando aprovação, a cobrar, a receber e vencidas</div>
-            </div>
         </div>
+        <fieldset class="flex flex-wrap gap-x-5 gap-y-2">
+            <legend class="mb-2 text-label-md text-text">Situação</legend>
+            <?php foreach ($chips as $chave => $cfg) { ?>
+                <?= component('checkbox', ['name' => 'status[]', 'id' => 'status-' . $chave, 'value' => (string) $chave, 'label' => $cfg['rotulo'] . ' (' . (int) ($kpis[$chave]['qtd'] ?? 0) . ')', 'checked' => in_array($chave, $selecionados, true)]) ?>
+            <?php } ?>
+        </fieldset>
+    </form>
 
-        <div class="cc-graficos">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <?php foreach ($chips as $chave => $cfg) { ?>
+            <?= component('kpi-card', ['label' => $cfg['rotulo'], 'value' => $brl($kpis[$chave]['valor'] ?? 0), 'accent' => $acento[$cfg['classe']] ?? 'neutral', 'caption' => (int) ($kpis[$chave]['qtd'] ?? 0) . ' item(ns)', 'sensitive' => true]) ?>
+        <?php } ?>
+        <?= component('kpi-card', ['label' => 'Em aberto', 'value' => $brl($emAberto), 'icon' => 'banknote', 'accent' => 'info', 'caption' => 'Aguardando aprovação, a cobrar, a receber e vencidas', 'sensitive' => true]) ?>
+    </div>
+
+    <?php if ($pontosStatus || $topClientes) { ?>
+        <div class="grid gap-4 lg:grid-cols-2 print:hidden">
             <?php if ($pontosStatus) { ?>
-                <figure class="cc-fig">
-                    <?= Grafico_svg::colunas($pontosStatus, [
-                        'titulo' => 'Valor por situação',
-                        'descricao' => 'Colunas com o valor em cada situação de cobrança, no recorte filtrado.',
-                        'decimais' => 2,
-                    ]) ?>
-                </figure>
+                <?= component('card', ['title' => 'Valor por situação', 'body' => $barras($pontosStatus)]) ?>
             <?php } ?>
             <?php if ($topClientes) { ?>
-                <figure class="cc-fig">
-                    <?= Grafico_svg::barrasHorizontais($topClientes, [
-                        'titulo' => 'Maiores saldos em aberto',
-                        'descricao' => 'Barras horizontais com os clientes de maior valor em aberto.',
-                        'decimais' => 2,
-                    ]) ?>
-                </figure>
+                <?= component('card', ['title' => 'Maiores saldos em aberto', 'body' => $barras($topClientes)]) ?>
             <?php } ?>
         </div>
+    <?php } ?>
 
-        <?php if (! $itens) { ?>
-            <div class="widget-box">
-                <div class="ui-vazio"><i class="bx bx-check-circle"></i><strong>Nada pendente com estes filtros</strong>Ajuste o cliente, o chamado ou as situações.</div>
+    <?php if (! $itens) { ?>
+        <?= component('empty-state', ['title' => 'Nada pendente com estes filtros', 'message' => 'Ajuste o cliente, o chamado ou as situações.', 'icon' => 'circle-check']) ?>
+    <?php } else { ?>
+        <form method="post" action="<?= e(site_url('chamadoscobranca/cobrancasAcao')) ?>" id="form-lote" class="flex flex-col gap-3">
+            <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+
+            <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-subtle p-3 print:hidden" data-lote hidden>
+                <strong class="mr-auto text-label-md text-text"><span data-lote-qtd>0</span> selecionado(s)</strong>
+                <?php if ($podeAprovar) { ?>
+                    <?= component('button', ['label' => 'Solicitar aprovação', 'icon' => 'shield-check', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit', 'attrs' => ['formaction' => site_url('chamadoscobranca/solicitarAprovacao')]]) ?>
+                <?php } ?>
+                <?php if ($podeCobranca) { ?>
+                    <?= component('button', ['label' => 'Confirmar pagamento', 'icon' => 'circle-check', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit', 'name' => 'acao', 'value' => 'confirmar']) ?>
+                    <?= component('button', ['label' => 'Cancelar cobrança', 'icon' => 'x', 'variant' => 'danger', 'size' => 'sm', 'type' => 'submit', 'name' => 'acao', 'value' => 'cancelar']) ?>
+                <?php } ?>
             </div>
-        <?php } else { ?>
-            <form method="post" action="<?= site_url('chamadoscobranca/cobrancasAcao') ?>" id="form-lote" class="widget-box" style="padding:0">
-                <input type="hidden" name="<?= $e($this->security->get_csrf_token_name()) ?>" value="<?= $e($this->security->get_csrf_hash()) ?>" />
 
-                <div class="cc-lote" id="cc-lote" hidden>
-                    <strong><span id="cc-qtd">0</span> selecionado(s)</strong>
-                    <?php if ($podeAprovar) { ?>
-                        <button class="button btn btn-sm btn-primary" type="submit" formaction="<?= site_url('chamadoscobranca/solicitarAprovacao') ?>"><span class="button__icon"><i class="bx bx-check-shield"></i></span><span class="button__text">Solicitar aprovação</span></button>
-                    <?php } ?>
-                    <?php if ($podeCobranca) { ?>
-                        <button class="button btn btn-sm btn-success" type="submit" name="acao" value="confirmar"><span class="button__icon"><i class="bx bx-check"></i></span><span class="button__text">Confirmar pagamento</span></button>
-                        <button class="button btn btn-sm btn-danger" type="submit" name="acao" value="cancelar"><span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text">Cancelar cobrança</span></button>
-                    <?php } ?>
-                </div>
+            <div class="print:hidden">
+                <?= component('checkbox', ['name' => 'selecionar_todas', 'id' => 'cc-todos', 'value' => '1', 'label' => 'Selecionar todas as linhas', 'attrs' => ['data-selecionar-todas' => true]]) ?>
+            </div>
 
-                <div class="widget-content nopadding ui-tabela-rolagem">
-                    <table class="table table-bordered">
-                        <thead>
-                            <tr>
-                                <th class="cc-col-sel"><input class="form-check-input" type="checkbox" id="cc-todos" title="Selecionar todas" aria-label="Selecionar todas as linhas"></th>
-                                <th>Chamado</th>
-                                <th>OS / Cobrança</th>
-                                <th>Cliente</th>
-                                <th>Data</th>
-                                <th class="cc-num">Valor</th>
-                                <th>Situação</th>
-                                <th>Detalhe</th>
-                                <th>Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($itens as $i) { ?>
-                                <tr>
-                                    <td class="cc-col-sel"><?php if (in_array($i['tipo'], ['os', 'cob'], true)) { ?><input class="form-check-input" type="checkbox" name="selecionados[]" value="<?= $e($i['chave']) ?>" aria-label="Selecionar <?= $e($i['tipo'] === 'cob' ? 'cobrança #' . (int) $i['ref_id'] : 'OS #' . (int) $i['ref_id']) ?>"><?php } ?></td>
-                                    <td><?= $i['chamado'] ? $e($i['chamado']) : '—' ?></td>
-                                    <td><a href="<?= site_url($i['link']) ?>"><?= $i['tipo'] === 'cob' ? 'Cobrança #' . (int) $i['ref_id'] : 'OS #' . (int) $i['ref_id'] ?></a></td>
-                                    <td><?= $e($i['cliente']) ?></td>
-                                    <td><?= $data($i['data_ref']) ?></td>
-                                    <td class="cc-num"><strong><?= $brl($i['valor']) ?></strong></td>
-                                    <td><span class="ui-selo <?= $e(Chamado_cobranca::classe($i['status'])) ?>"><?= $e(Chamado_cobranca::rotulo($i['status'])) ?></span></td>
-                                    <td><?= $e($i['detalhe']) ?></td>
-                                    <td>
-                                        <?php if ($i['tipo'] === 'os' && $podeAprovar) { ?>
-                                            <button class="button btn btn-sm btn-info" type="submit" formaction="<?= site_url('chamadoscobranca/solicitarAprovacao') ?>" name="selecionados[]" value="<?= $e($i['chave']) ?>"><span class="button__icon"><i class="bx bx-check-shield"></i></span><span class="button__text">Aprovação</span></button>
-                                        <?php } elseif ($i['tipo'] === 'cob') { ?>
-                                            <a class="btn btn-sm btn-light" href="<?= site_url($i['link']) ?>" title="Ver cobrança"><i class="bx bx-show"></i></a>
-                                        <?php } else { ?>
-                                            <a class="btn btn-sm btn-light" href="<?= site_url($i['link']) ?>" title="Abrir documento"><i class="bx bx-show"></i></a>
-                                        <?php } ?>
-                                    </td>
-                                </tr>
-                            <?php } ?>
-                        </tbody>
-                    </table>
-                </div>
-            </form>
-        <?php } ?>
-    </div>
+            <?= component('data-table', ['columns' => $colunas, 'rows' => $itens, 'caption' => 'Cobrança dos chamados']) ?>
+        </form>
+    <?php } ?>
 </div>
-
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/grafico-svg.js') ?>?v=<?= asset_versao('assets/js/grafico-svg.js') ?>"></script>
-<script nonce="<?= csp_nonce() ?>">
-(function () {
-    'use strict';
-    var todos = document.getElementById('cc-todos');
-    var barra = document.getElementById('cc-lote');
-    var qtd = document.getElementById('cc-qtd');
-    if (!todos || !barra) { return; }
-
-    function marcadas() {
-        return document.querySelectorAll('input[name="selecionados[]"]:checked');
-    }
-
-    function atualizar() {
-        var n = marcadas().length;
-        qtd.textContent = String(n);
-        barra.hidden = n === 0;
-    }
-
-    todos.addEventListener('change', function () {
-        document.querySelectorAll('input[name="selecionados[]"]').forEach(function (c) {
-            c.checked = todos.checked;
-        });
-        atualizar();
-    });
-
-    document.addEventListener('change', function (ev) {
-        if (ev.target && ev.target.name === 'selecionados[]') { atualizar(); }
-    });
-
-    // O botao de CSV precisa levar os filtros atuais, inclusive os chips marcados.
-    var csv = document.querySelector('[data-csv]');
-    if (csv) {
-        csv.addEventListener('click', function (ev) {
-            ev.preventDefault();
-            var p = new URLSearchParams(window.location.search);
-            window.location = csv.getAttribute('href').split('?')[0] + (p.toString() ? '?' + p.toString() : '');
-        });
-    }
-})();
-</script>

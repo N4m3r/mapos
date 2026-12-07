@@ -1,86 +1,49 @@
 <?php
-$tokenName = $this->security->get_csrf_token_name();
-$tokenHash = $this->security->get_csrf_hash();
+/**
+ * Novo modelo de WhatsApp (Whatsapptemplates::novo). POST comum com CSRF para
+ * Whatsapptemplates::criar; o módulo whatsapptemplates/formulario insere as
+ * tags no texto.
+ */
 $tagsPadrao = array_filter(array_map('trim', explode(',', Whatsapp_templates_model::tagsPadraoOs())));
 ?>
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-comment-add"></i> Novo modelo de WhatsApp</h1>
-        <p class="ui-subtitulo">Crie uma mensagem reutilizável e use as tags para preencher dados automaticamente.</p>
-    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('whatsapptemplates/formulario') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Novo modelo de WhatsApp</h1>
+        <p class="text-caption text-muted">Crie uma mensagem reutilizável para usar nos eventos. As tags de OS abaixo são substituídas no envio.</p>
+    </header>
+
+    <form action="<?= e(site_url('whatsapptemplates/criar')) ?>" method="post" novalidate class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="tags" value="<?= e(Whatsapp_templates_model::tagsPadraoOs()) ?>">
+
+        <div class="grid gap-4 sm:grid-cols-2">
+            <?= component('input', ['name' => 'nome', 'label' => 'Nome', 'required' => true, 'placeholder' => 'Ex.: Aviso de conclusão (curto)', 'attrs' => ['maxlength' => 100, 'autofocus' => true, 'data-msg-vazio' => 'Informe o nome do modelo.']]) ?>
+            <?= component('input', ['name' => 'descricao', 'label' => 'Descrição', 'placeholder' => 'Quando/para que serve este modelo', 'attrs' => ['maxlength' => 255]]) ?>
+        </div>
+
+        <?= component('switch', ['name' => 'ativo', 'value' => '1', 'label' => 'Modelo ativo', 'checked' => true]) ?>
+
+        <?= component('textarea', [
+            'name' => 'conteudo',
+            'label' => 'Mensagem',
+            'rows' => 8,
+            'placeholder' => 'Digite a mensagem. Use as tags abaixo.',
+            'help' => 'Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~. Enter cria nova linha.',
+            'attrs' => ['data-whatsapp-mensagem' => true],
+        ]) ?>
+
+        <div class="flex flex-col gap-2">
+            <p class="text-label-md text-text">Tags disponíveis</p>
+            <div class="flex flex-wrap gap-2">
+                <?php foreach ($tagsPadrao as $tag) { ?>
+                    <?= component('button', ['label' => $tag, 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-tag' => $tag]]) ?>
+                <?php } ?>
+            </div>
+        </div>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'href' => site_url('notificacoes?aba=modelos')]) ?>
+            <?= component('button', ['label' => 'Criar modelo', 'icon' => 'save', 'type' => 'submit']) ?>
+        </div>
+    </form>
 </div>
-<div class="widget-box">
-    <div class="widget-content">
-        <p style="color:#6b7191; margin-top:0">
-            Crie um modelo personalizado para usar nos gatilhos. As tags de OS abaixo são substituídas no envio.
-        </p>
-
-        <form action="<?= site_url('whatsapptemplates/criar') ?>" method="post">
-            <input type="hidden" name="<?= $tokenName ?>" value="<?= $tokenHash ?>">
-
-            <div class="mb-3">
-                <label class="form-label" for="nome">Nome *</label>
-                <div class="">
-                    <input class="form-control" type="text" id="nome" name="nome" placeholder="Ex.: Aviso de conclusão (curto)" required>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" for="descricao">Descrição</label>
-                <div class="">
-                    <input class="form-control" type="text" id="descricao" name="descricao" placeholder="Quando/para que serve este modelo">
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" style="display:flex; align-items:center; gap:8px;">
-                    <input class="form-check-input" type="checkbox" name="ativo" value="1" checked> Modelo ativo
-                </label>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" for="conteudo">Mensagem</label>
-                <div class="">
-                    <textarea class="form-control" id="conteudo" name="conteudo" rows="8" style="width:100%; box-sizing:border-box;" placeholder="Digite a mensagem. Use as tags abaixo."></textarea>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Tags disponíveis</label>
-                <div class="">
-                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                        <?php foreach ($tagsPadrao as $tag) { ?>
-                            <button type="button" class="btn btn-sm tag-btn" data-tag="<?= html_escape($tag) ?>"><?= html_escape($tag) ?></button>
-                        <?php } ?>
-                    </div>
-                    <input type="hidden" name="tags" value="<?= html_escape(Whatsapp_templates_model::tagsPadraoOs()) ?>">
-                    <span class="form-text">Formatação: <strong>*negrito*</strong>, _itálico_, ~riscado~. Enter cria nova linha.</span>
-                </div>
-            </div>
-
-            <div class="ui-rodape-form">
-                <button type="submit" class="button btn btn-success">
-                    <span class="button__icon"><i class="bx bx-save"></i></span>
-                    <span class="button__text2">Criar modelo</span>
-                </button>
-                <a href="<?= site_url('notificacoes?aba=modelos') ?>" class="button btn btn-warning">
-                    <span class="button__icon"><i class="bx bx-arrow-back"></i></span>
-                    <span class="button__text2">Voltar</span>
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script nonce="<?= csp_nonce() ?>">
-    $(function () {
-        $('.tag-btn').on('click', function () {
-            var tag = String($(this).data('tag'));
-            var el = document.getElementById('conteudo');
-            var start = el.selectionStart, end = el.selectionEnd, v = el.value;
-            el.value = v.substring(0, start) + tag + v.substring(end);
-            el.focus();
-            el.selectionStart = el.selectionEnd = start + tag.length;
-        });
-    });
-</script>

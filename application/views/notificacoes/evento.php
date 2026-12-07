@@ -1,17 +1,16 @@
 <?php
 /**
- * Configuracao de um evento de notificacao (Notificacoes::evento).
+ * Configuração de um evento de notificação (Notificacoes::evento).
  *
  * Edita o gatilho principal do evento. Gatilhos extras do mesmo evento
- * (variacoes) continuam valendo e aparecem no rodape.
+ * (variações) continuam valendo e aparecem no rodapé. O módulo
+ * notificacoes/evento carrega os grupos do WhatsApp e monta os chips dos
+ * filtros de clientes e projetos (autocomplete).
  *
- * Variaveis: $eventoSlug, $eventoInfo, $gatilho, $gatilhosEvento, $canais,
+ * Variáveis: $eventoSlug, $eventoInfo, $gatilho, $gatilhosEvento, $canais,
  * $destinatarios, $blocos, $anexos, $whatsappTemplates, $emailTemplates,
  * $clientesSelecionados, $projetosSelecionados, $ehOs, $ehProjeto, $podeSistema
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
 $tokenName = $this->security->get_csrf_token_name();
 $tokenHash = $this->security->get_csrf_hash();
 
@@ -21,252 +20,206 @@ $selBlocos = notif_lista($gatilho->blocos ?? null);
 $selAnexos = notif_lista($gatilho->anexos ?? null);
 $selGrupos = notif_lista($gatilho->whatsapp_grupos ?? null);
 $emailDestRaw = implode("\n", notif_lista($gatilho->email_destinatarios ?? null));
+$podeSistema = ! empty($podeSistema);
 
-$marcado = function ($valor, $lista) {
-    return in_array((string) $valor, $lista, true) ? 'checked' : '';
+$caixa = 'flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'grid gap-4 sm:grid-cols-2';
+$opcoesTexto = static function ($modelos) {
+    $opcoes = ['' => '— padrão do sistema —'];
+    foreach ($modelos as $m) {
+        $opcoes[(string) $m->slug] = (string) $m->nome;
+    }
+
+    return $opcoes;
 };
+$chipClasses = 'inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle py-1 pr-1 pl-3 text-caption text-text';
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/notificacoes.css') ?>?v=<?= asset_versao('assets/css/notificacoes.css', '1') ?>" />
-<link rel="stylesheet" href="<?= base_url() ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('notificacoes/evento') ?>>
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="flex items-center gap-2 font-display text-heading-xl text-text"><?= icon(notif_evento_icone($eventoSlug), ['class' => 'size-6 text-muted']) ?> <?= e($eventoInfo['nome']) ?></h1>
+            <p class="text-caption text-muted"><?= e($eventoInfo['grupo']) ?> · por onde este aviso sai, para quem e com qual texto.</p>
+        </div>
+        <?= component('button', ['label' => 'Voltar à central', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => site_url('notificacoes')]) ?>
+    </header>
 
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx <?= $e(notif_evento_icone($eventoSlug)) ?>"></i> <?= $e($eventoInfo['nome']) ?></h1>
-        <p class="ui-subtitulo"><?= $e($eventoInfo['grupo']) ?> · por onde este aviso sai, para quem e com qual texto.</p>
-    </div>
-    <div class="ui-acoes">
-        <a href="<?= site_url('notificacoes') ?>" class="button btn btn-warning">
-            <span class="button__icon"><i class="bx bx-arrow-back"></i></span>
-            <span class="button__text2">Voltar à central</span>
-        </a>
-    </div>
-</div>
+    <?php if (! $podeSistema) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => 'Seu perfil pode consultar este evento, mas só quem configura o sistema pode alterá-lo.']) ?>
+    <?php } ?>
 
-<?php if (! $podeSistema) { ?>
-    <div class="ui-dica alerta">
-        <i class="bx bx-lock-alt"></i>
-        <div>Seu perfil pode consultar este evento, mas só quem configura o sistema pode alterá-lo.</div>
-    </div>
-<?php } ?>
+    <form action="<?= e(site_url('notificacoes/salvarEvento')) ?>" method="post" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+        <input type="hidden" name="evento" value="<?= e($eventoSlug) ?>">
 
-<form action="<?= site_url('notificacoes/salvarEvento') ?>" method="post" class="form-horizontal">
-    <input type="hidden" name="<?= $tokenName ?>" value="<?= $tokenHash ?>">
-    <input type="hidden" name="evento" value="<?= $e($eventoSlug) ?>">
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-estado">
+            <h2 id="ev-estado" class="sr-only">Estado do evento</h2>
+            <?= component('switch', ['name' => 'ativo', 'label' => 'Evento ligado', 'value' => '1', 'checked' => (int) ($gatilho->ativo ?? 0) === 1, 'help' => 'Desligado, o sistema não avisa nada para este evento.']) ?>
+        </section>
 
-    <div class="widget-box">
-        <div class="widget-content">
-            <div class="ui-opcoes ui-mb">
-                <label class="ui-opcao">
-                    <input class="form-check-input" type="checkbox" name="ativo" value="1" <?= (int) ($gatilho->ativo ?? 0) === 1 ? 'checked' : '' ?>>
-                    Evento ligado
-                </label>
-                <span class="form-text">Desligado, o sistema não avisa nada para este evento.</span>
-            </div>
-
-            <div class="ui-secao">
-                <h4>Por onde disparar</h4>
-                <div class="ui-opcoes">
-                    <?php foreach ($canais as $valor => $rotulo) { ?>
-                        <label class="ui-opcao">
-                            <input class="form-check-input" type="checkbox" name="canais[]" value="<?= $e($valor) ?>" <?= $marcado($valor, $selCanais) ?>>
-                            <i class="bx <?= $e(notif_canal_icone($valor)) ?>"></i> <?= $e($rotulo) ?>
-                        </label>
-                    <?php } ?>
-                </div>
-            </div>
-
-            <div class="ui-secao">
-                <h4>Para quem</h4>
-                <div class="ui-opcoes">
-                    <?php foreach ($destinatarios as $valor => $rotulo) { ?>
-                        <label class="ui-opcao">
-                            <input class="form-check-input" type="checkbox" name="destinatarios[]" value="<?= $e($valor) ?>" <?= $marcado($valor, $selDest) ?>>
-                            <?= $e($rotulo) ?>
-                        </label>
-                    <?php } ?>
-                </div>
-            </div>
-
-            <?php if (! empty($whatsappTemplates)) { ?>
-                <div class="ui-secao">
-                    <h4>Texto no WhatsApp</h4>
-                    <div class="ui-grade">
-                        <div class="mb-2">
-                            <label for="whatsapp_template">Modelo de mensagem</label>
-                            <select class="form-select" id="whatsapp_template" name="whatsapp_template">
-                                <option value="">— padrão do sistema —</option>
-                                <?php foreach ($whatsappTemplates as $wt) { ?>
-                                    <option value="<?= $e($wt->slug) ?>" <?= (string) ($gatilho->whatsapp_template ?? '') === (string) $wt->slug ? 'selected' : '' ?>><?= $e($wt->nome) ?></option>
-                                <?php } ?>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <?php if (! empty($emailTemplates)) { ?>
-                <div class="ui-secao">
-                    <h4>Texto no e-mail</h4>
-                    <div class="ui-grade">
-                        <div class="mb-2">
-                            <label for="template_slug">Modelo de e-mail</label>
-                            <select class="form-select" id="template_slug" name="template_slug">
-                                <option value="">— padrão do sistema —</option>
-                                <?php foreach ($emailTemplates as $et) { ?>
-                                    <option value="<?= $e($et->slug) ?>" <?= (string) ($gatilho->template_slug ?? '') === (string) $et->slug ? 'selected' : '' ?>><?= $e($et->nome) ?></option>
-                                <?php } ?>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <div class="ui-secao">
-                <h4>Grupos de WhatsApp</h4>
-                <p style="font-size:12px;color:var(--ui-texto-2);margin:0 0 8px">
-                    Além dos destinatários acima, envia também para os grupos escolhidos. Requer o canal WhatsApp e a Evolution API ativa.
-                </p>
-                <button type="button" id="nt-carregar-grupos" class="btn btn-sm btn-primary" data-url="<?= site_url('whatsapp/grupos') ?>">
-                    <i class="bx bx-download"></i> Carregar grupos
-                </button>
-                <span id="nt-grupos-msg" style="margin-left:8px;font-size:12px"></span>
-                <div id="nt-grupos" style="margin-top:10px">
-                    <?php foreach ($selGrupos as $jid) { ?>
-                        <label style="display:block;margin-bottom:6px">
-                            <input class="form-check-input" type="checkbox" name="whatsapp_grupos[]" value="<?= $e($jid) ?>" checked> <?= $e($jid) ?>
-                        </label>
-                    <?php } ?>
-                    <?php if (empty($selGrupos)) { ?>
-                        <span style="color:var(--ui-texto-2);font-size:12px">Nenhum grupo selecionado.</span>
-                    <?php } ?>
-                </div>
-            </div>
-
-            <div class="ui-secao">
-                <h4>Filtro de clientes <small style="font-weight:normal;color:var(--ui-texto-2)">— sem clientes, vale para todos</small></h4>
-                <input type="text" id="nt-busca-cliente" class="w-75 form-control" placeholder="Buscar cliente por nome, documento ou telefone..." autocomplete="off">
-                <div id="nt-clientes" style="display:flex;flex-wrap:wrap;gap:6px;min-height:36px;padding:8px;border:1px solid var(--ui-borda);border-radius:6px;margin-top:8px">
-                    <?php foreach ($clientesSelecionados as $c) : ?>
-                        <?php $doc = trim((string) $c->documento); $rot = $c->nomeCliente . ($doc !== '' ? ' — ' . $doc : ''); ?>
-                        <span class="nt-chip-cliente" style="display:inline-flex;align-items:center;gap:6px;background:var(--ui-suave);border:1px solid var(--ui-borda);border-radius:16px;padding:4px 10px;font-size:12px">
-                            <?= $e($rot) ?>
-                            <input type="hidden" name="whatsapp_clientes[]" value="<?= (int) $c->idClientes ?>">
-                            <a href="#" class="nt-remover-cliente" style="color:var(--ui-perigo);text-decoration:none;font-weight:700">&times;</a>
-                        </span>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-
-            <?php if ($ehProjeto) { ?>
-                <div class="ui-secao">
-                    <h4>E-mails fixos de acompanhamento <small style="font-weight:normal;color:var(--ui-texto-2)">— um por linha</small></h4>
-                    <textarea name="email_destinatarios_raw" class="w-100 form-control" rows="3" placeholder="responsavel1@empresa.com"><?= $e($emailDestRaw) ?></textarea>
-                    <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px">
-                        <input class="form-check-input" type="checkbox" name="email_conversa" value="1" <?= (int) ($gatilho->email_conversa ?? 0) === 1 ? 'checked' : '' ?>>
-                        <span>Manter os e-mails deste projeto como uma única conversa (thread)</span>
-                    </label>
-                </div>
-
-                <div class="ui-secao">
-                    <h4>Filtro de projetos <small style="font-weight:normal;color:var(--ui-texto-2)">— sem projetos, vale para todos</small></h4>
-                    <input type="text" id="nt-busca-projeto" class="w-75 form-control" placeholder="Buscar projeto por nome ou código..." autocomplete="off">
-                    <div id="nt-projetos" style="display:flex;flex-wrap:wrap;gap:6px;min-height:36px;padding:8px;border:1px solid var(--ui-borda);border-radius:6px;margin-top:8px">
-                        <?php foreach ($projetosSelecionados as $p) : ?>
-                            <?php $cod = trim((string) $p->codigo); $rot = $p->nome . ($cod !== '' ? ' — ' . $cod : ''); ?>
-                            <span class="nt-chip-projeto" style="display:inline-flex;align-items:center;gap:6px;background:var(--ui-suave);border:1px solid var(--ui-borda);border-radius:16px;padding:4px 10px;font-size:12px">
-                                <?= $e($rot) ?>
-                                <input type="hidden" name="projetos_id[]" value="<?= (int) $p->idObra ?>">
-                                <a href="#" class="nt-remover-projeto" style="color:var(--ui-perigo);text-decoration:none;font-weight:700">&times;</a>
-                            </span>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <?php if (! empty($temReenvio)) { ?>
-                <div class="ui-secao">
-                    <h4>Reenvio do link até a assinatura <small style="font-weight:normal;color:var(--ui-texto-2)">— vazio ou 0 desliga</small></h4>
-                    <p style="font-size:12px;color:var(--ui-texto-2);margin:0 0 8px">
-                        Enquanto o cliente não aceitar ou recusar, o link é reenviado só para ele (modelo "Aceite: lembrete de assinatura").
-                        Para ao assinar, ao recusar, se a OS for cancelada ou quando acabam as tentativas (evento "Aceite sem resposta").
-                        Precisa do agendamento <code>php index.php lembretes/aceite</code> a cada 15 minutos.
-                    </p>
-                    <div class="ui-grade">
-                        <div class="mb-2">
-                            <label for="reenvio_intervalo_horas">Reenviar a cada (horas)</label>
-                            <input class="form-control" type="number" min="0" max="<?= (int) Aceite_reenvio::INTERVALO_MAX_HORAS ?>" id="reenvio_intervalo_horas" name="reenvio_intervalo_horas" value="<?= $e($gatilho->reenvio_intervalo_horas ?? '') ?>" placeholder="24">
-                        </div>
-                        <div class="mb-2">
-                            <label for="reenvio_max_tentativas">Máximo de reenvios</label>
-                            <input class="form-control" type="number" min="0" max="<?= (int) Aceite_reenvio::TENTATIVAS_MAX ?>" id="reenvio_max_tentativas" name="reenvio_max_tentativas" value="<?= $e($gatilho->reenvio_max_tentativas ?? '') ?>" placeholder="5">
-                        </div>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <?php if ($ehOs) { ?>
-                <div class="ui-secao">
-                    <h4>O que a notificação de OS deve conter</h4>
-                    <div class="ui-opcoes">
-                        <?php foreach ($blocos as $valor => $rotulo) { ?>
-                            <label class="ui-opcao">
-                                <input class="form-check-input" type="checkbox" name="blocos[]" value="<?= $e($valor) ?>" <?= $marcado($valor, $selBlocos) ?>>
-                                <?= $e($rotulo) ?>
-                            </label>
-                        <?php } ?>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <div class="ui-opcoes ui-mb">
-                <?php foreach ($anexos as $valor => $rotulo) { ?>
-                    <label class="ui-opcao">
-                        <input class="form-check-input" type="checkbox" name="anexos[]" value="<?= $e($valor) ?>" <?= $marcado($valor, $selAnexos) ?>>
-                        Anexar <?= mb_strtolower($e($rotulo)) ?> no e-mail
-                    </label>
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-canais">
+            <h2 id="ev-canais" class="text-heading-sm text-text">Por onde disparar</h2>
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+                <?php foreach ($canais as $valor => $rotulo) { ?>
+                    <?= component('checkbox', ['name' => 'canais[]', 'id' => 'canal-' . $valor, 'value' => (string) $valor, 'label' => (string) $rotulo, 'checked' => in_array((string) $valor, $selCanais, true)]) ?>
                 <?php } ?>
             </div>
+        </section>
 
-            <div class="ui-rodape-form">
-                <button type="submit" class="button btn btn-success" <?= $podeSistema ? '' : 'disabled' ?>>
-                    <span class="button__icon"><i class="bx bx-save"></i></span>
-                    <span class="button__text2">Salvar evento</span>
-                </button>
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-dest">
+            <h2 id="ev-dest" class="text-heading-sm text-text">Para quem</h2>
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+                <?php foreach ($destinatarios as $valor => $rotulo) { ?>
+                    <?= component('checkbox', ['name' => 'destinatarios[]', 'id' => 'dest-' . $valor, 'value' => (string) $valor, 'label' => (string) $rotulo, 'checked' => in_array((string) $valor, $selDest, true)]) ?>
+                <?php } ?>
             </div>
-        </div>
-    </div>
-</form>
+        </section>
 
-<?php if ($podeSistema && $gatilho) { ?>
-<div class="widget-box">
-    <div class="widget-content">
-        <div class="ui-secao"><h4>Outras ações deste evento</h4></div>
-        <p style="font-size:13px;color:var(--ui-texto-2);margin:0 0 10px">
-            Este evento tem <?= count($gatilhosEvento) ?> configuração(ões). Uma cópia nasce desligada, para você ajustar antes de ativar.
-        </p>
-        <div class="ui-acoes">
-            <a href="<?= site_url('notificacoes/clonar/' . rawurlencode($eventoSlug)) ?>" class="button btn"
-               data-confirmar="Criar uma cópia desligada deste evento?">
-                <span class="button__icon"><i class="bx bx-copy"></i></span>
-                <span class="button__text2">Duplicar</span>
-            </a>
-            <a href="<?= site_url('notificacoes/excluir/' . rawurlencode($eventoSlug)) ?>" class="button btn btn-danger"
-               data-confirmar="Excluir a configuração deste evento? Ele volta ao padrão do sistema (sem aviso).">
-                <span class="button__icon"><i class="bx bx-trash"></i></span>
-                <span class="button__text2">Excluir configuração</span>
-            </a>
+        <?php if (! empty($whatsappTemplates) || ! empty($emailTemplates)) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="ev-textos">
+                <h2 id="ev-textos" class="text-heading-sm text-text">Textos</h2>
+                <div class="<?= e($grade) ?>">
+                    <?php if (! empty($whatsappTemplates)) { ?>
+                        <?= component('select', ['name' => 'whatsapp_template', 'label' => 'Modelo de WhatsApp', 'options' => $opcoesTexto($whatsappTemplates), 'selected' => (string) ($gatilho->whatsapp_template ?? '')]) ?>
+                    <?php } ?>
+                    <?php if (! empty($emailTemplates)) { ?>
+                        <?= component('select', ['name' => 'template_slug', 'label' => 'Modelo de e-mail', 'options' => $opcoesTexto($emailTemplates), 'selected' => (string) ($gatilho->template_slug ?? '')]) ?>
+                    <?php } ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-grupos">
+            <h2 id="ev-grupos" class="text-heading-sm text-text">Grupos de WhatsApp</h2>
+            <p class="text-caption text-muted">Além dos destinatários acima, envia também para os grupos escolhidos. Requer o canal WhatsApp e a Evolution API ativa.</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <?= component('button', ['label' => 'Carregar grupos', 'icon' => 'download', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-carregar-grupos' => true, 'data-url' => site_url('whatsapp/grupos')]]) ?>
+                <span class="text-caption text-muted" role="status" aria-live="polite" data-grupos-saida></span>
+            </div>
+            <div class="flex flex-col gap-2" data-grupos>
+                <?php foreach ($selGrupos as $jid) { ?>
+                    <?= component('checkbox', ['name' => 'whatsapp_grupos[]', 'id' => 'grupo-' . md5($jid), 'value' => (string) $jid, 'label' => (string) $jid, 'checked' => true]) ?>
+                <?php } ?>
+                <p class="text-caption text-muted" data-grupos-vazio <?= empty($selGrupos) ? '' : 'hidden' ?>>Nenhum grupo selecionado.</p>
+            </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-clientes">
+            <h2 id="ev-clientes" class="text-heading-sm text-text">Filtro de clientes</h2>
+            <p class="text-caption text-muted">Sem clientes, o evento vale para todos.</p>
+            <div class="relative" data-autocomplete="<?= e(site_url('notificacoes/autoCompleteCliente')) ?>" data-autocomplete-alvo="nt-cliente-id" data-autocomplete-min="2" data-chips-alvo="cliente">
+                <?= component('input', ['name' => 'nt_busca_cliente', 'id' => 'nt-busca-cliente', 'label' => 'Buscar cliente', 'placeholder' => 'Nome, documento ou telefone', 'autocomplete' => 'off']) ?>
+                <input type="hidden" id="nt-cliente-id" value="">
+            </div>
+            <ul class="flex min-h-9 flex-wrap gap-2" data-chips="cliente" data-campo="whatsapp_clientes[]" aria-label="Clientes selecionados">
+                <?php foreach ($clientesSelecionados as $c) { ?>
+                    <?php $doc = trim((string) $c->documento); ?>
+                    <li class="<?= e($chipClasses) ?>" data-chip>
+                        <?= e($c->nomeCliente . ($doc !== '' ? ' — ' . $doc : '')) ?>
+                        <input type="hidden" name="whatsapp_clientes[]" value="<?= (int) $c->idClientes ?>">
+                        <?= component('button', ['label' => 'Remover ' . $c->nomeCliente, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-chip-remover' => true]]) ?>
+                    </li>
+                <?php } ?>
+            </ul>
+        </section>
+
+        <?php if ($ehProjeto) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="ev-projetos">
+                <h2 id="ev-projetos" class="text-heading-sm text-text">Projetos e acompanhamento</h2>
+                <?= component('textarea', [
+                    'name' => 'email_destinatarios_raw',
+                    'label' => 'E-mails fixos de acompanhamento',
+                    'rows' => 3,
+                    'value' => $emailDestRaw !== '' ? $emailDestRaw : null,
+                    'placeholder' => 'responsavel1@empresa.com',
+                    'help' => 'Um por linha.',
+                ]) ?>
+                <?= component('checkbox', ['name' => 'email_conversa', 'value' => '1', 'label' => 'Manter os e-mails deste projeto como uma única conversa (thread)', 'checked' => (int) ($gatilho->email_conversa ?? 0) === 1]) ?>
+
+                <div class="relative" data-autocomplete="<?= e(site_url('notificacoes/autoCompleteProjeto')) ?>" data-autocomplete-alvo="nt-projeto-id" data-autocomplete-min="2" data-chips-alvo="projeto">
+                    <?= component('input', ['name' => 'nt_busca_projeto', 'id' => 'nt-busca-projeto', 'label' => 'Filtro de projetos', 'placeholder' => 'Nome ou código do projeto', 'autocomplete' => 'off', 'help' => 'Sem projetos, vale para todos.']) ?>
+                    <input type="hidden" id="nt-projeto-id" value="">
+                </div>
+                <ul class="flex min-h-9 flex-wrap gap-2" data-chips="projeto" data-campo="projetos_id[]" aria-label="Projetos selecionados">
+                    <?php foreach ($projetosSelecionados as $p) { ?>
+                        <?php $cod = trim((string) $p->codigo); ?>
+                        <li class="<?= e($chipClasses) ?>" data-chip>
+                            <?= e($p->nome . ($cod !== '' ? ' — ' . $cod : '')) ?>
+                            <input type="hidden" name="projetos_id[]" value="<?= (int) $p->idObra ?>">
+                            <?= component('button', ['label' => 'Remover ' . $p->nome, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-chip-remover' => true]]) ?>
+                        </li>
+                    <?php } ?>
+                </ul>
+            </section>
+        <?php } ?>
+
+        <?php if (! empty($temReenvio)) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="ev-reenvio">
+                <h2 id="ev-reenvio" class="text-heading-sm text-text">Reenvio do link até a assinatura</h2>
+                <p class="text-caption text-muted">
+                    Vazio ou 0 desliga. Enquanto o cliente não aceitar ou recusar, o link é reenviado só para ele (modelo "Aceite: lembrete de assinatura").
+                    Para ao assinar, ao recusar, se a OS for cancelada ou quando acabam as tentativas (evento "Aceite sem resposta").
+                    Precisa do agendamento <code>php index.php lembretes/aceite</code> a cada 15 minutos.
+                </p>
+                <div class="<?= e($grade) ?>">
+                    <?= component('input', ['name' => 'reenvio_intervalo_horas', 'label' => 'Reenviar a cada (horas)', 'type' => 'number', 'placeholder' => '24', 'value' => ($gatilho->reenvio_intervalo_horas ?? '') !== '' ? $gatilho->reenvio_intervalo_horas : null, 'attrs' => ['min' => 0, 'max' => (int) Aceite_reenvio::INTERVALO_MAX_HORAS]]) ?>
+                    <?= component('input', ['name' => 'reenvio_max_tentativas', 'label' => 'Máximo de reenvios', 'type' => 'number', 'placeholder' => '5', 'value' => ($gatilho->reenvio_max_tentativas ?? '') !== '' ? $gatilho->reenvio_max_tentativas : null, 'attrs' => ['min' => 0, 'max' => (int) Aceite_reenvio::TENTATIVAS_MAX]]) ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <?php if ($ehOs) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="ev-blocos">
+                <h2 id="ev-blocos" class="text-heading-sm text-text">O que a notificação de OS deve conter</h2>
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                    <?php foreach ($blocos as $valor => $rotulo) { ?>
+                        <?= component('checkbox', ['name' => 'blocos[]', 'id' => 'bloco-' . $valor, 'value' => (string) $valor, 'label' => (string) $rotulo, 'checked' => in_array((string) $valor, $selBlocos, true)]) ?>
+                    <?php } ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-anexos">
+            <h2 id="ev-anexos" class="text-heading-sm text-text">Anexos no e-mail</h2>
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+                <?php foreach ($anexos as $valor => $rotulo) { ?>
+                    <?= component('checkbox', ['name' => 'anexos[]', 'id' => 'anexo-' . $valor, 'value' => (string) $valor, 'label' => 'Anexar ' . mb_strtolower((string) $rotulo) . ' no e-mail', 'checked' => in_array((string) $valor, $selAnexos, true)]) ?>
+                <?php } ?>
+            </div>
+        </section>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('notificacoes')]) ?>
+            <?= component('button', ['label' => 'Salvar evento', 'icon' => 'save', 'type' => 'submit', 'disabled' => ! $podeSistema]) ?>
         </div>
-    </div>
+    </form>
+
+    <?php if ($podeSistema && $gatilho) { ?>
+        <section class="<?= e($caixa) ?>" aria-labelledby="ev-outras">
+            <h2 id="ev-outras" class="text-heading-sm text-text">Outras ações deste evento</h2>
+            <p class="text-caption text-muted">Este evento tem <?= count($gatilhosEvento) ?> configuração(ões). Uma cópia nasce desligada, para você ajustar antes de ativar.</p>
+            <div class="flex flex-wrap gap-2">
+                <form method="post" action="<?= e(site_url('notificacoes/clonar/' . rawurlencode($eventoSlug))) ?>">
+                    <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+                    <?= component('button', ['label' => 'Duplicar', 'icon' => 'copy', 'variant' => 'outline', 'type' => 'submit']) ?>
+                </form>
+                <?= component('button', ['label' => 'Excluir configuração', 'icon' => 'trash-2', 'variant' => 'outline', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                    'data-modal-abrir' => 'excluir-notificacao',
+                    'data-acao-url' => site_url('notificacoes/excluir/' . rawurlencode($eventoSlug)),
+                    'data-valor-texto' => 'A configuração deste evento será excluída e ele volta ao padrão do sistema (sem aviso).',
+                ]]) ?>
+            </div>
+        </section>
+    <?php } ?>
 </div>
-<?php } ?>
 
-<script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/notificacoes.js') ?>?v=<?= asset_versao('assets/js/notificacoes.js', '1') ?>"></script>
-<script nonce="<?= csp_nonce() ?>">
-    $(function () {
-        window.NotificacoesEvento({
-            buscaCliente: '<?= site_url('notificacoes/autoCompleteCliente') ?>',
-            buscaProjeto: '<?= site_url('notificacoes/autoCompleteProjeto') ?>'
-        });
-    });
-</script>
+<form id="form-acao-notificacao" method="post" action="<?= e(site_url('notificacoes')) ?>" hidden>
+    <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-notificacao',
+    'title' => 'Confirmar exclusão?',
+    'message' => new HtmlSeguro('<span data-modal-valor="texto"></span>'),
+    'confirm_label' => 'Excluir',
+    'cancel_label' => 'Voltar',
+    'confirm_attrs' => ['form' => 'form-acao-notificacao'],
+]) ?>
