@@ -68,9 +68,14 @@ class Tributacao_tabelas_model extends CI_Model
     /** Sugestoes (cClassTrib/NBS/cIndOp) para um item da LC 116 (ex.: "14.01" ou "1401"). */
     public function sugerirPorItemLc116($item)
     {
+        // Aceita "01.07", "0107" e o código de tributação nacional do serviço
+        // ("010701" = item 01.07 + desdobro 01): o Anexo VIII usa o item "NN.NN".
         $item = trim((string) $item);
-        $alt = preg_match('/^\d{4}$/', $item) ? substr($item, 0, 2) . '.' . substr($item, 2) : $item;
+        $dig = preg_replace('/\D/', '', $item);
+        $alt = strlen($dig) >= 4 ? substr($dig, 0, 2) . '.' . substr($dig, 2, 2) : $item;
         $this->db->where_in('item_lc116', array_unique([$item, $alt]));
+        // Linha com NBS (padrão do item) antes das alternativas só de cClassTrib.
+        $this->db->order_by("COALESCE(nbs, '') = ''", 'ASC', false)->order_by('id', 'ASC');
 
         return $this->db->get('trib_nfse_correlacao')->result();
     }

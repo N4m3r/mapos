@@ -142,6 +142,12 @@ if (! function_exists('trib_parse_csv')) {
         }
         $sep = trib_detecta_separador($rows[0]);
         $cab = array_map('trib_normaliza_coluna', str_getcsv(array_shift($rows), $sep));
+        // No Anexo VIII a coluna "cClassTrib" é um dado da correlação, não o código da linha.
+        if ($tabela === 'nfse_correlacao') {
+            $cab = array_map(static function ($c) {
+                return $c === 'codigo' ? 'cclasstrib' : $c;
+            }, $cab);
+        }
         foreach ($def['obrig'] as $c) {
             if (! in_array($c, $cab, true)) {
                 return ['linhas' => [], 'erros' => ['Coluna obrigatória ausente: ' . $c]];

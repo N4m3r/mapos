@@ -44,5 +44,20 @@ class TributacaoTabelasHelperTest extends TestCase
         $r = trib_parse_csv("Item LC 116;NBS;cIndOp;cClassTrib\n14.01;1.2345.67.00;100301;000001\n", 'nfse_correlacao');
         $this->assertSame([], $r['erros']);
         $this->assertSame('14.01', $r['linhas'][0]['item_lc116']);
+        // "cClassTrib" é dado da correlação (não vira "codigo" e não se perde).
+        $this->assertSame('000001', $r['linhas'][0]['cclasstrib']);
+        $this->assertSame('100301', $r['linhas'][0]['cindop']);
+    }
+
+    public function testTabelasOficiaisIncluidasImportamSemErro(): void
+    {
+        $dir = APPPATH . 'database/seeds/reforma/';
+        $meta = json_decode(file_get_contents($dir . 'versoes.json'), true);
+        $minimo = ['cst' => 10, 'cclasstrib' => 100, 'credpres' => 5, 'nfse_correlacao' => 1000];
+        foreach ($minimo as $tabela => $qtd) {
+            $r = trib_parse_csv(file_get_contents($dir . $meta['tabelas'][$tabela]['arquivo']), $tabela);
+            $this->assertSame([], $r['erros'], $tabela);
+            $this->assertGreaterThanOrEqual($qtd, count($r['linhas']), $tabela);
+        }
     }
 }

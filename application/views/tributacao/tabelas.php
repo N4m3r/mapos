@@ -9,12 +9,28 @@
                 <a href="<?= site_url('nfe/configuracoes') ?>" class="button btn btn-info"><span class="button__icon"><i class="bx bx-arrow-back"></i></span><span class="button__text2">Configurações Fiscais</span></a>
             </div>
         </div>
+        <?php if (! empty($oficiais)) { ?>
+        <div class="widget-box">
+            <div class="widget-title"><span class="icon"><i class="fas fa-download"></i></span><h5>Tabelas oficiais incluídas no sistema</h5></div>
+            <div class="widget-content">
+                <p>O sistema já traz as tabelas oficiais (obtidas em <?= html_escape(date('d/m/Y', strtotime($oficiais['obtido_em']))) ?>). Um clique importa todas:</p>
+                <ul>
+                    <?php foreach ($oficiais['tabelas'] as $k => $o) { ?>
+                        <li><strong><?= html_escape($resumo[$k]['nome'] ?? $k) ?></strong>: <?= html_escape($o['versao']) ?></li>
+                    <?php } ?>
+                </ul>
+                <form method="post" action="<?= site_url('tributacao/importarOficiais') ?>">
+                    <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+                    <button type="submit" class="button btn btn-success"><span class="button__icon"><i class="bx bx-download"></i></span><span class="button__text2">Importar as tabelas oficiais incluídas</span></button>
+                </form>
+            </div>
+        </div>
+        <?php } ?>
         <div class="ui-dica">
             <i class="bx bx-info-circle"></i>
-            <div>Baixe a tabela no site oficial, salve como <strong>CSV</strong> (separador ; ou ,) e envie abaixo. A importação <strong>substitui</strong> a tabela inteira; se houver erro, nada é alterado.
-                Fontes: <a href="https://www.nfe.fazenda.gov.br" target="_blank" rel="noopener">Portal Nacional da NF-e</a> (Informe Técnico 2025.002),
-                <a href="https://dfe-portal.svrs.rs.gov.br/DFE/TabelaClassificacaoTributaria" target="_blank" rel="noopener">SVRS</a> e
-                <a href="https://www.gov.br/nfse" target="_blank" rel="noopener">gov.br/nfse</a> (Anexo VIII).</div>
+            <div>Para uma versão mais nova que a incluída: baixe a tabela no site oficial, salve como <strong>CSV</strong> (separador ; ou ,) e envie abaixo. A importação <strong>substitui</strong> a tabela inteira; se houver erro, nada é alterado.
+                Fontes: <a href="https://dfe-portal.svrs.rs.gov.br/Cff/Documentos" target="_blank" rel="noopener">SVRS (cClassTrib, CST, cCredPres)</a> e
+                <a href="https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc" target="_blank" rel="noopener">gov.br/nfse (Anexo VIII)</a>.</div>
         </div>
         <?php if ($this->session->flashdata('success')) { ?><div class="alert alert-success"><?= htmlspecialchars($this->session->flashdata('success')) ?></div><?php } ?>
         <?php if ($this->session->flashdata('error')) { ?><div class="alert alert-danger"><?= htmlspecialchars($this->session->flashdata('error')) ?></div><?php } ?>

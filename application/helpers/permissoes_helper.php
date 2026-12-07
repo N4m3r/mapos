@@ -95,6 +95,7 @@ if (! function_exists('permissoes_catalogo')) {
                     permissoes_chave('aTecnicoAtividade', 'Abrir atividade não programada', 'Cria OS em campo, sem ver valores.'),
                     permissoes_chave('eTecnicoNaoRealizado', 'Marcar serviço não realizado', 'Registra o motivo e deixa a OS em espera para reagendar.'),
                     permissoes_chave('cMotivoNaoRealizado', 'Gerenciar motivos de não realizado', 'Adiciona e remove os motivos da lista.'),
+                    permissoes_chave('eProvisionarCftv', 'Configurar câmeras pelo QR', 'Ativa a câmera nova, define o IP e cadastra no gravador do projeto.'),
                     permissoes_chave('eTecnico', 'Área do técnico (acesso legado)', 'Permissão antiga, usada só para aceitar a remoção de assinatura no check-in. A área do técnico hoje é liberada por "Acessar a Área do Técnico".'),
                     permissoes_chave('aTecnico', 'Esconder o botão "Voltar ao painel"', 'A permissão antiga que marcava o menu do técnico. Mantida para os perfis existentes; o menu do técnico não depende mais dela.'),
                 ],

@@ -323,6 +323,14 @@
                                 </div>
                             </div>
                             <div class="col-md-8" style="margin-left: 3em; margin-top: 1em;">
+                                <label for="cftv_qr_ativo" class="form-label"><i class="bx bx-qr-scan"></i> Configurar câmera pelo QR (CFTV)</label>
+                                <select class="form-select" name="cftv_qr_ativo" id="cftv_qr_ativo">
+                                    <option value="0">Desativar</option>
+                                    <option value="1" <?= ($configuration['cftv_qr_ativo'] ?? '0') === '1' ? 'selected' : ''; ?>>Ativar</option>
+                                </select>
+                                <span class="form-text">Em teste. Ativado: o técnico lê o QR do serial da câmera Hikvision nova e o sistema ativa, define o IP e cadastra no gravador do projeto (exige VPN até a rede de CFTV). Ver docs/PROVISIONAMENTO-CFTV.md.</span>
+                            </div>
+                            <div class="col-md-8" style="margin-left: 3em; margin-top: 1em;">
                                 <p class="mb-1"> Defina a vizualização padrão, onde o que ficar checado será exibida na listagem de OS por padrão. </p>
                                 <?php $osStatusList = json_decode($configuration['os_status_list'] ?? '', true) ?: []; ?>
                                 <div>

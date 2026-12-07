@@ -991,6 +991,8 @@ class Mapos extends MY_Controller {
                 'os_geofence_modo' => in_array($this->input->post('os_geofence_modo'), ['off', 'soft', 'hard'], true)
                     ? $this->input->post('os_geofence_modo') : 'off',
                 'os_geofence_raio_metros' => (int) $this->input->post('os_geofence_raio_metros') ?: 200,
+                // Configurar câmera pelo QR (ADR-016) — desativado por padrão
+                'cftv_qr_ativo' => $this->input->post('cftv_qr_ativo') === '1' ? '1' : '0',
             ];
             if ($this->mapos_model->saveConfiguracao($data) == true) {
                 $this->session->set_flashdata('success', 'Configurações do sistema atualizadas com sucesso!');

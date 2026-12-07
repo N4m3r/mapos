@@ -112,6 +112,8 @@ foreach ($os_servicos as $ms) {
         <?php endif; ?>
     </div>
 
+    <?php $this->load->view('tecnico/_provisionar_camera', ['obra' => $obra, 'pontos' => $pontos, 'cftv_pronto' => $cftv_pronto ?? false, 'cftv_nvrs' => $cftv_nvrs ?? [], 'cftv_rede' => $cftv_rede ?? null]); ?>
+
     <?php foreach ($pontos_resumo['por_tipo'] as $tk => $tinfo): ?>
         <details class="info-card ponto-tipo"<?= $tk === $abrirTipo ? ' open' : '' ?> style="padding:0;">
             <summary>

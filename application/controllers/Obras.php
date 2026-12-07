@@ -232,6 +232,16 @@ class Obras extends MY_Controller
         $this->data['atividades_os'] = $this->projeto_acompanhamento_model->atividadesProjeto($id);
         $this->data['consumo_projeto'] = $this->projeto_acompanhamento_model->consumoProjeto($id);
 
+        // Rede de CFTV e câmeras configuradas pelo QR (ADR-016)
+        $this->load->model('cftv_model');
+        $cftvAtivo = ($this->data['configuration']['cftv_qr_ativo'] ?? '0') === '1';
+        $this->data['cftv'] = ['disponivel' => $cftvAtivo && $this->cftv_model->disponivel()];
+        if ($this->data['cftv']['disponivel']) {
+            $this->data['cftv']['rede'] = $this->cftv_model->getRedeTela($id);
+            $this->data['cftv']['nvrs'] = $this->cftv_model->getNvrs($id);
+            $this->data['cftv']['historico'] = $this->cftv_model->historico($id);
+        }
+
         // Pontos do projeto (câmeras, pontos de rede, leitores...)
         $this->load->model('obra_pontos_model');
         $ptTipos = Obra_pontos_model::tipos();

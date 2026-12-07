@@ -88,15 +88,36 @@ $aberto = $v('ibscbs_cst') !== '' || ($ehServ && ($v('nbs') !== '' || $v('cindop
                     fetch('<?= site_url('tributacao/sugerir') ?>/' + encodeURIComponent(item), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
                         .then(function (r) { return r.json(); })
                         .then(function (j) {
+                            var antiga = document.getElementById('sugestoes-lista');
+                            if (antiga) antiga.remove();
                             if (!j.ok || !j.sugestoes.length) { msg.textContent = j.mensagem || 'Nenhuma sugestão para este código.'; return; }
-                            var s = j.sugestoes[0];
-                            if (s.nbs) document.getElementById('nbs').value = s.nbs;
-                            if (s.cindop) document.getElementById('cindop').value = s.cindop;
-                            if (s.cclasstrib) {
-                                document.getElementById('ibscbs_cclasstrib').value = s.cclasstrib;
-                                document.getElementById('ibscbs_cst').value = s.cclasstrib.substr(0, 3);
+                            var aplicar = function (s) {
+                                document.getElementById('nbs').value = s.nbs || '';
+                                if (s.cindop) document.getElementById('cindop').value = s.cindop;
+                                if (s.cclasstrib) {
+                                    document.getElementById('ibscbs_cclasstrib').value = s.cclasstrib;
+                                    document.getElementById('ibscbs_cst').value = s.cclasstrib.substr(0, 3);
+                                }
+                            };
+                            aplicar(j.sugestoes[0]);
+                            if (j.sugestoes.length > 1) {
+                                // Um código de serviço tem várias NBS (ex.: 14.06 = alarme, antena, ar-condicionado...):
+                                // o usuário escolhe a que descreve o serviço dele.
+                                var sel = document.createElement('select');
+                                sel.id = 'sugestoes-lista';
+                                sel.style.cssText = 'display:block;max-width:100%;margin-top:6px';
+                                j.sugestoes.forEach(function (s, i) {
+                                    var o = document.createElement('option');
+                                    o.value = i;
+                                    o.textContent = (s.nbs ? s.nbs + ' - ' : '') + s.descricao + ' (cClassTrib ' + s.cclasstrib + ')';
+                                    sel.appendChild(o);
+                                });
+                                sel.addEventListener('change', function () { aplicar(j.sugestoes[sel.value]); });
+                                msg.parentNode.insertBefore(sel, msg.nextSibling);
                             }
-                            msg.textContent = 'Sugestão aplicada (' + j.sugestoes.length + ' encontrada(s)). Confira antes de salvar.';
+                            msg.textContent = j.sugestoes.length > 1
+                                ? 'Escolha na lista abaixo a opção que descreve o seu serviço (' + j.sugestoes.length + ' opções). Confira antes de salvar.'
+                                : 'Sugestão aplicada. Confira antes de salvar.';
                         })
                         .catch(function () { msg.textContent = 'Não foi possível buscar agora.'; });
                 });

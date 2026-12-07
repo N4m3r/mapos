@@ -320,6 +320,8 @@ $botaoPasso = $linkAlvo($guia['alvo'], $guia['botao_rotulo'], 'pj-secundario');
             </div>
         </div>
 
+        <?php $this->load->view('obras/_rede_cftv', ['obra' => $obra, 'cftv' => $cftv ?? [], 'ptEdita' => $ptEdita]); ?>
+
         <?php if (! empty($pontos_filtro_etapa)): ?>
             <div class="ui-dica">
                 <i class="bx bx-filter-alt"></i>

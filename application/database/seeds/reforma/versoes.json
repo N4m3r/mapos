@@ -1,0 +1,29 @@
+{
+    "obtido_em": "2026-10-31",
+    "tabelas": {
+        "cst": {
+            "arquivo": "cst.csv",
+            "versao": "IT 2025.002 v1.71",
+            "fonte_url": "https://dfe-portal.svrs.rs.gov.br/Cff/Documentos",
+            "vigencia_inicio": "2026-01-01"
+        },
+        "cclasstrib": {
+            "arquivo": "cclasstrib.csv",
+            "versao": "IT 2025.002 v1.71",
+            "fonte_url": "https://dfe-portal.svrs.rs.gov.br/Cff/Documentos",
+            "vigencia_inicio": "2026-01-01"
+        },
+        "credpres": {
+            "arquivo": "credpres.csv",
+            "versao": "IT 2025.002 v1.70",
+            "fonte_url": "https://dfe-portal.svrs.rs.gov.br/Cff/Documentos",
+            "vigencia_inicio": "2026-01-01"
+        },
+        "nfse_correlacao": {
+            "arquivo": "nfse_correlacao.csv",
+            "versao": "Anexo VIII v1.02.00 (26/10/2026)",
+            "fonte_url": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc",
+            "vigencia_inicio": "2026-01-01"
+        }
+    }
+}

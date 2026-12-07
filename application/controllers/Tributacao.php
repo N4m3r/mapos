@@ -44,6 +44,7 @@ class Tributacao extends MY_Controller
             redirect('tributacao/tabelas');
         }
         $this->data['resumo'] = $this->tabelas_model->resumo();
+        $this->data['oficiais'] = $this->tabelasOficiais();
         $this->data['view'] = 'tributacao/tabelas';
 
         return $this->layout();
@@ -64,6 +65,85 @@ class Tributacao extends MY_Controller
         }
 
         return $this->output->set_output(json_encode(['ok' => true, 'sugestoes' => $sug, 'mensagem' => $sug ? '' : 'Nenhuma sugestão para este código. As tabelas oficiais já foram importadas?']));
+    }
+
+    /**
+     * Importa de uma vez as tabelas oficiais que vêm com o sistema
+     * (application/database/seeds/reforma, versões em versoes.json).
+     * Pela tela (POST, permissão cNfe) ou pelo terminal: php index.php tributacao importarOficiais
+     */
+    public function importarOficiais()
+    {
+        $cli = PHP_SAPI === 'cli';
+        if (! $cli) {
+            if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'cNfe')) {
+                $this->session->set_flashdata('error', 'Você não tem permissão para configurar o módulo fiscal.');
+                redirect(base_url());
+            }
+            if ($this->input->method() !== 'post') {
+                redirect('tributacao/tabelas');
+            }
+        }
+
+        $oficiais = $this->tabelasOficiais();
+        if (! $oficiais) {
+            $msg = 'Tabelas oficiais não encontradas em application/database/seeds/reforma.';
+            if ($cli) {
+                echo $msg, PHP_EOL;
+
+                return;
+            }
+            $this->session->set_flashdata('error', $msg);
+            redirect('tributacao/tabelas');
+        }
+
+        $ok = [];
+        $falhas = [];
+        foreach ($oficiais['tabelas'] as $tabela => $o) {
+            $r = $this->tabelas_model->importar(
+                $tabela,
+                file_get_contents($o['caminho']),
+                substr((string) $o['versao'], 0, 40),
+                substr((string) $o['fonte_url'], 0, 255),
+                $o['vigencia_inicio'] ?? null,
+                $cli ? null : $this->session->userdata('id_admin')
+            );
+            if ($r['ok']) {
+                $ok[] = $tabela . ' (' . $r['qtd'] . ')';
+            } else {
+                $falhas[] = $tabela . ': ' . implode(' ', array_slice($r['erros'], 0, 3));
+            }
+        }
+
+        $msg = ($ok ? 'Importadas: ' . implode(', ', $ok) . '.' : '') . ($falhas ? ' Falharam: ' . implode(' | ', $falhas) : '');
+        if ($cli) {
+            echo trim($msg), PHP_EOL;
+
+            return;
+        }
+        $this->session->set_flashdata($falhas ? 'error' : 'success', trim($msg));
+        redirect('tributacao/tabelas');
+    }
+
+    /** Tabelas oficiais incluídas (versoes.json + caminho de cada CSV existente), ou null. */
+    private function tabelasOficiais(): ?array
+    {
+        $dir = APPPATH . 'database/seeds/reforma/';
+        $meta = is_file($dir . 'versoes.json') ? json_decode((string) file_get_contents($dir . 'versoes.json'), true) : null;
+        if (! is_array($meta) || empty($meta['tabelas'])) {
+            return null;
+        }
+        $definidas = trib_tabelas_definicao();
+        foreach ($meta['tabelas'] as $tabela => $o) {
+            $caminho = $dir . basename((string) ($o['arquivo'] ?? ''));
+            if (! isset($definidas[$tabela]) || ! is_file($caminho)) {
+                unset($meta['tabelas'][$tabela]);
+                continue;
+            }
+            $meta['tabelas'][$tabela]['caminho'] = $caminho;
+        }
+
+        return $meta['tabelas'] ? $meta : null;
     }
 
     /** Central da Reforma Tributaria: se o sistema esta atualizado, prazos e links oficiais. */
