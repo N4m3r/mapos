@@ -12,6 +12,7 @@ class Relatorioprojetos extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
 
         $this->data['menuObras'] = 'Obras';
         $this->data['obra_menu'] = 'relatorio';

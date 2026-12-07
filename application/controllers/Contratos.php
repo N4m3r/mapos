@@ -18,6 +18,7 @@ class Contratos extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->helper('form');
         $this->load->model('contratos_model');
         $this->data['menuContratos'] = 'Contratos';
@@ -34,6 +35,10 @@ class Contratos extends MY_Controller
         $this->precisa('vContrato', 'Você não tem permissão para visualizar Contratos.');
         $this->data['kpis'] = $this->contratos_model->kpis();
         $this->data['recentes'] = $this->contratos_model->getContratos(8, 0, ['status' => 'ativo']);
+        $this->data['contrato_menu'] = 'painel';
+        if ($this->permite('cContrato')) {
+            $this->data['topbar_acao'] = ['label' => 'Novo contrato', 'icon' => 'plus', 'href' => site_url('contratos/adicionar')];
+        }
         $this->data['view'] = 'contratos/painel';
         return $this->layout();
     }
@@ -41,23 +46,30 @@ class Contratos extends MY_Controller
     public function gerenciar()
     {
         $this->precisa('vContrato', 'Você não tem permissão para visualizar Contratos.');
-        $this->load->library('pagination');
 
-        $filtros = [
-            'pesquisa' => $this->input->get('pesquisa'),
-            'status' => $this->input->get('status'),
-        ];
-
-        $this->data['configuration']['base_url'] = site_url('contratos/gerenciar/');
-        $this->data['configuration']['total_rows'] = $this->contratos_model->count($filtros);
-        $this->pagination->initialize($this->data['configuration']);
+        $filtros = listagemFiltros([
+            'pesquisa' => 'texto',
+            'status' => ['ativo', 'suspenso', 'encerrado'],
+        ], $this->input->get());
+        $offset = (int) $this->uri->segment(3);
+        $total = $this->contratos_model->count($filtros);
 
         $this->data['results'] = $this->contratos_model->getContratos(
-            $this->data['configuration']['per_page'],
-            $this->uri->segment(3),
+            (int) $this->data['configuration']['per_page'],
+            $offset,
             $filtros
         );
         $this->data['filtros'] = $filtros;
+        $this->data['total'] = $total;
+        $this->data['paginacao'] = $this->paginacao(site_url('contratos/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['pode'] = [
+            'editar' => $this->permite('eContrato'),
+            'excluir' => $this->permite('dContrato'),
+        ];
+        if ($this->permite('cContrato')) {
+            $this->data['topbar_acao'] = ['label' => 'Novo contrato', 'icon' => 'plus', 'href' => site_url('contratos/adicionar')];
+        }
+        $this->data['contrato_menu'] = 'contratos';
         $this->data['view'] = 'contratos/gerenciar';
         return $this->layout();
     }
@@ -129,6 +141,11 @@ class Contratos extends MY_Controller
         $this->data['faturas'] = $this->getFaturas($id);
         $this->data['mesAtual'] = date('m/Y');
         $this->data['jaFaturadoMes'] = $this->contratos_model->jaFaturado($id, date('m/Y'));
+        $this->data['contrato_menu'] = 'contratos';
+        $this->data['pode'] = [
+            'editar' => $this->permite('eContrato'),
+            'faturar' => $this->permite('fContrato'),
+        ];
         $this->data['view'] = 'contratos/visualizar';
         return $this->layout();
     }

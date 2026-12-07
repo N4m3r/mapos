@@ -17,6 +17,7 @@ class Rdo extends CI_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->model('obras_model');
     }
 

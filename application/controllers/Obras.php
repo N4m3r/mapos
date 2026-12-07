@@ -14,6 +14,7 @@ class Obras extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->helper('form');
         $this->load->model('obras_model');
         $this->data['menuObras'] = 'Obras';
@@ -39,6 +40,9 @@ class Obras extends MY_Controller
         $this->load->model('projeto_acompanhamento_model');
         $this->data['acomp'] = $this->projeto_acompanhamento_model->painel(date('Y-m-d'));
         $this->data['obra_menu'] = 'painel';
+        if ($this->permite('cObras')) {
+            $this->data['topbar_acao'] = ['label' => 'Novo projeto', 'icon' => 'plus', 'href' => site_url('obras/adicionar')];
+        }
         $this->data['view'] = 'obras/painel';
         return $this->layout();
     }
@@ -46,19 +50,32 @@ class Obras extends MY_Controller
     public function gerenciar()
     {
         $this->precisa('vObras', 'Você não tem permissão para visualizar Projetos.');
-        $this->load->library('pagination');
         $this->data['obra_menu'] = 'obras';
 
         $filtros = $this->filtrosLista();
+        $offset = (int) $this->uri->segment(3);
+        $total = $this->obras_model->countObras($filtros);
 
-        $this->data['configuration']['base_url'] = site_url('obras/gerenciar/');
-        $this->data['configuration']['reuse_query_string'] = true;
-        $this->data['configuration']['total_rows'] = $this->obras_model->countObras($filtros);
-        $this->pagination->initialize($this->data['configuration']);
+        $this->data['total'] = $total;
+        $this->data['paginacao'] = $this->paginacao(
+            site_url('obras/gerenciar'),
+            $total,
+            $offset,
+            null,
+            array_filter($filtros, static fn ($valor) => $valor !== '' && $valor !== 0 && $valor !== null)
+        );
+        $this->data['pode'] = [
+            'adicionar' => $this->permite('cObras'),
+            'editar' => $this->permite('eObras'),
+            'excluir' => $this->permite('dObras'),
+        ];
+        if ($this->data['pode']['adicionar']) {
+            $this->data['topbar_acao'] = ['label' => 'Novo projeto', 'icon' => 'plus', 'href' => site_url('obras/adicionar')];
+        }
 
         $this->data['results'] = $this->obras_model->getObras(
-            $this->data['configuration']['per_page'],
-            (int) $this->uri->segment(3),
+            (int) $this->data['configuration']['per_page'],
+            $offset,
             $filtros
         );
         $this->data['tipos_projeto'] = $this->obras_model->getTiposProjeto();

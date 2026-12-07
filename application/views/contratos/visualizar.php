@@ -1,149 +1,143 @@
-<link rel="stylesheet" href="<?= base_url() ?>assets/css/obras.css?v=<?= asset_versao('assets/css/obras.css') ?>">
 <?php
-$fmt = function ($v, $d = 2) { return number_format((float) $v, $d, ',', '.'); };
-$perm = function ($p) { return $this->permission->checkPermission($this->session->userdata('permissao'), $p); };
-$data_br = function ($x) { return (! empty($x) && $x !== '0000-00-00') ? date('d/m/Y', strtotime($x)) : '—'; };
-$dt_br = function ($x) { return ! empty($x) ? date('d/m/Y H:i', strtotime($x)) : '—'; };
+/**
+ * Contrato: dados, SLA por prioridade, mensalidades geradas e OS vinculadas.
+ *
+ * @var object       $contrato
+ * @var list<object> $slas
+ * @var list<object> $ordens
+ * @var list<object> $faturas
+ * @var string       $mesAtual
+ * @var bool         $jaFaturadoMes
+ * @var array{editar: bool, faturar: bool} $pode
+ */
 $tipos = ['mensal' => 'Mensal', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'];
-$statusLabels = ['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'];
+$statusRotulos = ['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'];
+$statusVariante = ['ativo' => 'success', 'suspenso' => 'warning', 'encerrado' => 'danger'];
 
-// Estado do SLA de solução de uma OS (para o badge da lista).
-$slaBadge = function ($os) {
+// Estado do SLA de solução de uma OS, para a pill da lista.
+$slaPill = function ($os) {
     $abertos = ! in_array($os->status, ['Finalizado', 'Faturado', 'Cancelado'], true);
     if (! empty($os->sla_solucao_em)) {
         $ok = empty($os->sla_solucao_prazo) || strtotime($os->sla_solucao_em) <= strtotime($os->sla_solucao_prazo);
-        return $ok
-            ? '<span class="ui-selo sucesso">No prazo</span>'
-            : '<span class="ui-selo perigo">Fora do prazo</span>';
+
+        return component('pill-status', $ok ? ['label' => 'No prazo', 'variant' => 'success'] : ['label' => 'Fora do prazo', 'variant' => 'danger']);
     }
     if (! empty($os->sla_solucao_prazo)) {
         if ($abertos && strtotime($os->sla_solucao_prazo) < time()) {
-            return '<span class="ui-selo perigo">Estourado</span>';
+            return component('pill-status', ['label' => 'Estourado', 'variant' => 'danger']);
         }
-        return '<span class="ui-selo alerta">Em andamento</span>';
-    }
-    return '<span class="ui-selo">—</span>';
-};
-?>
 
-<div class="new122" style="margin-top:0">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-file"></i> Contrato: <?= html_escape($contrato->descricao) ?></h1>
-            <p class="ui-subtitulo">Dados do contrato, SLA, mensalidades geradas e OS vinculadas.</p>
+        return component('pill-status', ['label' => 'Em andamento', 'variant' => 'progress']);
+    }
+
+    return '—';
+};
+
+$dados = [
+    'Código' => $contrato->codigo ?: '#' . $contrato->idContrato,
+    'Cliente' => $contrato->nomeCliente ?: '—',
+    'Periodicidade' => $tipos[$contrato->tipo] ?? $contrato->tipo,
+    'Valor' => 'R$ ' . obraNumero($contrato->valor),
+    'Vencimento' => 'Todo dia ' . (int) $contrato->dia_vencimento,
+    'Vigência' => obraDataBr($contrato->data_inicio) . ' a ' . obraDataBr($contrato->data_fim),
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="font-display text-heading-xl text-text"><?= e($contrato->descricao) ?></h1>
+            <p class="text-caption text-muted">Dados do contrato, SLA, mensalidades geradas e OS vinculadas.</p>
         </div>
-        <div class="ui-acoes">
-            <?php if ($perm('eContrato')): ?>
-                <a href="<?= site_url('contratos/editar/' . $contrato->idContrato) ?>" class="button btn btn-sm btn-primary"><span class="button__icon"><i class='bx bx-edit'></i></span><span class="button__text2">Editar</span></a>
-            <?php endif; ?>
-        </div>
-    </div>
+        <?php if ($pode['editar']) { ?>
+            <?= component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('contratos/editar/' . $contrato->idContrato)]) ?>
+        <?php } ?>
+    </header>
 
     <?php $this->load->view('contratos/_nav', ['contrato_menu' => 'contratos']); ?>
 
-    <div class="row">
-        <!-- Dados do contrato -->
-        <div class="col-md-5" style="margin-left:0">
-            <div class="widget-box">
-                <div class="widget-title"><h5><i class='bx bx-info-circle'></i> Dados do contrato</h5></div>
-                <div class="widget-content">
-                    <table class="table">
-                        <tr><td><strong>Código</strong></td><td><?= html_escape($contrato->codigo ?: '#' . $contrato->idContrato) ?></td></tr>
-                        <tr><td><strong>Cliente</strong></td><td><?= html_escape($contrato->nomeCliente ?: '—') ?></td></tr>
-                        <tr><td><strong>Periodicidade</strong></td><td><?= $tipos[$contrato->tipo] ?? html_escape($contrato->tipo) ?></td></tr>
-                        <tr><td><strong>Valor</strong></td><td>R$ <?= $fmt($contrato->valor) ?></td></tr>
-                        <tr><td><strong>Vencimento</strong></td><td>Todo dia <?= (int) $contrato->dia_vencimento ?></td></tr>
-                        <tr><td><strong>Vigência</strong></td><td><?= $data_br($contrato->data_inicio) ?> a <?= $data_br($contrato->data_fim) ?></td></tr>
-                        <tr><td><strong>Status</strong></td><td><?= $statusLabels[$contrato->status] ?? html_escape($contrato->status) ?></td></tr>
-                        <?php if (! empty($contrato->observacoes)): ?>
-                            <tr><td><strong>Observações</strong></td><td><?= nl2br(html_escape($contrato->observacoes)) ?></td></tr>
-                        <?php endif; ?>
-                    </table>
-                </div>
-            </div>
+    <div class="grid gap-4 lg:grid-cols-5">
+        <div class="flex flex-col gap-4 lg:col-span-2">
+            <?= component('card', [
+                'title' => 'Dados do contrato',
+                'body' => new HtmlSeguro((static function () use ($dados, $contrato, $statusRotulos, $statusVariante) {
+                    ob_start(); ?>
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body-md">
+                        <?php foreach ($dados as $rotulo => $valor) { ?>
+                            <dt class="text-label-md text-muted"><?= e($rotulo) ?></dt>
+                            <dd class="text-text"><?= e($valor) ?></dd>
+                        <?php } ?>
+                        <dt class="text-label-md text-muted">Status</dt>
+                        <dd><?= component('pill-status', ['label' => $statusRotulos[$contrato->status] ?? (string) $contrato->status, 'variant' => $statusVariante[$contrato->status] ?? 'neutral']) ?></dd>
+                        <?php if (! empty($contrato->observacoes)) { ?>
+                            <dt class="text-label-md text-muted">Observações</dt>
+                            <dd class="text-text whitespace-pre-line"><?= e($contrato->observacoes) ?></dd>
+                        <?php } ?>
+                    </dl>
+                    <?php return (string) ob_get_clean();
+                })()),
+            ]) ?>
 
-            <!-- SLA -->
-            <div class="widget-box">
-                <div class="widget-title"><h5><i class='bx bx-time-five'></i> SLA por prioridade</h5></div>
-                <div class="widget-content nopadding">
-                    <table class="table table-bordered">
-                        <thead><tr><th>Prioridade</th><th>Resposta</th><th>Solução</th></tr></thead>
-                        <tbody>
-                            <?php if (! $slas) echo '<tr><td colspan="3">SLA não definido.</td></tr>'; ?>
-                            <?php foreach ($slas as $s): ?>
-                                <tr>
-                                    <td><strong><?= html_escape($s->prioridade) ?></strong></td>
-                                    <td><?= (int) $s->resposta_horas ?>h</td>
-                                    <td><?= (int) $s->solucao_horas ?>h</td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <?= component('card', [
+                'title' => 'SLA por prioridade',
+                'padded' => false,
+                'body' => component('data-table', [
+                    'columns' => [
+                        ['label' => 'Prioridade', 'render' => fn ($s) => $s->prioridade],
+                        ['label' => 'Resposta', 'render' => fn ($s) => (int) $s->resposta_horas . 'h'],
+                        ['label' => 'Solução', 'render' => fn ($s) => (int) $s->solucao_horas . 'h'],
+                    ],
+                    'rows' => $slas,
+                    'dense' => true,
+                    'class' => 'border-0 rounded-none',
+                    'empty' => component('empty-state', ['title' => 'SLA não definido', 'class' => 'border-0']),
+                ]),
+            ]) ?>
         </div>
 
-        <!-- Faturamento recorrente -->
-        <div class="col-md-7">
-            <div class="widget-box">
-                <div class="widget-title"><h5><i class='bx bx-dollar-circle'></i> Faturamento (mensalidades)</h5></div>
-                <div class="widget-content">
-                    <?php if ($perm('fContrato')): ?>
-                        <form action="<?= site_url('contratos/faturar') ?>" method="post" class="d-flex flex-wrap gap-2 align-items-center" style="margin-bottom:10px">
-                            <input type="hidden" name="idContrato" value="<?= $contrato->idContrato ?>">
-                            <label class="mb-0">Competência</label>
-                            <input class="form-control" type="month" name="competencia" value="<?= date('Y-m') ?>" style="width:auto">
-                            <button class="button btn btn-sm btn-success" <?= $jaFaturadoMes ? 'disabled title="Já faturado neste mês"' : '' ?>>
-                                <span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2">Gerar mensalidade</span></button>
-                            <?php if ($jaFaturadoMes): ?>
-                                <small style="color:#b26a00">Competência <?= html_escape($mesAtual) ?> já gerada.</small>
-                            <?php endif; ?>
-                        </form>
-                        <p style="color:#888;font-size:12px;margin:0 0 8px">
-                            A mensalidade entra como <strong>receita a receber</strong> em Lançamentos. De lá você pode emitir Boleto/PIX (Cora) normalmente.
-                        </p>
-                    <?php endif; ?>
-                    <table class="table table-bordered">
-                        <thead><tr><th>Descrição</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
-                        <tbody>
-                            <?php if (! $faturas) echo '<tr><td colspan="4"><div class="ui-vazio"><i class="bx bx-dollar-circle"></i><strong>Nenhuma mensalidade gerada ainda.</strong></div></td></tr>'; ?>
-                            <?php foreach ($faturas as $lc): ?>
-                                <tr>
-                                    <td><?= html_escape($lc->descricao) ?></td>
-                                    <td><?= $data_br($lc->data_vencimento) ?></td>
-                                    <td>R$ <?= $fmt($lc->valor) ?></td>
-                                    <td><?= $lc->baixado ? '<span class="ui-selo sucesso">Recebido</span>' : '<span class="ui-selo alerta">Em aberto</span>' ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <div class="flex flex-col gap-4 lg:col-span-3">
+            <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-faturamento">
+                <h2 id="titulo-faturamento" class="text-heading-sm text-text">Faturamento (mensalidades)</h2>
+                <?php if ($pode['faturar']) { ?>
+                    <form method="post" action="<?= e(site_url('contratos/faturar')) ?>" class="flex flex-wrap items-end gap-3">
+                        <?= componenteConteudo(obraCampoCsrf()) ?>
+                        <input type="hidden" name="idContrato" value="<?= e($contrato->idContrato) ?>">
+                        <?= component('input', ['name' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => date('Y-m')]) ?>
+                        <?= component('button', ['label' => 'Gerar mensalidade', 'icon' => 'plus', 'type' => 'submit', 'disabled' => (bool) $jaFaturadoMes, 'attrs' => $jaFaturadoMes ? ['title' => 'Já faturado neste mês'] : []]) ?>
+                        <?php if ($jaFaturadoMes) { ?>
+                            <p class="text-caption text-warning-ink">Competência <?= e($mesAtual) ?> já gerada.</p>
+                        <?php } ?>
+                    </form>
+                    <p class="text-caption text-muted">A mensalidade entra como <strong class="font-semibold text-text">receita a receber</strong> em Lançamentos. De lá você pode emitir Boleto/PIX (Cora) normalmente.</p>
+                <?php } ?>
+                <?= component('data-table', [
+                    'columns' => [
+                        ['label' => 'Descrição', 'class' => 'min-w-40', 'render' => fn ($l) => $l->descricao],
+                        ['label' => 'Vencimento', 'nowrap' => true, 'render' => fn ($l) => obraDataBr($l->data_vencimento)],
+                        ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($l) => 'R$ ' . obraNumero($l->valor)],
+                        ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($l) => component('pill-status', $l->baixado ? ['label' => 'Recebido', 'variant' => 'success'] : ['label' => 'Em aberto', 'variant' => 'warning'])],
+                    ],
+                    'rows' => $faturas,
+                    'caption' => 'Mensalidades geradas',
+                    'empty' => component('empty-state', ['title' => 'Nenhuma mensalidade gerada ainda', 'icon' => 'banknote', 'class' => 'border-0']),
+                ]) ?>
+            </section>
 
-            <!-- OS vinculadas -->
-            <div class="widget-box">
-                <div class="widget-title"><h5><i class='bx bx-wrench'></i> Ordens de Serviço do contrato</h5></div>
-                <div class="widget-content nopadding">
-                    <div class="ui-tabela-rolagem">
-                    <table class="table table-bordered">
-                        <thead><tr><th>OS</th><th>Status</th><th>Prioridade</th><th>Prazo solução</th><th>SLA</th><th></th></tr></thead>
-                        <tbody>
-                            <?php if (! $ordens) echo '<tr><td colspan="6"><div class="ui-vazio"><i class="bx bx-wrench"></i><strong>Nenhuma OS vinculada.</strong>Amarre uma OS a este contrato na tela de edição da OS.</div></td></tr>'; ?>
-                            <?php foreach ($ordens as $os): ?>
-                                <tr>
-                                    <td>#<?= (int) $os->idOs ?></td>
-                                    <td><?= html_escape($os->status) ?></td>
-                                    <td><?= html_escape($os->prioridade ?: '—') ?></td>
-                                    <td><?= $dt_br($os->sla_solucao_prazo) ?></td>
-                                    <td><?= $slaBadge($os) ?></td>
-                                    <td><a href="<?= site_url('os/visualizar/' . $os->idOs) ?>" class="btn-nwe" title="Abrir OS" aria-label="Abrir OS"><i class="bx bx-show bx-xs"></i></a></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                    </div>
-                </div>
-            </div>
+            <section class="flex flex-col gap-3" aria-labelledby="titulo-os">
+                <h2 id="titulo-os" class="text-heading-sm text-text">Ordens de serviço do contrato</h2>
+                <?= component('data-table', [
+                    'columns' => [
+                        ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => '#' . (int) $o->idOs],
+                        ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => $o->status],
+                        ['label' => 'Prioridade', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => $o->prioridade ?: '—'],
+                        ['label' => 'Prazo solução', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => obraDataHoraBr($o->sla_solucao_prazo)],
+                        ['label' => 'SLA', 'nowrap' => true, 'render' => fn ($o) => $slaPill($o)],
+                        ['label' => 'Abrir', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => component('button', ['label' => 'Abrir OS ' . (int) $o->idOs, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . $o->idOs)])],
+                    ],
+                    'rows' => $ordens,
+                    'caption' => 'Ordens de serviço do contrato',
+                    'empty' => component('empty-state', ['title' => 'Nenhuma OS vinculada', 'message' => 'Amarre uma OS a este contrato na tela de edição da OS.', 'icon' => 'wrench', 'class' => 'border-0']),
+                ]) ?>
+            </section>
         </div>
     </div>
 </div>

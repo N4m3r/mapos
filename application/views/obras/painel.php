@@ -1,301 +1,287 @@
-<link rel="stylesheet" href="<?= base_url() ?>assets/css/obras.css?v=<?= asset_versao('assets/css/obras.css') ?>">
 <?php
-$fmt =function ($v, $d = 2) { return number_format((float) $v, $d, ',', '.'); };
-$data_br = function ($x) { return (! empty($x) && $x !== '0000-00-00') ? date('d/m/Y', strtotime($x)) : '—'; };
-$perm = function ($p) { return $this->permission->checkPermission($this->session->userdata('permissao'), $p); };
+/**
+ * Painel de projetos: o que precisa de atenção hoje, números principais e
+ * blocos recolhíveis (situação de cada projeto, atividade de 7 dias, técnicos,
+ * fila de repasse, pontos por tipo, ocorrências, execução, medições e RDO).
+ *
+ * @var array $kpis
+ * @var array $acomp          Projeto_acompanhamento_model::painel()
+ * @var list<object> $obras_execucao
+ * @var list<object> $medicoes_abertas
+ * @var list<object> $rdos_recentes
+ */
 $statusLabels = ['planejamento' => 'Planejamento', 'em_execucao' => 'Em execução', 'paralisada' => 'Paralisado', 'concluida' => 'Concluído', 'entregue' => 'Entregue', 'cancelada' => 'Cancelado'];
 $acomp = $acomp ?? ['projetos' => [], 'contagem' => [], 'atividade_7d' => [], 'tecnicos_hoje' => [], 'ocorrencias_recentes' => []];
-$acomp_selo = ['critico' => 'perigo', 'atencao' => 'alerta', 'parado' => 'neutro', 'ok' => 'sucesso'];
-$acomp_niveis = ['critico' => 'Crítico', 'atencao' => 'Atenção', 'parado' => 'Paralisado', 'ok' => 'Em dia'];
-$acomp_dias = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
-$txt = function ($v, $vazio = '—') { $v = trim((string) ($v ?? '')); return html_escape($v !== '' ? $v : $vazio); };
-$pct = function ($v) { return sprintf('%.1f', max(0, min(100, (float) $v))); };
-$quando = function ($dias) { if ($dias === null) { return 'nunca'; } $d = (int) $dias; if ($d === 0) { return 'hoje'; } return 'há ' . $d . ($d === 1 ? ' dia' : ' dias'); };
+$niveisVariante = ['critico' => 'danger', 'atencao' => 'warning', 'parado' => 'neutral', 'ok' => 'success'];
+$niveis = ['critico' => 'Crítico', 'atencao' => 'Atenção', 'parado' => 'Paralisado', 'ok' => 'Em dia'];
+$diasSemana = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
+$condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'impraticavel' => 'Sem acesso'];
+$texto = function ($v, $vazio = '—') {
+    $v = trim((string) ($v ?? ''));
+
+    return $v !== '' ? $v : $vazio;
+};
+$quando = function ($dias) {
+    if ($dias === null) {
+        return 'nunca';
+    }
+    $d = (int) $dias;
+
+    return $d === 0 ? 'hoje' : 'há ' . $d . ($d === 1 ? ' dia' : ' dias');
+};
+$plural = fn ($n, $s, $p) => $n . ' ' . ($n === 1 ? $s : $p);
 $cont = $acomp['contagem'] ?? [];
 $ativ = $acomp['atividade_7d'] ?? [];
-$maxA = 0; $totA = 0;
-foreach ($ativ as $a) { $maxA = max($maxA, (int) $a['registros']); $totA += (int) $a['registros']; }
+$maxA = 0;
+$totA = 0;
+foreach ($ativ as $a) {
+    $maxA = max($maxA, (int) $a['registros']);
+    $totA += (int) $a['registros'];
+}
 $fila = $acomp['fila'] ?? [];
-$filaAtraso = function ($h) { if ($h === null) { return '—'; } $h = (float) $h; if ($h > 48) { $d = (int) floor($h / 24); return 'há ' . $d . ($d === 1 ? ' dia' : ' dias'); } return 'há ' . (int) floor($h) . ' h'; };
+$filaAtraso = function ($h) {
+    if ($h === null) {
+        return '—';
+    }
+    $h = (float) $h;
+    if ($h > 48) {
+        $d = (int) floor($h / 24);
+
+        return 'há ' . $d . ($d === 1 ? ' dia' : ' dias');
+    }
+
+    return 'há ' . (int) floor($h) . ' h';
+};
 $pontosTipo = $acomp['pontos_por_tipo'] ?? [];
 $tecnicos = $acomp['tecnicos_hoje'] ?? [];
-$tecSem = 0; foreach ($tecnicos as $t) { if (empty($t['registrou_hoje'])) { $tecSem++; } }
+$tecSem = 0;
+foreach ($tecnicos as $t) {
+    if (empty($t['registrou_hoje'])) {
+        ++$tecSem;
+    }
+}
 $ocorrencias = $acomp['ocorrencias_recentes'] ?? [];
-$atencao = array_values(array_filter($acomp['projetos'] ?? [], function ($p) { return in_array($p['saude']['nivel'] ?? 'ok', ['critico', 'atencao'], true); }));
-$plural = function ($n, $s, $p) { return $n . ' ' . ($n === 1 ? $s : $p); };
+$atencao = array_values(array_filter($acomp['projetos'] ?? [], fn ($p) => in_array($p['saude']['nivel'] ?? 'ok', ['critico', 'atencao'], true)));
+
+$partesNiveis = [];
+foreach ($niveis as $nk => $nl) {
+    if (! empty($cont[$nk])) {
+        $partesNiveis[] = (int) $cont[$nk] . ' ' . mb_strtolower($nl);
+    }
+}
+$pT = 0;
+$pS = 0;
+foreach ($pontosTipo as $pt) {
+    $pT += (int) ($pt['total'] ?? 0);
+    $pS += (int) ($pt['testados'] ?? 0);
+}
+
+// Bloco recolhível: título, resumo e conteúdo (HtmlSeguro).
+$bloco = function (string $titulo, string $resumo, $conteudo) {
+    return new HtmlSeguro(
+        '<details class="group rounded-xl border border-border bg-surface">'
+        . '<summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-label-md text-text focus-visible:outline-3 focus-visible:outline-ring">'
+        . componenteConteudo(icon('chevron-right', ['class' => 'size-4 text-muted transition-transform group-open:rotate-90']))
+        . '<span>' . e($titulo) . '</span><span class="text-caption font-normal text-muted">' . e($resumo) . '</span></summary>'
+        . '<div class="border-t border-border">' . componenteConteudo($conteudo) . '</div></details>'
+    );
+};
+$tabela = fn (array $colunas, $linhas, string $vazioTitulo, string $legenda) => component('data-table', [
+    'columns' => $colunas,
+    'rows' => $linhas,
+    'caption' => $legenda,
+    'class' => 'rounded-none border-0',
+    'empty' => component('empty-state', ['title' => $vazioTitulo, 'class' => 'border-0']),
+]);
 ?>
-
-<?php $this->load->view('obras/_nav'); ?>
-
-<div class="new122" style="margin-top:0">
-    <div class="ui-cabecalho">
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h1 class="ui-titulo"><i class="bx bx-tachometer"></i> Painel de projetos</h1>
-            <p class="ui-subtitulo">O que precisa de atenção hoje e como estão os projetos.</p>
+            <h1 class="font-display text-heading-xl text-text">Painel de projetos</h1>
+            <p class="text-caption text-muted">O que precisa de atenção hoje e como estão os projetos.</p>
         </div>
-        <div class="ui-acoes">
-            <a href="<?= site_url('relatorioprojetos') ?>" class="button btn btn-sm pl-btn">
-                <span class="button__icon"><i class='bx bx-file'></i></span><span class="button__text2">Relatório da semana</span></a>
-        </div>
-    </div>
+        <?= component('button', ['label' => 'Relatório da semana', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('relatorioprojetos')]) ?>
+    </header>
 
-    <!-- (a) Precisa de atenção -->
-    <section class="pl-atencao" aria-labelledby="pl-atencao-t">
-        <h2 id="pl-atencao-t" class="pl-h2"><i class="bx bx-error-circle"></i> Precisa de atenção <span class="pl-cnt"><?= count($atencao) ?></span></h2>
-        <?php if (! $atencao): ?>
-            <div class="pl-tudo-certo"><i class="bx bx-check-circle"></i> Tudo em dia. Nenhum projeto crítico ou atrasado.</div>
-        <?php else: ?>
-            <ul class="pl-atencao-lista">
-                <?php foreach ($atencao as $p): $s = $p['saude'] ?? []; $mot = $s['motivos'] ?? []; $nv = $s['nivel'] ?? 'atencao'; ?>
-                    <li class="pl-atencao-item <?= $nv ?>">
-                        <div class="pl-atencao-txt">
-                            <strong><?= $txt($p['nome'] ?? '') ?></strong>
-                            <span class="ui-selo <?= $acomp_selo[$nv] ?? 'neutro' ?>"><?= $txt($acomp_niveis[$nv] ?? '') ?></span>
-                            <div class="pl-atencao-motivo"><?= $mot ? html_escape((string) $mot[0]) . (count($mot) > 1 ? ' (+' . (count($mot) - 1) . ')' : '') : 'Sem registro ' . $quando($p['dias_sem_registro'] ?? null) ?>
-                                <?php if (! empty($p['cliente'])): ?> · <?= $txt($p['cliente']) ?><?php endif; ?></div>
+    <?php $this->load->view('obras/_nav'); ?>
+
+    <section aria-labelledby="titulo-atencao" class="flex flex-col gap-2">
+        <h2 id="titulo-atencao" class="flex items-center gap-2 text-heading-sm text-text">
+            <?= icon('triangle-alert', ['class' => 'size-5 text-warning']) ?> Precisa de atenção
+            <?= component('badge', ['label' => (string) count($atencao), 'size' => 'sm']) ?>
+        </h2>
+        <?php if (! $atencao) { ?>
+            <?= component('alert', ['variant' => 'success', 'message' => 'Tudo em dia. Nenhum projeto crítico ou atrasado.']) ?>
+        <?php } else { ?>
+            <ul class="flex flex-col gap-2">
+                <?php foreach ($atencao as $p) {
+                    $s = $p['saude'] ?? [];
+                    $mot = $s['motivos'] ?? [];
+                    $nv = $s['nivel'] ?? 'atencao'; ?>
+                    <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <strong class="text-label-md text-text"><?= e($texto($p['nome'] ?? '')) ?></strong>
+                                <?= component('pill-status', ['label' => $niveis[$nv] ?? $nv, 'variant' => $niveisVariante[$nv] ?? 'neutral']) ?>
+                            </div>
+                            <p class="text-caption text-muted">
+                                <?= e($mot ? (string) $mot[0] . (count($mot) > 1 ? ' (+' . (count($mot) - 1) . ')' : '') : 'Sem registro ' . $quando($p['dias_sem_registro'] ?? null)) ?>
+                                <?= ! empty($p['cliente']) ? e(' · ' . $p['cliente']) : '' ?>
+                            </p>
                         </div>
-                        <a href="<?= html_escape(site_url('obras/visualizar/' . (int) $p['idObra'])) ?>" class="button btn btn-sm pl-btn"><span class="button__text2">Abrir projeto</span></a>
+                        <?= component('button', ['label' => 'Abrir projeto', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . (int) $p['idObra'])]) ?>
                     </li>
-                <?php endforeach; ?>
+                <?php } ?>
             </ul>
-        <?php endif; ?>
+        <?php } ?>
     </section>
 
-    <!-- (b) Números principais -->
-    <div class="obra-kpis">
-        <div class="obra-kpi"><div class="k-icon sucesso"><i class='bx bx-loader-circle'></i></div><div><div class="k-num"><?= (int) $kpis['em_execucao'] ?></div><div class="k-lbl">Em execução</div></div></div>
-        <div class="obra-kpi"><div class="k-icon alerta"><i class='bx bx-pause-circle'></i></div><div><div class="k-num"><?= (int) $kpis['paralisadas'] ?></div><div class="k-lbl">Paralisados</div></div></div>
-        <div class="obra-kpi"><div class="k-icon primaria"><i class='bx bx-trending-up'></i></div><div><div class="k-num"><?= $fmt($kpis['progresso_medio'], 1) ?>%</div><div class="k-lbl">Progresso médio</div></div></div>
-        <div class="obra-kpi"><div class="k-icon perigo"><i class='bx bx-receipt'></i></div><div><div class="k-num"><?= (int) $kpis['medicoes_abertas'] ?></div><div class="k-lbl">Medições a aprovar</div></div></div>
-        <div class="obra-kpi"><div class="k-icon sucesso"><i class='bx bx-dollar-circle'></i></div><div><div class="k-num">R$ <?= $fmt($kpis['valor_contratos']) ?></div><div class="k-lbl">Em contratos</div></div></div>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <?= component('kpi-card', ['label' => 'Em execução', 'value' => (string) (int) $kpis['em_execucao'], 'icon' => 'wrench', 'accent' => 'success']) ?>
+        <?= component('kpi-card', ['label' => 'Paralisados', 'value' => (string) (int) $kpis['paralisadas'], 'icon' => 'triangle-alert', 'accent' => 'warning']) ?>
+        <?= component('kpi-card', ['label' => 'Progresso médio', 'value' => obraNumero($kpis['progresso_medio'], 1) . '%', 'icon' => 'chart-column', 'accent' => 'progress']) ?>
+        <?= component('kpi-card', ['label' => 'Medições a aprovar', 'value' => (string) (int) $kpis['medicoes_abertas'], 'icon' => 'receipt', 'accent' => 'info']) ?>
+        <?= component('kpi-card', ['label' => 'Em contratos', 'value' => 'R$ ' . obraNumero($kpis['valor_contratos']), 'icon' => 'banknote', 'accent' => 'success', 'sensitive' => true]) ?>
     </div>
 
-    <!-- (c) Demais blocos, recolhíveis -->
-    <details class="pl-sec">
-        <summary><i class='bx bx-heart'></i> Situação de cada projeto <span class="pl-resumo"><?php $partes = []; foreach ($acomp_niveis as $nk => $nl) { if (! empty($cont[$nk])) { $partes[] = (int) $cont[$nk] . ' ' . mb_strtolower($nl); } } echo html_escape($partes ? implode(', ', $partes) : 'nenhum projeto ativo'); ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <table class="table table-bordered acomp-tabela">
-                <thead><tr><th>Situação</th><th>Projeto</th><th>Cliente</th><th>Responsável</th><th>Avanço</th><th>Pontos</th><th>Último registro</th><th>Registros 7d</th><th>Motivos</th><th></th></tr></thead>
-                <tbody>
-                    <?php if (empty($acomp['projetos'])): ?>
-                        <tr><td colspan="10"><div class="ui-vazio"><i class="bx bx-heart"></i><strong>Nenhum projeto em planejamento ou execução.</strong><?php if ($perm('cObras')): ?><a href="<?= site_url('obras/adicionar') ?>" class="button btn btn-sm pl-btn"><span class="button__text2">Novo projeto</span></a><?php endif; ?></div></td></tr>
-                    <?php endif; ?>
-                    <?php foreach ($acomp['projetos'] as $p): $s = $p['saude'] ?? []; $nv = $s['nivel'] ?? 'ok'; $esp = $s['esperado'] ?? null; $mot = $s['motivos'] ?? []; ?>
-                        <tr>
-                            <td data-label="Situação"><span class="ui-selo <?= $acomp_selo[$nv] ?? 'neutro' ?>"><?= $txt($s['rotulo'] ?? '') ?></span></td>
-                            <td data-label="Projeto"><a href="<?= html_escape(site_url('obras/visualizar/' . (int) $p['idObra'])) ?>"><?= $txt($p['nome'] ?? '') ?></a><br><small><?= html_escape($statusLabels[$p['status']] ?? (string) ($p['status'] ?? '')) ?></small></td>
-                            <td data-label="Cliente"><?= $txt($p['cliente'] ?? null) ?></td>
-                            <td data-label="Responsável"><?= $txt($p['responsavel'] ?? null) ?></td>
-                            <td data-label="Avanço" class="acomp-avanco">
-                                <div class="acomp-prog">
-                                    <div class="obra-progress mini"><div class="obra-progress-bar" style="width:<?= $pct($p['percentual_concluido'] ?? 0) ?>%"></div></div>
-                                    <?php if ($esp !== null): ?><span class="acomp-marca" style="left:<?= $pct($esp) ?>%" title="Previsto: <?= $fmt($esp, 0) ?>%"></span><?php endif; ?>
-                                </div>
-                                <small><?= $fmt($p['percentual_concluido'] ?? 0, 1) ?>%<?= $esp !== null ? ', previsto ' . $fmt($esp, 0) . '%' : '' ?></small>
-                            </td>
-                            <?php $ptTot = (int) ($p['pontos']['total'] ?? 0); $ptTes = (int) ($p['pontos']['testados'] ?? 0); ?>
-                            <td data-label="Pontos" class="acomp-pontos"><?php if ($ptTot > 0): ?><strong><?= $ptTes ?>/<?= $ptTot ?></strong><br><small><?= $fmt($ptTes / $ptTot * 100, 0) ?>% testados</small><?php else: ?><small>—</small><?php endif; ?></td>
-                            <td data-label="Último registro"><?= $quando($p['dias_sem_registro'] ?? null) ?><br><small><?= $data_br($p['ultimo_registro'] ?? null) ?></small></td>
-                            <td data-label="Registros 7d"><?= (int) ($p['registros_7d'] ?? 0) ?></td>
-                            <td data-label="Motivos">
-                                <?php if ($mot): ?>
-                                    <ul class="acomp-motivos">
-                                        <?php foreach (array_slice($mot, 0, 3) as $m): ?><li><?= html_escape((string) $m) ?></li><?php endforeach; ?>
-                                        <?php if (count($mot) > 3): ?><li>+<?= count($mot) - 3 ?> outro(s)</li><?php endif; ?>
-                                    </ul>
-                                <?php else: ?><small>—</small><?php endif; ?>
-                            </td>
-                            <td><a href="<?= html_escape(site_url('relatorioprojetos?tipo=semanal&obra_id=' . (int) $p['idObra'])) ?>" class="button btn btn-sm pl-btn"><span class="button__icon"><i class='bx bx-file'></i></span><span class="button__text2">Relatório</span></a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </details>
+    <?php
+    // (c) Situação de cada projeto
+    $colSituacao = [
+        ['label' => 'Situação', 'nowrap' => true, 'render' => function ($p) use ($niveisVariante) {
+            $s = $p['saude'] ?? [];
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-bar-chart-alt-2'></i> Atividade dos últimos 7 dias <span class="pl-resumo"><?= $totA ? html_escape($plural($totA, 'registro', 'registros')) : 'sem registros' ?></span></summary>
-        <div class="pl-sec-corpo">
-            <?php if (! $ativ || ! $totA): ?>
-                <div class="ui-vazio"><i class="bx bx-bar-chart-alt-2"></i><strong>Nenhum registro nos últimos 7 dias.</strong>Os técnicos registram o dia dentro de cada projeto.</div>
-            <?php else: ?>
-                <div class="acomp-barras">
-                    <?php foreach ($ativ as $a): $n = (int) $a['registros']; $alt = $maxA > 0 ? round($n / $maxA * 100, 1) : 0; ?>
-                        <div class="acomp-barra-col" title="<?= html_escape($data_br($a['data']) . ': ' . $n . ($n === 1 ? ' registro' : ' registros')) ?>">
-                            <span class="acomp-barra-num"><?= $n ?></span>
-                            <div class="acomp-barra-area"><div class="acomp-barra" style="height:<?= $alt ?>%"></div></div>
-                            <span class="acomp-barra-dia"><?= $acomp_dias[(int) date('N', strtotime($a['data']))] ?? '' ?></span>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </details>
+            return component('pill-status', ['label' => (string) ($s['rotulo'] ?? '—'), 'variant' => $niveisVariante[$s['nivel'] ?? 'ok'] ?? 'neutral']);
+        }],
+        ['label' => 'Projeto', 'class' => 'min-w-40', 'render' => fn ($p) => [component('link', ['label' => (string) ($p['nome'] ?? ''), 'href' => site_url('obras/visualizar/' . (int) $p['idObra']), 'class' => 'font-medium']), new HtmlSeguro('<br><small class="text-muted">' . e($statusLabels[$p['status']] ?? (string) ($p['status'] ?? '')) . '</small>')]],
+        ['label' => 'Cliente', 'hide_until' => 'lg', 'render' => fn ($p) => $texto($p['cliente'] ?? null)],
+        ['label' => 'Responsável', 'hide_until' => 'xl', 'render' => fn ($p) => $texto($p['responsavel'] ?? null)],
+        ['label' => 'Avanço', 'class' => 'min-w-32', 'render' => function ($p) {
+            $esp = ($p['saude'] ?? [])['esperado'] ?? null;
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-user-check'></i> Técnicos hoje <span class="pl-resumo"><?= $tecnicos ? html_escape($tecSem . ' sem registro hoje') : 'nenhum técnico vinculado' ?></span></summary>
-        <div class="pl-sec-corpo nopadding">
-            <?php if (! $tecnicos): ?>
-                <div class="ui-vazio"><i class="bx bx-user-check"></i><strong>Nenhum técnico vinculado aos projetos.</strong>Vincule técnicos na equipe de cada projeto.</div>
-            <?php else: ?>
-                <ul class="acomp-lista">
-                    <?php foreach ($tecnicos as $t): $ok = ! empty($t['registrou_hoje']); ?>
-                        <li class="acomp-tec">
-                            <i class="bx <?= $ok ? 'bx-check-circle' : 'bx-time' ?> acomp-ico <?= $ok ? 'sucesso' : 'alerta' ?>"></i>
-                            <div>
-                                <strong><?= $txt($t['nome'] ?? '') ?></strong>
-                                <span class="ui-selo <?= $ok ? 'sucesso' : 'alerta' ?>"><?= $ok ? 'Registrou hoje' : 'Sem registro hoje' ?></span>
-                                <br><small>Último: <?= ! empty($t['ultimo']) ? $data_br($t['ultimo']) : 'nunca' ?>, <?= (int) ($t['projetos'] ?? 0) ?> projeto(s)</small>
-                            </div>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </div>
-    </details>
+            return new HtmlSeguro(componenteConteudo(obraBarra($p['percentual_concluido'] ?? 0, 'Avanço de ' . ($p['nome'] ?? ''))) . '<small class="text-muted">' . e(obraNumero($p['percentual_concluido'] ?? 0, 1) . '%' . ($esp !== null ? ', previsto ' . obraNumero($esp, 0) . '%' : '')) . '</small>');
+        }],
+        ['label' => 'Pontos', 'nowrap' => true, 'hide_until' => 'lg', 'render' => function ($p) {
+            $t = (int) ($p['pontos']['total'] ?? 0);
+            $x = (int) ($p['pontos']['testados'] ?? 0);
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-transfer'></i> Pontos passando para outro técnico <span class="pl-resumo"><?= $fila ? html_escape($plural(count($fila), 'técnico na fila', 'técnicos na fila')) : 'fila vazia' ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <?php if (! $fila): ?>
-                <div class="ui-vazio"><i class="bx bx-transfer"></i><strong>Nenhum ponto aguardando outro técnico.</strong></div>
-            <?php else: ?>
-                <table class="table table-bordered fila-tabela acomp-tabela">
-                    <thead><tr><th>Técnico</th><th>Aguardando configuração</th><th>Aguardando teste</th><th>Outros</th><th>Mais antigo</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($fila as $f):
-                            $ag = $f['aguardando'] ?? [];
-                            $conf = (int) ($ag['configurado'] ?? 0);
-                            $test = (int) ($ag['testado'] ?? 0);
-                            $outros = max(0, (int) ($f['total'] ?? 0) - $conf - $test);
-                            $hAtr = $f['horas_mais_antigo'] ?? null;
-                            $alerta = $hAtr !== null && (float) $hAtr > 24;
-                        ?>
-                            <tr class="<?= $alerta ? 'fila-alerta' : '' ?>">
-                                <td data-label="Técnico"><?php if ($alerta): ?><i class="bx bx-error fila-alerta-ico" title="Parado há mais de 24 h"></i><?php endif; ?><strong><?= $txt($f['nome'] ?? '') ?></strong></td>
-                                <td data-label="Aguardando configuração"><?= $conf ?></td>
-                                <td data-label="Aguardando teste"><?= $test ?></td>
-                                <td data-label="Outros"><?= $outros ?></td>
-                                <td data-label="Mais antigo"><?= html_escape($filaAtraso($hAtr)) ?><?php if (! empty($f['mais_antigo'])): ?><br><small><?= html_escape(date('d/m/Y H:i', strtotime($f['mais_antigo']))) ?></small><?php endif; ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            <?php endif; ?>
-        </div>
-    </details>
+            return $t > 0 ? $x . '/' . $t . ' (' . obraNumero($x / $t * 100, 0) . '% testados)' : '—';
+        }],
+        ['label' => 'Último registro', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($p) => $quando($p['dias_sem_registro'] ?? null) . ' · ' . obraDataBr($p['ultimo_registro'] ?? null)],
+        ['label' => 'Registros 7d', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($p) => (string) (int) ($p['registros_7d'] ?? 0)],
+        ['label' => 'Motivos', 'hide_until' => '2xl', 'class' => 'min-w-40', 'render' => function ($p) {
+            $mot = ($p['saude'] ?? [])['motivos'] ?? [];
+            if (! $mot) {
+                return '—';
+            }
+            $linhas = array_map('strval', array_slice($mot, 0, 3));
+            if (count($mot) > 3) {
+                $linhas[] = '+' . (count($mot) - 3) . ' outro(s)';
+            }
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-devices'></i> Pontos por tipo <span class="pl-resumo"><?php $pT = 0; $pS = 0; foreach ($pontosTipo as $pt) { $pT += (int) ($pt['total'] ?? 0); $pS += (int) ($pt['testados'] ?? 0); } echo $pontosTipo ? html_escape($pS . ' de ' . $pT . ' testados') : 'nenhum ponto'; ?></span></summary>
-        <div class="pl-sec-corpo">
-            <?php if (! $pontosTipo): ?>
-                <div class="ui-vazio"><i class="bx bx-devices"></i><strong>Nenhum ponto nos projetos ativos.</strong>Adicione os pontos dentro de cada projeto.</div>
-            <?php else: ?>
-                <div class="pontos-tipos">
-                    <?php foreach ($pontosTipo as $pt): $ptT = (int) ($pt['total'] ?? 0); $ptS = (int) ($pt['testados'] ?? 0); ?>
-                        <div class="pontos-tipo">
-                            <div class="pontos-tipo-topo"><strong><?= $txt($pt['rotulo'] ?? '') ?></strong><span><?= $ptS ?>/<?= $ptT ?></span></div>
-                            <div class="obra-progress mini"><div class="obra-progress-bar" style="width:<?= $ptT > 0 ? $pct($ptS / $ptT * 100) : '0.0' ?>%"></div></div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </details>
+            return implode('; ', $linhas);
+        }],
+        ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => component('button', ['label' => 'Relatório de ' . ($p['nome'] ?? ''), 'icon' => 'file-text', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('relatorioprojetos') . '?tipo=semanal&obra_id=' . (int) $p['idObra']])],
+    ];
+    echo componenteConteudo($bloco('Situação de cada projeto', $partesNiveis ? implode(', ', $partesNiveis) : 'nenhum projeto ativo', $tabela($colSituacao, $acomp['projetos'] ?? [], 'Nenhum projeto em planejamento ou execução', 'Situação de cada projeto')));
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-error-circle'></i> Ocorrências recentes <span class="pl-resumo"><?= $ocorrencias ? html_escape($plural(count($ocorrencias), 'ocorrência', 'ocorrências') . ' em 7 dias') : 'nenhuma em 7 dias' ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <table class="table table-bordered acomp-tabela">
-                <thead><tr><th>Data</th><th>Projeto</th><th>Responsável</th><th>Ocorrência</th></tr></thead>
-                <tbody>
-                    <?php if (! $ocorrencias) echo '<tr><td colspan="4"><div class="ui-vazio"><i class="bx bx-error-circle"></i><strong>Nenhuma ocorrência nos últimos 7 dias.</strong></div></td></tr>'; ?>
-                    <?php foreach ($ocorrencias as $oc): ?>
-                        <tr>
-                            <td data-label="Data"><?= $data_br($oc['data'] ?? null) ?></td>
-                            <td data-label="Projeto"><a href="<?= html_escape(site_url('obras/visualizar/' . (int) $oc['obra_id']) . '#rdo') ?>"><?= $txt($oc['obra_nome'] ?? '') ?></a></td>
-                            <td data-label="Responsável"><?= $txt($oc['responsavel'] ?? '') ?></td>
-                            <td data-label="Ocorrência"><?= html_escape(mb_strimwidth(trim((string) ($oc['ocorrencias'] ?? '')), 0, 160, '...', 'UTF-8')) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </details>
+    // Atividade dos últimos 7 dias
+    $barras = '';
+    if ($ativ && $totA) {
+        $barras = '<ul class="flex items-end gap-2 p-4" aria-label="Registros por dia">';
+        foreach ($ativ as $a) {
+            $n = (int) $a['registros'];
+            $dia = $diasSemana[(int) date('N', strtotime($a['data']))] ?? '';
+            // A altura vai por classe de uma escala fixa (h-4 .. h-32), sem style=.
+            $nivel = $maxA > 0 ? (int) ceil($n / $maxA * 8) : 0;
+            $alturas = [0 => 'h-1', 1 => 'h-4', 2 => 'h-8', 3 => 'h-12', 4 => 'h-16', 5 => 'h-20', 6 => 'h-24', 7 => 'h-28', 8 => 'h-32'];
+            $barras .= '<li class="flex flex-1 flex-col items-center gap-1" title="' . e(obraDataBr($a['data']) . ': ' . $n . ($n === 1 ? ' registro' : ' registros')) . '">'
+                . '<span class="text-caption text-muted tabular-nums">' . e($n) . '</span>'
+                . '<span class="flex h-32 w-full items-end"><span class="block w-full rounded-t-sm bg-primary ' . $alturas[$nivel] . '"></span></span>'
+                . '<span class="text-caption text-muted">' . e($dia) . '</span></li>';
+        }
+        $barras .= '</ul>';
+    }
+    echo componenteConteudo($bloco('Atividade dos últimos 7 dias', $totA ? $plural($totA, 'registro', 'registros') : 'sem registros', $barras !== '' ? new HtmlSeguro($barras) : component('empty-state', ['title' => 'Nenhum registro nos últimos 7 dias', 'message' => 'Os técnicos registram o dia dentro de cada projeto.', 'class' => 'border-0'])));
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-loader-circle'></i> Projetos em execução <span class="pl-resumo"><?= $obras_execucao ? html_escape($plural(count($obras_execucao), 'projeto', 'projetos')) : 'nenhum' ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <table class="table table-bordered acomp-tabela">
-                <thead><tr><th>Projeto</th><th>Cliente</th><th>Progresso</th><th></th></tr></thead>
-                <tbody>
-                    <?php if (! $obras_execucao) echo '<tr><td colspan="4"><div class="ui-vazio"><i class="bx bx-loader-circle"></i><strong>Nenhum projeto em execução.</strong></div></td></tr>'; ?>
-                    <?php foreach ($obras_execucao as $o): ?>
-                        <tr>
-                            <td data-label="Projeto"><?= html_escape($o->nome) ?></td>
-                            <td data-label="Cliente"><?= html_escape($o->nomeCliente ?: '—') ?></td>
-                            <td data-label="Progresso" style="min-width:120px">
-                                <div class="obra-progress mini"><div class="obra-progress-bar" style="width:<?= (float) $o->percentual_concluido ?>%"></div></div>
-                                <small><?= $fmt($o->percentual_concluido, 1) ?>%</small>
-                            </td>
-                            <td><a href="<?= site_url('obras/visualizar/' . $o->idObra) ?>" class="btn-nwe" title="Abrir" aria-label="Abrir projeto"><i class="bx bx-show bx-xs"></i></a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </details>
+    // Técnicos hoje
+    $colTec = [
+        ['label' => 'Técnico', 'render' => fn ($t) => $texto($t['nome'] ?? '')],
+        ['label' => 'Hoje', 'nowrap' => true, 'render' => fn ($t) => component('pill-status', ! empty($t['registrou_hoje']) ? ['label' => 'Registrou hoje', 'variant' => 'success'] : ['label' => 'Sem registro hoje', 'variant' => 'warning'])],
+        ['label' => 'Último', 'nowrap' => true, 'render' => fn ($t) => ! empty($t['ultimo']) ? obraDataBr($t['ultimo']) : 'nunca'],
+        ['label' => 'Projetos', 'nowrap' => true, 'render' => fn ($t) => (string) (int) ($t['projetos'] ?? 0)],
+    ];
+    echo componenteConteudo($bloco('Técnicos hoje', $tecnicos ? $tecSem . ' sem registro hoje' : 'nenhum técnico vinculado', $tabela($colTec, $tecnicos, 'Nenhum técnico vinculado aos projetos', 'Técnicos hoje')));
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-receipt'></i> Medições aguardando aprovação <span class="pl-resumo"><?= $medicoes_abertas ? html_escape($plural(count($medicoes_abertas), 'medição', 'medições')) : 'nenhuma pendente' ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <p class="pl-dica">Medição é a cobrança parcial do que foi executado.</p>
-            <table class="table table-bordered acomp-tabela">
-                <thead><tr><th>Projeto</th><th>Nº</th><th>Valor</th><th></th></tr></thead>
-                <tbody>
-                    <?php if (! $medicoes_abertas) echo '<tr><td colspan="4"><div class="ui-vazio"><i class="bx bx-receipt"></i><strong>Nenhuma medição pendente.</strong></div></td></tr>'; ?>
-                    <?php foreach ($medicoes_abertas as $m): ?>
-                        <tr>
-                            <td data-label="Projeto"><?= html_escape($m->obra_nome) ?></td>
-                            <td data-label="Nº"><?= (int) $m->numero ?></td>
-                            <td data-label="Valor">R$ <?= $fmt($m->valor_medido) ?></td>
-                            <td><a href="<?= site_url('obras/visualizar/' . $m->obra_id) ?>#medicao" class="btn-nwe" title="Ver medição" aria-label="Ver medição"><i class="bx bx-right-arrow-alt bx-xs"></i></a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </details>
+    // Fila de repasse
+    $colFila = [
+        ['label' => 'Técnico', 'render' => function ($f) {
+            $alerta = isset($f['horas_mais_antigo']) && (float) $f['horas_mais_antigo'] > 24;
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-notepad'></i> Registros do dia recentes <span class="pl-resumo"><?= $rdos_recentes ? html_escape($plural(count($rdos_recentes), 'registro', 'registros')) : 'nenhum' ?></span></summary>
-        <div class="pl-sec-corpo nopadding ui-tabela-rolagem">
-            <table class="table table-bordered acomp-tabela">
-                <thead><tr><th>Data</th><th>Projeto</th><th>Nº</th><th>Condição</th><th>Responsável</th></tr></thead>
-                <tbody>
-                    <?php if (! $rdos_recentes) echo '<tr><td colspan="5"><div class="ui-vazio"><i class="bx bx-notepad"></i><strong>Nenhum registro do dia ainda.</strong>Abra um projeto em execução para registrar.</div></td></tr>'; ?>
-                    <?php foreach ($rdos_recentes as $r): ?>
-                        <tr>
-                            <td data-label="Data"><?= $data_br($r->data) ?></td>
-                            <td data-label="Projeto"><a href="<?= site_url('obras/visualizar/' . $r->obra_id) ?>#rdo"><?= html_escape($r->obra_nome) ?></a></td>
-                            <td data-label="Nº"><?= (int) $r->numero ?></td>
-                            <td data-label="Condição"><?= html_escape(['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'impraticavel' => 'Sem acesso'][$r->condicao] ?? $r->condicao) ?></td>
-                            <td data-label="Responsável"><?= html_escape($r->responsavel) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </details>
+            return [$alerta ? component('pill-status', ['label' => 'Parado há mais de 24 h', 'variant' => 'danger', 'dot' => false, 'class' => 'mr-2']) : '', new HtmlSeguro('<strong>' . e($f['nome'] ?? '') . '</strong>')];
+        }],
+        ['label' => 'Aguardando configuração', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['configurado'] ?? 0)],
+        ['label' => 'Aguardando teste', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['testado'] ?? 0)],
+        ['label' => 'Outros', 'nowrap' => true, 'render' => fn ($f) => (string) max(0, (int) ($f['total'] ?? 0) - (int) ($f['aguardando']['configurado'] ?? 0) - (int) ($f['aguardando']['testado'] ?? 0))],
+        ['label' => 'Mais antigo', 'nowrap' => true, 'render' => fn ($f) => $filaAtraso($f['horas_mais_antigo'] ?? null) . (! empty($f['mais_antigo']) ? ' (' . date('d/m/Y H:i', strtotime($f['mais_antigo'])) . ')' : '')],
+    ];
+    echo componenteConteudo($bloco('Pontos passando para outro técnico', $fila ? $plural(count($fila), 'técnico na fila', 'técnicos na fila') : 'fila vazia', $tabela($colFila, $fila, 'Nenhum ponto aguardando outro técnico', 'Fila de repasse de pontos')));
 
-    <details class="pl-sec">
-        <summary><i class='bx bx-bar-chart-square'></i> Outros números <span class="pl-resumo"><?= (int) $kpis['total'] ?> projetos, <?= (int) $kpis['concluidas'] ?> concluídos</span></summary>
-        <div class="pl-sec-corpo">
-            <div class="obra-kpis" style="margin:0">
-                <div class="obra-kpi"><div class="k-icon primaria"><i class='bx bx-building-house'></i></div><div><div class="k-num"><?= (int) $kpis['total'] ?></div><div class="k-lbl">Projetos cadastrados</div></div></div>
-                <div class="obra-kpi"><div class="k-icon info"><i class='bx bx-check-circle'></i></div><div><div class="k-num"><?= (int) $kpis['concluidas'] ?></div><div class="k-lbl">Concluídos</div></div></div>
-                <div class="obra-kpi"><div class="k-icon primaria"><i class='bx bx-box'></i></div><div><div class="k-num"><?= $fmt($kpis['custodia_cliente'], 0) ?></div><div class="k-lbl">Material do cliente (custódia)</div></div></div>
-            </div>
-        </div>
-    </details>
+    // Pontos por tipo
+    $tiposHtml = '';
+    if ($pontosTipo) {
+        $tiposHtml = '<div class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">';
+        foreach ($pontosTipo as $pt) {
+            $ptT = (int) ($pt['total'] ?? 0);
+            $ptS = (int) ($pt['testados'] ?? 0);
+            $tiposHtml .= '<div class="flex flex-col gap-1"><div class="flex justify-between text-label-md text-text"><strong>' . e($pt['rotulo'] ?? '') . '</strong><span class="tabular-nums">' . e($ptS . '/' . $ptT) . '</span></div>'
+                . componenteConteudo(obraBarra($ptT > 0 ? $ptS / $ptT * 100 : 0, 'Testados: ' . ($pt['rotulo'] ?? ''))) . '</div>';
+        }
+        $tiposHtml .= '</div>';
+    }
+    echo componenteConteudo($bloco('Pontos por tipo', $pontosTipo ? $pS . ' de ' . $pT . ' testados' : 'nenhum ponto', $tiposHtml !== '' ? new HtmlSeguro($tiposHtml) : component('empty-state', ['title' => 'Nenhum ponto nos projetos ativos', 'message' => 'Adicione os pontos dentro de cada projeto.', 'class' => 'border-0'])));
+
+    // Ocorrências recentes
+    $colOc = [
+        ['label' => 'Data', 'nowrap' => true, 'render' => fn ($oc) => obraDataBr($oc['data'] ?? null)],
+        ['label' => 'Projeto', 'render' => fn ($oc) => component('link', ['label' => (string) ($oc['obra_nome'] ?? ''), 'href' => site_url('obras/visualizar/' . (int) $oc['obra_id']) . '#rdo'])],
+        ['label' => 'Responsável', 'hide_until' => 'md', 'render' => fn ($oc) => $texto($oc['responsavel'] ?? '')],
+        ['label' => 'Ocorrência', 'class' => 'min-w-48', 'render' => fn ($oc) => mb_strimwidth(trim((string) ($oc['ocorrencias'] ?? '')), 0, 160, '...', 'UTF-8')],
+    ];
+    echo componenteConteudo($bloco('Ocorrências recentes', $ocorrencias ? $plural(count($ocorrencias), 'ocorrência', 'ocorrências') . ' em 7 dias' : 'nenhuma em 7 dias', $tabela($colOc, $ocorrencias, 'Nenhuma ocorrência nos últimos 7 dias', 'Ocorrências recentes')));
+
+    // Projetos em execução
+    $colExec = [
+        ['label' => 'Projeto', 'render' => fn ($o) => component('link', ['label' => $o->nome, 'href' => site_url('obras/visualizar/' . $o->idObra), 'class' => 'font-medium'])],
+        ['label' => 'Cliente', 'hide_until' => 'md', 'render' => fn ($o) => $o->nomeCliente ?: '—'],
+        ['label' => 'Progresso', 'class' => 'min-w-32', 'render' => fn ($o) => new HtmlSeguro(componenteConteudo(obraBarra($o->percentual_concluido, 'Progresso de ' . $o->nome)) . '<small class="text-muted">' . e(obraNumero($o->percentual_concluido, 1)) . '%</small>')],
+    ];
+    echo componenteConteudo($bloco('Projetos em execução', $obras_execucao ? $plural(count($obras_execucao), 'projeto', 'projetos') : 'nenhum', $tabela($colExec, $obras_execucao, 'Nenhum projeto em execução', 'Projetos em execução')));
+
+    // Medições aguardando aprovação
+    $colMed = [
+        ['label' => 'Projeto', 'render' => fn ($m) => $m->obra_nome],
+        ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($m) => (string) (int) $m->numero],
+        ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($m) => 'R$ ' . obraNumero($m->valor_medido)],
+        ['label' => 'Ver', 'align' => 'right', 'nowrap' => true, 'render' => fn ($m) => component('button', ['label' => 'Ver medição de ' . $m->obra_nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $m->obra_id) . '#medicao'])],
+    ];
+    echo componenteConteudo($bloco('Medições aguardando aprovação', $medicoes_abertas ? $plural(count($medicoes_abertas), 'medição', 'medições') : 'nenhuma pendente', $tabela($colMed, $medicoes_abertas, 'Nenhuma medição pendente', 'Medições aguardando aprovação (medição é a cobrança parcial do que foi executado)')));
+
+    // Registros do dia recentes
+    $colRdo = [
+        ['label' => 'Data', 'nowrap' => true, 'render' => fn ($r) => obraDataBr($r->data)],
+        ['label' => 'Projeto', 'render' => fn ($r) => component('link', ['label' => $r->obra_nome, 'href' => site_url('obras/visualizar/' . $r->obra_id) . '#rdo'])],
+        ['label' => 'Nº', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => (string) (int) $r->numero],
+        ['label' => 'Condição', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => $condicoes[$r->condicao] ?? (string) $r->condicao],
+        ['label' => 'Responsável', 'hide_until' => 'lg', 'render' => fn ($r) => $r->responsavel],
+    ];
+    echo componenteConteudo($bloco('Registros do dia recentes', $rdos_recentes ? $plural(count($rdos_recentes), 'registro', 'registros') : 'nenhum', $tabela($colRdo, $rdos_recentes, 'Nenhum registro do dia ainda', 'Registros do dia recentes')));
+
+    // Outros números
+    $outros = new HtmlSeguro('<div class="grid gap-4 p-4 sm:grid-cols-3">'
+        . component('kpi-card', ['label' => 'Projetos cadastrados', 'value' => (string) (int) $kpis['total'], 'icon' => 'folder-open', 'accent' => 'progress'])
+        . component('kpi-card', ['label' => 'Concluídos', 'value' => (string) (int) $kpis['concluidas'], 'icon' => 'circle-check', 'accent' => 'info'])
+        . component('kpi-card', ['label' => 'Material do cliente (custódia)', 'value' => obraNumero($kpis['custodia_cliente'], 0), 'icon' => 'package', 'accent' => 'neutral'])
+        . '</div>');
+    echo componenteConteudo($bloco('Outros números', (int) $kpis['total'] . ' projetos, ' . (int) $kpis['concluidas'] . ' concluídos', $outros));
+    ?>
 </div>

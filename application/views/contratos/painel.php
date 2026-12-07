@@ -1,49 +1,43 @@
-<link rel="stylesheet" href="<?= base_url() ?>assets/css/obras.css?v=<?= asset_versao('assets/css/obras.css') ?>">
 <?php
-$fmt = function ($v, $d = 2) { return number_format((float) $v, $d, ',', '.'); };
-$perm = function ($p) { return $this->permission->checkPermission($this->session->userdata('permissao'), $p); };
+/**
+ * Painel de contratos: ativos, receita recorrente (MRR) e SLA estourado.
+ *
+ * @var array{ativos: int, mrr: float, sla_estourados: int} $kpis
+ * @var list<object> $recentes Contratos ativos recentes
+ */
 $tipos = ['mensal' => 'Mensal', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'];
+
+$colunas = [
+    ['label' => 'Código', 'nowrap' => true, 'render' => fn ($c) => $c->codigo ?: '#' . $c->idContrato],
+    ['label' => 'Descrição', 'class' => 'min-w-40', 'render' => fn ($c) => component('link', ['label' => $c->descricao, 'href' => site_url('contratos/visualizar/' . $c->idContrato), 'class' => 'font-medium'])],
+    ['label' => 'Cliente', 'hide_until' => 'md', 'render' => fn ($c) => $c->nomeCliente ?: '—'],
+    ['label' => 'Tipo', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($c) => $tipos[$c->tipo] ?? $c->tipo],
+    ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($c) => 'R$ ' . obraNumero($c->valor)],
+    ['label' => 'OS', 'nowrap' => true, 'render' => fn ($c) => (string) (int) $c->total_os],
+    ['label' => 'Abrir', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => component('button', ['label' => 'Abrir contrato ' . $c->descricao, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('contratos/visualizar/' . $c->idContrato)])],
+];
 ?>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Painel de contratos</h1>
+        <p class="text-caption text-muted">Visão geral dos contratos ativos, receita recorrente e SLA em atraso.</p>
+    </header>
 
-<div class="new122" style="margin-top:0">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-tachometer"></i> Painel de Contratos</h1>
-            <p class="ui-subtitulo">Visão geral dos contratos ativos, receita recorrente e SLA em atraso.</p>
-        </div>
+    <?php $this->load->view('contratos/_nav', ['contrato_menu' => 'painel']); ?>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+        <?= component('kpi-card', ['label' => 'Contratos ativos', 'value' => (string) (int) $kpis['ativos'], 'icon' => 'file-text', 'accent' => 'progress']) ?>
+        <?= component('kpi-card', ['label' => 'Receita recorrente por mês (MRR)', 'value' => 'R$ ' . obraNumero($kpis['mrr']), 'icon' => 'banknote', 'accent' => 'success', 'sensitive' => true]) ?>
+        <?= component('kpi-card', ['label' => 'SLA estourado (em aberto)', 'value' => (string) (int) $kpis['sla_estourados'], 'icon' => 'triangle-alert', 'accent' => (int) $kpis['sla_estourados'] > 0 ? 'warning' : 'neutral']) ?>
     </div>
 
-    <?php $this->load->view('contratos/_nav'); ?>
-
-    <!-- KPIs -->
-    <div class="obra-kpis">
-        <div class="obra-kpi"><div class="k-icon" style="background:#eef2ff;color:#4f46e5"><i class='bx bx-file'></i></div><div><div class="k-num"><?= (int) $kpis['ativos'] ?></div><div class="k-lbl">Contratos ativos</div></div></div>
-        <div class="obra-kpi"><div class="k-icon" style="background:#e7f5ec;color:#2e7d32"><i class='bx bx-dollar-circle'></i></div><div><div class="k-num">R$ <?= $fmt($kpis['mrr']) ?></div><div class="k-lbl">Receita recorrente / mês (MRR)</div></div></div>
-        <div class="obra-kpi"><div class="k-icon" style="background:#fdeaea;color:#c62828"><i class='bx bx-time-five'></i></div><div><div class="k-num"><?= (int) $kpis['sla_estourados'] ?></div><div class="k-lbl">SLA estourado (em aberto)</div></div></div>
-    </div>
-
-    <div class="widget-box">
-        <div class="widget-title"><h5><i class='bx bx-file'></i> Contratos ativos</h5></div>
-        <div class="widget-content nopadding">
-            <div class="ui-tabela-rolagem">
-            <table class="table table-bordered">
-                <thead><tr><th>Código</th><th>Descrição</th><th>Cliente</th><th>Tipo</th><th>Valor</th><th>OS</th><th></th></tr></thead>
-                <tbody>
-                    <?php if (! $recentes) echo '<tr><td colspan="7"><div class="ui-vazio"><i class="bx bx-file"></i><strong>Nenhum contrato ativo.</strong>Cadastre o primeiro contrato.</div></td></tr>'; ?>
-                    <?php foreach ($recentes as $c): ?>
-                        <tr>
-                            <td><?= html_escape($c->codigo ?: '#' . $c->idContrato) ?></td>
-                            <td><?= html_escape($c->descricao) ?></td>
-                            <td><?= html_escape($c->nomeCliente ?: '—') ?></td>
-                            <td><?= $tipos[$c->tipo] ?? html_escape($c->tipo) ?></td>
-                            <td>R$ <?= $fmt($c->valor) ?></td>
-                            <td><?= (int) $c->total_os ?></td>
-                            <td><a href="<?= site_url('contratos/visualizar/' . $c->idContrato) ?>" class="btn-nwe" title="Abrir contrato" aria-label="Abrir contrato"><i class="bx bx-show bx-xs"></i></a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            </div>
-        </div>
-    </div>
+    <section aria-labelledby="titulo-ativos" class="flex flex-col gap-2">
+        <h2 id="titulo-ativos" class="text-heading-sm text-text">Contratos ativos</h2>
+        <?= component('data-table', [
+            'columns' => $colunas,
+            'rows' => $recentes,
+            'caption' => 'Contratos ativos',
+            'empty' => component('empty-state', ['title' => 'Nenhum contrato ativo', 'message' => 'Cadastre o primeiro contrato.', 'icon' => 'file-text', 'class' => 'border-0']),
+        ]) ?>
+    </section>
 </div>

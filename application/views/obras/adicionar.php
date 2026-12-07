@@ -1,11 +1,19 @@
 <?php
+/**
+ * Novo projeto: assistente de 3 passos (cliente e tipo, escopo, prazo e
+ * equipe). O módulo obras/assistente troca os painéis sem recarregar; o envio
+ * é um POST comum com CSRF. Dados do assistente em #dados-assistente.
+ *
+ * @var list<object> $clientes
+ * @var list<object> $usuarios
+ */
 $tiposPonto = Obra_pontos_model::tipos();
 $tiposProjeto = [
-    'cftv' => ['rotulo' => 'CFTV', 'valor' => 'CFTV IP', 'icone' => 'bx-cctv', 'dica' => 'Câmeras, NVR e rack'],
-    'acesso' => ['rotulo' => 'Controle de acesso', 'valor' => 'Controle de acesso', 'icone' => 'bx-id-card', 'dica' => 'Leitores, fechaduras, botoeiras'],
-    'rede' => ['rotulo' => 'Rede e cabeamento', 'valor' => 'Rede estruturada', 'icone' => 'bx-network-chart', 'dica' => 'Pontos de rede, AP, switch'],
-    'alarme' => ['rotulo' => 'Alarme', 'valor' => 'Alarme', 'icone' => 'bx-bell', 'dica' => 'Sensores e central'],
-    'outro' => ['rotulo' => 'Outro', 'valor' => '', 'icone' => 'bx-dots-horizontal-rounded', 'dica' => 'Informe o tipo'],
+    'cftv' => ['rotulo' => 'CFTV', 'valor' => 'CFTV IP', 'icone' => 'camera', 'dica' => 'Câmeras, NVR e rack'],
+    'acesso' => ['rotulo' => 'Controle de acesso', 'valor' => 'Controle de acesso', 'icone' => 'id-card', 'dica' => 'Leitores, fechaduras, botoeiras'],
+    'rede' => ['rotulo' => 'Rede e cabeamento', 'valor' => 'Rede estruturada', 'icone' => 'monitor', 'dica' => 'Pontos de rede, AP, switch'],
+    'alarme' => ['rotulo' => 'Alarme', 'valor' => 'Alarme', 'icone' => 'shield-check', 'dica' => 'Sensores e central'],
+    'outro' => ['rotulo' => 'Outro', 'valor' => '', 'icone' => 'package', 'dica' => 'Informe o tipo'],
 ];
 $sugeridos = [
     'cftv' => ['camera', 'nvr', 'switch', 'rack'],
@@ -16,158 +24,131 @@ $sugeridos = [
 ];
 $pontosJs = [];
 foreach ($tiposPonto as $k => $t) {
-    $pontosJs[$k] = ['rotulo' => $t['rotulo'], 'icone' => $t['icone']];
+    $pontosJs[$k] = ['rotulo' => $t['rotulo']];
 }
-$clientesJs = array_map(function ($c) {
-    $doc = $c->documento ? ' — ' . $c->documento : '';
-    return ['id' => (int) $c->idClientes, 'label' => $c->nomeCliente . $doc, 'nome' => $c->nomeCliente, 'doc' => (string) $c->documento];
-}, $clientes);
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$erroClasse = 'text-caption text-danger-ink';
+$opcoesUsuarios = [];
+foreach ($usuarios as $u) {
+    $opcoesUsuarios[(string) $u->idUsuarios] = $u->nome;
+}
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/projeto-assistente.css') ?>?v=<?= asset_versao('assets/css/projeto-assistente.css') ?>">
-<link rel="stylesheet" href="<?= base_url() ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
-<div class="row" style="margin-top:0">
-    <div class="col-md-12">
-        <div class="widget-box">
-            <div class="widget-content pa">
-                <div class="ui-cabecalho">
-                    <div>
-                        <h1 class="ui-titulo"><i class="bx bx-building-house"></i> Novo projeto</h1>
-                        <p class="ui-subtitulo">Responda em 3 passos. O que você não souber agora, ajuste depois.</p>
-                    </div>
-                    <div class="ui-acoes"><a href="<?= site_url('obras') ?>" class="button btn btn-sm"><span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Cancelar</span></a></div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('obras/assistente') ?>>
+    <?= page_data('dados-assistente', ['pontos' => $pontosJs, 'sugeridos' => $sugeridos, 'urlEtapas' => site_url('obras/etapasPadraoTipo')]) ?>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Novo projeto</h1>
+        <p class="text-caption text-muted">Responda em 3 passos. O que você não souber agora, ajuste depois.</p>
+    </header>
+
+    <ol id="paPassos" class="flex flex-wrap gap-2 text-caption" aria-label="Passos">
+        <?php foreach ([1 => 'Cliente e tipo', 2 => 'Escopo', 3 => 'Prazo e equipe'] as $n => $rot) { ?>
+            <li data-passo="<?= e($n) ?>" data-estado="<?= $n === 1 ? 'ativo' : '' ?>" class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-muted data-[estado=ativo]:border-primary data-[estado=ativo]:bg-primary-tint data-[estado=ativo]:font-semibold data-[estado=ativo]:text-text data-[estado=feito]:text-text"<?= $n === 1 ? ' aria-current="step"' : '' ?>>
+                <span class="font-semibold"><?= e($n) ?></span><span><?= e($rot) ?></span>
+            </li>
+        <?php } ?>
+    </ol>
+
+    <form method="post" action="<?= e(current_url()) ?>" id="formObra" autocomplete="off" novalidate class="flex flex-col gap-4">
+        <?= componenteConteudo(obraCampoCsrf()) ?>
+        <input type="hidden" name="status" value="planejamento">
+        <input type="hidden" name="tipo_obra" id="tipo_obra" value="">
+
+        <section data-painel="1" class="<?= e($caixa) ?> flex flex-col gap-4" aria-labelledby="pa-t1">
+            <h2 id="pa-t1" class="text-heading-sm text-text">Qual é o projeto?</h2>
+            <div>
+                <?= component('input', ['name' => 'nome', 'label' => 'Nome do projeto', 'required' => true, 'placeholder' => 'Ex.: CFTV da loja centro', 'attrs' => ['maxlength' => 150]]) ?>
+                <p class="<?= e($erroClasse) ?>" data-erro="nome" hidden>Informe o nome do projeto.</p>
+            </div>
+            <?php $this->load->view('obras/_cliente_busca', ['clientes' => $clientes, 'cliente_id' => 0, 'campo_id' => 'cliente']); ?>
+            <div>
+                <p id="lblTipo" class="text-label-md text-text">Tipo de projeto <span class="text-danger-ink" aria-hidden="true">*</span></p>
+                <div class="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-labelledby="lblTipo">
+                    <?php foreach ($tiposProjeto as $k => $t) { ?>
+                        <button type="button" role="radio" aria-checked="false" data-tipo="<?= e($k) ?>" data-valor="<?= e($t['valor']) ?>" class="pa-tipo flex flex-col items-start gap-1 rounded-lg border border-border p-3 text-left hover:bg-surface-subtle aria-checked:border-primary aria-checked:bg-primary-tint focus-visible:outline-3 focus-visible:outline-ring">
+                            <?= icon($t['icone'], ['class' => 'size-5 text-muted']) ?>
+                            <strong class="text-label-md text-text"><?= e($t['rotulo']) ?></strong>
+                            <small class="text-caption text-muted"><?= e($t['dica']) ?></small>
+                        </button>
+                    <?php } ?>
                 </div>
+                <div id="paOutro" class="mt-3" hidden>
+                    <?= component('input', ['name' => 'tipo_outro', 'label' => 'Qual tipo?', 'placeholder' => 'Ex.: Interfonia, Manutenção', 'attrs' => ['maxlength' => 80]]) ?>
+                </div>
+                <p class="<?= e($erroClasse) ?>" data-erro="tipo" hidden>Escolha o tipo do projeto.</p>
+            </div>
+        </section>
 
-                <ol class="pa-passos" id="paPassos">
-                    <li data-passo="1" class="ativo"><span class="pa-num">1</span><span class="pa-rot">Cliente e tipo</span></li>
-                    <li data-passo="2"><span class="pa-num">2</span><span class="pa-rot">Escopo</span></li>
-                    <li data-passo="3"><span class="pa-num">3</span><span class="pa-rot">Prazo e equipe</span></li>
-                </ol>
+        <section data-painel="2" hidden class="<?= e($caixa) ?> flex flex-col gap-6" aria-labelledby="pa-t2">
+            <h2 id="pa-t2" class="text-heading-sm text-text">O que será feito?</h2>
+            <div class="flex flex-col gap-2">
+                <h3 class="text-label-md text-text">Etapas</h3>
+                <p class="text-caption text-muted">Sugerimos as etapas mais comuns para este tipo. Desmarque as que não se aplicam.</p>
+                <ul id="paEtapas" class="flex flex-col gap-2"></ul>
+                <div class="flex flex-wrap items-end gap-2">
+                    <?= component('input', ['name' => 'paEtapaExtra', 'label' => 'Adicionar outra etapa', 'attrs' => ['maxlength' => 150]]) ?>
+                    <?= component('button', ['label' => 'Adicionar etapa', 'icon' => 'plus', 'variant' => 'outline', 'id' => 'paEtapaAdd']) ?>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <h3 class="text-label-md text-text">Pontos</h3>
+                <p class="text-caption text-muted">Quantos pontos de cada tipo? Eles são criados já numerados (CAM-01, CAM-02...).</p>
+                <div id="paPontos" class="grid gap-2 sm:grid-cols-2"></div>
+                <button type="button" id="paMais" aria-expanded="false" class="inline-flex w-fit items-center gap-1 text-label-md text-primary-strong underline focus-visible:outline-3 focus-visible:outline-ring">Mais tipos</button>
+                <div id="paPontosMais" class="grid gap-2 sm:grid-cols-2" hidden></div>
+            </div>
+        </section>
 
-                <form action="<?= current_url() ?>" method="post" id="formObra" autocomplete="off">
-                    <input type="hidden" name="status" value="planejamento">
-                    <input type="hidden" name="tipo_obra" id="tipo_obra" value="">
+        <section data-painel="3" hidden class="<?= e($caixa) ?> flex flex-col gap-6" aria-labelledby="pa-t3">
+            <h2 id="pa-t3" class="text-heading-sm text-text">Quando e quem?</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <?= component('input', ['name' => 'data_inicio_prevista', 'label' => 'Início previsto', 'type' => 'date']) ?>
+                <?= component('input', ['name' => 'data_fim_prevista', 'label' => 'Fim previsto', 'type' => 'date']) ?>
+            </div>
+            <p class="<?= e($erroClasse) ?>" data-erro="datas" hidden>O fim previsto não pode ser antes do início.</p>
 
-                    <section class="pa-painel" data-painel="1">
-                        <h2 class="pa-titulo">Qual é o projeto?</h2>
-                        <div class="mb-3">
-                            <label for="nome">Nome do projeto <span class="required">*</span></label>
-                            <input type="text" id="nome" name="nome" class="pa-campo form-control" maxlength="150" placeholder="Ex.: CFTV da loja centro">
-                            <small class="pa-erro" data-erro="nome">Informe o nome do projeto.</small>
-                        </div>
-                        <div class="mb-3">
-                            <label for="cliente_busca">Cliente</label>
-                            <div style="position:relative">
-                                <input type="text" id="cliente_busca" class="pa-campo form-control" autocomplete="off" placeholder="Buscar por nome ou CNPJ/CPF...">
-                                <input type="hidden" name="clientes_id" id="clientes_id" value="">
-                                <a href="#" id="cliente_limpar" title="Limpar cliente" aria-label="Limpar cliente" class="pa-limpar" style="display:none"><i class="bx bx-x"></i></a>
-                            </div>
-                            <small class="form-text">Digite o nome ou o documento. Pode ficar em branco por enquanto.</small>
-                        </div>
-                        <div class="mb-3">
-                            <label id="lblTipo">Tipo de projeto <span class="required">*</span></label>
-                            <div class="pa-tipos" role="radiogroup" aria-labelledby="lblTipo">
-                                <?php foreach ($tiposProjeto as $k => $t): ?>
-                                    <button type="button" class="pa-tipo" role="radio" aria-checked="false" data-tipo="<?= $k ?>" data-valor="<?= html_escape($t['valor']) ?>">
-                                        <i class="bx <?= $t['icone'] ?>"></i>
-                                        <strong><?= html_escape($t['rotulo']) ?></strong>
-                                        <small><?= html_escape($t['dica']) ?></small>
-                                    </button>
-                                <?php endforeach; ?>
-                            </div>
-                            <div id="paOutro" style="display:none;margin-top:10px">
-                                <input type="text" id="tipo_outro" class="pa-campo form-control" maxlength="80" placeholder="Qual tipo? Ex.: Interfonia, Manutenção">
-                            </div>
-                            <small class="pa-erro" data-erro="tipo">Escolha o tipo do projeto.</small>
-                        </div>
-                    </section>
+            <fieldset class="flex flex-col gap-2">
+                <legend class="text-label-md text-text">Técnicos do projeto</legend>
+                <p class="text-caption text-muted">Quem vai executar. Eles veem o projeto no celular.</p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <?php foreach ($usuarios as $u) { ?>
+                        <?= component('checkbox', ['name' => 'tecnicos[]', 'id' => 'tecnico-' . (int) $u->idUsuarios, 'value' => (string) (int) $u->idUsuarios, 'label' => $u->nome]) ?>
+                    <?php } ?>
+                </div>
+                <?php if (! $usuarios) { ?><p class="text-caption text-muted">Nenhum usuário ativo.</p><?php } ?>
+            </fieldset>
 
-                    <section class="pa-painel" data-painel="2" hidden>
-                        <h2 class="pa-titulo">O que será feito?</h2>
-                        <div class="pa-bloco">
-                            <h3>Etapas</h3>
-                            <p class="pa-dica">Sugerimos as etapas mais comuns para este tipo. Desmarque as que não se aplicam.</p>
-                            <ul class="pa-etapas" id="paEtapas"></ul>
-                            <div class="pa-add">
-                                <input type="text" id="paEtapaExtra" class="pa-campo form-control" maxlength="150" placeholder="Adicionar outra etapa">
-                                <button type="button" class="button btn" id="paEtapaAdd"><span class="button__icon"><i class="bx bx-plus"></i></span><span class="button__text2">Adicionar etapa</span></button>
-                            </div>
-                        </div>
-                        <div class="pa-bloco">
-                            <h3>Pontos</h3>
-                            <p class="pa-dica">Quantos pontos de cada tipo? Eles são criados já numerados (CAM-01, CAM-02...).</p>
-                            <div class="pa-pontos" id="paPontos"></div>
-                            <button type="button" class="pa-link" id="paMais" aria-expanded="false"><i class="bx bx-chevron-down"></i> Mais tipos</button>
-                            <div class="pa-pontos" id="paPontosMais" hidden></div>
-                        </div>
-                    </section>
-
-                    <section class="pa-painel" data-painel="3" hidden>
-                        <h2 class="pa-titulo">Quando e quem?</h2>
-                        <div class="pa-duas">
-                            <div class="mb-3"><label for="data_inicio_prevista">Início previsto</label><input type="text" id="data_inicio_prevista" class="datepicker pa-campo form-control" name="data_inicio_prevista" placeholder="dd/mm/aaaa"></div>
-                            <div class="mb-3"><label for="data_fim_prevista">Fim previsto</label><input type="text" id="data_fim_prevista" class="datepicker pa-campo form-control" name="data_fim_prevista" placeholder="dd/mm/aaaa"></div>
-                        </div>
-                        <small class="pa-erro" data-erro="datas">O fim previsto não pode ser antes do início.</small>
-
-                        <div class="pa-bloco">
-                            <h3>Técnicos do projeto</h3>
-                            <p class="pa-dica">Quem vai executar. Eles veem o projeto no celular.</p>
-                            <div class="pa-tecnicos">
-                                <?php foreach ($usuarios as $u): ?>
-                                    <label class="pa-tec"><input class="form-check-input" type="checkbox" name="tecnicos[]" value="<?= (int) $u->idUsuarios ?>"> <span><?= html_escape($u->nome) ?></span></label>
-                                <?php endforeach; ?>
-                                <?php if (! $usuarios): ?><p class="pa-dica">Nenhum usuário ativo.</p><?php endif; ?>
-                            </div>
-                        </div>
-
-                        <div class="pa-bloco">
-                            <button type="button" class="pa-link" id="paDetalhesBt" aria-expanded="false" aria-controls="paDetalhes"><i class="bx bx-chevron-down"></i> Mais detalhes</button>
-                            <div id="paDetalhes" hidden>
-                                <div class="ui-grade">
-                                    <div class="mb-3"><label for="codigo">Código</label><input class="form-control" type="text" id="codigo" name="codigo"></div>
-                                    <div class="mb-3">
-                                        <label for="responsavel_id">Responsável técnico</label>
-                                        <select class="form-select" id="responsavel_id" name="responsavel_id">
-                                            <option value="">Selecione</option>
-                                            <?php foreach ($usuarios as $u): ?>
-                                                <option value="<?= (int) $u->idUsuarios ?>"><?= html_escape($u->nome) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3"><label for="contrato_numero">Nº do contrato</label><input class="form-control" type="text" id="contrato_numero" name="contrato_numero"></div>
-                                    <div class="mb-3"><label for="valor_contrato">Valor do contrato (R$)</label><input class="form-control" type="number" id="valor_contrato" step="0.01" name="valor_contrato" value="0"></div>
-                                    <div class="mb-3"><label for="bdi_percentual">BDI (%)</label><input class="form-control" type="number" id="bdi_percentual" step="0.01" name="bdi_percentual" value="0"><small class="form-text">Margem aplicada sobre o custo.</small></div>
-                                    <div class="mb-3"><label for="cep">CEP</label><input class="form-control" type="text" id="cep" name="cep"></div>
-                                    <div class="mb-3" style="grid-column:span 2"><label for="logradouro">Logradouro</label><input class="form-control" type="text" id="logradouro" name="logradouro"></div>
-                                    <div class="mb-3"><label for="numero">Número</label><input class="form-control" type="text" id="numero" name="numero"></div>
-                                    <div class="mb-3"><label for="complemento">Complemento</label><input class="form-control" type="text" id="complemento" name="complemento"></div>
-                                    <div class="mb-3"><label for="bairro">Bairro</label><input class="form-control" type="text" id="bairro" name="bairro"></div>
-                                    <div class="mb-3" style="grid-column:span 2"><label for="cidade">Cidade</label><input class="form-control" type="text" id="cidade" name="cidade"></div>
-                                    <div class="mb-3"><label for="uf">UF</label><input class="form-control" type="text" id="uf" name="uf" maxlength="2"></div>
-                                </div>
-                                <div class="mb-3"><label for="observacoes">Observações</label><textarea class="form-control" id="observacoes" name="observacoes" rows="3"></textarea></div>
-                            </div>
-                        </div>
-
-                        <div class="pa-resumo" id="paResumo" aria-live="polite"></div>
-                    </section>
-
-                    <div class="pa-rodape">
-                        <button type="button" class="button btn" id="paVoltar" hidden><span class="button__icon"><i class="bx bx-left-arrow-alt"></i></span><span class="button__text2">Voltar</span></button>
-                        <span class="pa-rodape-info" id="paInfo">Passo 1 de 3</span>
-                        <button type="button" class="button btn btn-primary" id="paAvancar"><span class="button__text2">Avançar</span><span class="button__icon"><i class="bx bx-right-arrow-alt"></i></span></button>
-                        <button type="submit" class="button btn btn-primary" id="paCriar" hidden><span class="button__icon"><i class="bx bx-check"></i></span><span class="button__text2">Criar projeto</span></button>
+            <div class="flex flex-col gap-3">
+                <button type="button" id="paDetalhesBt" aria-expanded="false" aria-controls="paDetalhes" class="inline-flex w-fit items-center gap-1 text-label-md text-primary-strong underline focus-visible:outline-3 focus-visible:outline-ring">Mais detalhes</button>
+                <div id="paDetalhes" hidden class="flex flex-col gap-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <?= component('input', ['name' => 'codigo', 'label' => 'Código', 'attrs' => ['maxlength' => 30]]) ?>
+                        <?= component('select', ['name' => 'responsavel_id', 'label' => 'Responsável técnico', 'placeholder' => 'Selecione', 'options' => $opcoesUsuarios]) ?>
+                        <?= component('input', ['name' => 'contrato_numero', 'label' => 'Nº do contrato']) ?>
+                        <?= component('input', ['name' => 'valor_contrato', 'label' => 'Valor do contrato (R$)', 'type' => 'number', 'value' => '0', 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
+                        <?= component('input', ['name' => 'bdi_percentual', 'label' => 'BDI (%)', 'type' => 'number', 'value' => '0', 'help' => 'Margem aplicada sobre o custo.', 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
+                        <?= component('input', ['name' => 'cep', 'label' => 'CEP', 'attrs' => ['data-mascara' => 'cep']]) ?>
+                        <?= component('input', ['name' => 'logradouro', 'label' => 'Logradouro']) ?>
+                        <?= component('input', ['name' => 'numero', 'label' => 'Número']) ?>
+                        <?= component('input', ['name' => 'complemento', 'label' => 'Complemento']) ?>
+                        <?= component('input', ['name' => 'bairro', 'label' => 'Bairro']) ?>
+                        <?= component('input', ['name' => 'cidade', 'label' => 'Cidade']) ?>
+                        <?= component('input', ['name' => 'uf', 'label' => 'UF', 'attrs' => ['maxlength' => 2]]) ?>
                     </div>
-                </form>
+                    <?= component('textarea', ['name' => 'observacoes', 'label' => 'Observações', 'rows' => 3]) ?>
+                </div>
+            </div>
+
+            <div id="paResumo" class="flex flex-col gap-2 rounded-lg bg-surface-subtle p-4" aria-live="polite"></div>
+        </section>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'id' => 'paVoltar', 'attrs' => ['hidden' => true]]) ?>
+            <span id="paInfo" class="text-caption text-muted">Passo 1 de 3</span>
+            <div class="flex gap-2">
+                <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('obras/gerenciar')]) ?>
+                <?= component('button', ['label' => 'Avançar', 'variant' => 'outline', 'id' => 'paAvancar']) ?>
+                <?= component('button', ['label' => 'Criar projeto', 'icon' => 'check', 'type' => 'submit', 'id' => 'paCriar', 'attrs' => ['hidden' => true]]) ?>
             </div>
         </div>
-    </div>
+    </form>
 </div>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>">
-    var PA_CLIENTES = <?= json_encode($clientesJs, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-    var PA_PONTOS = <?= json_encode($pontosJs, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-    var PA_SUGERIDOS = <?= json_encode($sugeridos) ?>;
-    var PA_URL_ETAPAS = <?= json_encode(site_url('obras/etapasPadraoTipo')) ?>;
-</script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/projeto-assistente.js') ?>?v=<?= asset_versao('assets/js/projeto-assistente.js') ?>"></script>

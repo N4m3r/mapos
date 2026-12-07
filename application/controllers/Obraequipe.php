@@ -11,6 +11,7 @@ class Obraequipe extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->helper('form');
         $this->load->model('obra_equipe_model');
         $this->data['menuObras'] = 'Obras';
