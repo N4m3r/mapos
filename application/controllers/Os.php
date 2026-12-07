@@ -6,10 +6,20 @@ if (! defined('BASEPATH')) {
 
 class Os extends MY_Controller
 {
+    /** Filtros da listagem, na query string (listagemFiltros()). */
+    public const FILTROS = [
+        'pesquisa' => 'texto',
+        'status' => ['andamento', 'orcamento', 'Orçamento', 'Negociação', 'Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças', 'Não Realizado', 'Finalizado', 'Faturado', 'Cancelado'],
+        'de' => 'texto',
+        'ate' => 'texto',
+        'chamado' => 'texto',
+        'obra_id' => 'texto',
+    ];
+
     public function __construct()
     {
         parent::__construct();
-        $this->load->helper('form');
+        $this->load->helper(['form', 'os', 'painel']);
         $this->load->model('os_model');
         $this->data['menuOs'] = 'OS';
     }
@@ -19,97 +29,86 @@ class Os extends MY_Controller
         $this->gerenciar();
     }
 
+    /**
+     * Listagem de OS migrada para os componentes da v5 (#2842), no padrão das
+     * listagens (#2852): filtros na URL, paginação que os mantém e exclusão
+     * confirmada em modal-confirm.
+     */
     public function gerenciar()
     {
-        $this->load->library('pagination');
-        $this->load->model('mapos_model');
-
-        $where_array = [];
-
-        $pesquisa = $this->input->get('pesquisa');
-        $status = $this->input->get('status');
-        $inputDe = $this->input->get('data');
-        $inputAte = $this->input->get('data2');
-        $filtroObra = (int) $this->input->get('obra_id');
-        $filtroChamado = trim((string) $this->input->get('chamado'));
-
-        if ($filtroObra) {
-            $where_array['obra_id'] = $filtroObra;
-        }
-        if ($filtroChamado !== '') {
-            $where_array['chamado'] = $filtroChamado;
-        }
-        if ($pesquisa) {
-            $where_array['pesquisa'] = $pesquisa;
-        }
-        if ($status) {
-            $where_array['status'] = $status;
-        }
-        if ($inputDe) {
-            $de = explode('/', $inputDe);
-            $de = $de[2] . '-' . $de[1] . '-' . $de[0];
-
-            $where_array['de'] = $de;
-        }
-        if ($inputAte) {
-            $ate = explode('/', $inputAte);
-            $ate = $ate[2] . '-' . $ate[1] . '-' . $ate[0];
-
-            $where_array['ate'] = $ate;
-        }
-
-        // Verificar se é técnico - se sim, filtrar apenas OS atribuídas a ele
-        $permissao = $this->session->userdata('permissao');
-        $idUsuario = $this->session->userdata('id_admin');
-
-        // Sem vOs nem vTecnicoOS a lista nao abre (antes listava tudo para qualquer login).
-        if (! $this->permission->checkPermission($permissao, 'vOs')
-            && ! $this->permission->checkPermission($permissao, 'vTecnicoOS')) {
+        // Sem vOs nem vTecnicoOS a lista não abre.
+        if (! $this->hasAnyPermission(['vOs', 'vTecnicoOS'])) {
             $this->session->set_flashdata('error', 'Você não tem permissão para visualizar ordens de serviço.');
             redirect(base_url());
         }
 
-        // Se tem permissão de técnico específica mas NÃO tem permissão de OS geral (eOs)
-        if ($this->permission->checkPermission($permissao, 'vTecnicoOS') &&
-            !$this->permission->checkPermission($permissao, 'eOs')) {
-            $where_array['tecnico_responsavel'] = $idUsuario;
+        $filtros = $this->filtrosDaListagem();
+        // Técnico (vTecnicoOS sem eOs) só vê as OS atribuídas a ele.
+        $somenteDoTecnico = $this->permite('vTecnicoOS') && ! $this->permite('eOs')
+            ? (int) $this->session->userdata('id_admin')
+            : null;
+        if ($somenteDoTecnico !== null) {
+            $filtros['tecnico_responsavel'] = (string) $somenteDoTecnico;
         }
+        $offset = (int) $this->uri->segment(3);
+        $statusVisiveis = osStatusVisiveis($this->data['configuration']['os_status_list'] ?? null);
+        $total = $this->os_model->contar($filtros, $statusVisiveis);
 
-        $this->data['configuration']['base_url'] = site_url('os/gerenciar/');
-        $this->data['configuration']['total_rows'] = $this->os_model->count('os');
-        if(count($where_array) > 0) {
-            // Valores do usuario codificados: a query string vai para o href da paginacao.
-            $qs = '?' . http_build_query([
-                'pesquisa' => (string) $pesquisa, 'status' => (string) $status, 'data' => (string) $inputDe,
-                'data2' => (string) $inputAte, 'obra_id' => $filtroObra, 'chamado' => $filtroChamado,
-            ]);
-            $this->data['configuration']['suffix'] = $qs;
-            $this->data['configuration']['first_url'] = base_url('index.php/os/gerenciar') . $qs;
-        }
+        $this->data['filtros'] = array_diff_key($filtros, ['tecnico_responsavel' => true]);
+        $this->data['total'] = $total;
+        $this->data['status_ocultos'] = ! isset($filtros['pesquisa']) && ! isset($filtros['status']) && $statusVisiveis !== null
+            && array_diff(array_keys(OS_STATUS_VARIANTES), $statusVisiveis) !== [];
+        $this->data['results'] = $this->os_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset, $statusVisiveis);
+        $this->data['paginacao'] = $this->paginacao(site_url('os/gerenciar'), $total, $offset, null, $this->data['filtros']);
+        $this->data['pode'] = [
+            'adicionar' => $this->permite('aOs'),
+            'editar' => $this->permite('eOs'),
+            'excluir' => $this->permite('dOs'),
+        ];
+        $this->data['controle_editos'] = ($this->data['configuration']['control_editos'] ?? '0') == '1';
 
-        $this->pagination->initialize($this->data['configuration']);
-
-        $this->data['results'] = $this->os_model->getOs(
-            'os',
-            'os.*,
-            COALESCE((SELECT SUM(produtos_os.preco * produtos_os.quantidade ) FROM produtos_os WHERE produtos_os.os_id = os.idOs), 0) totalProdutos,
-            COALESCE((SELECT SUM(servicos_os.preco * servicos_os.quantidade ) FROM servicos_os WHERE servicos_os.os_id = os.idOs), 0) totalServicos',
-            $where_array,
-            $this->data['configuration']['per_page'],
-            $this->uri->segment(3)
-        );
-
-        // Projetos para o filtro e vinculo de cada OS da pagina (1 query, sem N+1)
+        // Projetos (filtro e selo de cada OS da página, sem N+1) e troca rápida de status.
         $this->load->model('obras_model');
         $this->data['projetosFiltro'] = $this->db->table_exists('obras') ? $this->obras_model->getProjetosParaVincular() : [];
         $this->data['vinculosPorOs'] = $this->vinculosDasOs($this->data['results']);
-        $this->data['texto_de_notificacao'] = $this->data['configuration']['notifica_whats'];
+        $this->data['statusRapidos'] = $this->permite('eOs') ? $this->statusChamadoPermitidos() : [];
+        $this->data['pode'] += ['ver' => $this->permite('vOs'), 'duplicar' => $this->permite('aOs'), 'nfe' => $this->permite('eNfe'), 'central' => $this->permite('eOs')];
+        $this->load->model('mapos_model');
+        $this->data['texto_de_notificacao'] = $this->data['configuration']['notifica_whats'] ?? '';
         $this->data['emitente'] = $this->mapos_model->getEmitente();
-        // Status que a acao rapida da listagem pode aplicar (mesma regra do alterarStatusAction)
-        $this->data['statusRapidos'] = $this->statusChamadoPermitidos();
+
+        if ($this->data['pode']['adicionar']) {
+            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
+        }
+
         $this->data['view'] = 'os/os';
 
         return $this->layout();
+    }
+
+    /**
+     * Filtros válidos da listagem: pesquisa (texto), status (um dos status de
+     * OS) e as datas de/ate em AAAA-MM-DD (input type=date); data inválida é
+     * descartada.
+     *
+     * @return array<string, string>
+     */
+    private function filtrosDaListagem(): array
+    {
+        $filtros = listagemFiltros(self::FILTROS, $this->input->get());
+
+        foreach (['de', 'ate'] as $data) {
+            if (isset($filtros[$data])) {
+                $valida = dataIsoParaYmd($filtros[$data]);
+                if ($valida === null) {
+                    unset($filtros[$data]);
+                } else {
+                    $filtros[$data] = $valida;
+                }
+            }
+        }
+
+        return $filtros;
     }
 
     public function adicionar()
@@ -119,115 +118,19 @@ class Os extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->library('form_validation');
-        $this->data['custom_error'] = '';
-
-        if ($this->form_validation->run('os') == false) {
-            $this->data['custom_error'] = (validation_errors() ? true : false);
-        } else {
-            $dataInicial = $this->input->post('dataInicial');
-            $dataFinal = $this->input->post('dataFinal');
-            $termoGarantiaId = $this->input->post('termoGarantia');
-
-            try {
-                $dataInicial = explode('/', $dataInicial);
-                $dataInicial = $dataInicial[2] . '-' . $dataInicial[1] . '-' . $dataInicial[0];
-
-                if ($dataFinal) {
-                    $dataFinal = explode('/', $dataFinal);
-                    $dataFinal = $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0];
-                } else {
-                    $dataFinal = date('Y/m/d');
-                }
-
-                $termoGarantiaId = (! $termoGarantiaId == null || ! $termoGarantiaId == '')
-                    ? $this->input->post('garantias_id')
-                    : null;
-            } catch (Exception $e) {
-                $dataInicial = date('Y/m/d');
-                $dataFinal = date('Y/m/d');
-            }
-
-            $data = [
-                'dataInicial' => $dataInicial,
-                'clientes_id' => $this->input->post('clientes_id'), //set_value('idCliente'),
-                'usuarios_id' => $this->input->post('usuarios_id'), //set_value('idUsuario'),
-                'dataFinal' => $dataFinal,
-                'garantia' => set_value('garantia'),
-                'garantias_id' => $termoGarantiaId,
-                'descricaoProduto' => $this->input->post('descricaoProduto'),
-                'defeito' => $this->input->post('defeito'),
-                'status' => set_value('status'),
-                'observacoes' => $this->input->post('observacoes'),
-                'laudoTecnico' => $this->input->post('laudoTecnico'),
-                'faturado' => 0,
-            ];
-            if ($this->db->field_exists('tipo_servico', 'os')) {
-                $this->load->helper('tipo_servico');
-                $data['tipo_servico'] = tipo_servico_normalizar($this->input->post('tipo_servico'));
-            }
-            if ($this->db->field_exists('chamado_id', 'os')) {
-                $this->load->helper('chamado_cobranca');
-                $data['chamado_id'] = chamado_normalizar($this->input->post('chamado_id'));
-            }
-
-            if (is_numeric($id = $this->os_model->add('os', $data, true))) {
-                $this->load->model('mapos_model');
-                $this->load->model('usuarios_model');
-
-                $idOs = $id;
-                $os = $this->os_model->getById($idOs);
-                $emitente = $this->mapos_model->getEmitente();
-
-                $tecnico = $this->usuarios_model->getById($os->usuarios_id);
-
-                // Verificar configuração de notificação
-                if ($this->data['configuration']['os_notification'] != 'nenhum' && $this->data['configuration']['email_automatico'] == 1) {
-                    $remetentes = [];
-                    switch ($this->data['configuration']['os_notification']) {
-                        case 'todos':
-                            array_push($remetentes, $os->email);
-                            array_push($remetentes, $tecnico->email);
-                            array_push($remetentes, $emitente->email);
-                            break;
-                        case 'cliente':
-                            array_push($remetentes, $os->email);
-                            break;
-                        case 'tecnico':
-                            array_push($remetentes, $tecnico->email);
-                            break;
-                        case 'emitente':
-                            array_push($remetentes, $emitente->email);
-                            break;
-                        default:
-                            array_push($remetentes, $os->email);
-                            break;
-                    }
-                    $this->enviarOsPorEmail($idOs, $remetentes, 'Ordem de Serviço - Criada', 'os_aberta');
-                }
-
-                // Notificação automática por WhatsApp quando o status inicial
-                // já estiver na lista configurada (resiliente a falhas).
-                $this->notificarWhatsAppAutomatico($os, $emitente, 'os_aberta');
-
-                $this->session->set_flashdata('success', 'OS adicionada com sucesso, você pode adicionar produtos ou serviços a essa OS nas abas de Produtos e Serviços!');
-                log_info('Adicionou uma OS. ID: ' . $id);
-                redirect(site_url('os/editar/') . $id);
-            } else {
-                $this->data['custom_error'] = '<div class="alert">Ocorreu um erro.</div>';
-            }
-        }
-
-        $this->data['view'] = 'os/adicionarOs';
-
-        return $this->layout();
+        return $this->formulario(null);
     }
 
+    /** Copia uma OS (cabeçalho e itens) para outro cliente/CNPJ, como rascunho. */
     public function duplicar()
     {
         if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'aOs')) {
             $this->session->set_flashdata('error', 'Você não tem permissão para adicionar O.S.');
             redirect(base_url());
+        }
+
+        if ($this->input->method() !== 'post') {
+            redirect(site_url('os'));
         }
 
         $idOrigem = $this->input->post('idOs');
@@ -238,11 +141,11 @@ class Os extends MY_Controller
             redirect(site_url('os'));
         }
 
-        $novoId = $this->os_model->duplicarOs($idOrigem, $clientesId);
+        $novoId = $this->os_model->duplicarOs((int) $idOrigem, (int) $clientesId);
 
         if (is_numeric($novoId)) {
-            $this->session->set_flashdata('success', 'OS #' . $idOrigem . ' copiada com sucesso para o cliente selecionado. Revise os dados da nova OS.');
-            log_info('Duplicou a OS #' . $idOrigem . ' para nova OS #' . $novoId . ' (cliente ' . $clientesId . ').');
+            $this->session->set_flashdata('success', 'OS #' . (int) $idOrigem . ' copiada com sucesso para o cliente selecionado. Revise os dados da nova OS.');
+            log_info('Duplicou a OS #' . (int) $idOrigem . ' para nova OS #' . $novoId . ' (cliente ' . (int) $clientesId . ').');
             redirect(site_url('os/editar/') . $novoId);
         }
 
@@ -252,9 +155,10 @@ class Os extends MY_Controller
 
     public function editar()
     {
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
-            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
+        $os = is_numeric($this->uri->segment(3)) ? $this->os_model->getById((int) $this->uri->segment(3)) : null;
+        if (! $os) {
+            $this->session->set_flashdata('error', 'OS não encontrada ou parâmetro inválido.');
+            redirect('os/gerenciar');
         }
 
         if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
@@ -262,143 +166,1761 @@ class Os extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->library('form_validation');
-        $this->data['custom_error'] = '';
-        $this->data['texto_de_notificacao'] = $this->data['configuration']['notifica_whats'];
-
-        $this->data['editavel'] = $this->os_model->isEditable($this->input->post('idOs'));
-        if (! $this->data['editavel']) {
-            $this->session->set_flashdata('error', 'Esta OS já e seu status não pode ser alterado e nem suas informações atualizadas. Por favor abrir uma nova OS.');
-
+        // Pelo id da URL: na v4 a checagem usava o POST, e o GET de uma OS
+        // faturada ou cancelada abria a tela de edição.
+        if (! $this->os_model->isEditable((int) $os->idOs)) {
+            $this->session->set_flashdata('error', 'Esta OS está faturada ou cancelada e não pode mais ser alterada. Se precisar, abra uma nova OS.');
             redirect(site_url('os'));
         }
 
-        if ($this->form_validation->run('os') == false) {
-            $this->data['custom_error'] = (validation_errors() ? '<div class="form_error">' . validation_errors() . '</div>' : false);
-        } else {
-            $dataInicial = $this->input->post('dataInicial');
-            $dataFinal = $this->input->post('dataFinal');
-            $termoGarantiaId = $this->input->post('garantias_id') ?: null;
+        return $this->formulario($os);
+    }
 
-            try {
-                $dataInicial = explode('/', $dataInicial);
-                $dataInicial = $dataInicial[2] . '-' . $dataInicial[1] . '-' . $dataInicial[0];
+    /**
+     * Formulário de OS, para cadastrar e editar os dados (#2842), no padrão
+     * dos formulários da v5 (#2851): POST comum, validação no servidor com os
+     * erros em cada campo e redirecionamento com toast.
+     *
+     * Produtos, serviços, anexos, anotações, desconto e faturamento ficam na
+     * tela da OS (os/visualizar).
+     */
+    private function formulario(?object $os)
+    {
+        $erros = [];
+        $dados = [];
 
-                $dataFinal = explode('/', $dataFinal);
-                $dataFinal = $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0];
-            } catch (Exception $e) {
-                $dataInicial = date('Y/m/d');
-            }
-
-            $data = [
-                'dataInicial' => $dataInicial,
-                'dataFinal' => $dataFinal,
-                'garantia' => $this->input->post('garantia'),
-                'garantias_id' => $termoGarantiaId,
-                'descricaoProduto' => $this->input->post('descricaoProduto'),
-                'defeito' => $this->input->post('defeito'),
-                'status' => $this->input->post('status'),
-                'observacoes' => $this->input->post('observacoes'),
-                'laudoTecnico' => $this->input->post('laudoTecnico'),
-                'usuarios_id' => $this->input->post('usuarios_id'),
-                'clientes_id' => $this->input->post('clientes_id'),
-            ];
-            if ($this->db->field_exists('tipo_servico', 'os')) {
-                $this->load->helper('tipo_servico');
-                $data['tipo_servico'] = tipo_servico_normalizar($this->input->post('tipo_servico'));
-            }
-            if ($this->db->field_exists('chamado_id', 'os')) {
-                $this->load->helper('chamado_cobranca');
-                $data['chamado_id'] = chamado_normalizar($this->input->post('chamado_id'));
-            }
-            $os = $this->os_model->getById($this->input->post('idOs'));
-
-            //Verifica para poder fazer a devolução do produto para o estoque caso OS seja cancelada.
-
-            // Handle material stock based on project linkage
-            $this->load->model('obras_model');
-            $this->load->library('projeto_sync');
-            $vinculo = $this->obras_model->getVinculoDaOs((int) $this->input->post('idOs'));
-            $destino = \Projeto_sync::decidirDestinoEstoque($vinculo, 'cancelar');
-            if (strtolower($this->input->post('status')) == 'cancelado' && strtolower($os->status) != 'cancelado') {
-                if ($destino === 'projeto') {
-                    $this->projeto_sync->devolverMaterialDaOs((int) $this->input->post('idOs'));
-                } else {
-                    $this->devolucaoEstoque($this->input->post('idOs'));
+        if ($this->input->method() === 'post') {
+            $erros = $this->validarFormulario('os');
+            // As regras do grupo "os" checam os ids ocultos; o erro aparece no
+            // campo visível do autocomplete.
+            foreach (['clientes_id' => 'cliente', 'usuarios_id' => 'tecnico'] as $oculto => $visivel) {
+                if (isset($erros[$oculto])) {
+                    $erros[$visivel] = $erros[$oculto];
+                    unset($erros[$oculto]);
                 }
             }
 
-            $destinoReabrir = \Projeto_sync::decidirDestinoEstoque($vinculo, 'reabrir');
-            if (strtolower($os->status) == 'cancelado' && strtolower($this->input->post('status')) != 'cancelado') {
-                if ($destinoReabrir === 'projeto') {
-                    $this->projeto_sync->debitarMaterialDaOs((int) $this->input->post('idOs'));
-                } else {
-                    $this->debitarEstoque($this->input->post('idOs'));
+            if ($erros === []) {
+                [$dados, $erros] = osDadosDoFormulario($this->input->post());
+            }
+
+            // Campos do fork: tipo de serviço, nº do chamado, contrato/SLA e equipe.
+            if ($erros === []) {
+                $dados += $this->camposExtrasDaOs($os);
+            }
+
+            if ($erros === []) {
+                if (! $this->os_model->existe('clientes', 'idClientes', $dados['clientes_id'])) {
+                    $erros['cliente'] = 'Escolha um cliente da lista.';
+                }
+                if (! $this->os_model->existe('usuarios', 'idUsuarios', $dados['usuarios_id'], true)) {
+                    $erros['tecnico'] = 'Escolha um técnico ativo da lista.';
+                }
+                if ($dados['garantias_id'] !== null && ! $this->os_model->existe('garantias', 'idGarantias', $dados['garantias_id'])) {
+                    $erros['termoGarantia'] = 'Escolha um termo da lista ou deixe o campo em branco.';
                 }
             }
 
-            // Contrato/SLA e equipe (só grava se as colunas existirem).
-            $data = array_merge($data, $this->montarCamposContratoEquipe($os));
+            if ($erros === []) {
+                $idOs = $os === null ? $this->criarOs($dados) : $this->salvarOs($os, $dados);
 
-            if ($this->os_model->edit('os', $data, 'idOs', $this->input->post('idOs')) == true) {
-                $this->os_model->notificarMudancaStatus((int) $this->input->post('idOs'), $os->status, (string) $this->input->post('status'));
-                $this->notificarEdicaoOs($this->input->post('idOs'));
+                if ($idOs !== null) {
+                    if ($os === null) {
+                        $this->notificarOs($idOs, 'Ordem de Serviço - Criada', 'os_aberta');
+                    } else {
+                        // E-mail (conforme configuração) e WhatsApp (os_editada / os_finalizada).
+                        $this->notificarEdicaoOs($idOs);
+                    }
 
-                $this->session->set_flashdata('success', 'Os editada com sucesso!');
-                log_info('Alterou uma OS. ID: ' . $this->input->post('idOs'));
-                redirect(site_url('os/editar/') . $this->input->post('idOs'));
-            } else {
-                $this->data['custom_error'] = '<div class="form_error"><p>Ocorreu um erro</p></div>';
+                    if ($os === null) {
+                        log_info('Adicionou uma OS. ID: ' . $idOs);
+                        $this->session->set_flashdata('success', 'OS #' . $idOs . ' criada. Agora adicione os produtos e serviços.');
+
+                        return redirect('os/visualizar/' . $idOs . ($this->permite('eOs') ? '?aba=produtos' : ''));
+                    }
+
+                    log_info('Alterou uma OS. ID: ' . $idOs);
+                    $this->session->set_flashdata('success', 'Alterações da OS #' . $idOs . ' salvas.');
+
+                    return redirect('os/editar/' . $idOs);
+                }
+
+                $erros['_geral'] = 'Não foi possível salvar. Tente de novo.';
             }
         }
 
+        $this->data['os'] = $os;
+        $this->data['valores'] = osValoresDoFormulario(
+            $this->input->method() === 'post' ? $this->input->post() : null,
+            $os,
+            [
+                'tecnico' => (string) $this->session->userdata('nome_admin'),
+                'usuarios_id' => (string) $this->session->userdata('id_admin'),
+                'status' => 'Aberto',
+                'dataInicial' => date('Y-m-d'),
+            ]
+        );
+        $this->data['erros'] = $erros;
+        $this->data += $this->dadosExtrasDoFormulario($os);
+        // Campos com formatação do editor antigo (Trumbowyg), que sai ao salvar.
+        $this->data['formatados'] = $os === null ? [] : array_values(array_filter(OS_CAMPOS_TEXTO, static fn ($campo) => osTemFormatacao($os->{$campo} ?? null)));
+        $this->data['pode'] = [
+            'cadastrar_cliente' => $this->permite('aCliente'),
+            'ver_os' => $os !== null,
+        ];
+        $this->data['view'] = 'os/formulario';
+
+        return $this->layout();
+    }
+
+    /** Cria a OS e devolve o id, ou null se não gravou. */
+    private function criarOs(array $dados): ?int
+    {
+        $id = $this->os_model->add('os', $dados + ['faturado' => 0], true);
+        if (! is_numeric($id)) {
+            return null;
+        }
+
+        $this->os_model->registrarStatus((int) $id, null, (string) $dados['status'], $this->usuarioLogado());
+
+        // Notificação automática por WhatsApp quando o status inicial já está na lista configurada.
+        $this->load->model('mapos_model');
+        $osNova = $this->os_model->getById((int) $id);
+        if ($osNova) {
+            $this->notificarWhatsAppAutomatico($osNova, $this->mapos_model->getEmitente(), 'os_aberta');
+        }
+
+        return (int) $id;
+    }
+
+    private function usuarioLogado(): ?int
+    {
+        $id = (int) $this->session->userdata('id_admin');
+
+        return $id > 0 ? $id : null;
+    }
+
+    /**
+     * Grava os dados da OS. Cancelar devolve os produtos ao estoque, e sair de
+     * Cancelado volta a debitá-los, como na v4.
+     */
+    private function salvarOs(object $os, array $dados): ?int
+    {
+        $idOs = (int) $os->idOs;
+        $antes = strtolower((string) $os->status);
+        $depois = strtolower((string) $dados['status']);
+
+        // Material: OS cobrada pelo projeto (ADR-015) devolve/debita no almoxarifado do projeto.
+        $this->load->model('obras_model');
+        $this->load->library('projeto_sync');
+        $vinculo = $this->obras_model->getVinculoDaOs($idOs);
+
+        if ($depois === 'cancelado' && $antes !== 'cancelado') {
+            if (\Projeto_sync::decidirDestinoEstoque($vinculo, 'cancelar') === 'projeto') {
+                $this->projeto_sync->devolverMaterialDaOs($idOs);
+            } else {
+                $this->devolucaoEstoque($idOs);
+            }
+        }
+        if ($antes === 'cancelado' && $depois !== 'cancelado') {
+            if (\Projeto_sync::decidirDestinoEstoque($vinculo, 'reabrir') === 'projeto') {
+                $this->projeto_sync->debitarMaterialDaOs($idOs);
+            } else {
+                $this->debitarEstoque($idOs);
+            }
+        }
+
+        if (! $this->os_model->edit('os', $dados, 'idOs', $idOs)) {
+            return null;
+        }
+
+        $this->os_model->registrarStatus($idOs, (string) $os->status, (string) $dados['status'], $this->usuarioLogado());
+        $this->os_model->notificarMudancaStatus($idOs, (string) $os->status, (string) $dados['status']);
+
+        return $idOs;
+    }
+
+    /**
+     * E-mail automático da OS, conforme as configurações os_notification e
+     * email_automatico.
+     */
+    private function notificarOs(int $idOs, string $assunto, ?string $evento = null): void
+    {
+        $configuracao = $this->data['configuration'];
+        if (($configuracao['os_notification'] ?? 'nenhum') === 'nenhum' || ($configuracao['email_automatico'] ?? 0) != 1) {
+            return;
+        }
+
+        $this->load->model('mapos_model');
+        $this->load->model('usuarios_model');
+
+        $os = $this->os_model->getById($idOs);
+        $emitente = $this->mapos_model->getEmitente();
+        $tecnico = $this->usuarios_model->getById($os->usuarios_id);
+
+        $remetentes = match ($configuracao['os_notification']) {
+            'todos' => [$os->email, $tecnico->email ?? null, $emitente->email ?? null],
+            'tecnico' => [$tecnico->email ?? null],
+            'emitente' => [$emitente->email ?? null],
+            default => [$os->email],
+        };
+
+        $this->enviarOsPorEmail($idOs, array_values(array_filter($remetentes)), $assunto, $evento);
+    }
+
+    /**
+     * Tela da OS (#2842): resumo, produtos, serviços, anexos, anotações e
+     * histórico em abas (?aba=). Itens, anexos, anotações e desconto mudam
+     * sem recarregar a página: os endpoints devolvem os trechos da tela
+     * (views/os/partes/*) renderizados de novo.
+     */
+    public function visualizar()
+    {
+        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
+            redirect('mapos');
+        }
+
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+        }
+
+        $this->data['result'] = $this->os_model->getById((int) $this->uri->segment(3));
+
+        // OS inexistente: mesmo tratamento do editar(), em vez de renderizar a
+        // view com $result nulo (#2901).
+        if (! $this->data['result']) {
+            $this->session->set_flashdata('error', 'OS não encontrada ou parâmetro inválido.');
+            redirect('os/gerenciar');
+        }
+
+        // Técnico (vTecnicoOS sem eOs) só abre as OS atribuídas a ele.
+        if ($this->permite('vTecnicoOS') && ! $this->permite('eOs')
+            && (int) ($this->data['result']->tecnico_responsavel ?? 0) !== (int) $this->session->userdata('id_admin')) {
+            $this->session->set_flashdata('error', 'Você só pode visualizar ordens de serviço atribuídas a você.');
+            redirect('tecnico');
+        }
+
+        $aba = listagemFiltros(['aba' => OS_ABAS], $this->input->get())['aba'] ?? 'resumo';
+        $this->data = array_merge($this->data, $this->dadosDaTela($this->data['result'], $aba));
+        $this->data = array_merge($this->data, $this->dadosDoFork($this->data['result'], $aba));
+
+        if ($this->data['pode']['editar']) {
+            $this->data['topbar_acao'] = ['label' => 'Editar OS', 'icon' => 'pencil', 'href' => site_url('os/editar/' . (int) $this->data['result']->idOs)];
+        }
+
+        $this->load->helper('cobranca');
+
+        $this->data['view'] = 'os/visualizar';
+
+        return $this->layout();
+    }
+
+    /**
+     * Tudo o que a tela da OS e os trechos (views/os/partes/*) usam. Os
+     * endpoints de itens chamam de novo depois de gravar, para devolver os
+     * trechos já com os dados novos.
+     */
+    private function dadosDaTela(object $os, string $aba): array
+    {
+        $idOs = (int) $os->idOs;
+        $this->load->model('mapos_model');
+        $emitente = $this->mapos_model->getEmitente();
+        $configuracao = $this->data['configuration'];
+
+        $totais = $this->os_model->totais($os);
+        $editavel = $this->os_model->isEditable($idOs);
+        $cobrancas = $this->os_model->getCobrancas($idOs);
+        $produtos = $this->os_model->getProdutos($idOs);
+        $servicos = $this->os_model->getServicos($idOs);
+        $anexos = $this->os_model->getAnexos($idOs);
+        $anotacoes = $this->os_model->getAnotacoes($idOs);
+        $historico = $this->os_model->getHistorico($idOs);
+
+        $pixPayload = $this->os_model->getPixPayload($idOs, $configuracao['pix_key'] ?? null, $emitente);
+        $telefone = osTelefoneWhatsApp($os->celular_cliente ?: $os->telefone_cliente);
+
+        $troca = [
+            '{CLIENTE_NOME}' => (string) $os->nomeCliente,
+            '{NUMERO_OS}' => (string) $idOs,
+            '{STATUS_OS}' => (string) $os->status,
+            '{VALOR_OS}' => dinheiro($totais['total']),
+            '{DESCRI_PRODUTOS}' => (string) $os->descricaoProduto,
+            '{EMITENTE}' => (string) ($emitente->nome ?? ''),
+            '{TELEFONE_EMITENTE}' => (string) ($emitente->telefone ?? ''),
+            '{OBS_OS}' => (string) $os->observacoes,
+            '{DEFEITO_OS}' => (string) $os->defeito,
+            '{LAUDO_OS}' => (string) $os->laudoTecnico,
+            '{DATA_FINAL}' => dataBr($os->dataFinal),
+            '{DATA_INICIAL}' => dataBr($os->dataInicial),
+            '{DATA_GARANTIA}' => (string) $os->garantia . ' dias',
+        ];
+
+        return [
+            'os' => $os,
+            'aba' => $aba,
+            'totais' => $totais,
+            'produtos' => $produtos,
+            'servicos' => $servicos,
+            'anexos' => $anexos,
+            'anotacoes' => $anotacoes,
+            'historico' => $historico,
+            'historico_disponivel' => $this->os_model->historicoDisponivel(),
+            'cobranca' => $cobrancas[0] ?? null,
+            'emitente' => $emitente,
+            'controle_estoque' => (bool) ($configuracao['control_estoque'] ?? false),
+            'pix' => $pixPayload === null ? null : [
+                'payload' => $pixPayload,
+                'qr' => $this->os_model->getQrCode($idOs, $configuracao['pix_key'], $emitente),
+                'chave' => $this->formatarChave($configuracao['pix_key']),
+            ],
+            'whatsapp' => $telefone === null ? null : [
+                'telefone' => $telefone,
+                'texto' => osTextoWhatsApp($configuracao['notifica_whats'] ?? '', $troca),
+            ],
+            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
+            'pode' => [
+                'editar' => $editavel,
+                'faturar' => $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
+                'excluir' => $editavel && $this->permite('dOs'),
+                'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
+                'ver_cobranca' => $this->permite('vCobranca'),
+                'ver_cliente' => $this->permite('vCliente'),
+                'valores' => $this->valoresVisiveis(),
+                'ver_os' => $this->permite('vOs'),
+                'ver_nfe' => $this->permite('vNfe'),
+                'emitir_nfe' => $this->permite('eNfe'),
+                'cancelar_nfe' => $this->permite('dNfe'),
+                'gerar_boleto' => $this->permite('aCobranca'),
+                'ver_cobranca_nfe' => $this->permite('vCobranca'),
+                'atendimento' => $this->hasAnyPermission(['vBtnAtendimento', 'eOs', 'eTecnicoCheckin', 'eTecnicoCheckout']),
+                'duplicar' => $this->permite('aOs'),
+            ],
+        ];
+    }
+
+    /**
+     * Trechos da tela da OS renderizados de novo, para os endpoints de itens
+     * devolverem ao JavaScript (que troca o conteúdo de [data-os-parte]).
+     *
+     * @param  list<string>  $partes  Arquivos de views/os/partes/
+     * @return array<string, string>
+     */
+    protected function partesDaTela(int $idOs, array $partes): array
+    {
+        $os = $this->os_model->getById($idOs);
+        $aba = listagemFiltros(['aba' => OS_ABAS], $this->input->post())['aba'] ?? 'resumo';
+        $dados = $this->dadosDaTela($os, $aba);
+
+        $html = [];
+        foreach ($partes as $parte) {
+            $html[$parte] = $this->load->view('os/partes/' . $parte, $dados, true);
+        }
+
+        return $html;
+    }
+
+    /** Resposta JSON dos endpoints da tela da OS. */
+    private function responderJson(int $status, array $corpo): void
+    {
+        $this->output
+            ->set_status_header($status)
+            ->set_content_type('application/json', 'utf-8')
+            ->set_output(json_encode($corpo));
+    }
+
+    /**
+     * OS do POST (idOs) que pode ser alterada, ou null com a resposta de erro
+     * (404 ou 403) já montada. Vale para todos os endpoints de itens: na v4
+     * só o desconto e o faturamento conferiam se a OS era editável.
+     */
+    private function osParaAlterar(): ?object
+    {
+        $id = (int) $this->input->post('idOs');
+        $os = $id > 0 ? $this->os_model->getById($id) : null;
+
+        if (! $os) {
+            $this->responderJson(404, ['result' => false, 'message' => 'OS não encontrada. Recarregue a página.']);
+
+            return null;
+        }
+
+        if (! $this->os_model->isEditable($id)) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Esta OS está faturada ou cancelada e não pode mais ser alterada.']);
+
+            return null;
+        }
+
+        return $os;
+    }
+
+    public function validarCPF($cpf)
+    {
+        $cpf = preg_replace('/[^0-9]/', '', $cpf);
+        if (strlen($cpf) !== 11 || preg_match('/^(\d)\1+$/', $cpf)) {
+            return false;
+        }
+        $soma1 = 0;
+        for ($i = 0; $i < 9; $i++) {
+            $soma1 += $cpf[$i] * (10 - $i);
+        }
+        $resto1 = $soma1 % 11;
+        $dv1 = ($resto1 < 2) ? 0 : 11 - $resto1;
+        if ($dv1 != $cpf[9]) {
+            return false;
+        }
+        $soma2 = 0;
+        for ($i = 0; $i < 10; $i++) {
+            $soma2 += $cpf[$i] * (11 - $i);
+        }
+        $resto2 = $soma2 % 11;
+        $dv2 = ($resto2 < 2) ? 0 : 11 - $resto2;
+
+        return $dv2 == $cpf[10];
+    }
+
+    public function validarCNPJ($cnpj)
+    {
+        $cnpj = preg_replace('/[^0-9]/', '', $cnpj);
+        if (strlen($cnpj) !== 14 || preg_match('/^(\d)\1+$/', $cnpj)) {
+            return false;
+        }
+        $soma1 = 0;
+        for ($i = 0, $pos = 5; $i < 12; $i++, $pos--) {
+            $pos = ($pos < 2) ? 9 : $pos;
+            $soma1 += $cnpj[$i] * $pos;
+        }
+        $dv1 = ($soma1 % 11 < 2) ? 0 : 11 - ($soma1 % 11);
+        if ($dv1 != $cnpj[12]) {
+            return false;
+        }
+        $soma2 = 0;
+        for ($i = 0, $pos = 6; $i < 13; $i++, $pos--) {
+            $pos = ($pos < 2) ? 9 : $pos;
+            $soma2 += $cnpj[$i] * $pos;
+        }
+        $dv2 = ($soma2 % 11 < 2) ? 0 : 11 - ($soma2 % 11);
+
+        return $dv2 == $cnpj[13];
+    }
+
+    public function formatarChave($chave)
+    {
+        if ($this->validarCPF($chave)) {
+            return substr($chave, 0, 3) . '.' . substr($chave, 3, 3) . '.' . substr($chave, 6, 3) . '-' . substr($chave, 9);
+        } elseif ($this->validarCNPJ($chave)) {
+            return substr($chave, 0, 2) . '.' . substr($chave, 2, 3) . '.' . substr($chave, 5, 3) . '/' . substr($chave, 8, 4) . '-' . substr($chave, 12);
+        } elseif (strlen($chave) === 11) {
+            return '(' . substr($chave, 0, 2) . ') ' . substr($chave, 2, 5) . '-' . substr($chave, 7);
+        }
+
+        return $chave;
+    }
+
+    public function imprimir()
+    {
+        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
+            redirect('mapos');
+        }
+
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+        }
+
+        $this->data['custom_error'] = '';
+        $this->load->model('mapos_model');
+        $this->load->model('assinaturas_model');
         $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
         $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
         $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
         $this->data['anexos'] = $this->os_model->getAnexos($this->uri->segment(3));
-        $this->data['anotacoes'] = $this->os_model->getAnotacoes($this->uri->segment(3));
-
-        // Contratos e equipes para os seletores da OS (resiliente aos módulos).
-        $this->data['contratosSelect'] = [];
-        $this->data['equipesSelect'] = [];
-        $this->data['prioridadesSla'] = [];
-        if ($this->db->table_exists('contratos')) {
-            $this->load->model('contratos_model');
-            $this->data['contratosSelect'] = $this->contratos_model->getContratosSelect();
-            $this->data['prioridadesSla'] = array_keys(Contratos_model::prioridadesPadrao());
+        $this->data['emitente'] = $this->mapos_model->getEmitente();
+        $this->load->model('os_observacoes_tecnico_model');
+        $this->data['observacoes_tecnico'] = $this->os_observacoes_tecnico_model->listarPorOs($this->uri->segment(3));
+        $this->data['assinaturas'] = $this->assinaturas_model->getByOs($this->uri->segment(3));
+        $this->data['permissao_eOs'] = $this->valoresVisiveis();
+        if ($this->data['configuration']['pix_key']) {
+            $this->data['qrCode'] = $this->os_model->getQrCode(
+                $this->uri->segment(3),
+                $this->data['configuration']['pix_key'],
+                $this->data['emitente']
+            );
+            $this->data['chaveFormatada'] = $this->formatarChave($this->data['configuration']['pix_key']);
         }
-        if ($this->db->table_exists('equipes')) {
-            $this->load->model('obra_equipe_model');
-            $this->data['equipesSelect'] = $this->obra_equipe_model->getEquipesSelect();
+        
+        $this->data['imprimirAnexo'] = isset($_ENV['IMPRIMIR_ANEXOS']) ? (filter_var($_ENV['IMPRIMIR_ANEXOS'] ?? false, FILTER_VALIDATE_BOOLEAN)) : false;
+
+        $this->load->view('os/imprimirOs', $this->data);
+    }
+
+    public function imprimirTermica()
+    {
+        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
+            redirect('mapos');
         }
 
-        if ($return = $this->os_model->valorTotalOS($this->uri->segment(3))) {
-            $this->data['totalServico'] = $return['totalServico'];
-            $this->data['totalProdutos'] = $return['totalProdutos'];
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+        }
+
+        $this->data['custom_error'] = '';
+        $this->load->model('mapos_model');
+        $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
+        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
+        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
+        $this->data['emitente'] = $this->mapos_model->getEmitente();
+        $this->data['qrCode'] = $this->os_model->getQrCode(
+            $this->uri->segment(3),
+            $this->data['configuration']['pix_key'],
+            $this->data['emitente']
+        );
+        $this->data['chaveFormatada'] = $this->formatarChave($this->data['configuration']['pix_key']);
+        $this->data['permissao_eOs'] = $this->valoresVisiveis();
+
+        $this->load->view('os/imprimirOsTermica', $this->data);
+    }
+
+    public function enviar_email()
+    {
+        // Envia e-mail e grava log: só por POST (com CSRF), nunca por um link.
+        if ($this->input->method() !== 'post') {
+            redirect(site_url('os'));
+        }
+
+        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
+            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
+            redirect('mapos');
+        }
+
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para enviar O.S. por e-mail.');
+            redirect(base_url());
         }
 
         $this->load->model('mapos_model');
-        $this->data['emitente'] = $this->mapos_model->getEmitente();
-
-        // Notas fiscais ativas desta OS (produtos = NF-e, serviços = NFS-e).
-        // Protegido: o módulo fiscal pode ainda não ter sido migrado neste ambiente.
-        $this->data['notaFiscal'] = null;
-        $this->data['notaFiscalNfe'] = null;
-        $this->data['notasFiscais'] = [];
-        $this->data['boletosPorNota'] = [];
-        if ($this->db->table_exists('notas_fiscais')) {
-            $this->load->model('nfe_model');
-            $this->data['notaFiscal'] = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $this->uri->segment(3));
-            $this->data['notaFiscalNfe'] = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $this->uri->segment(3));
-            $this->data['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $this->uri->segment(3));
-            $this->data['boletosPorNota'] = $this->carregarBoletosPorNota($this->data['notasFiscais']);
-            $this->data['coraStage'] = $this->coraStageAtivo();
+        $this->load->model('usuarios_model');
+        $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
+        if (! isset($this->data['result']->email)) {
+            $this->session->set_flashdata('error', 'O cliente não tem e-mail cadastrado.');
+            redirect(site_url('os'));
         }
 
-        $this->carregarProjetoDaOs($this->uri->segment(3), $this->data['result']);
-        $this->data['view'] = 'os/editarOs';
+        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
+        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
+        $this->data['emitente'] = $this->mapos_model->getEmitente();
 
-        return $this->layout();
+        if (! isset($this->data['emitente']->email)) {
+            $this->session->set_flashdata('error', 'Efetue o cadastro dos dados de emitente');
+            redirect(site_url('os'));
+        }
+
+        $idOs = $this->uri->segment(3);
+
+        $emitente = $this->data['emitente'];
+        $tecnico = $this->usuarios_model->getById($this->data['result']->usuarios_id);
+
+        // Verificar configuração de notificação
+        $ValidarEmail = false;
+        if ($this->data['configuration']['os_notification'] != 'nenhum') {
+            $remetentes = [];
+            switch ($this->data['configuration']['os_notification']) {
+                case 'todos':
+                    array_push($remetentes, $this->data['result']->email);
+                    array_push($remetentes, $tecnico->email);
+                    array_push($remetentes, $emitente->email);
+                    $ValidarEmail = true;
+                    break;
+                case 'cliente':
+                    array_push($remetentes, $this->data['result']->email);
+                    $ValidarEmail = true;
+                    break;
+                case 'tecnico':
+                    array_push($remetentes, $tecnico->email);
+                    break;
+                case 'emitente':
+                    array_push($remetentes, $emitente->email);
+                    break;
+                default:
+                    array_push($remetentes, $this->data['result']->email);
+                    $ValidarEmail = true;
+                    break;
+            }
+
+            if ($ValidarEmail) {
+                if (empty($this->data['result']->email) || ! filter_var($this->data['result']->email, FILTER_VALIDATE_EMAIL)) {
+                    $this->session->set_flashdata('error', 'Por favor preencha o email do cliente');
+                    redirect(site_url('os/visualizar/') . $this->uri->segment(3));
+                }
+            }
+
+            $enviouEmail = $this->enviarOsPorEmail($idOs, $remetentes, 'Ordem de Serviço');
+
+            if ($enviouEmail) {
+                $this->session->set_flashdata('success', 'O email está sendo processado e será enviado em breve.');
+                log_info('Enviou e-mail para o cliente: ' . $this->data['result']->nomeCliente . '. E-mail: ' . $this->data['result']->email);
+                redirect(site_url('os'));
+            } else {
+                $this->session->set_flashdata('error', 'Ocorreu um erro ao enviar e-mail.');
+                redirect(site_url('os'));
+            }
+        }
+
+        $this->session->set_flashdata('success', 'O sistema está com uma configuração ativada para não notificar. Entre em contato com o administrador.');
+        redirect(site_url('os'));
+    }
+
+    private function devolucaoEstoque($id)
+    {
+        // OS cobrada no projeto (ADR-015): devolve ao almoxarifado do projeto; ao
+        // estoque geral só volta o que foi lançado antes do vínculo (sem consumo).
+        $this->load->library('projeto_sync');
+        $resProjeto = $this->projeto_sync->devolverMaterialDaOs((int) $id);
+        if ($resProjeto['origem'] === 'obra') {
+            if (! empty($resProjeto['sem_consumo']) && $this->data['configuration']['control_estoque']) {
+                $this->load->model('produtos_model');
+                foreach ($resProjeto['sem_consumo'] as $produtoId => $qtd) {
+                    $this->produtos_model->updateEstoque($produtoId, $qtd, '+', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS cancelada ou excluída']);
+                }
+            }
+
+            return;
+        }
+
+        if ($produtos = $this->os_model->getProdutos($id)) {
+            $this->load->model('produtos_model');
+            if ($this->data['configuration']['control_estoque']) {
+                foreach ($produtos as $p) {
+                    $this->produtos_model->updateEstoque($p->produtos_id, $p->quantidade, '+', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS cancelada ou excluída']);
+                    log_info('ESTOQUE: Produto id ' . $p->produtos_id . ' voltou ao estoque. Quantidade: ' . $p->quantidade . '. Motivo: Cancelamento/Exclusão');
+                }
+            }
+        }
+    }
+
+    private function debitarEstoque($id)
+    {
+        // OS cobrada no projeto (ADR-015): debita do almoxarifado do projeto.
+        $this->load->library('projeto_sync');
+        $resProjeto = $this->projeto_sync->debitarMaterialDaOs((int) $id);
+        if ($resProjeto['origem'] === 'obra') {
+            foreach ($resProjeto['avisos'] ?? [] as $aviso) {
+                log_info('Os::editar - ' . $aviso);
+            }
+
+            return;
+        }
+
+        if ($produtos = $this->os_model->getProdutos($id)) {
+            $this->load->model('produtos_model');
+            if ($this->data['configuration']['control_estoque']) {
+                foreach ($produtos as $p) {
+                    $this->produtos_model->updateEstoque($p->produtos_id, $p->quantidade, '-', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS reaberta (saiu de Cancelado)']);
+                    log_info('ESTOQUE: Produto id ' . $p->produtos_id . ' baixa do estoque. Quantidade: ' . $p->quantidade . '. Motivo: Mudou status que já estava Cancelado para outro');
+                }
+            }
+        }
+    }
+
+    public function excluir()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'dOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para excluir O.S.');
+            redirect(base_url());
+        }
+
+        $id = (int) $this->input->post('id');
+        // Volta para a listagem com os mesmos filtros (só os permitidos).
+        $listagem = site_url('os/gerenciar') . listagemQuery($this->filtrosDaListagem());
+
+        $os = $this->os_model->getByIdCobrancas($id);
+        if ($os == null) {
+            $os = $this->os_model->getById($id);
+            if ($os == null) {
+                $this->session->set_flashdata('error', 'Erro ao tentar excluir OS.');
+                redirect($listagem);
+            }
+        }
+
+        if (isset($os->idCobranca) != null) {
+            if ($os->status == 'canceled') {
+                $this->os_model->delete('cobrancas', 'os_id', $id);
+            } else {
+                $this->session->set_flashdata('error', 'Existe uma cobrança associada a esta OS, deve cancelar e/ou excluir a cobrança primeiro!');
+                redirect($listagem);
+            }
+        }
+
+        $osStockRefund = $this->os_model->getById($id);
+        if ((int) $osStockRefund->faturado === 1
+            && $this->os_model->faturaBaixada($id, isset($osStockRefund->lancamento) ? (int) $osStockRefund->lancamento : null)) {
+            $this->session->set_flashdata('error', 'A fatura desta OS já tem pagamento baixado: estorne o recebimento antes de excluir a OS.');
+            redirect($listagem);
+        }
+
+        //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
+        if (strtolower($osStockRefund->status) != 'cancelado') {
+            // devolucaoEstoque() já respeita o vínculo com projeto (ADR-015).
+            $this->devolucaoEstoque($id);
+        }
+
+        // Tira o vínculo com projeto e pontos (o histórico dos pontos fica).
+        $this->load->library('projeto_sync');
+        $this->projeto_sync->removerVinculoDaOs((int) $id);
+
+        // Os arquivos dos anexos saem do disco junto com os registros (só os que
+        // ficam dentro de assets/anexos; ver osArquivosDosAnexos()).
+        foreach (osArquivosDosAnexos($this->os_model->getAnexos($id), FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos') as $arquivo) {
+            @unlink($arquivo);
+        }
+
+        $this->os_model->delete('servicos_os', 'os_id', $id);
+        $this->os_model->delete('produtos_os', 'os_id', $id);
+        $this->os_model->delete('anexos', 'os_id', $id);
+        $this->os_model->delete('anotacoes_os', 'os_id', $id);
+        if ($this->os_model->historicoDisponivel()) {
+            $this->os_model->delete('os_historico', 'os_id', $id);
+        }
+        $this->os_model->delete('os', 'idOs', $id);
+        if ((int) $osStockRefund->faturado === 1) {
+            $this->os_model->excluirFatura($id, isset($osStockRefund->lancamento) ? (int) $osStockRefund->lancamento : null);
+        }
+
+        log_info('Removeu uma OS. ID: ' . $id);
+        $this->session->set_flashdata('success', 'OS excluída com sucesso!');
+        redirect($listagem);
+    }
+
+    public function autoCompleteProduto()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs']), 'autoCompleteProduto');
+    }
+
+    public function autoCompleteProdutoSaida()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs', 'aVenda', 'eVenda']), 'autoCompleteProdutoSaida');
+    }
+
+    public function autoCompleteCliente()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs', 'rOs', 'aVenda', 'eVenda', 'rVenda']), 'autoCompleteCliente');
+    }
+
+    public function autoCompleteUsuario()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs', 'rOs', 'aVenda', 'eVenda', 'rVenda']), 'autoCompleteUsuario');
+    }
+
+    public function autoCompleteTermoGarantia()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs']), 'autoCompleteTermoGarantia');
+    }
+
+    public function autoCompleteServico()
+    {
+        $this->responderAutocomplete($this->hasAnyPermission(['aOs', 'eOs']), 'autoCompleteServico');
+    }
+
+    /**
+     * Resposta dos autocompletes: sempre um array JSON, vazio sem permissão,
+     * sem termo ou sem resultado (na v4 a resposta vinha vazia, sem corpo).
+     *
+     * A permissão é conferida em cada método público (o PermissionsMapTest
+     * confere a regra do mapa com a checagem de cada um).
+     */
+    private function responderAutocomplete(bool $permitido, string $metodo): void
+    {
+        $termo = $this->input->get('term');
+        $itens = $permitido && is_string($termo) && trim($termo) !== ''
+            ? $this->os_model->{$metodo}(mb_strtolower(trim($termo)))
+            : [];
+
+        $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_output(json_encode($itens));
+    }
+
+    /*
+     * Endpoints da tela da OS (#2842). Todos recebem o idOs no POST, conferem
+     * se a OS existe e pode ser alterada (osParaAlterar()) e respondem JSON:
+     *
+     *     {result, message, erros?: {campo: mensagem}, html?: {parte: html}, totais?}
+     *
+     * 200 com os trechos da tela renderizados de novo; 403 sem permissão ou
+     * com a OS faturada/cancelada; 404 OS ou item inexistente; 422 com os
+     * erros por campo; 500 quando o banco não gravou.
+     */
+
+    public function adicionarProduto()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->adicionarItem('produto');
+    }
+
+    public function excluirProduto()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->excluirItem('produto');
+    }
+
+    public function adicionarServico()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->adicionarItem('servico');
+    }
+
+    public function excluirServico()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->excluirItem('servico');
+    }
+
+    /**
+     * Produto ou serviço novo na OS. O id do cadastro vem do autocomplete e é
+     * conferido no banco; com o controle de estoque ligado, o produto sai do
+     * estoque. Mudar os itens tira o desconto (o total mudou), como na v4.
+     */
+    private function adicionarItem(string $tipo): void
+    {
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $produto = $tipo === 'produto';
+        $idCadastro = (int) $this->input->post($produto ? 'idProduto' : 'idServico');
+        $cadastro = $idCadastro > 0
+            ? ($produto ? $this->os_model->getProdutoCadastro($idCadastro) : $this->os_model->getServicoCadastro($idCadastro))
+            : null;
+        $controleEstoque = (bool) ($this->data['configuration']['control_estoque'] ?? false);
+
+        [$dados, $erros] = osItemDoFormulario($this->input->post(), $tipo, $cadastro, $controleEstoque);
+        if ($erros !== []) {
+            $this->responderJson(422, ['result' => false, 'message' => 'Confira os campos destacados.', 'erros' => $erros]);
+
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        if (isset($dados['desconto']) && ! $this->os_model->descontoPorItemDisponivel()) {
+            $this->responderDescontoPorItemIndisponivel();
+
+            return;
+        }
+
+        if (! $this->os_model->add($produto ? 'produtos_os' : 'servicos_os', $dados + ['os_id' => $idOs])) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível adicionar. Tente de novo.']);
+
+            return;
+        }
+
+        $aviso = null;
+        if ($produto) {
+            // Projeto (ADR-015): OS vinculada que fatura no projeto baixa do almoxarifado do projeto.
+            $this->load->library('projeto_sync');
+            $resProjeto = $this->projeto_sync->aplicarProdutoDaOs($idOs, (int) $dados['produtos_id'], (float) $dados['quantidade'], 'adicionar');
+            $aviso = $resProjeto['aviso'] ?? null;
+            if ($aviso) {
+                log_info('Os::adicionarProduto - ' . $aviso);
+            }
+
+            if ($resProjeto['origem'] !== 'obra' && $controleEstoque) {
+                $this->load->model('produtos_model');
+                $this->produtos_model->updateEstoque($dados['produtos_id'], $dados['quantidade'], '-', ['tipo' => 'os', 'referencia' => $idOs]);
+            }
+        }
+
+        $tinhaDesconto = (float) $os->valor_desconto > 0;
+        $this->os_model->zerarDesconto($idOs);
+        log_info(($produto ? 'Adicionou produto' : 'Adicionou serviço') . ' a uma OS. ID (OS): ' . $idOs);
+
+        $nome = $produto ? $cadastro->descricao : $cadastro->nome;
+        $this->responderTrechos($idOs, $tipo, $nome . ' adicionado à OS.' . ($tinhaDesconto ? ' O desconto foi removido porque o total mudou.' : '') . ($aviso ? ' ' . $aviso : ''));
+    }
+
+    public function descontoProduto()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->descontoDoItem('produto');
+    }
+
+    public function descontoServico()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->descontoDoItem('servico');
+    }
+
+    /**
+     * Desconto individual de um produto ou serviço já na OS (#2880), em R$ ou
+     * %. O item vem do banco e tem de ser da OS; o valor com desconto é
+     * calculado aqui sobre o preço x quantidade gravados (0 tira o desconto).
+     * Como o total muda, o desconto geral da OS é removido, como ao
+     * adicionar ou excluir itens.
+     */
+    private function descontoDoItem(string $tipo): void
+    {
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $produto = $tipo === 'produto';
+        $idOs = (int) $os->idOs;
+        $idItem = (int) $this->input->post('idItem');
+        $item = $idItem > 0
+            ? ($produto ? $this->os_model->getProdutoDaOs($idOs, $idItem) : $this->os_model->getServicoDaOs($idOs, $idItem))
+            : null;
+
+        if (! $item) {
+            $this->responderJson(404, ['result' => false, 'message' => 'Item não encontrado nesta OS. Recarregue a página.']);
+
+            return;
+        }
+
+        if (! $this->os_model->descontoPorItemDisponivel()) {
+            $this->responderDescontoPorItemIndisponivel();
+
+            return;
+        }
+
+        // Serviço sem preço na OS usa o do cadastro (Os_model::valorTotalOS()).
+        if (! $produto && (float) $item->preco <= 0) {
+            $cadastro = $this->os_model->getServicoCadastro((int) $item->servicos_id);
+            $item->precoVenda = $cadastro->preco ?? 0;
+        }
+
+        [$desconto, $erros] = osDescontoDoItem(osValorBrutoDoItem($item), $this->input->post('tipoDescontoItem'), $this->input->post('descontoItem'));
+        if ($erros === [] && trim((string) $this->input->post('descontoItem')) === '') {
+            $erros['descontoItem'] = 'Informe o desconto, ou 0 para tirar.';
+        }
+
+        if ($erros !== []) {
+            $this->responderJson(422, ['result' => false, 'message' => 'Confira os campos destacados.', 'erros' => $erros]);
+
+            return;
+        }
+
+        $tabela = $produto ? 'produtos_os' : 'servicos_os';
+        $chave = $produto ? 'idProdutos_os' : 'idServicos_os';
+        if (! $this->os_model->edit($tabela, $desconto, $chave, $idItem)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível aplicar o desconto. Tente de novo.']);
+
+            return;
+        }
+
+        $tinhaDesconto = (float) $os->valor_desconto > 0;
+        $this->os_model->zerarDesconto($idOs);
+        log_info('Alterou o desconto de ' . ($produto ? 'um produto' : 'um serviço') . ' de uma OS. ID (OS): ' . $idOs);
+
+        $this->responderTrechos($idOs, $tipo, ($desconto['desconto'] > 0 ? 'Desconto do item aplicado.' : 'Desconto do item removido.') . ($tinhaDesconto ? ' O desconto geral da OS foi removido porque o total mudou.' : ''));
+    }
+
+    /**
+     * Tira um produto ou serviço da OS. O item, a quantidade e o produto vêm
+     * do banco (na v4 a quantidade a devolver ao estoque vinha do navegador).
+     */
+    private function excluirItem(string $tipo): void
+    {
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $produto = $tipo === 'produto';
+        $idOs = (int) $os->idOs;
+        $idItem = (int) $this->input->post('idItem');
+        $item = $idItem > 0
+            ? ($produto ? $this->os_model->getProdutoDaOs($idOs, $idItem) : $this->os_model->getServicoDaOs($idOs, $idItem))
+            : null;
+
+        if (! $item) {
+            $this->responderJson(404, ['result' => false, 'message' => 'Item não encontrado nesta OS. Recarregue a página.']);
+
+            return;
+        }
+
+        if (! $this->os_model->delete($produto ? 'produtos_os' : 'servicos_os', $produto ? 'idProdutos_os' : 'idServicos_os', $idItem)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível excluir. Tente de novo.']);
+
+            return;
+        }
+
+        if ($produto) {
+            // Projeto (ADR-015): se baixava do almoxarifado do projeto, devolve ali; senão ao estoque geral.
+            $this->load->library('projeto_sync');
+            $resProjeto = $this->projeto_sync->aplicarProdutoDaOs($idOs, (int) $item->produtos_id, (float) $item->quantidade, 'remover');
+
+            if ($resProjeto['origem'] !== 'obra' && ($this->data['configuration']['control_estoque'] ?? false)) {
+                $this->load->model('produtos_model');
+                $this->produtos_model->updateEstoque($item->produtos_id, $item->quantidade, '+', ['tipo' => 'os', 'referencia' => $idOs, 'observacao' => 'Produto removido da OS']);
+            }
+        }
+
+        $tinhaDesconto = (float) $os->valor_desconto > 0;
+        $this->os_model->zerarDesconto($idOs);
+        log_info(($produto ? 'Removeu produto' : 'Removeu serviço') . ' de uma OS. ID (OS): ' . $idOs);
+
+        $this->responderTrechos($idOs, $tipo, ($produto ? 'Produto removido da OS.' : 'Serviço removido da OS.') . ($tinhaDesconto ? ' O desconto foi removido porque o total mudou.' : ''));
+    }
+
+    /** 422 de uma instalação que ainda não rodou a migration do desconto por item (#2880). */
+    private function responderDescontoPorItemIndisponivel(): void
+    {
+        $mensagem = 'O desconto por item precisa da atualização do banco de dados (Configurações > Atualizar banco).';
+        $this->responderJson(422, ['result' => false, 'message' => $mensagem, 'erros' => ['_geral' => $mensagem]]);
+    }
+
+    /**
+     * Resposta de sucesso com os trechos da tela que a mudança afeta.
+     */
+    private function responderTrechos(int $idOs, string $tipo, string $mensagem, int $status = 200, array $extras = []): void
+    {
+        $partes = match ($tipo) {
+            'produto' => ['abas', 'produtos', 'totais', 'desconto', 'pix'],
+            'servico' => ['abas', 'servicos', 'totais', 'desconto', 'pix'],
+            'anexo' => ['abas', 'anexos'],
+            'anotacao' => ['abas', 'anotacoes'],
+            'desconto' => ['totais', 'desconto', 'pix'],
+            'cobranca' => ['abas'],
+            default => throw new InvalidArgumentException("Tipo de trecho desconhecido: {$tipo}"),
+        };
+
+        $this->responderJson($status, [
+            'result' => $status < 400,
+            'message' => $mensagem,
+            'html' => $this->partesDaTela($idOs, $partes),
+            'totais' => $this->os_model->totais($this->os_model->getById($idOs)),
+        ] + $extras);
+    }
+
+    /*
+     * Endpoints do fork na tela da OS: editar a quantidade e o preço de um item
+     * já adicionado e zerar o valor dos produtos. Mesmo contrato dos demais
+     * endpoints da tela ({result, message, erros?, html?, totais?}).
+     */
+
+    public function editarProduto()
+    {
+        if (! $this->permite('eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->editarItem('produto');
+    }
+
+    public function editarServico()
+    {
+        if (! $this->permite('eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $this->editarItem('servico');
+    }
+
+    /**
+     * Altera quantidade e preço de um produto ou serviço da OS. O item vem do
+     * banco (tem de ser da OS); o subtotal é calculado aqui, mantendo o desconto
+     * do item quando ainda couber. Como o total muda, o desconto geral sai.
+     * Produto de OS vinculada a projeto ajusta o material do projeto (ADR-015).
+     */
+    private function editarItem(string $tipo): void
+    {
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $produto = $tipo === 'produto';
+        $idOs = (int) $os->idOs;
+        $idItem = (int) $this->input->post('idItem');
+        $item = $idItem > 0
+            ? ($produto ? $this->os_model->getProdutoDaOs($idOs, $idItem) : $this->os_model->getServicoDaOs($idOs, $idItem))
+            : null;
+
+        if (! $item) {
+            $this->responderJson(404, ['result' => false, 'message' => 'Item não encontrado nesta OS. Recarregue a página.']);
+
+            return;
+        }
+
+        $erros = [];
+        $quantidade = osNumero($this->input->post('quantidade'));
+        if ($quantidade === null || $quantidade <= 0) {
+            $erros['quantidade'] = 'Informe uma quantidade maior que zero.';
+        } elseif ($produto && floor($quantidade) != $quantidade) {
+            $erros['quantidade'] = 'A quantidade de produto é um número inteiro.';
+        }
+        $preco = valorDecimal($this->input->post('preco'));
+        if ($preco === null || (float) $preco < 0) {
+            $erros['preco'] = 'Informe um preço válido, como 49,90.';
+        }
+        if ($erros !== []) {
+            $this->responderJson(422, ['result' => false, 'message' => 'Confira os campos destacados.', 'erros' => $erros]);
+
+            return;
+        }
+
+        $quantidade = $produto ? (int) $quantidade : (float) $quantidade;
+        $preco = round((float) $preco, 2);
+        $bruto = round($preco * $quantidade, 2);
+
+        $dados = ['quantidade' => $quantidade, 'preco' => $preco, 'subTotal' => $bruto];
+        if ($this->os_model->descontoPorItemDisponivel() && (float) ($item->desconto ?? 0) > 0) {
+            [$desconto, $errosDesconto] = osDescontoDoItem($bruto, $item->tipo_desconto ?? null, (string) $item->desconto);
+            $dados = ['quantidade' => $quantidade, 'preco' => $preco, 'subTotal' => $errosDesconto === [] ? $desconto['subTotal'] : $bruto]
+                + ($errosDesconto === [] ? ['desconto' => $desconto['desconto'], 'tipo_desconto' => $desconto['tipo_desconto']] : ['desconto' => 0, 'tipo_desconto' => null]);
+        }
+
+        $tabela = $produto ? 'produtos_os' : 'servicos_os';
+        $chave = $produto ? 'idProdutos_os' : 'idServicos_os';
+        if (! $this->os_model->edit($tabela, $dados, $chave, $idItem)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível salvar o item. Tente de novo.']);
+
+            return;
+        }
+
+        $aviso = null;
+        if ($produto) {
+            $this->load->library('projeto_sync');
+            $resProjeto = $this->projeto_sync->aplicarProdutoDaOs($idOs, (int) $item->produtos_id, (float) $quantidade, 'ajustar');
+            $aviso = $resProjeto['aviso'] ?? null;
+            if ($aviso) {
+                log_info('Os::editarProduto - ' . $aviso);
+            }
+        }
+
+        $tinhaDesconto = (float) $os->valor_desconto > 0;
+        $this->os_model->zerarDesconto($idOs);
+        log_info(($produto ? 'Editou produto' : 'Editou serviço') . ' da OS. ID (OS): ' . $idOs . ', item ' . $idItem);
+
+        $this->responderTrechos($idOs, $tipo, ($produto ? 'Produto atualizado.' : 'Serviço atualizado.') . ($tinhaDesconto ? ' O desconto geral da OS foi removido porque o total mudou.' : '') . ($aviso ? ' ' . $aviso : ''));
+    }
+
+    /** Zera preço e subtotal de todos os produtos da OS (o desconto geral sai junto). */
+    public function zerarProdutos()
+    {
+        if (! $this->permite('eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        $this->db->set('preco', 0.00)->set('subTotal', 0.00);
+        if ($this->os_model->descontoPorItemDisponivel()) {
+            $this->db->set('desconto', 0)->set('tipo_desconto', null);
+        }
+        if (! $this->db->where('os_id', $idOs)->update('produtos_os')) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível zerar os produtos. Tente de novo.']);
+
+            return;
+        }
+
+        $this->os_model->zerarDesconto($idOs);
+        log_info('Zerou o valor dos produtos de uma OS. ID (OS): ' . $idOs);
+        $this->responderTrechos($idOs, 'produto', 'Valor dos produtos zerado.');
+    }
+
+    /** Valores (preços, totais, desconto) visíveis: técnico do painel não vê, mesmo com eOs. */
+    private function valoresVisiveis(): bool
+    {
+        return $this->permite('eOs') && ! $this->permite('vTecnicoDashboard');
+    }
+
+    /**
+     * Campos do fork gravados com a OS: tipo de serviço, nº do chamado e, quando
+     * os módulos existem, contrato/prioridade/SLA e equipe (Os_contrato).
+     *
+     * @return array<string, mixed>
+     */
+    private function camposExtrasDaOs(?object $os): array
+    {
+        $extra = [];
+
+        if ($this->db->field_exists('tipo_servico', 'os')) {
+            $this->load->helper('tipo_servico');
+            $extra['tipo_servico'] = tipo_servico_normalizar($this->input->post('tipo_servico'));
+        }
+        if ($this->db->field_exists('chamado_id', 'os')) {
+            $this->load->helper('chamado_cobranca');
+            $extra['chamado_id'] = chamado_normalizar($this->input->post('chamado_id'));
+        }
+
+        return $extra + $this->montarCamposContratoEquipe($os ?? new stdClass());
+    }
+
+    /**
+     * Dados dos seletores extras do formulário (tipo de serviço, contrato, SLA e
+     * equipe). Os módulos de contrato e equipe são opcionais: sem tabela, o
+     * seletor some.
+     *
+     * @return array<string, mixed>
+     */
+    private function dadosExtrasDoFormulario(?object $os): array
+    {
+        $this->load->helper('tipo_servico');
+        $post = $this->input->method() === 'post';
+        $campos = ['tipo_servico', 'chamado_id', 'contrato_id', 'prioridade', 'equipe_id', 'custo_equipe'];
+        $valores = [];
+        foreach ($campos as $campo) {
+            $valores[$campo] = $post
+                ? (is_scalar($this->input->post($campo)) ? trim((string) $this->input->post($campo)) : '')
+                : (string) ($os->{$campo} ?? '');
+        }
+        if (! $post && $valores['custo_equipe'] !== '') {
+            $valores['custo_equipe'] = number_format((float) $valores['custo_equipe'], 2, ',', '.');
+        }
+
+        $contratos = [];
+        $equipes = [];
+        $prioridades = [];
+        if ($this->db->table_exists('contratos')) {
+            $this->load->model('contratos_model');
+            $contratos = $this->contratos_model->getContratosSelect();
+            $prioridades = array_keys(Contratos_model::prioridadesPadrao());
+        }
+        if ($this->db->table_exists('equipes')) {
+            $this->load->model('obra_equipe_model');
+            $equipes = $this->obra_equipe_model->getEquipesSelect();
+        }
+
+        return [
+            'extras' => $valores,
+            'tiposServico' => $this->db->field_exists('tipo_servico', 'os') ? tipos_servico() : [],
+            'temChamado' => $this->db->field_exists('chamado_id', 'os'),
+            'contratosSelect' => $contratos,
+            'equipesSelect' => $equipes,
+            'prioridadesSla' => $prioridades ?: ['Crítica', 'Alta', 'Normal', 'Baixa'],
+            'temContrato' => $contratos !== [] || isset($os->contrato_id),
+            'temEquipe' => $equipes !== [] || isset($os->equipe_id),
+            'podeVerCusto' => $this->permite('vLancamento'),
+        ];
+    }
+
+    /**
+     * Dados que o fork exibia na tela da OS e que a v5 não carrega: linha do
+     * tempo, vínculo com projeto, check-in, assinaturas, fotos, formulários de
+     * atendimento, notas fiscais, aprovação/aceite e automação. O que é pesado
+     * só carrega na aba que usa.
+     *
+     * @return array<string, mixed>
+     */
+    private function dadosDoFork(object $os, string $aba): array
+    {
+        $idOs = (int) $os->idOs;
+        $dados = ['fork' => true];
+
+        $this->load->model('checkin_model');
+        $dados['checkins'] = $this->checkin_model->getAllByOs($idOs);
+        $dados['checkinAtivo'] = $this->checkin_model->getCheckinAtivo($idOs);
+        $dados['timeline'] = $this->os_model->getTimeline($idOs);
+
+        // Projeto (ADR-015): carregarProjetoDaOs() escreve em $this->data.
+        $this->carregarProjetoDaOs($idOs, $os);
+        foreach (['vinculoProjeto', 'podeFaturarOs', 'podeVerProjeto', 'podeVincularProjeto', 'projetosVincular', 'podeCriarProjeto', 'osElegivelConversao', 'tiposProjeto'] as $chave) {
+            $dados[$chave] = $this->data[$chave] ?? null;
+        }
+
+        // Notas fiscais (o módulo fiscal pode não estar migrado neste ambiente).
+        $dados['notaFiscal'] = null;
+        $dados['notaFiscalNfe'] = null;
+        $dados['notasFiscais'] = [];
+        $dados['boletosPorNota'] = [];
+        $dados['coraStage'] = false;
+        $dados['configNfe'] = null;
+        if ($this->db->table_exists('notas_fiscais')) {
+            $this->load->model('nfe_model');
+            $dados['notaFiscal'] = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $idOs);
+            $dados['notaFiscalNfe'] = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs);
+            if ($aba === 'notas' || $aba === 'resumo') {
+                $dados['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $idOs);
+                $dados['boletosPorNota'] = $this->carregarBoletosPorNota($dados['notasFiscais']);
+                $dados['coraStage'] = $this->coraStageAtivo();
+                $dados['configNfe'] = $this->nfe_model->getConfig();
+            }
+        }
+
+        // Aprovação, aceite, acompanhamento e automação.
+        $dados['aprovacaoSuportada'] = $this->db->field_exists('aprovacao_token', 'os');
+        $dados['aceiteSuportado'] = $this->db->field_exists('aceite_token', 'os');
+        $dados['acompanhamentoSuportado'] = $this->db->field_exists('acompanhar_token', 'os');
+        $automacaoSuportada = $this->db->field_exists('automacao_override', 'os');
+        $dados['automacao'] = null;
+        if ($automacaoSuportada && ($this->permite('cAutomacao') || $this->permite('cSistema'))) {
+            $override = $os->automacao_override ?? null;
+            $dados['automacao'] = [
+                'ativa' => ($override !== null && $override !== '') ? ((int) $override === 1) : ! empty($os->automacao_aprovacao),
+                'global' => (($this->data['configuration']['automacao_aprovacao_ativa'] ?? '0') === '1'),
+            ];
+        }
+
+        // WhatsApp pela Evolution API (quando ativa) no lugar do link wa.me.
+        $dados['whatsappApiAtivo'] = false;
+        if (file_exists(APPPATH . 'libraries/Evolution_api.php')) {
+            $this->load->library('evolution_api');
+            $dados['whatsappApiAtivo'] = isset($this->evolution_api) && method_exists($this->evolution_api, 'estaAtivo') && $this->evolution_api->estaAtivo();
+        }
+
+        if ($aba === 'atendimento') {
+            $this->load->model(['assinaturas_model', 'fotosatendimento_model', 'os_observacoes_tecnico_model', 'rh_ponto_model', 'formularios_atendimento_model']);
+            $dados['assinaturas'] = $this->assinaturas_model->getByOs($idOs);
+            $dados['fotosAtendimento'] = $this->fotosatendimento_model->getByOs($idOs);
+            $dados['observacoes_tecnico'] = $this->os_observacoes_tecnico_model->listarPorOs($idOs);
+            $dados['batidasPonto'] = $this->rh_ponto_model->getByOs($idOs);
+            $respostasPorEtapa = [];
+            foreach ($this->formularios_atendimento_model->getRespostasByOs($idOs) as $resposta) {
+                $respostasPorEtapa[$resposta->etapa ?: 'outros'][] = $resposta;
+            }
+            $dados['respostasFormularios'] = $respostasPorEtapa;
+        }
+
+        return $dados;
+    }
+
+    public function anexar()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        // O id compõe o caminho do diretório: vem da OS conferida no banco, e
+        // não do POST.
+        $idOs = (int) $os->idOs;
+
+        $arquivos = $_FILES['userfile'] ?? null;
+        if (! is_array($arquivos) || ! is_array($arquivos['name'] ?? null) || array_filter($arquivos['name'], static fn ($nome) => (string) $nome !== '') === []) {
+            $this->responderJson(422, ['result' => false, 'message' => 'Escolha ao menos um arquivo.', 'erros' => ['userfile[]' => 'Escolha ao menos um arquivo.']]);
+
+            return;
+        }
+
+        $this->load->library('upload');
+        $this->load->library('image_lib');
+
+        // Pasta relativa a STORAGE_PATH, fora de assets/: o arquivo só sai por os/anexo.
+        $relativo = 'anexos/' . date('m-Y') . '/OS-' . $idOs;
+        $directory = armazenamentoPasta($relativo . '/thumbs') !== null ? armazenamentoPasta($relativo) : null;
+
+        if ($directory === null) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível criar a pasta dos anexos no servidor.']);
+
+            return;
+        }
+
+        $this->upload->initialize(armazenamentoConfigUpload($directory, armazenamentoExtensoesAnexo()));
+
+        foreach ($arquivos as $key => $val) {
+            $i = 1;
+            foreach ($val as $v) {
+                $_FILES['file_' . $i][$key] = $v;
+                $i++;
+            }
+        }
+        unset($_FILES['userfile']);
+
+        $falhas = [];
+        $enviados = 0;
+
+        foreach ($_FILES as $campo => $arquivo) {
+            if (! str_starts_with((string) $campo, 'file_')) {
+                continue;
+            }
+
+            if (! armazenamentoReceber($this->upload, $campo)) {
+                $falhas[] = ($arquivo['name'] ?? 'Arquivo') . ': ' . trim(strip_tags($this->upload->display_errors('', '')));
+
+                continue;
+            }
+
+            $upload = $this->upload->data();
+
+            // O conteúdo precisa bater com a extensão (o nome já é aleatório: encrypt_name).
+            if (($erroConteudo = armazenamentoValidarEnvio($upload)) !== null) {
+                $falhas[] = ($arquivo['name'] ?? 'Arquivo') . ': ' . $erroConteudo;
+
+                continue;
+            }
+
+            $nome = $upload['file_name'];
+            $caminho = $upload['full_path'];
+
+            $thumb = '';
+            if ($upload['is_image'] == 1) {
+                $this->image_lib->clear();
+                $this->image_lib->initialize([
+                    'source_image' => $caminho,
+                    'new_image' => $upload['file_path'] . 'thumbs' . DIRECTORY_SEPARATOR . 'thumb_' . $nome,
+                    'width' => 200,
+                    'height' => 125,
+                ]);
+
+                if ($this->image_lib->resize()) {
+                    $thumb = 'thumb_' . $nome;
+                }
+            }
+
+            if ($this->os_model->anexar($idOs, $nome, '', $thumb, $relativo)) {
+                $enviados++;
+            } else {
+                @unlink($caminho);
+                $falhas[] = ($arquivo['name'] ?? 'Arquivo') . ': não foi possível gravar no banco.';
+            }
+        }
+
+        if ($enviados > 0) {
+            log_info('Adicionou anexo(s) a uma OS. ID (OS): ' . $idOs);
+        }
+
+        if ($falhas !== []) {
+            // Os que deram certo já aparecem na lista; a mensagem diz quais falharam.
+            $this->responderTrechos($idOs, 'anexo', 'Não foi possível anexar: ' . implode(' ', $falhas), 422, [
+                'erros' => ['userfile[]' => implode(' ', $falhas)],
+            ]);
+
+            return;
+        }
+
+        $this->responderTrechos($idOs, 'anexo', $enviados === 1 ? 'Arquivo anexado.' : $enviados . ' arquivos anexados.');
+    }
+
+    /**
+     * Exclui um anexo da OS (id no POST, ou no fim da URL como na v4). O anexo
+     * precisa pertencer à OS, e só arquivos dentro de assets/anexos saem do
+     * disco (osArquivosDosAnexos()).
+     */
+    public function excluirAnexo($id = null)
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        $idAnexo = (int) ($this->input->post('idItem') ?: $id);
+        $anexo = $idAnexo > 0 ? $this->os_model->getAnexoDaOs($idOs, $idAnexo) : null;
+
+        if (! $anexo) {
+            $this->responderJson(404, ['result' => false, 'message' => 'Anexo não encontrado nesta OS. Recarregue a página.']);
+
+            return;
+        }
+
+        foreach (osArquivosDosAnexos([$anexo], FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos') as $arquivo) {
+            @unlink($arquivo);
+        }
+
+        if (! $this->os_model->delete('anexos', 'idAnexos', $idAnexo)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível excluir o anexo. Tente de novo.']);
+
+            return;
+        }
+
+        log_info('Removeu anexo de uma OS. ID (OS): ' . $idOs);
+        $this->responderTrechos($idOs, 'anexo', 'Anexo excluído.');
+    }
+
+    /**
+     * Exibe o anexo (imagens e PDF na página, o resto como download) ou a
+     * miniatura (/os/anexo/<id>/thumb). Exige vOs; o arquivo vem de
+     * STORAGE_PATH, nunca de uma URL pública.
+     */
+    public function anexo($id = null, $parte = null)
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+        }
+
+        $this->enviarAnexo($id, $parte === 'thumb', false);
+    }
+
+    public function downloadanexo($id = null)
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
+            redirect(base_url());
+        }
+
+        $this->enviarAnexo($id, false, true);
+    }
+
+    private function enviarAnexo($id, bool $miniatura, bool $baixar): void
+    {
+        $anexo = $id != null && is_numeric($id) ? $this->db->where('idAnexos', (int) $id)->get('anexos', 1)->row() : null;
+        $arquivo = $anexo ? armazenamentoArquivoDoAnexo($anexo, $miniatura) : null;
+
+        if ($arquivo === null) {
+            if ($miniatura) {
+                show_404();
+            }
+            $this->session->set_flashdata('error', 'Anexo não encontrado.');
+            redirect(site_url('os'));
+        }
+
+        armazenamentoEnviar($arquivo, 'anexo-' . (int) $anexo->idAnexos . '.' . strtolower(pathinfo($arquivo, PATHINFO_EXTENSION)), $baixar);
+    }
+
+    /**
+     * Desconto da OS em R$ ou %, calculado no servidor sobre o total dos
+     * itens (osCalcularDesconto()). 0 remove o desconto.
+     */
+    public function adicionarDesconto()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        $totais = $this->os_model->totais($os);
+        [$dados, $erros] = osCalcularDesconto($totais['bruto'], $this->input->post('tipoDesconto'), $this->input->post('desconto'));
+
+        if ($erros !== []) {
+            $this->responderJson(422, ['result' => false, 'message' => reset($erros), 'erros' => $erros]);
+
+            return;
+        }
+
+        if (! $this->os_model->edit('os', $dados, 'idOs', $idOs)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível gravar o desconto. Tente de novo.']);
+
+            return;
+        }
+
+        log_info(($dados['valor_desconto'] > 0 ? 'Adicionou um desconto' : 'Removeu o desconto') . ' na OS. ID: ' . $idOs);
+        $this->responderTrechos($idOs, 'desconto', $dados['valor_desconto'] > 0 ? 'Desconto aplicado. Total da OS: ' . dinheiro($dados['valor_desconto']) . '.' : 'Desconto removido.');
+    }
+
+    /**
+     * Fatura a OS: grava a receita em lancamentos (com o vínculo em
+     * os.lancamento, que a v4 nunca preenchia), marca a OS como faturada e
+     * registra a mudança de status. Valor e desconto vêm dos totais
+     * calculados no servidor.
+     */
+    public function faturar()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+
+        // OS cobrada pela medição do projeto não fatura sozinha (ADR-015, decisão 6).
+        $this->load->model('obras_model');
+        $this->load->library('projeto_sync');
+        $vinculo = $this->obras_model->getVinculoDaOs($idOs);
+        if (! Projeto_sync::podeFaturarOsSozinha($vinculo)) {
+            $msg = 'Esta OS é cobrada pela medição do projeto ' . $vinculo->obra_nome . '. Fature pela medição.';
+            $this->responderJson(422, ['result' => false, 'message' => $msg, 'erros' => ['_geral' => $msg]]);
+
+            return;
+        }
+
+        if ((int) $os->faturado === 1 || $os->status === 'Cancelado') {
+            $this->responderJson(422, ['result' => false, 'message' => 'Esta OS já foi faturada ou está cancelada.', 'erros' => ['_geral' => 'Esta OS já foi faturada ou está cancelada.']]);
+
+            return;
+        }
+
+        $totais = $this->os_model->totais($os);
+        [$lancamento, $erros] = osFaturaDoFormulario($this->input->post(), $os, $totais, $this->usuarioLogado());
+
+        if ($erros !== []) {
+            $this->responderJson(422, ['result' => false, 'message' => $erros['_geral'] ?? 'Confira os campos destacados.', 'erros' => $erros]);
+
+            return;
+        }
+
+        $this->db->trans_start();
+
+        $idLancamento = $this->os_model->add('lancamentos', $lancamento, true);
+        if (! is_numeric($idLancamento)) {
+            $this->db->trans_rollback();
+
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível criar o lançamento. Tente de novo.']);
+
+            return;
+        }
+
+        $this->os_model->edit('os', [
+            'faturado' => 1,
+            'valorTotal' => $totais['bruto'],
+            'desconto' => $totais['desconto'],
+            'valor_desconto' => $totais['total'],
+            'status' => 'Faturado',
+            'lancamento' => (int) $idLancamento,
+        ], 'idOs', $idOs);
+        $this->os_model->registrarStatus($idOs, (string) $os->status, 'Faturado', $this->usuarioLogado());
+
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível faturar a OS. Tente de novo.']);
+
+            return;
+        }
+
+        $this->os_model->notificarMudancaStatus($idOs, (string) $os->status, 'Faturado');
+        log_info('Faturou uma OS. ID: ' . $idOs);
+        $this->session->set_flashdata('success', 'OS #' . $idOs . ' faturada. Lançamento de ' . dinheiro($totais['total']) . ' criado no financeiro.');
+
+        $this->responderJson(200, [
+            'result' => true,
+            'message' => 'OS faturada.',
+            'redirecionar' => site_url('os/visualizar/' . $idOs),
+        ]);
+    }
+
+    /** Delegação: lógica em libraries/Os_email.php (gatilhos e modelos de e-mail). */
+    private function enviarOsPorEmail($idOs, $remetentes, $assunto, $evento = null)
+    {
+        $this->load->library('os_email');
+
+        return $this->os_email->enviar($idOs, $remetentes, $assunto, $evento);
+    }
+
+    /**
+     * Anotação interna da OS. O autor vai no próprio texto, entre colchetes,
+     * como na v4 (a tabela anotacoes_os não tem coluna de usuário).
+     */
+    public function adicionarAnotacao()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        $texto = trim((string) (is_scalar($this->input->post('anotacao')) ? $this->input->post('anotacao') : ''));
+        $prefixo = '[' . $this->session->userdata('nome_admin') . '] ';
+        // anotacoes_os.anotacao é VARCHAR(255), com o nome do autor.
+        $limite = 255 - mb_strlen($prefixo);
+
+        if ($texto === '') {
+            $this->responderJson(422, ['result' => false, 'message' => 'Escreva a anotação.', 'erros' => ['anotacao' => 'Escreva a anotação.']]);
+
+            return;
+        }
+        if (mb_strlen($texto) > $limite) {
+            $this->responderJson(422, ['result' => false, 'message' => 'A anotação tem até ' . $limite . ' caracteres.', 'erros' => ['anotacao' => 'A anotação tem até ' . $limite . ' caracteres.']]);
+
+            return;
+        }
+
+        if (! $this->os_model->add('anotacoes_os', ['anotacao' => $prefixo . $texto, 'data_hora' => date('Y-m-d H:i:s'), 'os_id' => $idOs])) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível gravar a anotação. Tente de novo.']);
+
+            return;
+        }
+
+        log_info('Adicionou anotação a uma OS. ID (OS): ' . $idOs);
+        $this->responderTrechos($idOs, 'anotacao', 'Anotação adicionada.');
+    }
+
+    public function excluirAnotacao()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+            $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
+
+            return;
+        }
+
+        $os = $this->osParaAlterar();
+        if (! $os) {
+            return;
+        }
+
+        $idOs = (int) $os->idOs;
+        $idAnotacao = (int) $this->input->post('idItem');
+        if ($idAnotacao <= 0 || ! $this->os_model->getAnotacaoDaOs($idOs, $idAnotacao)) {
+            $this->responderJson(404, ['result' => false, 'message' => 'Anotação não encontrada nesta OS. Recarregue a página.']);
+
+            return;
+        }
+
+        if (! $this->os_model->delete('anotacoes_os', 'idAnotacoes', $idAnotacao)) {
+            $this->responderJson(500, ['result' => false, 'message' => 'Não foi possível excluir a anotação. Tente de novo.']);
+
+            return;
+        }
+
+        log_info('Removeu anotação de uma OS. ID (OS): ' . $idOs);
+        $this->responderTrechos($idOs, 'anotacao', 'Anotação excluída.');
     }
 
     /** Vinculo da OS com projeto (ADR-015) e dados para o modal de vincular. */
@@ -476,125 +1998,7 @@ class Os extends MY_Controller
         redirect('acompanhar/' . $token);
     }
 
-    public function visualizar()
-    {
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
-            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
-        }
 
-        $os_id = $this->uri->segment(3);
-
-        // Verificar permissão básica
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
-            redirect(base_url());
-        }
-
-        // Carregar dados da OS primeiro para verificar atribuição ao técnico
-        $this->load->model('mapos_model');
-        $this->load->model('checkin_model');
-        $this->load->model('assinaturas_model');
-        $this->load->model('fotosatendimento_model');
-
-        $result = $this->os_model->getById($os_id);
-
-        // Verificar se é técnico com permissão específica - só pode ver OS atribuídas a ele
-        $permissao = $this->session->userdata('permissao');
-        $idUsuario = $this->session->userdata('id_admin');
-
-        // Se tem permissão de técnico específica (vTecnicoOS) mas NÃO tem permissão de OS geral (vOs completo)
-        if ($this->permission->checkPermission($permissao, 'vTecnicoOS') &&
-            !$this->permission->checkPermission($permissao, 'eOs')) {
-
-            // Verificar se a OS está atribuída a este técnico
-            if (!$result || $result->tecnico_responsavel != $idUsuario) {
-                $this->session->set_flashdata('error', 'Você só pode visualizar ordens de serviço atribuídas a você.');
-                redirect('tecnico');
-            }
-        }
-
-        $this->data['custom_error'] = '';
-        $this->data['texto_de_notificacao'] = $this->data['configuration']['notifica_whats'];
-
-        $this->data['result'] = $result;
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
-        $this->data['emitente'] = $this->mapos_model->getEmitente();
-        $this->data['anexos'] = $this->os_model->getAnexos($this->uri->segment(3));
-        $this->data['anotacoes'] = $this->os_model->getAnotacoes($this->uri->segment(3));
-        $this->data['editavel'] = $this->os_model->isEditable($this->uri->segment(3));
-
-        // Exibição de valores: o técnico não precisa ver os valores da OS,
-        // então ficam ocultos para esse perfil mesmo que tenha edição (eOs).
-        $this->data['permissao_eOs'] = $this->permission->checkPermission($permissao, 'eOs')
-            && ! $this->permission->checkPermission($permissao, 'vTecnicoDashboard');
-
-        // Dados do sistema de checkin
-        $os_id = $this->uri->segment(3);
-        $this->data['checkins'] = $this->checkin_model->getAllByOs($os_id);
-        $this->data['checkinAtivo'] = $this->checkin_model->getCheckinAtivo($os_id);
-
-        // Batidas de ponto (RH) vinculadas a esta OS — presença em campo.
-        $this->load->model('rh_ponto_model');
-        $this->data['batidasPonto'] = $this->rh_ponto_model->getByOs($os_id);
-
-        // Linha do tempo ("onde estamos") da OS.
-        $this->data['timeline'] = $this->os_model->getTimeline($os_id);
-        $this->data['assinaturas'] = $this->assinaturas_model->getByOs($os_id);
-        $this->load->model('os_observacoes_tecnico_model');
-        $this->data['observacoes_tecnico'] = $this->os_observacoes_tecnico_model->listarPorOs($os_id);
-        log_info('OS Visualizar - Assinaturas carregadas: ' . count($this->data['assinaturas']));
-        $this->data['fotosAtendimento'] = $this->fotosatendimento_model->getByOs($os_id);
-
-        // Respostas dos formulários de atendimento personalizados (agrupadas por etapa)
-        $this->load->model('formularios_atendimento_model', 'formularios');
-        $respostasPorEtapa = [];
-        foreach ($this->formularios->getRespostasByOs($os_id) as $respostaFormulario) {
-            $etapaResp = $respostaFormulario->etapa ?: 'outros';
-            $respostasPorEtapa[$etapaResp][] = $respostaFormulario;
-        }
-        $this->data['respostasFormularios'] = $respostasPorEtapa;
-
-        $this->data['qrCode'] = $this->os_model->getQrCode(
-            $this->uri->segment(3),
-            $this->data['configuration']['pix_key'],
-            $this->data['emitente']
-        );
-        $this->data['modalGerarPagamento'] = $this->load->view(
-            'cobrancas/modalGerarPagamento',
-            [
-                'id' => $this->uri->segment(3),
-                'tipo' => 'os',
-            ],
-            true
-        );
-        $this->carregarProjetoDaOs($os_id, $result);
-        $this->data['view'] = 'os/visualizarOs';
-        $this->data['chaveFormatada'] = formatar_chave_pix($this->data['configuration']['pix_key']);
-
-        if ($return = $this->os_model->valorTotalOS($this->uri->segment(3))) {
-            $this->data['totalServico'] = $return['totalServico'];
-            $this->data['totalProdutos'] = $return['totalProdutos'];
-        }
-
-        // Notas fiscais ativas desta OS (produtos = NF-e, serviços = NFS-e).
-        // Protegido: o módulo fiscal pode ainda não ter sido migrado neste ambiente.
-        $this->data['notaFiscal'] = null;
-        $this->data['notaFiscalNfe'] = null;
-        $this->data['notasFiscais'] = [];
-        $this->data['boletosPorNota'] = [];
-        if ($this->db->table_exists('notas_fiscais')) {
-            $this->load->model('nfe_model');
-            $this->data['notaFiscal'] = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $os_id);
-            $this->data['notaFiscalNfe'] = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $os_id);
-            $this->data['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $os_id);
-            $this->data['boletosPorNota'] = $this->carregarBoletosPorNota($this->data['notasFiscais']);
-            $this->data['coraStage'] = $this->coraStageAtivo();
-        }
-
-        return $this->layout();
-    }
 
     /**
      * Mapa de boletos (cobranças) indexado por nota_id, para exibir o boleto
@@ -627,898 +2031,6 @@ class Os extends MY_Controller
         return $cfg && $cfg->ativo && ! $cfg->producao;
     }
 
-    public function imprimir()
-    {
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
-            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
-        }
-
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
-            redirect(base_url());
-        }
-
-        $this->data['custom_error'] = '';
-        $this->load->model('mapos_model');
-        $this->load->model('assinaturas_model');
-        $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
-        $this->data['anexos'] = $this->os_model->getAnexos($this->uri->segment(3));
-        $this->data['emitente'] = $this->mapos_model->getEmitente();
-        $this->load->model('os_observacoes_tecnico_model');
-        $this->data['observacoes_tecnico'] = $this->os_observacoes_tecnico_model->listarPorOs($this->uri->segment(3));
-        $this->data['assinaturas'] = $this->assinaturas_model->getByOs($this->uri->segment(3));
-        log_info('OS Imprimir - OS ID: ' . $this->uri->segment(3) . ' - Assinaturas: ' . count($this->data['assinaturas']));
-        if (!empty($this->data['assinaturas'])) {
-            foreach ($this->data['assinaturas'] as $assinatura) {
-                log_info('OS Imprimir - Assinatura tipo: ' . $assinatura->tipo . ' - Caminho: ' . $assinatura->assinatura);
-            }
-        }
-        if ($this->data['configuration']['pix_key']) {
-            $this->data['qrCode'] = $this->os_model->getQrCode(
-                $this->uri->segment(3),
-                $this->data['configuration']['pix_key'],
-                $this->data['emitente']
-            );
-            $this->data['chaveFormatada'] = formatar_chave_pix($this->data['configuration']['pix_key']);
-        }
-        
-        $this->data['imprimirAnexo'] = isset($_ENV['IMPRIMIR_ANEXOS']) ? (filter_var($_ENV['IMPRIMIR_ANEXOS'] ?? false, FILTER_VALIDATE_BOOLEAN)) : false;
-        $this->data['permissao_eOs'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')
-            && ! $this->permission->checkPermission($this->session->userdata('permissao'), 'vTecnicoDashboard');
-
-        $this->load->view('os/imprimirOs', $this->data);
-    }
-
-    public function imprimirTermica()
-    {
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
-            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
-        }
-
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
-            redirect(base_url());
-        }
-
-        $this->data['custom_error'] = '';
-        $this->load->model('mapos_model');
-        $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
-        $this->data['emitente'] = $this->mapos_model->getEmitente();
-        $this->data['qrCode'] = $this->os_model->getQrCode(
-            $this->uri->segment(3),
-            $this->data['configuration']['pix_key'],
-            $this->data['emitente']
-        );
-        $this->data['chaveFormatada'] = formatar_chave_pix($this->data['configuration']['pix_key']);
-        $this->data['permissao_eOs'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')
-            && ! $this->permission->checkPermission($this->session->userdata('permissao'), 'vTecnicoDashboard');
-
-        $this->load->view('os/imprimirOsTermica', $this->data);
-    }
-
-    public function enviar_email()
-    {
-        if (! $this->uri->segment(3) || ! is_numeric($this->uri->segment(3))) {
-            $this->session->set_flashdata('error', 'Item não pode ser encontrado, parâmetro não foi passado corretamente.');
-            redirect('mapos');
-        }
-
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para enviar O.S. por e-mail.');
-            redirect(base_url());
-        }
-
-        $this->load->model('mapos_model');
-        $this->load->model('usuarios_model');
-        $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
-        if (! isset($this->data['result']->email)) {
-            $this->session->set_flashdata('error', 'O cliente não tem e-mail cadastrado.');
-            redirect(site_url('os'));
-        }
-
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
-        $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
-        $this->data['emitente'] = $this->mapos_model->getEmitente();
-
-        if (! isset($this->data['emitente']->email)) {
-            $this->session->set_flashdata('error', 'Efetue o cadastro dos dados de emitente');
-            redirect(site_url('os'));
-        }
-
-        $idOs = $this->uri->segment(3);
-
-        $emitente = $this->data['emitente'];
-        $tecnico = $this->usuarios_model->getById($this->data['result']->usuarios_id);
-
-        // Verificar configuração de notificação
-        $ValidarEmail = false;
-        if ($this->data['configuration']['os_notification'] != 'nenhum') {
-            $remetentes = [];
-            switch ($this->data['configuration']['os_notification']) {
-                case 'todos':
-                    array_push($remetentes, $this->data['result']->email);
-                    array_push($remetentes, $tecnico->email);
-                    array_push($remetentes, $emitente->email);
-                    $ValidarEmail = true;
-                    break;
-                case 'cliente':
-                    array_push($remetentes, $this->data['result']->email);
-                    $ValidarEmail = true;
-                    break;
-                case 'tecnico':
-                    array_push($remetentes, $tecnico->email);
-                    break;
-                case 'emitente':
-                    array_push($remetentes, $emitente->email);
-                    break;
-                default:
-                    array_push($remetentes, $this->data['result']->email);
-                    $ValidarEmail = true;
-                    break;
-            }
-
-            if ($ValidarEmail) {
-                if (empty($this->data['result']->email) || ! filter_var($this->data['result']->email, FILTER_VALIDATE_EMAIL)) {
-                    $this->session->set_flashdata('error', 'Por favor preencha o email do cliente');
-                    redirect(site_url('os/visualizar/') . $this->uri->segment(3));
-                }
-            }
-
-            $enviouEmail = $this->enviarOsPorEmail($idOs, $remetentes, 'Ordem de Serviço');
-
-            if ($enviouEmail) {
-                $this->session->set_flashdata('success', 'O email está sendo processado e será enviado em breve.');
-                log_info('Enviou e-mail para o cliente: ' . $this->data['result']->nomeCliente . '. E-mail: ' . $this->data['result']->email);
-                redirect(site_url('os'));
-            } else {
-                $this->session->set_flashdata('error', 'Ocorreu um erro ao enviar e-mail.');
-                redirect(site_url('os'));
-            }
-        }
-
-        $this->session->set_flashdata('success', 'O sistema está com uma configuração ativada para não notificar. Entre em contato com o administrador.');
-        redirect(site_url('os'));
-    }
-
-    /**
-     * Acoes que alteram itens da OS (chamadas por AJAX na tela de edicao) exigem permissao de editar OS.
-     */
-    private function exigirEdicaoOs()
-    {
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
-            $this->output->set_status_header(403)->set_content_type('application/json')
-                ->set_output(json_encode(['result' => false, 'mensagem' => 'Você não tem permissão para editar O.S.']))
-                ->_display();
-            exit;
-        }
-    }
-
-    private function devolucaoEstoque($id)
-    {
-        // OS cobrada no projeto (ADR-015): devolve ao almoxarifado do projeto; ao
-        // estoque geral so volta o que foi lancado antes do vinculo (sem consumo).
-        $this->load->library('projeto_sync');
-        $resProjeto = $this->projeto_sync->devolverMaterialDaOs((int) $id);
-        if ($resProjeto['origem'] === 'obra') {
-            if (! empty($resProjeto['sem_consumo']) && $this->data['configuration']['control_estoque']) {
-                $this->load->model('produtos_model');
-                foreach ($resProjeto['sem_consumo'] as $produtoId => $qtd) {
-                    $this->produtos_model->updateEstoque($produtoId, $qtd, '+', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS cancelada ou excluída']);
-                }
-            }
-            return;
-        }
-
-        if ($produtos = $this->os_model->getProdutos($id)) {
-            $this->load->model('produtos_model');
-            if ($this->data['configuration']['control_estoque']) {
-                foreach ($produtos as $p) {
-                    $this->produtos_model->updateEstoque($p->produtos_id, $p->quantidade, '+', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS cancelada ou excluída']);
-                }
-            }
-        }
-    }
-
-    private function debitarEstoque($id)
-    {
-        // OS cobrada no projeto (ADR-015): debita do almoxarifado do projeto
-        $this->load->library('projeto_sync');
-        $resProjeto = $this->projeto_sync->debitarMaterialDaOs((int) $id);
-        if ($resProjeto['origem'] === 'obra') {
-            foreach ($resProjeto['avisos'] ?? [] as $aviso) {
-                log_info('Os::editar - ' . $aviso);
-            }
-            return;
-        }
-
-        if ($produtos = $this->os_model->getProdutos($id)) {
-            $this->load->model('produtos_model');
-            if ($this->data['configuration']['control_estoque']) {
-                foreach ($produtos as $p) {
-                    $this->produtos_model->updateEstoque($p->produtos_id, $p->quantidade, '-', ['tipo' => 'os', 'referencia' => $id, 'observacao' => 'OS reaberta (saiu de Cancelado)']);
-                }
-            }
-        }
-    }
-
-    public function excluir()
-    {
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'dOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para excluir O.S.');
-            redirect(base_url());
-        }
-
-        $id = $this->input->post('id');
-        $os = $this->os_model->getByIdCobrancas($id);
-        if ($os == null) {
-            $os = $this->os_model->getById($id);
-            if ($os == null) {
-                $this->session->set_flashdata('error', 'Erro ao tentar excluir OS.');
-                redirect(base_url() . 'index.php/os/gerenciar/');
-            }
-        }
-
-        if (isset($os->idCobranca) != null) {
-            if ($os->status == 'canceled') {
-                $this->os_model->delete('cobrancas', 'os_id', $id);
-            } else {
-                $this->session->set_flashdata('error', 'Existe uma cobrança associada a esta OS, deve cancelar e/ou excluir a cobrança primeiro!');
-                redirect(site_url('os/gerenciar/'));
-            }
-        }
-
-        $osStockRefund = $this->os_model->getById($id);
-        //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
-        if (strtolower($osStockRefund->status) != 'cancelado') {
-            // Handle material based on project linkage
-            $vinculo = $this->obras_model->getVinculoDaOs((int) $id);
-            $destino = \Projeto_sync::decidirDestinoEstoque($vinculo, 'excluir');
-            if ($destino === 'projeto') {
-                $this->projeto_sync->devolverMaterialDaOs((int) $id);
-            } else {
-                $this->devolucaoEstoque($id);
-            }
-        }
-
-        // tira o vinculo com projeto e pontos (historico dos pontos fica)
-        $this->load->library('projeto_sync');
-        $this->projeto_sync->removerVinculoDaOs((int) $id);
-
-        $this->os_model->delete('servicos_os', 'os_id', $id);
-        $this->os_model->delete('produtos_os', 'os_id', $id);
-        $this->os_model->delete('anexos', 'os_id', $id);
-        $this->os_model->delete('os', 'idOs', $id);
-        if ((int) $os->faturado === 1) {
-            $this->os_model->delete('lancamentos', 'descricao', "Fatura de OS - #{$id}");
-        }
-
-        log_info('Removeu uma OS. ID: ' . $id);
-        $this->session->set_flashdata('success', 'OS excluída com sucesso!');
-        redirect(site_url('os/gerenciar/'));
-    }
-
-    public function autoCompleteProduto()
-    {
-        $this->precisaAlgumaJson(['aOs', 'eOs', 'vOs']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteProduto($q);
-        }
-    }
-
-    public function autoCompleteProdutoSaida()
-    {
-        $this->precisaAlgumaJson(['aOs', 'eOs', 'vOs', 'aVenda', 'eVenda']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteProdutoSaida($q);
-        }
-    }
-
-    public function autoCompleteCliente()
-    {
-        $this->precisaAlgumaJson(['vOs', 'aOs', 'eOs', 'rOs', 'rVenda']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteCliente($q);
-        }
-    }
-
-    public function autoCompleteUsuario()
-    {
-        $this->precisaAlgumaJson(['vOs', 'aOs', 'eOs', 'rOs', 'rVenda']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteUsuario($q);
-        }
-    }
-
-    public function autoCompleteTermoGarantia()
-    {
-        $this->precisaAlgumaJson(['aOs', 'eOs', 'vOs']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteTermoGarantia($q);
-        }
-    }
-
-    public function autoCompleteServico()
-    {
-        $this->precisaAlgumaJson(['aOs', 'eOs', 'vOs']);
-        if (isset($_GET['term'])) {
-            $q = strtolower($_GET['term']);
-            $this->os_model->autoCompleteServico($q);
-        }
-    }
-
-    public function adicionarProduto()
-    {
-        $this->exigirEdicaoOs();
-
-        $this->load->library('form_validation');
-
-        if ($this->form_validation->run('adicionar_produto_os') === false) {
-            $errors = validation_errors();
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode($errors));
-        }
-
-        $preco = $this->input->post('preco');
-        $quantidade = $this->input->post('quantidade');
-        $subtotal = $preco * $quantidade;
-        $produto = $this->input->post('idProduto');
-        $data = [
-            'quantidade' => $quantidade,
-            'subTotal' => $subtotal,
-            'produtos_id' => $produto,
-            'preco' => $preco,
-            'os_id' => $this->input->post('idOsProduto'),
-        ];
-
-        $id = $this->input->post('idOsProduto');
-        $os = $this->os_model->getById($id);
-        if ($os == null) {
-            $this->session->set_flashdata('error', 'Erro ao tentar inserir produto na OS.');
-            redirect(base_url() . 'index.php/os/gerenciar/');
-        }
-
-        if ($this->os_model->add('produtos_os', $data) == true) {
-            $this->load->model('produtos_model');
-
-            // Projeto (ADR-015): OS vinculada com fatura_no_projeto baixa do
-            // almoxarifado do projeto, nao do estoque geral.
-            $this->load->library('projeto_sync');
-            $resProjeto = $this->projeto_sync->aplicarProdutoDaOs((int) $id, (int) $produto, (float) $quantidade, 'adicionar');
-
-            if ($resProjeto['origem'] !== 'obra' && $this->data['configuration']['control_estoque']) {
-                $this->produtos_model->updateEstoque($produto, $quantidade, '-', ['tipo' => 'os', 'referencia' => $id]);
-            }
-            if (! empty($resProjeto['aviso'])) {
-                log_info('Os::adicionarProduto - ' . $resProjeto['aviso']);
-            }
-
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $id);
-            $this->db->update('os');
-
-            log_info('Adicionou produto a uma OS. ID (OS): ' . $this->input->post('idOsProduto'));
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(200)
-                ->set_output(json_encode(['result' => true, 'aviso' => $resProjeto['aviso'] ?? null]));
-        } else {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(500)
-                ->set_output(json_encode(['result' => false]));
-        }
-    }
-
-    public function excluirProduto()
-    {
-        $this->exigirEdicaoOs();
-
-        $id = $this->input->post('idProduto');
-        $idOs = $this->input->post('idOs');
-
-        $os = $this->os_model->getById($idOs);
-        if ($os == null) {
-            $this->session->set_flashdata('error', 'Erro ao tentar excluir produto na OS.');
-            redirect(base_url() . 'index.php/os/gerenciar/');
-        }
-
-        // Produto e quantidade vem do item gravado (nao do navegador) e o item tem de ser desta OS
-        $item = $this->db->where('idProdutos_os', $id)->where('os_id', $idOs)->get('produtos_os')->row();
-        if (! $item) {
-            echo json_encode(['result' => false]);
-
-            return;
-        }
-
-        if ($this->os_model->delete('produtos_os', 'idProdutos_os', $id) == true) {
-            $this->load->model('produtos_model');
-
-            // Projeto (ADR-015): se a OS vinculada baixava do almoxarifado do
-            // projeto, devolve ali; senao, devolve ao estoque geral (como hoje).
-            $this->load->library('projeto_sync');
-            $resProjeto = $this->projeto_sync->aplicarProdutoDaOs((int) $idOs, (int) $item->produtos_id, (float) $item->quantidade, 'remover');
-
-            if ($resProjeto['origem'] !== 'obra' && $this->data['configuration']['control_estoque']) {
-                $this->produtos_model->updateEstoque($item->produtos_id, $item->quantidade, '+', ['tipo' => 'os', 'referencia' => $idOs, 'observacao' => 'Produto removido da OS']);
-            }
-
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $idOs);
-            $this->db->update('os');
-
-            log_info('Removeu produto de uma OS. ID (OS): ' . $idOs);
-
-            echo json_encode(['result' => true]);
-        } else {
-            echo json_encode(['result' => false]);
-        }
-    }
-
-    public function adicionarServico()
-    {
-        $this->exigirEdicaoOs();
-
-        $this->load->library('form_validation');
-
-        if ($this->form_validation->run('adicionar_servico_os') === false) {
-            $errors = validation_errors();
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode($errors));
-        }
-
-        $data = [
-            'servicos_id' => $this->input->post('idServico'),
-            'quantidade' => $this->input->post('quantidade'),
-            'preco' => $this->input->post('preco'),
-            'os_id' => $this->input->post('idOsServico'),
-            'subTotal' => $this->input->post('preco') * $this->input->post('quantidade'),
-        ];
-
-        if ($this->os_model->add('servicos_os', $data) == true) {
-            log_info('Adicionou serviço a uma OS. ID (OS): ' . $this->input->post('idOsServico'));
-
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $this->input->post('idOsServico'));
-            $this->db->update('os');
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(200)
-                ->set_output(json_encode(['result' => true]));
-        } else {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(500)
-                ->set_output(json_encode(['result' => false]));
-        }
-    }
-
-    public function excluirServico()
-    {
-        $this->exigirEdicaoOs();
-
-        $ID = $this->input->post('idServico');
-        $idOs = $this->input->post('idOs');
-
-        if ($this->os_model->delete('servicos_os', 'idServicos_os', $ID) == true) {
-            log_info('Removeu serviço de uma OS. ID (OS): ' . $idOs);
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $idOs);
-            $this->db->update('os');
-            echo json_encode(['result' => true]);
-        } else {
-            echo json_encode(['result' => false]);
-        }
-    }
-
-    public function editarProduto()
-    {
-        $this->load->library('form_validation');
-
-        $rules = [
-            [
-                'field' => 'idProdutoOs',
-                'label' => 'ID Produto OS',
-                'rules' => 'trim|required|numeric',
-            ],
-            [
-                'field' => 'quantidade',
-                'label' => 'quantidade',
-                'rules' => 'trim|required|numeric|greater_than[0]',
-            ],
-            [
-                'field' => 'preco',
-                'label' => 'preco',
-                'rules' => 'trim|required|numeric|greater_than[-1]',
-            ],
-        ];
-
-        $this->form_validation->set_rules($rules);
-
-        if ($this->form_validation->run() === false) {
-            $errors = validation_errors();
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode($errors));
-        }
-
-        $idProdutoOs = $this->input->post('idProdutoOs');
-        $quantidade = $this->input->post('quantidade');
-        $preco = $this->input->post('preco');
-        $subtotal = $preco * $quantidade;
-
-        // Item como estava antes da edicao: a OS e o produto vem do banco (nao do
-        // navegador) pra ajustar a fonte certa de material (ADR-015).
-        $itemAntes = $this->db->where('idProdutos_os', $idProdutoOs)->get('produtos_os')->row();
-
-        $data = [
-            'quantidade' => $quantidade,
-            'preco' => $preco,
-            'subTotal' => $subtotal,
-        ];
-
-        $this->db->where('idProdutos_os', $idProdutoOs);
-        if ($this->db->update('produtos_os', $data)) {
-            if ($itemAntes) {
-                $this->load->library('projeto_sync');
-                $resProjeto = $this->projeto_sync->aplicarProdutoDaOs((int) $itemAntes->os_id, (int) $itemAntes->produtos_id, (float) $quantidade, 'ajustar');
-                if (! empty($resProjeto['aviso'])) {
-                    log_info('Os::editarProduto - ' . $resProjeto['aviso']);
-                }
-            }
-
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $this->input->post('idOs'));
-            $this->db->update('os');
-
-            log_info('Editou produto da OS. ID (Produto OS): ' . $idProdutoOs);
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(200)
-                ->set_output(json_encode(['result' => true]));
-        } else {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(500)
-                ->set_output(json_encode(['result' => false]));
-        }
-    }
-
-    public function zerarProdutos()
-    {
-        $idOs = $this->input->post('idOs');
-
-        if (! is_numeric($idOs)) {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode(['result' => false]));
-        }
-
-        $os = $this->os_model->getById($idOs);
-        if ($os == null) {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(404)
-                ->set_output(json_encode(['result' => false]));
-        }
-
-        $this->db->set('preco', 0.00);
-        $this->db->set('subTotal', 0.00);
-        $this->db->where('os_id', $idOs);
-        if ($this->db->update('produtos_os')) {
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $idOs);
-            $this->db->update('os');
-
-            log_info('Zerou o valor dos produtos de uma OS. ID (OS): ' . $idOs);
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(200)
-                ->set_output(json_encode(['result' => true]));
-        } else {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(500)
-                ->set_output(json_encode(['result' => false]));
-        }
-    }
-
-    public function editarServico()
-    {
-        $this->load->library('form_validation');
-
-        $rules = [
-            [
-                'field' => 'idServicoOs',
-                'label' => 'ID Servico OS',
-                'rules' => 'trim|required|numeric',
-            ],
-            [
-                'field' => 'quantidade',
-                'label' => 'quantidade',
-                'rules' => 'trim|required|numeric|greater_than[0]',
-            ],
-            [
-                'field' => 'preco',
-                'label' => 'preco',
-                'rules' => 'trim|required|numeric|greater_than[-1]',
-            ],
-        ];
-
-        $this->form_validation->set_rules($rules);
-
-        if ($this->form_validation->run() === false) {
-            $errors = validation_errors();
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode($errors));
-        }
-
-        $idServicoOs = $this->input->post('idServicoOs');
-        $quantidade = $this->input->post('quantidade');
-        $preco = $this->input->post('preco');
-        $subtotal = $preco * $quantidade;
-
-        $data = [
-            'quantidade' => $quantidade,
-            'preco' => $preco,
-            'subTotal' => $subtotal,
-        ];
-
-        $this->db->where('idServicos_os', $idServicoOs);
-        if ($this->db->update('servicos_os', $data)) {
-            $this->db->set('desconto', 0.00);
-            $this->db->set('valor_desconto', 0.00);
-            $this->db->set('tipo_desconto', null);
-            $this->db->where('idOs', $this->input->post('idOs'));
-            $this->db->update('os');
-
-            log_info('Editou serviço da OS. ID (Servico OS): ' . $idServicoOs);
-
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(200)
-                ->set_output(json_encode(['result' => true]));
-        } else {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(500)
-                ->set_output(json_encode(['result' => false]));
-        }
-    }
-
-    /* Anexos: logica em libraries/Os_anexos.php (ADR-006) */
-
-    public function anexar()
-    {
-        $this->exigirEdicaoOs();
-        $this->load->library('os_anexos');
-        echo json_encode($this->os_anexos->anexar($this->input->post('idOsServico')));
-    }
-
-    public function excluirAnexo($id = null)
-    {
-        $this->exigirEdicaoOs();
-        $this->load->library('os_anexos');
-        echo json_encode($this->os_anexos->excluir($id));
-    }
-
-    public function downloadanexo($id = null)
-    {
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para visualizar O.S.');
-            redirect(base_url());
-        }
-        $this->load->library('os_anexos');
-        $arquivo = $this->os_anexos->arquivo($id);
-        if ($arquivo === null) {
-            show_404();
-        }
-
-        $this->load->library('zip');
-        $this->zip->read_file($arquivo);
-        $this->zip->download('file' . date('d-m-Y-H.i.s') . '.zip');
-    }
-
-    public function adicionarDesconto()
-    {
-        $this->exigirEdicaoOs();
-
-        if ($this->input->post('desconto') == '') {
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_status_header(400)
-                ->set_output(json_encode(['messages' => 'Campo desconto vazio']));
-        } else {
-            $idOs = $this->input->post('idOs');
-            $data = [
-                'tipo_desconto' => $this->input->post('tipoDesconto'),
-                'desconto' => $this->input->post('desconto'),
-                'valor_desconto' => $this->input->post('resultado'),
-            ];
-            $editavel = $this->os_model->isEditable($idOs);
-            if (! $editavel) {
-                return $this->output
-                    ->set_content_type('application/json')
-                    ->set_status_header(400)
-                    ->set_output(json_encode(['result' => false, 'messages', 'Desconto não pode ser adiciona. Os não ja Faturada/Cancelada']));
-            }
-            if ($this->os_model->edit('os', $data, 'idOs', $idOs) == true) {
-                log_info('Adicionou um desconto na OS. ID: ' . $idOs);
-
-                return $this->output
-                    ->set_content_type('application/json')
-                    ->set_status_header(201)
-                    ->set_output(json_encode(['result' => true, 'messages' => 'Desconto adicionado com sucesso!']));
-            } else {
-                log_info('Ocorreu um erro ao tentar adiciona desconto a OS: ' . $idOs);
-
-                return $this->output
-                    ->set_content_type('application/json')
-                    ->set_status_header(400)
-                    ->set_output(json_encode(['result' => false, 'messages', 'Ocorreu um erro ao tentar adiciona desconto a OS.']));
-            }
-        }
-
-        return $this->output
-            ->set_content_type('application/json')
-            ->set_status_header(400)
-            ->set_output(json_encode(['result' => false, 'messages', 'Ocorreu um erro ao tentar adiciona desconto a OS.']));
-    }
-
-    public function faturar()
-    {
-        // OS cobrada pela medicao do projeto nao fatura sozinha (ADR-015 decisao 6)
-        $osIdFaturar = (int) $this->input->post('os_id');
-        if ($osIdFaturar) {
-            $this->load->model('obras_model');
-            $this->load->library('projeto_sync');
-            $vinculo = $this->obras_model->getVinculoDaOs($osIdFaturar);
-            if (! Projeto_sync::podeFaturarOsSozinha($vinculo)) {
-                $msg = 'Esta OS é cobrada pela medição do projeto ' . $vinculo->obra_nome . '. Fature pela medição.';
-                $this->session->set_flashdata('error', $msg);
-
-                return $this->output
-                    ->set_content_type('application/json')
-                    ->set_output(json_encode(['result' => false, 'mensagem' => $msg]));
-            }
-        }
-
-        $this->load->library('form_validation');
-        $this->data['custom_error'] = '';
-
-        if ($this->form_validation->run('receita') == false) {
-            $this->data['custom_error'] = (validation_errors() ? '<div class="form_error">' . validation_errors() . '</div>' : false);
-        } else {
-            $vencimento = $this->input->post('vencimento');
-            $recebimento = $this->input->post('recebimento');
-
-            try {
-                $vencimento = DateTime::createFromFormat('d/m/Y', $vencimento)->format('Y-m-d');
-                if ($recebimento != null) {
-                    $recebimento = DateTime::createFromFormat('d/m/Y', $recebimento)->format('Y-m-d');
-                }
-            } catch (Exception $e) {
-                $vencimento = date('Y-m-d');
-            }
-
-            $os_id = $this->input->post('os_id');
-            $osAntesFaturar = $this->os_model->getById($os_id);
-            $statusAnteriorFaturar = $osAntesFaturar ? $osAntesFaturar->status : null;
-            $valorTotalData =$this->os_model->valorTotalOS($os_id);
-
-            $valorTotalServico = $valorTotalData['totalServico'];
-            $valorTotalProduto = $valorTotalData['totalProdutos'];
-            $valorDesconto = $valorTotalData['valor_desconto'];
-
-            $valorTotal = $valorTotalServico + $valorTotalProduto;
-            $valorTotalComDesconto = $valorTotal - $valorDesconto;
-
-            $data = [
-                'descricao' => set_value('descricao'),
-                'valor' => $valorTotal,
-                'tipo_desconto' => 'real',
-                'desconto' => ($valorDesconto > 0) ? $valorTotalComDesconto : 0,
-                'valor_desconto' => ($valorDesconto > 0) ? $valorDesconto : $valorTotal,
-                'clientes_id' => $this->input->post('clientes_id'),
-                'data_vencimento' => $vencimento,
-                'data_pagamento' => $recebimento,
-                'baixado' => $this->input->post('recebido') ?: 0,
-                'cliente_fornecedor' => set_value('cliente'),
-                'forma_pgto' => $this->input->post('formaPgto'),
-                'tipo' => $this->input->post('tipo'),
-                'observacoes' => set_value('observacoes'),
-                'usuarios_id' => $this->session->userdata('id_admin'),
-            ];
-
-            $this->db->trans_start();
-
-            $editavel = $this->os_model->isEditable($os_id);
-            if (!$editavel) {
-                $this->db->trans_rollback();
-                return $this->output
-                    ->set_content_type('application/json')
-                    ->set_status_header(400)
-                    ->set_output(json_encode(['result' => false]));
-            }
-
-            if ($this->os_model->add('lancamentos', $data)) {
-                $this->db->set('faturado', 1);
-                $this->db->set('valorTotal', $valorTotal);
-
-                if ($valorDesconto > 0) {
-                    $this->db->set('desconto', $valorTotalComDesconto);
-                    $this->db->set('valor_desconto', $valorDesconto);
-                } else {
-                    $this->db->set('desconto', 0);
-                    $this->db->set('valor_desconto', $valorTotal);
-                }
-
-                $this->db->set('status', 'Faturado');
-                $this->db->where('idOs', $os_id);
-                $this->db->update('os');
-
-                log_info('Faturou uma OS. ID: ' . $os_id);
-
-                $this->db->trans_complete();
-
-                if ($this->db->trans_status() === FALSE) {
-                    $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar faturar OS.');
-                    $json = ['result' => false];
-                } else {
-                    $this->os_model->notificarMudancaStatus((int) $os_id, $statusAnteriorFaturar, 'Faturado');
-                    $this->session->set_flashdata('success', 'OS faturada com sucesso!');
-                    $json = ['result' => true];
-                }
-            } else {
-                $this->db->trans_rollback();
-                $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar faturar OS.');
-                $json = ['result' => false];
-            }
-
-            echo json_encode($json);
-            exit();
-        }
-
-        $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar faturar OS.');
-        $json = ['result' => false];
-        echo json_encode($json);
-    }
 
     /**
      * Notificacoes de OS editada: e-mail (conforme configuracao) e WhatsApp
@@ -1571,14 +2083,6 @@ class Os extends MY_Controller
         $this->notificarWhatsAppAutomatico($os, $emitente, $eventosWpp);
     }
 
-    /** Delegacao: logica em libraries/Os_email.php */
-    private function enviarOsPorEmail($idOs, $remetentes, $assunto, $evento = null)
-    {
-        $this->load->library('os_email');
-
-        return $this->os_email->enviar($idOs, $remetentes, $assunto, $evento);
-    }
-
     /**
      * Liga/desliga a automação de aprovação (NFS-e + boleto) apenas para esta OS.
      * POST: idOs, valor (0 = desativar nesta OS, 1 = ativar nesta OS). Retorna JSON.
@@ -1604,71 +2108,6 @@ class Os extends MY_Controller
 
         return $this->output->set_content_type('application/json')
             ->set_output(json_encode(['success' => true, 'valor' => (int) $valor]));
-    }
-
-    public function adicionarAnotacao()
-    {
-        // Anotação compõe o histórico da OS: exige a mesma permissão de edição.
-        $this->exigirEdicaoOs();
-
-        $osId = $this->input->post('os_id');
-        if (! $osId || ! is_numeric($osId)) {
-            return $this->output->set_content_type('application/json')->set_status_header(400)
-                ->set_output(json_encode(['result' => false, 'mensagem' => 'OS inválida.']));
-        }
-
-        $this->load->library('form_validation');
-        if ($this->form_validation->run('anotacoes_os') == false) {
-            echo json_encode(validation_errors());
-        } else {
-            // Só grava anotação em OS existente.
-            if ($this->db->where('idOs', (int) $osId)->count_all_results('os') === 0) {
-                return $this->output->set_content_type('application/json')->set_status_header(404)
-                    ->set_output(json_encode(['result' => false, 'mensagem' => 'OS não encontrada.']));
-            }
-
-            $data = [
-                'anotacao' => '[' . $this->session->userdata('nome_admin') . '] ' . $this->input->post('anotacao'),
-                'data_hora' => date('Y-m-d H:i:s'),
-                'os_id' => (int) $osId,
-            ];
-
-            if ($this->os_model->add('anotacoes_os', $data) == true) {
-                log_info('Adicionou anotação a uma OS. ID (OS): ' . $osId);
-                echo json_encode(['result' => true]);
-            } else {
-                echo json_encode(['result' => false]);
-            }
-        }
-    }
-
-    public function excluirAnotacao()
-    {
-        // Excluir anotação altera o histórico da OS: exige permissão de edição.
-        $this->exigirEdicaoOs();
-
-        $id = $this->input->post('idAnotacao');
-        $idOs = $this->input->post('idOs');
-
-        if (! $id || ! is_numeric($id) || ! $idOs || ! is_numeric($idOs)) {
-            return $this->output->set_content_type('application/json')->set_status_header(400)
-                ->set_output(json_encode(['result' => false, 'mensagem' => 'Anotação ou OS inválida.']));
-        }
-
-        // A anotação precisa pertencer à OS informada (não exclui histórico de outra OS).
-        $anotacao = $this->db->select('idAnotacoes, os_id')->where('idAnotacoes', (int) $id)
-            ->get('anotacoes_os')->row();
-        if (! $anotacao || (int) $anotacao->os_id !== (int) $idOs) {
-            return $this->output->set_content_type('application/json')->set_status_header(404)
-                ->set_output(json_encode(['result' => false, 'mensagem' => 'Anotação não encontrada nesta OS.']));
-        }
-
-        if ($this->os_model->delete('anotacoes_os', 'idAnotacoes', (int) $id) == true) {
-            log_info('Removeu anotação de uma OS. ID (OS): ' . $idOs);
-            echo json_encode(['result' => true]);
-        } else {
-            echo json_encode(['result' => false]);
-        }
     }
 
     /**
@@ -1697,7 +2136,6 @@ class Os extends MY_Controller
 
         $this->load->model('tecnico_model');
         $this->load->model('naorealizada_model');
-        $this->load->library('pagination');
         $this->load->helper('text');
         $this->load->model('os_model');
 
@@ -1715,31 +2153,7 @@ class Os extends MY_Controller
         $tecnico  = (int) $this->input->get('tecnico');
         $filtros  = ['busca' => $busca, 'data_de' => $data_de, 'data_ate' => $data_ate, 'tecnico' => $tecnico];
 
-        // Configuração da paginação
-        $config['base_url'] = site_url('os/atribuir');
-        $config['per_page'] = 20;
-        $config['reuse_query_string'] = TRUE;
-        $config['page_query_string'] = TRUE;
-        $config['query_string_segment'] = 'page';
-        $config['first_link'] = 'Primeira';
-        $config['last_link'] = 'Última';
-        $config['next_link'] = 'Próxima';
-        $config['prev_link'] = 'Anterior';
-        $config['full_tag_open'] = '<ul class="pagination">';
-        $config['full_tag_close'] = '</ul>';
-        $config['attributes'] = ['class' => 'page-link'];
-        $config['first_tag_open'] = '<li class="page-item">';
-        $config['first_tag_close'] = '</li>';
-        $config['last_tag_open'] = '<li class="page-item">';
-        $config['last_tag_close'] = '</li>';
-        $config['next_tag_open'] = '<li class="page-item">';
-        $config['next_tag_close'] = '</li>';
-        $config['prev_tag_open'] = '<li class="page-item">';
-        $config['prev_tag_close'] = '</li>';
-        $config['cur_tag_open'] = '<li class="page-item active" aria-current="page"><a class="page-link" href="#">';
-        $config['cur_tag_close'] = '</a></li>';
-        $config['num_tag_open'] = '<li class="page-item">';
-        $config['num_tag_close'] = '</li>';
+        $config = ['per_page' => 20];
 
         // Offset baseado na query string
         $page = $this->input->get('page') ? (int)$this->input->get('page') : 0;
@@ -1799,9 +2213,15 @@ class Os extends MY_Controller
             'finalizados'    => $this->os_model->contarPorStatus(['Finalizado', 'Faturado']),
         ];
 
-        // Inicializar paginação
-        $this->pagination->initialize($config);
-        $this->data['pagination'] = $this->pagination->create_links();
+        // Paginação v5 (?page=<offset>), mantendo os filtros da Central.
+        $this->data['paginacao'] = paginacaoProps([
+            'base_url' => site_url('os/atribuir'),
+            'total_rows' => $config['total_rows'] ?? 0,
+            'per_page' => $config['per_page'],
+            'offset' => $page,
+            'query_string' => 'page',
+            'params' => ['aba' => $aba, 'busca' => $busca, 'data_de' => $data_de, 'data_ate' => $data_ate, 'tecnico' => $tecnico ?: ''],
+        ]);
 
         // Carregar lista de técnicos (apenas usuários de grupos com permissão de técnico)
         $this->data['tecnicos'] = $this->tecnico_model->getTecnicosPorPermissao();
@@ -1864,6 +2284,7 @@ class Os extends MY_Controller
         $extra = $this->os_contrato->camposCronometroSla($os, $status);
 
         if ($this->os_model->alterarStatus($os_id, $status, $extra)) {
+            $this->os_model->registrarStatus($os_id, (string) $os->status, $status, $this->usuarioLogado());
             log_info('Alterou status da OS #' . $os_id . ' para "' . $status . '" pela troca rapida de status.');
             $this->notificarEdicaoOs($os_id);
             echo json_encode(['success' => true, 'message' => 'Status da OS #' . $os_id . ' atualizado para ' . $status . '.', 'status' => $status]);

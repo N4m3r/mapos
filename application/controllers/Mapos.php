@@ -1,96 +1,256 @@
-<?php if (!defined('BASEPATH')) { exit('No direct script access allowed'); }
-class Mapos extends MY_Controller {
+<?php if (!defined('BASEPATH')) {
+    exit('No direct script access allowed');
+}
+class Mapos extends MY_Controller
+{
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('os');
         $this->load->model('mapos_model');
     }
 
+    /**
+     * Painel inicial (#2847), com os componentes da v5: cards de resumo,
+     * agenda das entregas de OS (FullCalendar 6), balanço do ano e OS por
+     * status (Chart.js 4) e as listas do que pede atenção. Cada bloco só
+     * aparece com a permissão de ver o módulo dele (na v4 as listas de OS e
+     * de lançamentos apareciam para todos).
+     */
     public function index()
     {
-        // Tecnicos (sem acesso ao fluxo padrao de OS) vao direto para a Area do Tecnico,
-        // otimizada para uso em campo. Evita cair no painel administrativo pesado.
-        $temOs = $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs');
-        if ($this->permission->checkPermission($this->session->userdata('permissao'), 'vTecnicoDashboard') && !$temOs) {
+        // Técnicos (sem acesso ao fluxo padrão de OS) vão direto para a Área do Técnico,
+        // otimizada para uso em campo; colaboradores (autoatendimento) para a Área do Colaborador.
+        $temOs = $this->permite('vOs');
+        if (! $temOs && $this->permite('vTecnicoDashboard')) {
             redirect('tecnico');
         }
-        // Colaboradores (autoatendimento) vao direto para a Area do Colaborador.
-        if (!$temOs
-            && !$this->permission->checkPermission($this->session->userdata('permissao'), 'vTecnicoDashboard')
-            && $this->permission->checkPermission($this->session->userdata('permissao'), 'vAreaColaborador')) {
+        if (! $temOs && $this->permite('vAreaColaborador')) {
             redirect('colaborador');
         }
 
-        // Painel inicial enxuto: cada bloco carrega so o necessario para a tela,
-        // e cada consulta respeita a permissao de quem esta vendo.
-        $perm = $this->session->userdata('permissao');
-        $pode = fn ($atividade) => $this->permission->checkPermission($perm, $atividade);
+        $this->load->helper(['os', 'painel']);
 
-        $this->load->helper('painel_inicio');
-        $this->load->model('painel_model');
+        $hoje = date('Y-m-d');
+        $anoAtual = (int) date('Y');
+        $pode = [
+            'os' => $this->permite('vOs'),
+            'vendas' => $this->permite('vVenda'),
+            'lancamentos' => $this->permite('vLancamento'),
+            'balanco' => $this->permite('rFinanceiro'),
+            'produtos' => $this->permite('vProduto'),
+        ];
 
-        $contagens = $this->painel_model->contagemPorStatus();
-        $this->data['pi_status'] = Painel_inicio::resumoStatus($contagens);
-        $this->data['pi_em_aberto'] = Painel_inicio::totalEmAberto($contagens);
-        $this->data['pi_agenda'] = $this->painel_model->agendaResumo();
-        $this->data['pi_movimento'] = $this->painel_model->movimentoDeHoje();
-        $this->data['pi_os'] = $pode('vOs') ? $this->painel_model->osEmAberto(8) : [];
-        $this->data['pi_serie'] = Painel_inicio::serieDias($this->painel_model->movimentoPorDia(14));
-        $this->data['pi_status_pontos'] = Painel_inicio::pontosStatus($contagens);
-        $this->data['pi_nome'] = (string) $this->session->userdata('nome_admin');
-        $this->data['pi_iniciais'] = Painel_inicio::iniciais($this->data['pi_nome']);
+        // Instalador esquecido no servidor (#2874): só quem administra o sistema vê o aviso.
+        $painel = ['hoje' => $hoje, 'pode' => $pode, 'instalador_no_servidor' => $this->permite('cSistema') && is_dir(FCPATH . 'install')];
 
-        // Cobranca e financeiro so para quem tem acesso aos lancamentos
-        $this->data['pi_pendentes'] = null;
-        $this->data['pi_cobrar'] = [];
-        $this->data['pi_mes'] = null;
-        $this->data['pi_meses'] = [];
-        $this->data['pi_ano'] = (int) date('Y');
-        if ($pode('vLancamento')) {
-            $this->data['pi_pendentes'] = $this->painel_model->totaisPendentes();
-            $this->data['pi_cobrar'] = $this->painel_model->lancamentosPendentes(6, true);
-            if ($pode('rFinanceiro')) {
-                $this->data['pi_mes'] = $this->painel_model->financeiroDoMes();
-                $ano = (int) preg_replace('/[^0-9]/', '', (string) $this->input->get('year'));
-                $this->data['pi_ano'] = $ano ?: (int) date('Y');
-                $this->data['pi_meses'] = $this->painel_model->financeiroPorMes($this->data['pi_ano']);
-            }
+        // Migrations pendentes e .env antigo (#2858): também só para quem administra o sistema.
+        $this->load->helper('manutencao');
+        $painel['avisos_sistema'] = $this->permite('cSistema')
+            ? manutencaoAvisos($this->db, $_ENV, ! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            : [];
+
+        if ($pode['os']) {
+            // Contagem total por status (os cards de resumo não dependem do mês).
+            $painel['os_por_status'] = $this->mapos_model->contarPorStatus('os');
+            // Gráfico de OS por status (#3037): abre no mês atual (pela data de
+            // abertura); o filtro de mês troca a série via mapos/painelGraficoOs.
+            $painel['os_mes'] = 'atual';
+            $intervaloOs = painelMesIntervalo($painel['os_mes'], $hoje);
+            $osResumo = $this->mapos_model->osResumoPorStatus($intervaloOs['inicio'], $intervaloOs['fim']);
+            $painel['os_grafico'] = painelOsGrafico($osResumo);
+            // Seção de OS por status (#3036): abas e lista seguem o mês (pela data
+            // de abertura) para não mostrar OS antigas. A contagem das abas vem do
+            // mesmo resumo do gráfico.
+            $osAbasContagem = array_map(static fn ($r) => (int) ($r['qtd'] ?? 0), $osResumo);
+            $painel['os_abas_contagem'] = $osAbasContagem;
+            // A lista abre no status pedido na URL (fallback sem JS) ou no primeiro
+            // que tem registro no mês.
+            $painel['os_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_OS_ABAS), $osAbasContagem, $this->input->get('os_tab'));
+            $painel['os_lista'] = $this->mapos_model->osParaPainel([$painel['os_status_ativo']], 8, $intervaloOs['inicio'], $intervaloOs['fim']);
+            $painel['acoes_os'] = ['ver' => $this->permite('vOs'), 'editar' => $this->permite('eOs'), 'imprimir' => $this->permite('vOs')];
         }
 
-        $this->data['pi_estoque'] = $pode('vProduto') ? $this->painel_model->estoqueMinimo(5) : null;
-        $this->data['pi_vendas_mes'] = $pode('vVenda') ? $this->painel_model->vendasDoMes() : null;
+        if ($pode['vendas']) {
+            $vendasPorStatus = $this->mapos_model->contarPorStatus('vendas');
+            $painel['vendas_por_status'] = $vendasPorStatus;
+            $painel['vendas_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_VENDAS_ABAS), $vendasPorStatus, $this->input->get('vendas_tab'));
+            $painel['vendas_lista'] = $this->mapos_model->vendasParaPainel([$painel['vendas_status_ativo']], 8);
+            $painel['acoes_vendas'] = ['ver' => $this->permite('vVenda'), 'editar' => $this->permite('eVenda'), 'imprimir' => $this->permite('vVenda')];
+        }
 
-        // IVA-T9: lembrete da janela de opcao IBS/CBS do Simples (so para quem emite nota)
-        $this->data['avisoJanelaIbscbs'] = null;
-        if ($this->permission->checkPermission($this->session->userdata('permissao'), 'cNfe')) {
+        if ($pode['lancamentos'] || $pode['balanco']) {
+            $this->load->model('financeiro_model');
+        }
+
+        if ($pode['lancamentos']) {
+            $mesAtual = painelBalanco($this->financeiro_model->balancoAnual($anoAtual), $anoAtual);
+            $indice = (int) date('n') - 1;
+            $painel['mes'] = ['receitas' => $mesAtual['receitas'][$indice], 'despesas' => $mesAtual['despesas'][$indice], 'saldo' => $mesAtual['saldo'][$indice]];
+            $painel['visao_geral'] = $this->financeiro_model->visaoGeral();
+            $painel['lancamentos_lista'] = $this->financeiro_model->proximosPendentes(8);
+        }
+
+        if ($pode['balanco']) {
+            $ano = painelAno($this->input->get('ano'), $anoAtual);
+            $painel['ano'] = $ano;
+            $painel['anos'] = range($anoAtual + 1, max(2000, $anoAtual - 5));
+            $painel['balanco'] = painelBalanco($this->financeiro_model->balancoAnual($ano), $ano);
+        }
+
+        if ($pode['produtos']) {
+            $painel['estoque_lista'] = $this->mapos_model->produtosEstoqueBaixo(8);
+        }
+
+        // Lembrete da janela de opção IBS/CBS do Simples (só para quem emite nota).
+        $painel['avisoJanelaIbscbs'] = null;
+        if ($this->permite('cNfe')) {
             $this->load->helper('tributacao');
-            $j = tributacao_janela_opcao(date('Y-m-d'));
-            if ($j && ($j['aberta'] || $j['dias_para_abrir'] <= 30)) {
-                $this->data['avisoJanelaIbscbs'] = $j;
+            $janela = tributacao_janela_opcao(date('Y-m-d'));
+            if ($janela && ($janela['aberta'] || $janela['dias_para_abrir'] <= 30)) {
+                $painel['avisoJanelaIbscbs'] = $janela;
             }
         }
+
+        $this->data = array_merge($this->data, $painel);
+
+        if ($this->permite('aOs')) {
+            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
+        } elseif ($this->permite('aVenda')) {
+            $this->data['topbar_acao'] = ['label' => 'Nova venda', 'icon' => 'plus', 'href' => site_url('vendas/adicionar')];
+        }
+
         $this->data['menuPainel'] = 'Painel';
         $this->data['view'] = 'mapos/painel';
 
         return $this->layout();
     }
 
+    /**
+     * Lista de OS de um status para a seção do painel (#3036), em JSON
+     * { result, html }. As abas por status trocam a lista sem recarregar.
+     */
+    public function painelOs()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(403)
+                ->set_output(json_encode(['result' => false, 'message' => 'Você não tem permissão para visualizar O.S.']));
+        }
+
+        $this->load->helper(['os', 'painel']);
+        $status = listagemFiltros(['status' => PAINEL_OS_ABAS], $this->input->get())['status'] ?? null;
+
+        if ($status === null) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(422)
+                ->set_output(json_encode(['result' => false, 'message' => 'Status inválido.']));
+        }
+
+        // Mesmo filtro de mês do gráfico (#3037): a lista segue o mês escolhido,
+        // pela data de abertura, para não mostrar OS antigas.
+        $intervalo = painelMesIntervalo(painelMesValido($this->input->get('mes')), date('Y-m-d'));
+
+        $html = $this->load->view('mapos/partes/painel-os', [
+            'os_lista' => $this->mapos_model->osParaPainel([$status], 8, $intervalo['inicio'], $intervalo['fim']),
+            'hoje' => date('Y-m-d'),
+            'acoes_os' => ['ver' => $this->permite('vOs'), 'editar' => $this->permite('eOs'), 'imprimir' => $this->permite('vOs')],
+        ], true);
+
+        return $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['result' => true, 'html' => $html]));
+    }
+
+    /**
+     * Lista de vendas de um status para a seção do painel (#3036), em JSON
+     * { result, html }.
+     */
+    public function painelVendas()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vVenda')) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(403)
+                ->set_output(json_encode(['result' => false, 'message' => 'Você não tem permissão para visualizar vendas.']));
+        }
+
+        $this->load->helper(['os', 'painel']);
+        $status = listagemFiltros(['status' => PAINEL_VENDAS_ABAS], $this->input->get())['status'] ?? null;
+
+        if ($status === null) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(422)
+                ->set_output(json_encode(['result' => false, 'message' => 'Status inválido.']));
+        }
+
+        $html = $this->load->view('mapos/partes/painel-vendas', [
+            'vendas_lista' => $this->mapos_model->vendasParaPainel([$status], 8),
+            'acoes_vendas' => ['ver' => $this->permite('vVenda'), 'editar' => $this->permite('eVenda'), 'imprimir' => $this->permite('vVenda')],
+        ], true);
+
+        return $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['result' => true, 'html' => $html]));
+    }
+
+    /**
+     * Série do gráfico de OS por status para um mês (#3037), em JSON
+     * { result, fatias, html }. O filtro Mês atual/Mês passado troca o gráfico
+     * (fatias) e a tabela (html) sem recarregar a página.
+     */
+    public function painelGraficoOs()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs')) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(403)
+                ->set_output(json_encode(['result' => false, 'message' => 'Você não tem permissão para visualizar O.S.']));
+        }
+
+        $this->load->helper('painel');
+        $mes = painelMesValido($this->input->get('mes'));
+        $intervalo = painelMesIntervalo($mes, date('Y-m-d'));
+        $fatias = painelOsGrafico($this->mapos_model->osResumoPorStatus($intervalo['inicio'], $intervalo['fim']));
+        $html = $this->load->view('mapos/partes/painel-os-tabela', ['os_grafico' => $fatias], true);
+
+        return $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['result' => true, 'fatias' => $fatias, 'html' => $html]));
+    }
+
+    /**
+     * Minha conta (#2855): dados do usuário, foto e troca de senha, com os
+     * componentes da v5.
+     */
     public function minhaConta()
     {
-        $this->data['usuario'] = $this->mapos_model->getById($this->session->userdata('id_admin'));
-        $this->load->library('dois_fatores');
-        $this->data['codigosRestantes'] = Dois_fatores::codigosRestantes($this->data['usuario']->totp_recuperacao ?? null);
+        return $this->telaDaConta([]);
+    }
 
-        // Modo escolhido no botao claro/escuro do topo (cookie lido no MY_Controller).
-        $modo = $this->input->cookie('mapos_modo_' . (int) $this->session->userdata('id_admin'));
-        $this->data['modoTema'] = in_array($modo, ['claro', 'escuro'], true) ? $modo : 'sistema';
+    /**
+     * @param  array<string, string>  $erros  Por campo da troca de senha
+     */
+    private function telaDaConta(array $erros)
+    {
+        $usuario = $this->mapos_model->getById($this->session->userdata('id_admin'));
 
-        // Ultimos logins (a auditoria grava pelo nome do usuario; sem migration).
+        $this->data['usuario'] = $usuario;
+        $this->data['avatar'] = layoutAvatarUrl($usuario->url_image_user ?? null, FCPATH . 'assets/userImage', base_url());
+        $this->data['tem_foto'] = $this->data['avatar'] !== base_url() . 'assets/img/User.png';
+        $this->data['pode_foto'] = true; // cada pessoa troca a própria foto
+        $this->data['dois_fatores_ativo'] = (bool) ($usuario->totp_ativado_em ?? null);
+        $this->data['erros'] = $erros;
+
+        // Últimos logins (a auditoria grava pelo nome do usuário; sem migration).
         $this->data['acessosRecentes'] = [];
-        if ($this->data['usuario'] && $this->db->table_exists('logs')) {
+        if ($usuario && $this->db->table_exists('logs')) {
             $this->data['acessosRecentes'] = $this->db->select('data, hora, ip')
                 ->from('logs')
-                ->where('usuario', $this->data['usuario']->nome)
+                ->where('usuario', $usuario->nome)
                 ->where('tarefa', 'Efetuou login no sistema')
                 ->order_by('idLogs', 'DESC')
                 ->limit(5)
@@ -101,145 +261,318 @@ class Mapos extends MY_Controller {
         return $this->layout();
     }
 
-    public function alterarSenha()
+    /**
+     * Grava o modo de cor do usuário logado (#2854): POST {modo}, chamado pela
+     * topbar quando a pessoa troca claro, escuro ou sistema. Responde JSON.
+     */
+    public function salvarTemaModo()
     {
-        $current_user = $this->mapos_model->getById($this->session->userdata('id_admin'));
+        $modo = strtolower(trim((string) $this->input->post('modo')));
+        $this->load->helper('tema');
+        $valido = $this->input->method() === 'post' && in_array($modo, TEMA_MODOS, true);
+        $salvou = $valido && $this->mapos_model->salvarTemaModo((int) $this->session->userdata('id_admin'), $modo);
 
-        if (!$current_user) {
-            $this->session->set_flashdata('error', 'Ocorreu um erro ao pesquisar usuário!');
-            redirect(site_url('mapos/minhaConta'));
+        if ($salvou) {
+            $this->session->set_userdata('tema_modo_admin', $modo);
         }
 
-        $oldSenha = (string) $this->input->post('oldSenha');
-        $senha = (string) $this->input->post('novaSenha');
-
-        if (!password_verify($oldSenha, $current_user->senha)) {
-            $this->session->set_flashdata('error', 'A senha atual não corresponde com a senha informada.');
-            redirect(site_url('mapos/minhaConta'));
-        }
-
-        // Antes so o JS validava: um POST direto gravava senha vazia.
-        $erro = senha_nova_erro($senha, $this->input->post('confirmarSenha'));
-        if ($erro !== null) {
-            $this->session->set_flashdata('error', $erro);
-            redirect(site_url('mapos/minhaConta'));
-        }
-
-        $result = $this->mapos_model->alterarSenha($senha);
-
-        if ($result) {
-            log_info('Alterou a própria senha');
-            $this->session->set_flashdata('success', 'Senha alterada com sucesso!');
-            redirect(site_url('mapos/minhaConta'));
-        }
-
-        $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar alterar a senha!');
-        redirect(site_url('mapos/minhaConta'));
+        return $this->output
+            ->set_status_header($valido ? 200 : 422)
+            ->set_content_type('application/json', 'utf-8')
+            ->set_output(json_encode(['result' => $salvou, 'modo' => $valido ? $modo : null]));
     }
 
-    /* ============ Verificacao em duas etapas (ADR-005, F3) ============ */
+    /**
+     * Grava a cor do tema do usuário logado (#3032): POST {cor}, valor da
+     * allow-list TEMA_CORES. Só mexe na própria pessoa (id da sessão). JSON.
+     */
+    public function salvarTemaCor()
+    {
+        $cor = strtolower(trim((string) $this->input->post('cor')));
+        $this->load->helper('tema');
+        $valido = $this->input->method() === 'post' && in_array($cor, TEMA_CORES, true);
+        $salvou = $valido && $this->mapos_model->salvarTemaCor((int) $this->session->userdata('id_admin'), $cor);
+
+        if ($salvou) {
+            $this->session->set_userdata('tema_cor_admin', $cor);
+        }
+
+        return $this->output
+            ->set_status_header($valido ? 200 : 422)
+            ->set_content_type('application/json', 'utf-8')
+            ->set_output(json_encode(['result' => $salvou, 'cor' => $valido ? $cor : null]));
+    }
 
     /**
-     * Mostra o QR code para cadastrar no aplicativo; o segredo so e gravado depois de confirmado.
+     * Autenticação em dois fatores da própria conta (#2876): ativar (QR code e
+     * código de confirmação), ver os códigos de recuperação uma vez, gerar
+     * novos e desativar (os dois pedem a senha). Um grupo que exige o 2FA não
+     * permite desativar.
      */
     public function doisFatores()
     {
-        $usuario = $this->mapos_model->getById($this->session->userdata('id_admin'));
-        if (! empty($usuario->totp_ativo)) {
-            redirect('mapos/minhaConta');
-        }
-
-        $this->load->library('dois_fatores');
-        $segredo = $this->session->userdata('totp_configurando');
-        if (! $segredo || $this->input->get('novo')) {
-            $segredo = Dois_fatores::gerarSegredo();
-            $this->session->set_userdata('totp_configurando', $segredo);
-        }
-
-        $emissor = (string) ($this->config->item('app_name') ?: 'Map-OS');
-        $this->data['segredo'] = trim(chunk_split($segredo, 4, ' '));
-        $this->data['qrCode'] = Dois_fatores::qrCode(Dois_fatores::uri($segredo, $usuario->email, $emissor));
-        $this->data['view'] = 'mapos/dois_fatores';
-
-        return $this->layout();
+        return $this->telaDoisFatores();
     }
 
-    public function doisFatoresConfirmar()
+    public function ativarDoisFatores()
     {
-        $segredo = $this->session->userdata('totp_configurando');
-        if (! $segredo) {
-            redirect('mapos/doisFatores');
+        $this->load->library('Totp');
+        $usuario = $this->usuarioDoDoisFatores();
+        $segredo = $this->session->userdata('totp_pendente');
+
+        if ($this->input->method() !== 'post' || $usuario->totp_ativado_em || ! is_string($segredo) || $segredo === '') {
+            return redirect(site_url('mapos/doisFatores'));
         }
 
-        $this->load->library('dois_fatores');
-        $passo = Dois_fatores::passoDoCodigo($segredo, $this->input->post('codigo'));
+        // A senha também na ativação (#2879): num grupo que exige o 2FA, quem tem só a
+        // senha de outra pessoa não pode cadastrar o próprio autenticador e trancá-la fora.
+        if (! password_verify((string) $this->input->post('senha'), $usuario->senha)) {
+            return $this->telaDoisFatores(['senha_ativar' => 'A senha não confere.']);
+        }
+
+        $passo = $this->totp->verificar($segredo, (string) $this->input->post('codigo'));
         if ($passo === null) {
-            $this->session->set_flashdata('error', 'Código inválido. Confira se o relógio do celular está certo e digite o código atual.');
-            redirect('mapos/doisFatores');
+            return $this->telaDoisFatores(['codigo' => 'Código incorreto. Confira o aplicativo e tente de novo.']);
         }
 
-        $idUsuario = $this->session->userdata('id_admin');
-        $codigos = $this->dois_fatores->ativar($idUsuario, $segredo, $passo);
-        $this->session->unset_userdata('totp_configurando');
-        log_info('Ativou a verificação em duas etapas');
+        $codigos = $this->totp->gerarCodigosDeRecuperacao();
+        $salvou = $this->mapos_model->ativarTotp((int) $usuario->idUsuarios, $this->totp->cifrar($segredo), array_map([Totp::class, 'hashDoCodigo'], $codigos), $passo);
 
-        $this->data['codigos'] = $codigos;
-        $this->data['view'] = 'mapos/dois_fatores_codigos';
+        if (! $salvou) {
+            return $this->telaDoisFatores(['_geral' => 'Não foi possível ativar. Tente de novo.']);
+        }
 
-        return $this->layout();
+        $this->session->unset_userdata(['totp_pendente', 'exigir_2fa_cadastro']);
+        log_info('Ativou a autenticação em dois fatores.');
+
+        return $this->telaDoisFatores([], $codigos);
     }
 
-    public function doisFatoresNovosCodigos()
+    public function novosCodigosDoisFatores()
     {
-        $usuario = $this->usuarioComSenhaConferida();
-        $this->load->library('dois_fatores');
-        $this->data['codigos'] = $this->dois_fatores->novosCodigosRecuperacao($usuario->idUsuarios);
-        log_info('Gerou novos códigos de recuperação da verificação em duas etapas');
-        $this->data['view'] = 'mapos/dois_fatores_codigos';
+        $this->load->library('Totp');
+        $usuario = $this->usuarioDoDoisFatores();
 
-        return $this->layout();
+        if ($this->input->method() !== 'post' || ! $usuario->totp_ativado_em) {
+            return redirect(site_url('mapos/doisFatores'));
+        }
+        if ($erro = $this->confirmarSenhaDoUsuario($usuario, (string) $this->input->post('senha'))) {
+            return $this->telaDoisFatores(['senha_codigos' => $erro]);
+        }
+
+        $codigos = $this->totp->gerarCodigosDeRecuperacao();
+        $this->mapos_model->substituirCodigosDeRecuperacao((int) $usuario->idUsuarios, array_map([Totp::class, 'hashDoCodigo'], $codigos));
+        log_info('Gerou novos códigos de recuperação do 2FA.');
+
+        return $this->telaDoisFatores([], $codigos);
     }
 
-    public function doisFatoresDesativar()
+    public function desativarDoisFatores()
     {
-        $usuario = $this->usuarioComSenhaConferida();
-        $this->load->library('dois_fatores');
-        $this->dois_fatores->desativar($usuario->idUsuarios);
-        log_info('Desativou a verificação em duas etapas');
-        $this->session->set_flashdata('success', 'Verificação em duas etapas desativada.');
-        redirect('mapos/minhaConta');
+        $usuario = $this->usuarioDoDoisFatores();
+
+        if ($this->input->method() !== 'post' || ! $usuario->totp_ativado_em) {
+            return redirect(site_url('mapos/doisFatores'));
+        }
+        if ($this->mapos_model->grupoExige2fa((int) $usuario->permissoes_id)) {
+            return $this->telaDoisFatores(['_geral' => 'O seu grupo de permissão exige o 2FA: não é possível desativar.']);
+        }
+        if ($erro = $this->confirmarSenhaDoUsuario($usuario, (string) $this->input->post('senha'))) {
+            return $this->telaDoisFatores(['senha_desativar' => $erro]);
+        }
+
+        $this->mapos_model->desativarTotp((int) $usuario->idUsuarios);
+        log_info('Desativou a autenticação em dois fatores.');
+        $this->session->set_flashdata('success', 'Autenticação em dois fatores desativada.');
+
+        return redirect(site_url('mapos/doisFatores'));
     }
 
-    /** Usuario logado, se a senha atual enviada no POST conferir; senao volta para Minha Conta. */
-    private function usuarioComSenhaConferida()
+    /**
+     * Confere a senha de quem já está logado antes de uma ação sensível, com o
+     * limite de tentativas do login (#2879): quem tem uma sessão roubada não
+     * pode adivinhar a senha sem limite. Devolve a mensagem de erro, ou null
+     * se a senha confere.
+     */
+    private function confirmarSenhaDoUsuario(object $usuario, string $senha, string $mensagemErro = 'A senha não confere.'): ?string
     {
-        $usuario = $this->db->where('idUsuarios', (int) $this->session->userdata('id_admin'))->get('usuarios')->row();
-        if (! $usuario || empty($usuario->totp_ativo) || ! password_verify((string) $this->input->post('senha'), $usuario->senha)) {
-            $this->session->set_flashdata('error', 'Senha atual incorreta.');
-            redirect('mapos/minhaConta');
+        $this->load->library('Limite_login');
+        $resultado = $this->limite_login->confirmarSenha((string) $usuario->email, $this->input->ip_address(), $senha, (string) $usuario->senha);
+
+        return match ($resultado) {
+            Limite_login::SENHA_OK => null,
+            Limite_login::SENHA_BLOQUEADA => Limite_login::MENSAGEM,
+            default => $mensagemErro,
+        };
+    }
+
+    private function usuarioDoDoisFatores(): object
+    {
+        $usuario = $this->mapos_model->usuarioParaLoginPorId((int) $this->session->userdata('id_admin'));
+        if (! $usuario) {
+            redirect(site_url('login/sair'));
         }
 
         return $usuario;
     }
 
+    /**
+     * @param  array<string, string>  $erros
+     * @param  list<string>|null      $codigos  Códigos de recuperação recém-gerados (mostrados só agora)
+     */
+    private function telaDoisFatores(array $erros = [], ?array $codigos = null)
+    {
+        $this->load->library('Totp');
+        $usuario = $this->usuarioDoDoisFatores();
+        $ativo = (bool) $usuario->totp_ativado_em;
+
+        $this->data['ativo'] = $ativo;
+        $this->data['exigido'] = $this->mapos_model->grupoExige2fa((int) $usuario->permissoes_id);
+        $this->data['restantes'] = $ativo ? $this->mapos_model->codigosDeRecuperacaoRestantes((int) $usuario->idUsuarios) : 0;
+        $this->data['codigos'] = $codigos;
+        $this->data['erros'] = $erros;
+        $this->data['qr'] = null;
+        $this->data['segredo'] = null;
+
+        if (! $ativo && $codigos === null) {
+            // O segredo só vai para o banco depois que o usuário prova que o aplicativo o leu.
+            $segredo = $this->session->userdata('totp_pendente');
+            if (! is_string($segredo) || $segredo === '') {
+                $segredo = $this->totp->criarSegredo();
+                $this->session->set_userdata('totp_pendente', $segredo);
+            }
+            $this->data['qr'] = $this->totp->qrCodeDataUri((string) $usuario->email, $segredo);
+            $this->data['segredo'] = Totp::formatarSegredo($segredo);
+        }
+
+        $this->data['view'] = 'mapos/doisFatores';
+
+        return $this->layout();
+    }
+
+    /**
+     * Troca a senha do próprio usuário. Os erros aparecem no campo; a senha
+     * atual precisa conferir, e a nova tem de ter ao menos 8 caracteres e ser
+     * repetida igual (antes a confirmação só era conferida no navegador).
+     */
+    public function alterarSenha()
+    {
+        // Só POST confere a senha: um GET (link, imagem de terceiros) não pode
+        // gastar as tentativas de quem está logado (#2879).
+        if ($this->input->method() !== 'post') {
+            return redirect(site_url('mapos/minhaConta'));
+        }
+
+        $current_user = $this->mapos_model->getById($this->session->userdata('id_admin'));
+
+        if (! $current_user) {
+            $this->session->set_flashdata('error', 'Ocorreu um erro ao pesquisar usuário!');
+            redirect(site_url('mapos/minhaConta'));
+        }
+
+        $erros = $this->validarFormulario('alterar_senha');
+
+        if ($erros === [] && ($erro = $this->confirmarSenhaDoUsuario($current_user, (string) $this->input->post('oldSenha'), 'A senha atual não confere.'))) {
+            $erros['oldSenha'] = $erro;
+        }
+
+        if ($erros !== []) {
+            return $this->telaDaConta($erros);
+        }
+
+        if ($this->mapos_model->alterarSenha($this->input->post('novaSenha'))) {
+            log_info('Alterou a própria senha.');
+            $this->session->set_flashdata('success', 'Senha alterada com sucesso!');
+        } else {
+            $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar alterar a senha!');
+        }
+
+        redirect(site_url('mapos/minhaConta'));
+    }
+
+    /**
+     * Busca geral (#2855), a da topbar: clientes, OS, produtos e serviços. Cada
+     * grupo só aparece para quem pode visualizá-lo; sem termo, a tela só pede
+     * o que buscar.
+     */
     public function pesquisar()
     {
-        $termo = $this->input->get('termo');
+        $termo = mb_substr(trim((string) $this->input->get('termo')), 0, 100);
+        $pode = [
+            'clientes' => $this->permite('vCliente'),
+            'os' => $this->permite('vOs'),
+            'produtos' => $this->permite('vProduto'),
+            'servicos' => $this->permite('vServico'),
+        ];
+        $resultados = $termo === '' ? [] : $this->mapos_model->pesquisar($termo);
 
-        $data['results'] = $this->mapos_model->pesquisar($termo);
-
-        // Cada bloco so aparece para quem pode ver aquele cadastro.
-        $permissao = $this->session->userdata('permissao');
-        $pode = function ($perm) use ($permissao) {
-            return $this->permission->checkPermission($permissao, $perm);
-        };
-        $this->data['produtos'] = $pode('vProduto') ? $data['results']['produtos'] : [];
-        $this->data['servicos'] = $pode('vServico') ? $data['results']['servicos'] : [];
-        $this->data['os'] = $pode('vOs') ? $data['results']['os'] : [];
-        $this->data['clientes'] = $pode('vCliente') ? $data['results']['clientes'] : [];
+        $this->data['termo'] = $termo;
+        $this->data['pode'] = $pode + [
+            'editar_cliente' => $this->permite('eCliente'),
+            'editar_os' => $this->permite('eOs'),
+            'editar_produto' => $this->permite('eProduto'),
+            'editar_servico' => $this->permite('eServico'),
+        ];
+        foreach ($pode as $grupo => $permitido) {
+            $this->data[$grupo] = $permitido ? ($resultados[$grupo] ?? []) : [];
+        }
         $this->data['view'] = 'mapos/pesquisa';
 
         return $this->layout();
+    }
+
+    /**
+     * Resultados da paleta Ctrl+K, em JSON (#2850). Mesmas permissões da
+     * busca completa: um grupo que o usuário não pode ver nem é consultado.
+     */
+    public function buscaRapida()
+    {
+        $termo = mb_substr(trim((string) $this->input->get('termo')), 0, 100);
+        $grupos = [];
+
+        if (mb_strlen($termo) >= 2) {
+            $this->load->helper('os');
+            $r = $this->mapos_model->buscaRapida($termo);
+
+            if ($this->permite('vCliente')) {
+                $grupos[] = ['chave' => 'clientes', 'titulo' => 'Clientes e fornecedores', 'itens' => array_map(static fn ($c) => [
+                    'titulo' => (string) $c->nomeCliente,
+                    'detalhe' => trim(implode(' · ', array_filter([(string) $c->documento, (string) ($c->celular ?: $c->telefone)]))),
+                    'url' => site_url('clientes/visualizar/' . (int) $c->idClientes),
+                ], $r['clientes'])];
+            }
+            if ($this->permite('vOs')) {
+                $grupos[] = ['chave' => 'os', 'titulo' => 'Ordens de serviço', 'itens' => array_map(static fn ($o) => [
+                    'titulo' => 'OS #' . (int) $o->idOs,
+                    'detalhe' => trim(implode(' · ', array_filter([(string) $o->nomeCliente, (string) $o->status]))),
+                    'url' => site_url('os/visualizar/' . (int) $o->idOs),
+                ], $r['os'])];
+            }
+            if ($this->permite('vProduto')) {
+                $grupos[] = ['chave' => 'produtos', 'titulo' => 'Produtos', 'itens' => array_map(static fn ($p) => [
+                    'titulo' => (string) $p->descricao,
+                    'detalhe' => dinheiro($p->precoVenda) . ' · estoque ' . (float) $p->estoque,
+                    'url' => site_url('produtos/visualizar/' . (int) $p->idProdutos),
+                ], $r['produtos'])];
+            }
+            if ($this->permite('vServico')) {
+                $grupos[] = ['chave' => 'servicos', 'titulo' => 'Serviços', 'itens' => array_map(static fn ($s) => [
+                    'titulo' => (string) $s->nome,
+                    'detalhe' => dinheiro($s->preco),
+                    // Serviço não tem tela de visualização: abre a listagem (vServico) já filtrada.
+                    'url' => site_url('servicos') . '?pesquisa=' . rawurlencode((string) $s->nome),
+                ], $r['servicos'])];
+            }
+        }
+
+        return $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_header('Cache-Control: private, no-store')
+            ->set_output(json_encode([
+                'termo' => $termo,
+                'grupos' => array_values(array_filter($grupos, static fn ($g) => $g['itens'] !== [])),
+                'todos' => site_url('mapos/pesquisar') . '?termo=' . rawurlencode($termo),
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG));
     }
 
     public function backup()
@@ -249,17 +582,30 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
 
-        $this->load->library('backup_banco');
-        $backup = $this->backup_banco->gerarZip();
+        $this->load->dbutil();
+        $prefs = [
+            'format' => 'zip',
+            'foreign_key_checks' => false,
+            'filename' => 'backup' . date('d-m-Y') . '.sql',
+            // Segredos temporários que um backup nunca deve levar (#2879): o id da
+            // linha de ci_sessions é o próprio cookie de sessão de quem está logado.
+            'ignore' => ['ci_sessions', 'login_attempts', 'api_refresh_tokens', 'api_rate_limit', 'resets_de_senha'],
+        ];
 
+        $backup = $this->dbutil->backup($prefs);
+
+        // O backup só é entregue como download. Antes ele também era "gravado"
+        // em base_url() . 'backup/backup.zip': uma URL, então a gravação falhava
+        // sempre; e, se funcionasse, deixaria o dump do banco numa pasta
+        // pública (#2856).
         log_info('Efetuou backup do banco de dados.');
 
         $this->load->helper('download');
-        force_download('backup' . date('d-m-Y H-i-s') . '.zip', $backup);
+        force_download(backupNomeArquivo(time()), $backup);
     }
 
     /**
-     * Lista dos backups automaticos (gerados por "php index.php backup/executar").
+     * Lista dos backups automáticos (gerados por "php index.php backup/executar").
      */
     public function backups()
     {
@@ -297,9 +643,10 @@ class Mapos extends MY_Controller {
     }
 
     /**
-     * Tela do emitente: dados da empresa e a conferencia do que falta para
-     * emitir nota. O checklist usa o mesmo criterio da emissao (NfeService),
-     * entao a tela avisa antes, e nao no meio do faturamento.
+     * Emitente (#2846): dados da empresa nas impressões, nos e-mails e no PIX,
+     * num formulário só (cadastra quando ainda não há, senão edita o que
+     * existe; o id nunca vem do POST). O logo é opcional e troca só o arquivo
+     * dele (na v4 trocar o logo apagava a pasta de uploads inteira).
      */
     public function emitente()
     {
@@ -308,35 +655,79 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
 
-        $this->load->helper(['emitente', 'form']);
+        $this->load->helper('configuracoes');
+        $emitente = $this->mapos_model->getEmitente();
+        $erros = [];
 
-        $dados = $this->mapos_model->getEmitente();
+        if ($this->input->method() === 'post') {
+            [$dados, $erros] = emitenteDadosDoFormulario($this->input->post());
 
-        // O modulo fiscal e opcional: instalacao sem a tabela precisa abrir a
-        // tela do mesmo jeito, so com o checklist incompleto.
+            $enviouLogo = isset($_FILES['userfile']) && ($_FILES['userfile']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            if ($erros === [] && $enviouLogo) {
+                [$arquivo, $erroLogo] = $this->enviarImagem(FCPATH . 'assets/uploads');
+                if ($arquivo === null) {
+                    $erros['userfile'] = $erroLogo;
+                } else {
+                    $anterior = $emitente ? emitenteArquivoDoLogo($emitente->url_logo, FCPATH . 'assets/uploads') : null;
+                    $dados['url_logo'] = base_url('assets/uploads/' . $arquivo);
+                }
+            } elseif ($erros === [] && ! $emitente) {
+                $dados['url_logo'] = '';
+            }
+
+            if ($erros === []) {
+                $salvou = $emitente
+                    ? $this->mapos_model->editEmitente((int) $emitente->id, $dados)
+                    : $this->mapos_model->addEmitente($dados);
+
+                if ($salvou) {
+                    if (! empty($anterior)) {
+                        @unlink($anterior);
+                    }
+                    log_info($emitente ? 'Alterou informações de emitente.' : 'Adicionou informações de emitente.');
+                    $this->session->set_flashdata('success', 'Dados do emitente salvos.');
+
+                    return redirect('mapos/emitente');
+                }
+
+                $erros['_geral'] = 'Não foi possível salvar. Tente de novo.';
+            }
+        }
+
+        $post = $this->input->method() === 'post' ? $this->input->post() : null;
+        $campos = ['nome', 'nome_fantasia', 'cnpj', 'ie', 'inscricao_municipal', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'telefone', 'email'];
+        $valores = [];
+        foreach ($campos as $campo) {
+            $valores[$campo] = $post !== null
+                ? (is_scalar($post[$campo] ?? null) ? trim((string) $post[$campo]) : '')
+                : (string) ($emitente->{$campo === 'estado' ? 'uf' : $campo} ?? '');
+        }
+
+        // Conferência do que falta para emitir nota (mesmo critério da emissão).
+        // O módulo fiscal é opcional: sem a tabela, a tela abre com o checklist incompleto.
+        $this->load->helper('emitente');
         $configFiscal = null;
         if ($this->db->table_exists('configuracoes_nfe')) {
             $this->load->model('nfe_model');
             $configFiscal = $this->nfe_model->getConfig();
         }
-
-        $checklist = emitente_checklist_fiscal($dados, $configFiscal, $this->certificadoPresente($configFiscal));
-
-        $this->data['dados'] = $dados;
+        $checklist = emitente_checklist_fiscal($emitente, $configFiscal, $this->certificadoPresente($configFiscal));
         $this->data['checklist'] = $checklist;
         $this->data['resumoChecklist'] = emitente_checklist_resumo($checklist);
         $this->data['configFiscalExiste'] = $configFiscal !== null;
-        $this->data['tokenName'] = $this->security->get_csrf_token_name();
-        $this->data['tokenHash'] = $this->security->get_csrf_hash();
+
         $this->data['menuConfiguracoes'] = 'Configuracoes';
+        $this->data['emitente'] = $emitente;
+        $this->data['valores'] = $valores;
+        $this->data['erros'] = $erros;
         $this->data['view'] = 'mapos/emitente';
 
         return $this->layout();
     }
 
     /**
-     * Ha certificado A1 guardado? Nao carrega o .pfx (isso depende da senha e da
-     * biblioteca fiscal): so confere se o arquivo esta no lugar.
+     * Há certificado A1 guardado? Não carrega o .pfx (isso depende da senha e da
+     * biblioteca fiscal): só confere se o arquivo está no lugar.
      */
     private function certificadoPresente($configFiscal)
     {
@@ -348,281 +739,67 @@ class Mapos extends MY_Controller {
             return true;
         }
 
-        // Deploy pode ter mudado o caminho absoluto; a pasta padrao e o fallback
-        // usado tambem pelo CertificadoHelper.
+        // Deploy pode ter mudado o caminho absoluto; a pasta padrão é o fallback
+        // usado também pelo CertificadoHelper.
         return is_file(APPPATH . 'arquivos_fiscais' . DIRECTORY_SEPARATOR . 'certificado' . DIRECTORY_SEPARATOR . basename($caminho));
     }
 
     /**
-     * Cria a pasta de upload com .htaccess e index.html. As pastas sao ignoradas
-     * pelo git (conteudo de runtime), entao a guarda precisa nascer junto com a
-     * pasta — sem isso o servidor passa a servir o que for enviado para la.
+     * Grava a imagem enviada em userfile (png, jpg, bmp até 2 MB, nome
+     * aleatório) e devolve [nome do arquivo, null] ou [null, mensagem]. Na
+     * v4 o erro de upload aparecia cru na tela e a página parava.
+     *
+     * @return array{0: string|null, 1: string|null}
      */
-    private function prepararPasta($pasta, $extensoesPermitidas = '')
+    private function enviarImagem(string $pasta): array
     {
-        if (!is_dir($pasta) && !mkdir($pasta, 0755, true) && !is_dir($pasta)) {
-            return false;
+        if (!is_dir($pasta) && !@mkdir($pasta, DIR_WRITE_MODE, true)) {
+            return [null, 'Não foi possível criar a pasta de uploads no servidor.'];
         }
 
-        $htaccess = $pasta . '.htaccess';
-        if (!is_file($htaccess)) {
-            $conteudo = "Options -Indexes\n"
-                . "<FilesMatch \"\\.(php|phtml|phar|cgi|pl|py|sh|cgi-bin)$\">\n"
-                . "    Require all denied\n"
-                . "</FilesMatch>\n";
-            file_put_contents($htaccess, $conteudo);
+        // Acima do limite do PHP o arquivo nem chega: a mensagem do CI fala em
+        // "configuração do PHP", que não ajuda quem está enviando.
+        if (in_array($_FILES['userfile']['error'] ?? UPLOAD_ERR_OK, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            return [null, 'A imagem passa de 2 MB. Reduza o tamanho e envie de novo.'];
         }
 
-        $index = $pasta . 'index.html';
-        if (!is_file($index)) {
-            file_put_contents($index, '<!DOCTYPE html><title>403 Forbidden</title><p>Acesso negado.</p>');
-        }
-
-        return true;
-    }
-
-    /**
-     * Recebe a logo do emitente e devolve o nome do arquivo, ou null quando nao
-     * veio arquivo ou ele foi recusado. Antes um erro de upload dava print_r e
-     * exit(): pagina branca com texto de debug no lugar da tela.
-     */
-    public function do_upload()
-    {
-        if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEmitente')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para configurar emitente.');
-            redirect(base_url());
-        }
-
-        if (!isset($_FILES['userfile']) || (int) $_FILES['userfile']['error'] === UPLOAD_ERR_NO_FILE) {
-            return null;
-        }
-
-        $image_upload_folder = FCPATH . 'assets/uploads' . DIRECTORY_SEPARATOR;
-        if (!$this->prepararPasta($image_upload_folder)) {
-            $this->session->set_flashdata('error', 'Não foi possível criar a pasta de uploads em assets/uploads.');
-            return null;
-        }
+        armazenamentoProtegerPastaPublica($pasta);
 
         $this->load->library('upload');
+
         $this->upload->initialize([
-            'upload_path' => $image_upload_folder,
+            // SVG fora da lista: é um documento XML que pode carregar script e
+            // seria servido a partir da própria origem da aplicação.
+            'upload_path' => $pasta,
             'allowed_types' => 'png|jpg|jpeg|bmp',
             'max_size' => 2048,
             'remove_spaces' => true,
             'encrypt_name' => true,
         ]);
 
-        if (!$this->upload->do_upload()) {
-            $this->session->set_flashdata('error', 'Logo não aceita: ' . strip_tags($this->upload->display_errors('', '')));
-
-            return null;
+        // Mensagens do upload em português: o idioma global é english, e a
+        // biblioteca carrega o arquivo de idioma ao registrar cada erro (como
+        // em validarFormulario()).
+        $idioma = $this->config->item('language');
+        $this->config->set_item('language', 'pt-br');
+        try {
+            $enviou = $this->upload->do_upload('userfile');
+            $erro = $enviou ? null : (trim(strip_tags($this->upload->display_errors('', ''))) ?: 'Não foi possível enviar a imagem.');
+        } finally {
+            $this->config->set_item('language', $idioma);
         }
 
-        $info = $this->upload->data();
-
-        return $info['file_name'];
-    }
-
-    /**
-     * Mesma coisa para a foto do usuario, com o gate certo: quem troca a
-     * propria foto nao precisa de cUsuario. A permissao e checada em
-     * uploadUserImage(), que so deixa alterar a conta da propria sessao.
-     */
-    public function do_upload_user()
-    {
-        if (!isset($_FILES['userfile']) || (int) $_FILES['userfile']['error'] === UPLOAD_ERR_NO_FILE) {
-            return null;
+        if (! $enviou) {
+            return [null, $erro];
         }
 
-        $image_upload_folder = FCPATH . 'assets/userImage' . DIRECTORY_SEPARATOR;
-        if (!$this->prepararPasta($image_upload_folder)) {
-            $this->session->set_flashdata('error', 'Não foi possível criar a pasta de fotos em assets/userImage.');
-            return null;
+        // O conteúdo precisa ser mesmo uma imagem da extensão e ter um número
+        // razoável de pixels (a logo vai para PDFs, que descompactam a imagem).
+        if (($erroConteudo = armazenamentoValidarEnvio($this->upload->data())) !== null) {
+            return [null, $erroConteudo];
         }
 
-        $this->load->library('upload');
-        $this->upload->initialize([
-            'upload_path' => $image_upload_folder,
-            'allowed_types' => 'png|jpg|jpeg|bmp',
-            'max_size' => 2048,
-            'remove_spaces' => true,
-            'encrypt_name' => true,
-        ]);
-
-        if (!$this->upload->do_upload()) {
-            $this->session->set_flashdata('error', 'Foto não aceita: ' . strip_tags($this->upload->display_errors('', '')));
-
-            return null;
-        }
-
-        $info = $this->upload->data();
-
-        return $info['file_name'];
-    }
-
-    /** Dados do formulario do emitente, com os nomes de coluna da tabela. */
-    private function dadosDoEmitente()
-    {
-        return [
-            'nome' => trim((string) $this->input->post('nome')),
-            'nome_fantasia' => trim((string) $this->input->post('nome_fantasia')) ?: null,
-            'cnpj' => trim((string) $this->input->post('cnpj')),
-            'ie' => trim((string) $this->input->post('ie')) ?: null,
-            'inscricao_municipal' => trim((string) $this->input->post('inscricao_municipal')) ?: null,
-            'cep' => trim((string) $this->input->post('cep')),
-            'rua' => trim((string) $this->input->post('logradouro')),
-            'numero' => trim((string) $this->input->post('numero')),
-            'complemento' => trim((string) $this->input->post('complemento')) ?: null,
-            'bairro' => trim((string) $this->input->post('bairro')),
-            'cidade' => trim((string) $this->input->post('cidade')),
-            'uf' => strtoupper(trim((string) $this->input->post('uf'))),
-            'telefone' => trim((string) $this->input->post('telefone')),
-            'email' => trim((string) $this->input->post('email')),
-        ];
-    }
-
-    /** Validacao comum do cadastro e da edicao do emitente. */
-    private function validarEmitente()
-    {
-        $this->load->library('form_validation');
-        $this->form_validation->set_rules('nome', 'Razão Social', 'required|trim|max_length[255]');
-        $this->form_validation->set_rules('nome_fantasia', 'Nome fantasia', 'trim|max_length[255]');
-        $this->form_validation->set_rules('cnpj', 'CNPJ', 'required|trim|max_length[45]');
-        $this->form_validation->set_rules('ie', 'Inscrição estadual', 'trim|max_length[50]');
-        $this->form_validation->set_rules('inscricao_municipal', 'Inscrição municipal', 'trim|max_length[20]');
-        $this->form_validation->set_rules('cep', 'CEP', 'required|trim|max_length[20]');
-        $this->form_validation->set_rules('logradouro', 'Logradouro', 'required|trim|max_length[70]');
-        $this->form_validation->set_rules('numero', 'Número', 'required|trim|max_length[15]');
-        $this->form_validation->set_rules('complemento', 'Complemento', 'trim|max_length[45]');
-        $this->form_validation->set_rules('bairro', 'Bairro', 'required|trim|max_length[45]');
-        $this->form_validation->set_rules('cidade', 'Cidade', 'required|trim|max_length[45]');
-        $this->form_validation->set_rules('uf', 'UF', 'required|trim|exact_length[2]');
-        $this->form_validation->set_rules('telefone', 'Telefone', 'required|trim|max_length[20]');
-        $this->form_validation->set_rules('email', 'E-mail', 'required|trim|valid_email|max_length[255]');
-
-        return $this->form_validation->run();
-    }
-
-    public function cadastrarEmitente()
-    {
-        if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEmitente')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para configurar emitente.');
-            redirect(base_url());
-        }
-
-        if ($this->input->method() !== 'post') {
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $this->load->helper('emitente');
-
-        if (!$this->validarEmitente()) {
-            $this->session->set_flashdata('error', 'Confira os campos obrigatórios: ' . strip_tags(validation_errors(' ', ' ')));
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $dados = $this->dadosDoEmitente();
-
-        $arquivo = $this->do_upload();
-        if ($arquivo !== null) {
-            $dados['url_logo'] = base_url() . 'assets/uploads/' . $arquivo;
-        }
-
-        if ($this->mapos_model->addEmitente($dados)) {
-            $this->session->set_flashdata('success', 'Dados do emitente cadastrados.');
-            log_info('Cadastrou os dados do emitente.');
-        } else {
-            $this->session->set_flashdata('error', 'Não foi possível cadastrar os dados do emitente.');
-        }
-
-        redirect(site_url('mapos/emitente'));
-    }
-
-    public function editarEmitente()
-    {
-        if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEmitente')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para configurar emitente.');
-            redirect(base_url());
-        }
-
-        if ($this->input->method() !== 'post') {
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $id = (int) $this->input->post('id');
-        if ($id < 1) {
-            $this->session->set_flashdata('error', 'Emitente não informado.');
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $this->load->helper('emitente');
-
-        if (!$this->validarEmitente()) {
-            $this->session->set_flashdata('error', 'Confira os campos obrigatórios: ' . strip_tags(validation_errors(' ', ' ')));
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $dados = $this->dadosDoEmitente();
-
-        // A logo so e tocada quando um arquivo novo chega; trocar o endereco
-        // nao pode apagar a logo existente.
-        $arquivo = $this->do_upload();
-        if ($arquivo !== null) {
-            $anterior = $this->mapos_model->getEmitente();
-            $dados['url_logo'] = base_url() . 'assets/uploads/' . $arquivo;
-            $this->apagarLogoAntiga($anterior, $dados['url_logo']);
-        }
-
-        if ($this->mapos_model->editEmitente($id, $dados)) {
-            $this->session->set_flashdata('success', 'Dados do emitente atualizados.');
-            log_info('Alterou os dados do emitente. ID: ' . $id);
-        } else {
-            $this->session->set_flashdata('error', 'Não foi possível atualizar os dados do emitente.');
-        }
-
-        redirect(site_url('mapos/emitente'));
-    }
-
-    /**
-     * Troca a logo. Antes este metodo chamava delete_files() na pasta
-     * assets/uploads inteira — o que tambem apagava a pasta temp/ que o mPDF
-     * usa para gerar PDF — e depois subia a imagem nova. Agora so remove o
-     * arquivo antigo, pelo nome.
-     */
-    public function editarLogo()
-    {
-        if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEmitente')) {
-            $this->session->set_flashdata('error', 'Você não tem permissão para configurar emitente.');
-            redirect(base_url());
-        }
-
-        if ($this->input->method() !== 'post') {
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $id = (int) $this->input->post('id');
-        if ($id < 1) {
-            $this->session->set_flashdata('error', 'Emitente não informado.');
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $arquivo = $this->do_upload();
-        if ($arquivo === null) {
-            redirect(site_url('mapos/emitente'));
-        }
-
-        $anterior = $this->mapos_model->getEmitente();
-        $logo = base_url() . 'assets/uploads/' . $arquivo;
-
-        if ($this->mapos_model->editLogo($id, $logo)) {
-            $this->apagarLogoAntiga($anterior, $logo);
-            $this->session->set_flashdata('success', 'Logo atualizada.');
-            log_info('Alterou a logomarca do emitente.');
-        } else {
-            $this->session->set_flashdata('error', 'Não foi possível atualizar a logo.');
-        }
-
-        redirect(site_url('mapos/emitente'));
+        return [$this->upload->data('file_name'), null];
     }
 
     /** Remove a logo e o arquivo dela. */
@@ -691,29 +868,26 @@ class Mapos extends MY_Controller {
             redirect(site_url('mapos/minhaConta'));
         }
 
-        if ($this->input->method() !== 'post') {
-            redirect(site_url('mapos/minhaConta'));
-        }
-
         $usuario = $this->mapos_model->getById($id);
-        if (!$usuario) {
-            $this->session->set_flashdata('error', 'Ocorreu um erro ao tentar alterar sua foto.');
+
+        [$image, $erroUpload] = $this->enviarImagem(FCPATH . 'assets/userImage');
+        if ($image === null) {
+            $this->session->set_flashdata('error', $erroUpload);
             redirect(site_url('mapos/minhaConta'));
         }
 
-        $arquivo = $this->do_upload_user();
-        if ($arquivo === null) {
-            redirect(site_url('mapos/minhaConta'));
+        // A foto antiga sai só depois que a nova foi gravada.
+        $antiga = FCPATH . 'assets/userImage/' . basename((string) $usuario->url_image_user);
+        if ((string) $usuario->url_image_user !== '' && is_file($antiga)) {
+            unlink($antiga);
         }
+        $imageUserPath = $image;
+        $retorno = $this->mapos_model->editImageUser($id, $imageUserPath);
 
-        if ($this->mapos_model->editImageUser($id, $arquivo)) {
-            $anterior = FCPATH . 'assets/userImage' . DIRECTORY_SEPARATOR . basename((string) $usuario->url_image_user);
-            if (!empty($usuario->url_image_user) && is_file($anterior)) {
-                @unlink($anterior);
-            }
-
-            $this->session->set_userdata('url_image_user_admin', $arquivo);
-            $this->session->set_userdata('url_image_user', $arquivo);
+        if ($retorno) {
+            // A chave que o layout lê (a mesma do login): sem ela o avatar da topbar
+            // só mudava no login seguinte.
+            $this->session->set_userdata('url_image_user_admin', $imageUserPath);
             $this->session->set_flashdata('success', 'Foto alterada com sucesso.');
             log_info('Alterou a Imagem do Usuario.');
         } else {
@@ -873,6 +1047,10 @@ class Mapos extends MY_Controller {
         redirect(site_url('notificacoes?aba=historico'));
     }
 
+    /**
+     * Fila de e-mails (#2846), no padrão das listagens (#2852): filtro de
+     * situação na URL e exclusão em modal-confirm.
+     */
     public function emails()
     {
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEmail')) {
@@ -880,18 +1058,18 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
 
-        $this->data['menuConfiguracoes'] = 'Email';
-
-        $this->load->library('pagination');
+        $this->load->helper('configuracoes');
         $this->load->model('email_model');
 
-        $this->data['configuration']['base_url'] = site_url('mapos/emails/');
-        $this->data['configuration']['total_rows'] = $this->email_model->count('email_queue');
+        $filtros = listagemFiltros(['status' => ['pending', 'sending', 'sent', 'failed']], $this->input->get());
+        $offset = (int) $this->uri->segment(3);
+        $total = $this->email_model->contar($filtros);
 
-        $this->pagination->initialize($this->data['configuration']);
-
-        $this->data['results'] = $this->email_model->get('email_queue', '*', '', $this->data['configuration']['per_page'], $this->uri->segment(3));
-
+        $this->data['menuConfiguracoes'] = 'Email';
+        $this->data['filtros'] = $filtros;
+        $this->data['total'] = $total;
+        $this->data['results'] = $this->email_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('mapos/emails'), $total, $offset, null, $filtros);
         $this->data['view'] = 'emails/emails';
 
         return $this->layout();
@@ -904,107 +1082,75 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
 
-        $id = $this->input->post('id');
-        if ($id == null) {
-            $this->session->set_flashdata('error', 'Erro ao tentar excluir e-mail da fila.');
-            redirect(site_url('mapos/emails/'));
-        }
+        $id = (int) $this->input->post('id');
+        $voltar = site_url('mapos/emails') . listagemQuery(listagemFiltros(['status' => ['pending', 'sending', 'sent', 'failed']], $this->input->get()));
 
         $this->load->model('email_model');
-        $this->email_model->delete('email_queue', 'id', $id);
+        if ($id <= 0 || !$this->email_model->getById($id)) {
+            $this->session->set_flashdata('error', 'E-mail não encontrado na fila.');
+            redirect($voltar);
+        }
 
+        $this->email_model->delete('email_queue', 'id', $id);
         log_info('Removeu um e-mail da fila de envio. ID: ' . $id);
 
-        $this->session->set_flashdata('success', 'E-mail removido da fila de envio!');
-        redirect(site_url('mapos/emails/'));
+        $this->session->set_flashdata('success', 'E-mail removido da fila.');
+        redirect($voltar);
     }
 
+    /**
+     * Configurações do sistema (#2846), em abas por link (?aba=). Cada aba é
+     * um formulário que grava só os campos dela, na tabela configuracoes ou
+     * no .env (configuracaoCampos()). Segredos do .env não voltam para a tela
+     * e, em branco, ficam como estão.
+     */
     public function configurar()
     {
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
             $this->session->set_flashdata('error', 'Você não tem permissão para configurar o sistema');
             redirect(base_url());
         }
-        $this->data['menuConfiguracoes'] = 'Sistema';
 
-        $this->load->library('form_validation');
-        $this->load->model('mapos_model');
+        $this->load->helper(['configuracoes', 'os']);
+        $aba = listagemFiltros(['aba' => array_keys(CONFIG_ABAS)], $this->input->get())['aba'] ?? 'geral';
+        $erros = [];
 
-        $this->data['custom_error'] = '';
+        if ($this->input->method() === 'post' && $aba !== 'sistema') {
+            [$config, $env, $erros] = configuracaoDadosDoFormulario($aba, $this->input->post());
 
-        $this->form_validation->set_rules('app_name', 'Nome do Sistema', 'required|trim');
-        $this->form_validation->set_rules('per_page', 'Registros por página', 'required|numeric|trim');
-        $this->form_validation->set_rules('app_theme', 'Tema do Sistema', 'required|trim');
-        $this->form_validation->set_rules('control_estoque', 'Controle de Estoque', 'required|trim');
-        $this->form_validation->set_rules('control_baixa', 'Controle de Baixa', 'required|trim');
-        $this->form_validation->set_rules('control_editos', 'Controle de Edição de OS', 'required|trim');
-        $this->form_validation->set_rules('control_edit_vendas', 'Controle de Edição de Vendas', 'required|trim');
-        $this->form_validation->set_rules('control_datatable', 'Controle de Visualização em DataTables', 'required|trim');
-        $this->form_validation->set_rules('os_status_list[]', 'Controle de visualização de OS', 'required|trim', ['required' => 'Selecione ao menos uma das opções!']);
-        $this->form_validation->set_rules('control_2vias', 'Controle Impressão 2 Vias', 'required|trim');
-        $this->form_validation->set_rules('pix_key', 'Chave Pix', 'trim|valid_pix_key', [
-            'valid_pix_key' => 'Chave Pix inválida!',
-        ]);
-
-        if ($this->form_validation->run() == false) {
-            $this->data['custom_error'] = (validation_errors() ? '<div class="alert">' . validation_errors() . '</div>' : false);
-        } else {
-            // Edição do .env
-            $dataDotEnv = [
-                'IMPRIMIR_ANEXOS' => $this->input->post('imprmirAnexos'),
-                'PAYMENT_GATEWAYS_EFI_PRODUCTION' => $this->input->post('PAYMENT_GATEWAYS_EFI_PRODUCTION'),
-                'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_ID' => $this->input->post('PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_ID'),
-                'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_SECRET' => $this->input->post('PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_SECRET'),
-                'PAYMENT_GATEWAYS_EFI_BOLETO_EXPIRATION' => $this->input->post('PAYMENT_GATEWAYS_EFI_BOLETO_EXPIRATION'),
-                'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_PUBLIC_KEY' => $this->input->post('PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_PUBLIC_KEY'),
-                'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_ACCESS_TOKEN' => $this->input->post('PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_ACCESS_TOKEN'),
-                'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_ID' => $this->input->post('PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_ID'),
-                'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_SECRET' => $this->input->post('PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_SECRET'),
-                'PAYMENT_GATEWAYS_MERCADO_PAGO_BOLETO_EXPIRATION' => $this->input->post('PAYMENT_GATEWAYS_MERCADO_PAGO_BOLETO_EXPIRATION'),
-                'PAYMENT_GATEWAYS_ASAAS_PRODUCTION' => $this->input->post('PAYMENT_GATEWAYS_ASAAS_PRODUCTION'),
-                'PAYMENT_GATEWAYS_ASAAS_NOTIFY' => $this->input->post('PAYMENT_GATEWAYS_ASAAS_NOTIFY'),
-                'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY' => $this->input->post('PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY'),
-                'PAYMENT_GATEWAYS_ASAAS_BOLETO_EXPIRATION' => $this->input->post('PAYMENT_GATEWAYS_ASAAS_BOLETO_EXPIRATION'),
-                'API_ENABLED' => $this->input->post('apiEnabled'),
-                'API_TOKEN_EXPIRE_TIME' => $this->input->post('apiExpireTime'),
-                'API_JWT_KEY' => $this->input->post('resetJwtToken'),
-            ];
-
-            if (!$this->editDontEnv($dataDotEnv)) {
-                $this->data['custom_error'] = '<div class="alert">Falha ao editar o .env</div>';
+            if ($erros === [] && $env !== [] && !$this->gravarEnv($env)) {
+                $erros['_geral'] = 'Não foi possível gravar o arquivo application/.env. Confira a permissão de escrita.';
             }
-            // FIM Edição do .env
 
-            $data = [
-                'app_name' => $this->input->post('app_name'),
-                'per_page' => $this->input->post('per_page'),
-                'app_theme' => $this->input->post('app_theme'),
-                'control_estoque' => $this->input->post('control_estoque'),
-                'control_baixa' => $this->input->post('control_baixa'),
-                'control_editos' => $this->input->post('control_editos'),
-                'control_edit_vendas' => $this->input->post('control_edit_vendas'),
-                'control_datatable' => $this->input->post('control_datatable'),
-                'pix_key' => $this->input->post('pix_key'),
-                'os_status_list' => json_encode($this->input->post('os_status_list')),
-                'control_2vias' => $this->input->post('control_2vias'),
-                // Geofence do atendimento em campo (fechamento da OS).
-                'os_geofence_modo' => in_array($this->input->post('os_geofence_modo'), ['off', 'soft', 'hard'], true)
-                    ? $this->input->post('os_geofence_modo') : 'off',
-                'os_geofence_raio_metros' => (int) $this->input->post('os_geofence_raio_metros') ?: 200,
-                // Configurar câmera pelo QR (ADR-016) — desativado por padrão
-                'cftv_qr_ativo' => $this->input->post('cftv_qr_ativo') === '1' ? '1' : '0',
-            ];
-            if ($this->mapos_model->saveConfiguracao($data) == true) {
-                $this->session->set_flashdata('success', 'Configurações do sistema atualizadas com sucesso!');
-                redirect(site_url('mapos/configurar'));
-            } else {
-                $this->data['custom_error'] = '<div class="alert">Ocorreu um errro.</div>';
+            if ($erros === [] && ($config === [] || $this->mapos_model->saveConfiguracao($config))) {
+                log_info('Alterou as configurações do sistema (' . CONFIG_ABAS[$aba] . ').');
+                $this->session->set_flashdata('success', 'Configurações salvas.');
+
+                return redirect('mapos/configurar' . ($aba === 'geral' ? '' : listagemQuery(['aba' => $aba])));
             }
+
+            $erros['_geral'] ??= 'Não foi possível salvar. Tente de novo.';
         }
 
+        $this->data['menuConfiguracoes'] = 'Sistema';
+        $this->data['aba'] = $aba;
+        $this->data['campos'] = configuracaoCampos($aba);
+        $this->data['valores'] = configuracaoValores($aba, $this->input->method() === 'post' ? $this->input->post() : null, $this->data['configuration'], $_ENV);
+        $this->data['erros'] = $erros;
+        $this->data['pode_backup'] = $this->permite('cBackup');
+        $this->data['tema_pessoal'] = configuracaoTemaPessoal($this->data['configuration']);
         $this->data['view'] = 'mapos/configurar';
 
         return $this->layout();
+    }
+
+    /** Grava as chaves no application/.env (configuracaoEnvAtualizado()). */
+    private function gravarEnv(array $valores): bool
+    {
+        $arquivo = dirname(__FILE__, 2) . DIRECTORY_SEPARATOR . '.env';
+        $conteudo = is_readable($arquivo) ? (string) file_get_contents($arquivo) : '';
+
+        return is_writable($arquivo) && file_put_contents($arquivo, configuracaoEnvAtualizado($conteudo, $valores)) !== false;
     }
 
     public function atualizarBanco()
@@ -1014,41 +1160,102 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
 
+        // Só por POST (com o token CSRF): na v4 bastava abrir o link.
+        if ($this->input->method() !== 'post') {
+            return redirect(site_url('mapos/configurar?aba=sistema'));
+        }
+
         $this->load->library('migration');
 
-        if ($this->migration->latest() === false) {
+        try {
+            $resultado = $this->migration->latest();
+        } catch (Throwable $erro) {
+            // Uma migration que não consegue terminar (p. ex. STORAGE_PATH sem permissão) para aqui
+            // com a causa; a versão do banco fica na última que concluiu e a próxima tentativa continua dela.
+            log_message('error', 'Atualizar banco: ' . $erro->getMessage());
+            $this->session->set_flashdata('error', 'A atualização do banco parou: ' . $erro->getMessage());
+
+            return redirect(site_url('mapos/configurar?aba=sistema'));
+        }
+
+        if ($resultado === false) {
             $this->session->set_flashdata('error', $this->migration->error_string());
         } else {
             $this->session->set_flashdata('success', 'Banco de dados atualizado com sucesso!');
+
+            return redirect(base_url());
         }
 
-        return redirect(site_url('mapos/configurar'));
+        return redirect(site_url('mapos/configurar?aba=sistema'));
     }
 
-    public function atualizarMapos()
+    /**
+     * Tela da atualização do Map-OS (#2871): consulta a última release do
+     * GitHub e mostra a versão, o changelog e o botão de aplicar. Nada é
+     * baixado aqui.
+     */
+    public function atualizacao()
     {
-        if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
             $this->session->set_flashdata('error', 'Você não tem permissão para configurar o sistema');
-            redirect(base_url());
+
+            return redirect(base_url());
         }
 
         $this->load->library('github_updater');
 
-        if (!$this->github_updater->has_update()) {
-            $this->session->set_flashdata('success', 'Seu mapos já está atualizado!');
-
-            return redirect(site_url('mapos/configurar'));
+        $release = null;
+        $erro = null;
+        try {
+            $release = $this->github_updater->ultimaRelease();
+        } catch (Throwable $e) {
+            log_message('error', 'Atualização do Map-OS: ' . $e->getMessage());
+            $erro = 'Não foi possível consultar as releases no GitHub agora. Tente de novo em alguns minutos.';
         }
 
-        $success = $this->github_updater->update();
+        $this->data['versao_atual'] = $this->github_updater->versaoAtual();
+        $this->data['release'] = $release;
+        $this->data['tem_atualizacao'] = $this->github_updater->temAtualizacao($release);
+        $this->data['versao_principal'] = $this->github_updater->mudaVersaoPrincipal($release);
+        $this->data['guia_versao_principal'] = $this->data['versao_principal'] ? $this->github_updater->guiaDaVersaoPrincipal($release) : null;
+        $this->data['problemas'] = $this->github_updater->problemasDoAmbiente();
+        $this->data['erro'] = $erro;
+        $this->data['view'] = 'mapos/atualizacao';
 
-        if ($success) {
-            $this->session->set_flashdata('success', 'Mapos atualizado com sucesso!');
-        } else {
-            $this->session->set_flashdata('error', 'Erro ao atualizar mapos!');
+        return $this->layout();
+    }
+
+    /**
+     * Aplica a atualização escolhida na tela (POST com CSRF e a tag). O
+     * download só vem da release com tag e é conferido pelo SHA256; ver
+     * Github_updater::atualizar().
+     */
+    public function atualizarMapos()
+    {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
+            $this->session->set_flashdata('error', 'Você não tem permissão para configurar o sistema');
+
+            return redirect(base_url());
         }
 
-        return redirect(site_url('mapos/configurar'));
+        if ($this->input->method() !== 'post') {
+            return redirect(site_url('mapos/atualizacao'));
+        }
+
+        $this->load->library('github_updater');
+
+        try {
+            $resultado = $this->github_updater->atualizar((string) $this->input->post('versao'), $this->input->post('confirmar_versao_principal') === '1');
+            log_info('Atualizou o Map-OS para a versão ' . $resultado['versao'] . '.');
+            $this->session->set_flashdata('success', 'Map-OS atualizado para a versão ' . $resultado['versao'] . '. Agora clique em "Atualizar banco de dados" para aplicar as mudanças das tabelas.');
+
+            return redirect(site_url('mapos/configurar?aba=sistema'));
+        } catch (Throwable $e) {
+            log_message('error', 'Atualização do Map-OS: ' . $e->getMessage());
+            $this->session->set_flashdata('error', $e instanceof RuntimeException ? $e->getMessage() : 'Erro ao atualizar o Map-OS. Veja o log da aplicação.');
+
+            return redirect(site_url('mapos/atualizacao'));
+        }
     }
 
     public function calendario()
@@ -1058,98 +1265,37 @@ class Mapos extends MY_Controller {
             redirect(base_url());
         }
         $this->load->model('os_model');
-        $status = $this->input->get('status') ?: null;
-        $start = $this->input->get('start') ?: null;
-        $end = $this->input->get('end') ?: null;
+        // Status fora da lista é ignorado (mostra todos).
+        $status = listagemFiltros(['status' => array_keys(OS_STATUS_VARIANTES)], $this->input->get())['status'] ?? null;
+        // O FullCalendar manda start/end em ISO 8601; sem eles (ou com lixo) a
+        // consulta virava `dataFinal >= NULL` e quebrava com erro 500 (#2901).
+        $start = dataIsoParaYmd($this->input->get('start'));
+        $end = dataIsoParaYmd($this->input->get('end'));
+
+        if ($start === null || $end === null || $start > $end) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_status_header(400)
+                ->set_output(json_encode(['error' => 'Informe start e end válidos (AAAA-MM-DD).']));
+        }
 
         $allOs = $this->mapos_model->calendario(
             $start,
             $end,
             $status
         );
-        $events = array_map(function ($os) {
-            switch ($os->status) {
-                case 'Aberto':
-                    $cor = '#00cd00';
-                    break;
-                case 'Negociação':
-                    $cor = '#AEB404';
-                    break;
-                case 'Em Andamento':
-                    $cor = '#436eee';
-                    break;
-                case 'Orçamento':
-                    $cor = '#CDB380';
-                    break;
-                case 'Cancelado':
-                    $cor = '#CD0000';
-                    break;
-                case 'Finalizado':
-                    $cor = '#256';
-                    break;
-                case 'Faturado':
-                    $cor = '#B266FF';
-                    break;
-                case 'Aguardando Peças':
-                    $cor = '#FF7F00';
-                    break;
-                case 'Aprovado':
-                    $cor = '#808080';
-                    break;
-                default:
-                    $cor = '#E0E4CC';
-                    break;
-            }
-
-            return [
-                'title' => "OS: {$os->idOs}, Cliente: {$os->nomeCliente}",
-                'start' => $os->dataFinal,
-                'end' => $os->dataFinal,
-                'color' => $cor,
-                'extendedProps' => [
-                    'id' => $os->idOs,
-                    'cliente' => '<b>Cliente:</b> ' . $os->nomeCliente,
-                    'dataInicial' => '<b>Data Inicial:</b> ' . date('d/m/Y', strtotime($os->dataInicial)),
-                    'dataFinal' => '<b>Data Final:</b> ' . date('d/m/Y', strtotime($os->dataFinal)),
-                    'garantia' => '<b>Garantia:</b> ' . formatar_garantia($os->garantia),
-                    'status' => '<b>Status da OS:</b> ' . $os->status,
-                    'description' => '<b>Descrição/Produto:</b> ' . strip_tags(html_entity_decode($os->descricaoProduto)),
-                    'defeito' => '<b>Defeito:</b> ' . strip_tags(html_entity_decode($os->defeito)),
-                    'observacoes' => '<b>Observações:</b> ' . strip_tags(html_entity_decode($os->observacoes)),
-                    'subtotal' => '<br><b>Subtotal:</b> R$ ' . number_format($os->totalProdutos + $os->totalServicos, 2, ',', '.'),
-                    'desconto' => '<b>Desconto:</b> -R$ ' . ($os->desconto > 0 ? number_format(($os->totalProdutos + $os->totalServicos) - $os->valor_desconto, 2, ',', '.') : number_format($os->desconto, 2, ',', '.')),
-                    'total' => '<b>Total:</b> R$ ' . ($os->valor_desconto == 0 ? number_format($os->totalProdutos + $os->totalServicos, 2, ',', '.') : number_format($os->valor_desconto, 2, ',', '.')),
-                    'faturado' => '<br><b>Faturado:</b> ' . ($os->faturado ? 'SIM' : 'PENDENTE'),
-                    'editar' => $this->os_model->isEditable($os->idOs),
-                ],
-            ];
-        }, $allOs);
+        // Só texto e URLs (painelEventoDaOs()); o painel monta o modal.
+        $this->load->helper(['os', 'painel']);
+        $podeEditar = $this->permite('eOs');
+        $events = array_map(fn ($os) => painelEventoDaOs(
+            $os,
+            site_url('os/visualizar/' . (int) $os->idOs),
+            $podeEditar && $this->os_model->isEditable($os->idOs) ? site_url('os/editar/' . (int) $os->idOs) : null
+        ), $allOs);
 
         return $this->output
             ->set_content_type('application/json')
             ->set_status_header(200)
             ->set_output(json_encode($events));
-    }
-
-    private function editDontEnv(array $data)
-    {
-        $env_file_path = dirname(__FILE__, 2) . DIRECTORY_SEPARATOR . '.env';
-        $env_file = file_get_contents($env_file_path);
-
-        foreach ($data as $constante => $valor) {
-            if ($constante == 'API_JWT_KEY' && $valor == 'sim') {
-                $base64 = base64_encode(openssl_random_pseudo_bytes(32));
-                $valor = '"' . $base64 . '"';
-                $env_file = str_replace("$constante=" . '"' . $_ENV[$constante] . '"', "$constante={$valor}", $env_file);
-            } else {
-                if (isset($_ENV[$constante])) {
-                    $env_file = str_replace("$constante={$_ENV[$constante]}", "$constante={$valor}", $env_file);
-                } else {
-                    file_put_contents($env_file_path, $env_file . "\n{$constante}={$valor}\n");
-                    $env_file = file_get_contents($env_file_path);
-                }
-            }
-        }
-        return file_put_contents($env_file_path, $env_file) ? true : false;
     }
 }

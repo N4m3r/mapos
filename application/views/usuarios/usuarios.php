@@ -1,204 +1,143 @@
 <?php
-
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Lista de contas de acesso.
+ * Listagem de usuários (#2846), no padrão das listagens da v5 (#2852):
+ * filtros em GET, data-table que vira cartões abaixo de 640px, empty-state
+ * para "nada encontrado", paginação que mantém os filtros, "Novo usuário" na
+ * topbar e exclusão com um modal-confirm só (data-valor-* do botão da linha).
  *
- * Mostra o que decide uma revisão de acessos: quem é, com qual perfil, se está
- * ativo, até quando vale e quando entrou pela última vez. Filtros por texto,
- * perfil e situação usam query string, para a paginação manter o recorte.
- *
- * Variáveis: $results, $filtros, $perfis, $bloqueios, $pagination.
- *
- * $bloqueios: [email minúsculo => segundos] de quem errou a senha demais e
- * está esperando os 15 minutos; o botão de cadeado libera na hora.
+ * @var list<object>          $results
+ * @var array<string, string> $filtros
+ * @var int                   $total
+ * @var int                   $logado  Id do usuário logado
+ * @var string                $hoje
+ * @var array                 $paginacao
+ * @var list<object>          $perfis      Grupos de permissão (filtro de perfil)
+ * @var array<string, int>    $bloqueios   [e-mail minúsculo => segundos] de quem errou a senha demais
  */
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$hoje = date('Y-m-d');
-$tokenName = $this->security->get_csrf_token_name();
-$tokenHash = $this->security->get_csrf_hash();
-$proprioId = (int) $this->session->userdata('id_admin');
-$bloqueios = $bloqueios ?? [];
-$podePerfis = $this->permission->checkPermission($this->session->userdata('permissao'), 'cPermissao');
+$temFiltro = $filtros !== [];
+$bloqueios ??= [];
+$perfis ??= [];
+$opcoesPerfil = [];
+foreach ($perfis as $perfil) {
+    $opcoesPerfil[(string) $perfil->idPermissao] = (string) $perfil->nome . ((int) $perfil->situacao === 1 ? '' : ' (inativo)');
+}
+$variantesForca = ['perigo' => 'danger', 'alerta' => 'warning', 'info' => 'info', 'sucesso' => 'success', 'neutro' => 'neutral'];
+$minutosDeBloqueio = static fn ($u) => (int) ceil((int) ($bloqueios[mb_strtolower(trim((string) $u->email))] ?? 0) / 60);
 
-$dataBr = static function ($data) {
-    if (empty($data) || strpos((string) $data, '0000-00-00') === 0) {
-        return '—';
-    }
-    $ts = strtotime((string) $data);
+$colunas = [
+    ['label' => 'Nome', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($u) => usuarioPodeSerEditadoPor((int) $u->idUsuarios, $logado) === null
+        ? component('link', ['label' => (string) $u->nome, 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios), 'class' => 'font-medium'])
+        : (string) $u->nome],
+    ['key' => 'email', 'label' => 'E-mail', 'class' => 'min-w-48 [overflow-wrap:anywhere]', 'hide_until' => 'lg'],
+    ['key' => 'telefone', 'label' => 'Telefone', 'nowrap' => true, 'hide_until' => 'xl'],
+    ['label' => 'Grupo', 'nowrap' => true, 'render' => function ($u) {
+        $inativo = isset($u->permissao_situacao) && (int) $u->permissao_situacao !== 1;
 
-    return $ts ? date('d/m/Y', $ts) : '—';
-};
+        return [(string) ($u->permissao ?? 'Grupo removido'), $inativo ? component('pill-status', ['label' => 'Perfil inativo', 'variant' => 'warning']) : ''];
+    }],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => function ($u) use ($hoje, $minutosDeBloqueio) {
+        $pill = usuarioSituacaoPill($u, $hoje);
+        $expira = dataBr($u->dataExpiracao ?? null);
+        $min = $minutosDeBloqueio($u);
+
+        return [
+            component('pill-status', $pill),
+            $pill['label'] === 'Ativo' && $expira !== '' ? ' até ' . $expira : '',
+            $min > 0 ? component('pill-status', ['label' => 'Bloqueado ' . $min . ' min', 'variant' => 'warning']) : '',
+        ];
+    }],
+    ['label' => 'Senha', 'nowrap' => true, 'hide_until' => 'xl', 'render' => function ($u) use ($variantesForca) {
+        [$texto, $classe] = senha_forca_rotulo($u->senha_forca ?? null);
+
+        return component('pill-status', ['label' => $texto, 'variant' => $variantesForca[$classe] ?? 'neutral']);
+    }],
+    ['label' => 'Último acesso', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($u) => dataBr($u->ultimo_acesso ?? null) ?: 'Nunca'],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($u) use ($logado, $minutosDeBloqueio) {
+        $acoes = [];
+        if ($minutosDeBloqueio($u) > 0) {
+            $acoes[] = component('button', ['label' => 'Liberar acesso de ' . $u->nome, 'icon' => 'key-round', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+                'data-modal-abrir' => 'liberar-usuario',
+                'data-valor-id' => (string) $u->idUsuarios,
+                'data-valor-nome' => (string) $u->nome,
+            ]]);
+        }
+        if (usuarioPodeSerEditadoPor((int) $u->idUsuarios, $logado) === null) {
+            $acoes[] = component('button', ['label' => 'Editar ' . $u->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios)]);
+        }
+        if (usuarioPodeSerRemovido((int) $u->idUsuarios, $logado) === null) {
+            $acoes[] = component('button', ['label' => 'Excluir ' . $u->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'excluir-usuario',
+                'data-valor-id' => (string) $u->idUsuarios,
+                'data-valor-nome' => (string) $u->nome,
+            ]]);
+        }
+
+        return $acoes;
+    }],
+];
+
+$resumo = ($total === 1 ? '1 usuário' : number_format($total, 0, ',', '.') . ' usuários') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '');
 ?>
-<div class="new122">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-user"></i> Usuários</h1>
-            <p class="ui-subtitulo">Quem acessa o sistema, com o perfil, a situação e a validade de cada conta.</p>
-        </div>
-        <div class="ui-acoes">
-            <?php if ($podePerfis) { ?>
-                <a href="<?= site_url('permissoes') ?>" class="button btn btn-dark">
-                    <span class="button__icon"><i class="bx bx-lock-alt"></i></span><span class="button__text2">Perfis</span>
-                </a>
-            <?php } ?>
-            <a href="<?= site_url('usuarios/adicionar') ?>" class="button btn btn-success">
-                <span class="button__icon"><i class="bx bx-plus-circle"></i></span><span class="button__text2">Novo usuário</span>
-            </a>
-        </div>
-    </div>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Usuários</h1>
+        <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
+    </header>
 
-    <form class="ui-filtros" method="get" action="<?= site_url('usuarios') ?>">
-        <div class="ui-campo">
-            <label for="pesquisa">Buscar</label>
-            <input class="form-control" type="search" name="pesquisa" id="pesquisa" placeholder="Nome, e-mail, CPF ou telefone"
-                value="<?= $e($filtros['pesquisa']) ?>">
+    <form method="get" action="<?= e(site_url('usuarios')) ?>" role="search" aria-label="Filtrar usuários" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_12rem_auto]">
+        <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $filtros['pesquisa'] ?? null, 'placeholder' => 'Nome, e-mail, CPF ou telefone', 'attrs' => ['maxlength' => 100]]) ?>
+        <?= component('select', ['name' => 'perfil', 'label' => 'Perfil', 'placeholder' => 'Todos', 'options' => $opcoesPerfil, 'selected' => $filtros['perfil'] ?? null]) ?>
+        <?= component('select', ['name' => 'situacao', 'label' => 'Situação', 'placeholder' => 'Todas', 'options' => ['ativo' => 'Ativos', 'inativo' => 'Inativos'], 'selected' => $filtros['situacao'] ?? null]) ?>
+        <div class="flex gap-2">
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?php if ($temFiltro) { ?>
+                <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('usuarios')]) ?>
+            <?php } ?>
         </div>
-        <div class="ui-campo">
-            <label for="perfil">Perfil</label>
-            <select class="form-select" name="perfil" id="perfil">
-                <option value="">Todos os perfis</option>
-                <?php foreach ($perfis as $perfil) { ?>
-                    <option value="<?= (int) $perfil->idPermissao ?>" <?= (int) $filtros['perfil'] === (int) $perfil->idPermissao ? 'selected' : '' ?>>
-                        <?= $e($perfil->nome) ?><?= (int) $perfil->situacao === 1 ? '' : ' (inativo)' ?>
-                    </option>
-                <?php } ?>
-            </select>
-        </div>
-        <div class="ui-campo">
-            <label for="situacao">Situação</label>
-            <select class="form-select" name="situacao" id="situacao">
-                <option value="">Todas</option>
-                <option value="1" <?= $filtros['situacao'] === '1' ? 'selected' : '' ?>>Ativos</option>
-                <option value="0" <?= $filtros['situacao'] === '0' ? 'selected' : '' ?>>Inativos</option>
-            </select>
-        </div>
-        <div class="ui-campo ui-campo-acao">
-            <button class="button btn btn-warning" type="submit">
-                <span class="button__icon"><i class="bx bx-search-alt"></i></span><span class="button__text2">Filtrar</span>
-            </button>
-        </div>
-        <?php if ($filtros['pesquisa'] !== '' || $filtros['perfil'] > 0 || $filtros['situacao'] !== '') { ?>
-            <div class="ui-campo ui-campo-acao">
-                <a href="<?= site_url('usuarios') ?>" class="button btn btn-dark">
-                    <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Limpar</span>
-                </a>
-            </div>
-        <?php } ?>
     </form>
 
-    <div class="widget-box">
-        <div class="widget-content nopadding tab-content ui-tabela-rolagem">
-            <table id="tabela" class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Nome</th>
-                        <th>E-mail</th>
-                        <th>Perfil</th>
-                        <th>Situação</th>
-                        <th>Validade</th>
-                        <th>Senha</th>
-                        <th>Último acesso</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($results)): ?>
-                        <tr>
-                            <td colspan="9">
-                                <div class="ui-vazio">
-                                    <i class="bx bx-user"></i>
-                                    <strong><?= $filtros['pesquisa'] !== '' || $filtros['perfil'] > 0 || $filtros['situacao'] !== '' ? 'Nenhum usuário para este filtro' : 'Nenhum usuário cadastrado' ?></strong>
-                                    <?= $filtros['pesquisa'] !== '' || $filtros['perfil'] > 0 || $filtros['situacao'] !== '' ? 'Ajuste a busca ou limpe os filtros.' : 'Use o botão "Novo usuário" para criar o primeiro acesso.' ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($results as $r): ?>
-                            <?php
-                            $ativo = (int) $r->situacao === 1;
-                            $vencido = ! empty($r->dataExpiracao) && $r->dataExpiracao < $hoje;
-                            $perfilInativo = isset($r->permissao_situacao) && (int) $r->permissao_situacao !== 1;
-                            $proprio = (int) $r->idUsuarios === $proprioId;
-                            $bloqueio = (int) ($bloqueios[mb_strtolower(trim((string) $r->email))] ?? 0);
-                            [$forcaTexto, $forcaClasse] = senha_forca_rotulo($r->senha_forca ?? null);
-                            ?>
-                            <tr>
-                                <td><?= (int) $r->idUsuarios ?></td>
-                                <td>
-                                    <strong><?= $e($r->nome) ?></strong>
-                                    <?php if ($proprio) { ?>
-                                        <span class="ui-selo info" title="Esta é a sua conta">você</span>
-                                    <?php } ?>
-                                </td>
-                                <td><?= $e($r->email) ?></td>
-                                <td>
-                                    <?= $e($r->permissao ?: 'sem perfil') ?>
-                                    <?php if ($perfilInativo) { ?>
-                                        <span class="ui-selo alerta" title="O perfil está inativo">perfil inativo</span>
-                                    <?php } ?>
-                                </td>
-                                <td>
-                                    <span class="ui-selo <?= $ativo ? 'sucesso' : 'perigo' ?>"><?= $ativo ? 'Ativo' : 'Inativo' ?></span>
-                                    <?php if ($bloqueio > 0) { ?>
-                                        <span class="ui-selo alerta" title="Errou a senha várias vezes. Libera sozinho em <?= (int) ceil($bloqueio / 60) ?> min ou pelo botão de cadeado.">
-                                            bloqueado <?= (int) ceil($bloqueio / 60) ?> min
-                                        </span>
-                                    <?php } ?>
-                                </td>
-                                <td>
-                                    <?php if (empty($r->dataExpiracao)) { ?>
-                                        <span class="ui-selo neutro">sem expiração</span>
-                                    <?php } else { ?>
-                                        <span class="<?= $vencido ? 'ui-negativo' : '' ?>"><?= $dataBr($r->dataExpiracao) ?></span>
-                                        <?php if ($vencido) { ?>
-                                            <span class="ui-selo perigo">vencida</span>
-                                        <?php } ?>
-                                    <?php } ?>
-                                </td>
-                                <td>
-                                    <span class="ui-selo <?= $forcaClasse ?>" title="Nível de segurança medido quando a senha foi definida"><?= $e($forcaTexto) ?></span>
-                                </td>
-                                <td><?= $dataBr($r->ultimo_acesso ?? null) ?></td>
-                                <td>
-                                    <div class="ui-acoes-linha">
-                                        <a href="<?= site_url('usuarios/editar/' . (int) $r->idUsuarios) ?>" class="btn-nwe3"
-                                            title="Editar usuário" aria-label="Editar usuário">
-                                            <i class="bx bx-edit"></i>
-                                        </a>
-                                        <form action="<?= site_url('usuarios/liberarAcesso') ?>" method="post" style="display:inline">
-                                            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                            <input type="hidden" name="id" value="<?= (int) $r->idUsuarios ?>">
-                                            <button type="submit" class="btn-nwe2"<?= $bloqueio > 0 ? ' style="color:#e78606"' : '' ?>
-                                                title="Liberar acesso (zera o bloqueio por tentativas de senha)" aria-label="Liberar acesso">
-                                                <i class="bx bx-lock-open-alt"></i>
-                                            </button>
-                                        </form>
-                                        <?php if (! $proprio && (int) $r->idUsuarios !== 1) { ?>
-                                            <form action="<?= site_url('usuarios/excluir') ?>" method="post" style="display:inline"
-                                                data-confirmar="Excluir a conta de <?= $e($r->nome) ?>? Só funciona se ela não tiver histórico.">
-                                                <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                                <input type="hidden" name="id" value="<?= (int) $r->idUsuarios ?>">
-                                                <button type="submit" class="btn-nwe4" title="Excluir usuário" aria-label="Excluir usuário">
-                                                    <i class="bx bx-trash"></i>
-                                                </button>
-                                            </form>
-                                        <?php } ?>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Usuários',
+        'empty' => component('empty-state', [
+            'title' => 'Nenhum usuário encontrado',
+            'message' => 'Nada corresponde aos filtros. Confira a busca ou limpe os filtros.',
+            'icon' => 'search-x',
+            'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => site_url('usuarios')]),
+            'class' => 'border-0',
+        ]),
+    ]) ?>
+
+    <?= component('pagination', $paginacao) ?>
 </div>
 
-<?= $this->pagination->create_links() ?>
+<form id="form-excluir-usuario" method="post" action="<?= e(site_url('usuarios/excluir') . listagemQuery($filtros)) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+    <input type="hidden" name="id" value="" data-modal-de="excluir-usuario" data-modal-valor="id">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-usuario',
+    'title' => 'Excluir usuário?',
+    'message' => [
+        new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+        ' perde o acesso ao painel e sai da lista. Quem tem OS, vendas ou lançamentos não pode ser excluído: desative em vez disso. Essa ação não pode ser desfeita.',
+    ],
+    'confirm_label' => 'Excluir',
+    'confirm_attrs' => ['form' => 'form-excluir-usuario'],
+]) ?>
+
+<form id="form-liberar-usuario" method="post" action="<?= e(site_url('usuarios/liberarAcesso') . listagemQuery($filtros)) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+    <input type="hidden" name="id" value="" data-modal-de="liberar-usuario" data-modal-valor="id">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'liberar-usuario',
+    'title' => 'Liberar o acesso?',
+    'message' => [
+        new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+        ' errou a senha várias vezes e está bloqueado. Liberar zera as tentativas e permite entrar de novo agora.',
+    ],
+    'confirm_label' => 'Liberar acesso',
+    'confirm_attrs' => ['form' => 'form-liberar-usuario'],
+]) ?>

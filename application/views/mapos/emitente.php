@@ -1,302 +1,156 @@
 <?php
-
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Dados da empresa (emitente).
+ * Emitente (#2846): os dados da empresa que saem nas impressões, nos e-mails
+ * e no PIX, num formulário só, no padrão dos formulários da v5 (#2851).
  *
- * A tela tinha dois modais quase iguais — um para cadastrar, outro para
- * editar — com rotulos vazios nos campos (so o placeholder dizia o que era
- * cada um) e nenhuma indicacao do que faltava para emitir nota. Agora ha um
- * formulario unico, em secoes, com a conferencia fiscal ao lado e as acoes
- * (trocar logo, limpar logo) no mesmo lugar.
+ * - Sem emitente cadastrado, o mesmo formulário cadastra; com, edita (o id
+ *   nunca vem do POST).
+ * - O logo é opcional (PNG, JPG ou BMP até 2 MB); enviar outro troca só o
+ *   arquivo dele.
+ * - O CEP preenche o endereço (módulo usuarios/formulario, o mesmo dos
+ *   clientes).
  *
- * Variaveis: $dados (objeto|null), $checklist, $resumoChecklist,
- * $configFiscalExiste, $tokenName, $tokenHash.
+ * - Conferência fiscal: o que falta para emitir nota (checklist do fork) e o
+ *   link para as configurações fiscais.
+ *
+ * @var object|null           $emitente
+ * @var array<string, array|string> $checklist ver emitente_checklist_fiscal()
+ * @var array{prontos: int, total: int} $resumoChecklist
+ * @var bool                  $configFiscalExiste
+ * @var array<string, string> $valores
+ * @var array<string, string> $erros
  */
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$dados = $dados ?? null;
+$erroGeral = $erros['_geral'] ?? null;
+$errosDeCampo = array_diff_key($erros, ['_geral' => true]);
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
+$campo = static fn (string $nome, array $props) => $props + [
+    'name' => $nome,
+    'value' => ($valores[$nome] ?? '') !== '' ? $valores[$nome] : null,
+    'error' => $errosDeCampo[$nome] ?? null,
+];
+$logo = (string) ($emitente->url_logo ?? '');
 $checklist = $checklist ?? [];
 $resumo = $resumoChecklist ?? ['prontos' => 0, 'total' => 0];
-$id = ($dados && isset($dados->id)) ? (int) $dados->id : 0;
-$v = static function ($campo, $padrao = '') use ($dados) {
-    return $dados && isset($dados->$campo) ? (string) $dados->$campo : $padrao;
-};
-$acao = $id > 0 ? site_url('mapos/editarEmitente') : site_url('mapos/cadastrarEmitente');
-$logo = $v('url_logo');
-$temLogo = $logo !== '' && is_file(convertUrlToUploadsPath($logo));
 $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
 ?>
-<div class="new122">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-building"></i> Dados do emitente</h1>
-            <p class="ui-subtitulo">Empresa que aparece no cabeçalho das OS, orçamentos, vendas, recibos e notas fiscais.</p>
-        </div>
-        <div class="ui-acoes">
-            <?php if (! empty($configFiscalExiste)) { ?>
-                <a href="<?= site_url('nfe/configuracoes') ?>" class="button btn btn-dark">
-                    <span class="button__icon"><i class="bx bx-receipt"></i></span><span class="button__text2">Configurações fiscais</span>
-                </a>
-            <?php } ?>
-        </div>
-    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/formulario') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Emitente</h1>
+        <p class="text-caption text-muted">Os dados da sua empresa nas impressões de OS e vendas, nos e-mails e no PIX.</p>
+    </header>
 
-    <div class="ui-kpis">
-        <div class="ui-kpi <?= $tudoPronto ? 'sucesso' : 'alerta' ?>">
-            <div class="ui-kpi-rotulo">Pronto para emitir</div>
-            <div class="ui-kpi-valor"><?= (int) $resumo['prontos'] ?>/<?= (int) $resumo['total'] ?></div>
-            <div class="ui-kpi-extra"><?= $tudoPronto ? 'Todos os itens conferidos.' : 'Veja o que falta ao lado do formulário.' ?></div>
-        </div>
-        <div class="ui-kpi">
-            <div class="ui-kpi-rotulo">Identificação</div>
-            <div class="ui-kpi-valor" style="font-size:18px"><?= $e($v('nome_fantasia') !== '' ? $v('nome_fantasia') : $v('nome', 'sem nome')) ?></div>
-            <div class="ui-kpi-extra"><?= $e($v('cnpj', 'CNPJ não informado')) ?></div>
-        </div>
-        <div class="ui-kpi">
-            <div class="ui-kpi-rotulo">Logo</div>
-            <div class="ui-kpi-valor" style="font-size:18px"><?= $temLogo ? 'Cadastrada' : 'Não enviada' ?></div>
-            <div class="ui-kpi-extra"><?= $temLogo ? 'Aparece nos documentos.' : 'Os documentos saem sem logo.' ?></div>
-        </div>
-    </div>
-
-    <?php if ($id === 0) { ?>
-        <div class="ui-dica alerta">
-            <i class="bx bx-error"></i>
-            <div>Nenhum dado cadastrado. Enquanto o emitente não existir, as telas de impressão mostram um aviso no lugar do cabeçalho.</div>
-        </div>
+    <?php if ($emitente === null) { ?>
+        <?= component('alert', ['variant' => 'info', 'message' => 'Nenhum emitente cadastrado ainda. Preencha os dados para as impressões e o PIX saírem completos.']) ?>
+    <?php } ?>
+    <?php if ($erroGeral !== null) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
+    <?php } elseif ($errosDeCampo !== []) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
     <?php } ?>
 
-    <div class="emitente-grade">
-        <form action="<?= $acao ?>" id="formEmitente" method="post" enctype="multipart/form-data" class="widget-box emitente-form">
-            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-            <?php if ($id > 0) { ?>
-                <input type="hidden" name="id" value="<?= $id ?>">
-            <?php } ?>
+    <form method="post" action="<?= e(site_url('mapos/emitente')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-            <div class="widget-title"><h5>Dados da empresa</h5></div>
-            <div class="widget-content">
-                <div class="ui-secao">
-                    <h4 class="ui-secao-titulo">Identificação</h4>
-                    <div class="ui-grade">
-                        <div class="mb-3">
-                            <label for="nomeEmitente" class="form-label">Razão social<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="nomeEmitente" type="text" name="nome" maxlength="255" value="<?= $e($v('nome')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="nome_fantasia" class="form-label">Nome fantasia</label>
-                            <div class="">
-                                <input class="form-control" id="nome_fantasia" type="text" name="nome_fantasia" maxlength="255" value="<?= $e($v('nome_fantasia')) ?>">
-                                <span class="form-text">É o nome que o cliente reconhece. Vai como xFant na NF-e.</span>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="documento" class="form-label">CNPJ<span class="required">*</span></label>
-                            <div class="">
-                                <div class="emitente-campo-botao">
-                                    <input id="documento" class="cnpjEmitente form-control" type="text" name="cnpj" maxlength="45" value="<?= $e($v('cnpj')) ?>" required>
-                                    <button id="buscar_info_cnpj" class="btn btn-sm btn-outline-secondary" type="button" title="Buscar dados do CNPJ">
-                                        <i class="bx bx-search"></i>
-                                    </button>
-                                </div>
-                                <span class="form-text">Digite 00.000.000/0000-00 para ocultar o CNPJ nos documentos.</span>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="ie" class="form-label">Inscrição estadual</label>
-                            <div class="">
-                                <input class="form-control" id="ie" type="text" name="ie" maxlength="50" value="<?= $e($v('ie')) ?>">
-                                <span class="form-text">Ou ISENTO, se não for contribuinte de ICMS.</span>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="inscricao_municipal" class="form-label">Inscrição municipal</label>
-                            <div class="">
-                                <input class="form-control" id="inscricao_municipal" type="text" name="inscricao_municipal" maxlength="20" value="<?= $e($v('inscricao_municipal')) ?>">
-                                <span class="form-text">Exigida pela NFS-e na maioria dos municípios. Se preenchida aqui, vale na próxima nota.</span>
-                            </div>
-                        </div>
-                    </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-empresa">
+            <h2 id="secao-empresa" class="text-heading-sm text-text">Empresa</h2>
+            <div class="<?= e($grade) ?>">
+                <div class="sm:col-span-2">
+                    <?= component('input', $campo('nome', ['label' => 'Razão social', 'required' => true, 'autocomplete' => 'organization', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe a razão social.']])) ?>
                 </div>
+                <?= component('input', $campo('nome_fantasia', ['label' => 'Nome fantasia', 'help' => 'É o nome que o cliente reconhece. Vai como xFant na NF-e.', 'attrs' => ['maxlength' => 255]])) ?>
+                <?= component('input', $campo('cnpj', ['label' => 'CNPJ ou CPF', 'required' => true, 'help' => 'Digite 00.000.000/0000-00 para ocultar o CNPJ nos documentos.', 'attrs' => ['data-mascara' => 'documento', 'maxlength' => 45, 'data-msg-vazio' => 'Informe o CNPJ ou CPF.']])) ?>
+                <?= component('input', $campo('ie', ['label' => 'Inscrição estadual', 'help' => 'Ou ISENTO, se não for contribuinte de ICMS.', 'attrs' => ['maxlength' => 50]])) ?>
+                <?= component('input', $campo('inscricao_municipal', ['label' => 'Inscrição municipal', 'help' => 'Exigida pela NFS-e na maioria dos municípios.', 'attrs' => ['maxlength' => 20]])) ?>
+                <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20, 'data-msg-vazio' => 'Informe o telefone.']])) ?>
+                <?= component('input', $campo('email', ['label' => 'E-mail', 'type' => 'email', 'required' => true, 'autocomplete' => 'email', 'help' => 'Remetente dos e-mails do sistema.', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe o e-mail.']])) ?>
+            </div>
+        </section>
 
-                <div class="ui-secao">
-                    <h4 class="ui-secao-titulo">Endereço</h4>
-                    <div class="ui-grade">
-                        <div class="mb-3">
-                            <label for="cep" class="form-label">CEP<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="cep" type="text" name="cep" maxlength="20" value="<?= $e($v('cep')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="rua" class="form-label">Logradouro<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="rua" type="text" name="logradouro" maxlength="70" value="<?= $e($v('rua')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="numero" class="form-label">Número<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="numero" type="text" name="numero" maxlength="15" value="<?= $e($v('numero')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="complemento" class="form-label">Complemento</label>
-                            <div class="">
-                                <input class="form-control" id="complemento" type="text" name="complemento" maxlength="45" value="<?= $e($v('complemento')) ?>">
-                                <span class="form-text">Sala, loja, bloco. Vai como xCpl na NF-e.</span>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="bairro" class="form-label">Bairro<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="bairro" type="text" name="bairro" maxlength="45" value="<?= $e($v('bairro')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="cidade" class="form-label">Cidade<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="cidade" type="text" name="cidade" maxlength="45" value="<?= $e($v('cidade')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="estado" class="form-label">UF<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="estado" type="text" name="uf" maxlength="2" value="<?= $e($v('uf')) ?>" required placeholder="AM">
-                            </div>
-                        </div>
-                    </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-endereco">
+            <h2 id="secao-endereco" class="text-heading-sm text-text">Endereço</h2>
+            <p class="mt-0.5 text-caption text-muted">Digite o CEP para preencher o resto.</p>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', $campo('cep', ['label' => 'CEP', 'required' => true, 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9, 'data-msg-vazio' => 'Informe o CEP.']])) ?>
+                <div class="hidden sm:block" aria-hidden="true"></div>
+                <?= component('input', $campo('rua', ['label' => 'Rua', 'required' => true, 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70, 'data-msg-vazio' => 'Informe a rua.']])) ?>
+                <?= component('input', $campo('numero', ['label' => 'Número', 'required' => true, 'attrs' => ['maxlength' => 15, 'data-msg-vazio' => 'Informe o número.']])) ?>
+                <?= component('input', $campo('complemento', ['label' => 'Complemento', 'attrs' => ['maxlength' => 45]])) ?>
+                <?= component('input', $campo('bairro', ['label' => 'Bairro', 'required' => true, 'attrs' => ['maxlength' => 45, 'data-msg-vazio' => 'Informe o bairro.']])) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+                    <?= component('input', $campo('cidade', ['label' => 'Cidade', 'required' => true, 'autocomplete' => 'address-level2', 'attrs' => ['maxlength' => 45, 'data-msg-vazio' => 'Informe a cidade.']])) ?>
+                    <?= component('select', [
+                        'name' => 'estado',
+                        'label' => 'UF',
+                        'required' => true,
+                        'placeholder' => '—',
+                        'options' => array_combine(array_keys(ufsDoBrasil()), array_keys(ufsDoBrasil())),
+                        'selected' => $valores['estado'] !== '' ? strtoupper($valores['estado']) : null,
+                        'error' => $errosDeCampo['estado'] ?? null,
+                        'attrs' => ['data-msg-vazio' => 'Escolha a UF.'],
+                    ]) ?>
                 </div>
+            </div>
+        </section>
 
-                <div class="ui-secao">
-                    <h4 class="ui-secao-titulo">Contato</h4>
-                    <div class="ui-grade">
-                        <div class="mb-3">
-                            <label for="telefone" class="form-label">Telefone<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="telefone" type="text" name="telefone" maxlength="20" value="<?= $e($v('telefone')) ?>" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="email" class="form-label">E-mail<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" id="email" type="email" name="email" maxlength="255" value="<?= $e($v('email')) ?>" required>
-                                <span class="form-text">Usado como remetente das cobranças e das notificações.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <?php if ($id === 0) { ?>
-                    <div class="ui-secao">
-                        <h4 class="ui-secao-titulo">Logo</h4>
-                        <div class="mb-3">
-                            <label for="userfile" class="form-label">Arquivo</label>
-                            <div class="">
-                                <input class="form-control" type="file" id="userfile" name="userfile" accept="image/png,image/jpeg,image/bmp">
-                                <span class="form-text">PNG, JPG ou BMP, até 2 MB. Indicado 130 × 130 px.</span>
-                            </div>
-                        </div>
-                    </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-logo">
+            <h2 id="secao-logo" class="text-heading-sm text-text">Logo</h2>
+            <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
+                <?php if ($logo !== '') { ?>
+                    <img src="<?= e($logo) ?>" alt="Logo atual do emitente" class="h-24 w-auto max-w-56 shrink-0 rounded-md border border-border bg-field object-contain p-2">
                 <?php } ?>
-
-                <div class="ui-rodape-form">
-                    <a href="<?= site_url('mapos') ?>" class="button btn btn-warning">
-                        <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span>
-                    </a>
-                    <button type="submit" class="button btn btn-primary">
-                        <span class="button__icon"><i class="bx bx-save"></i></span><span class="button__text2"><?= $id > 0 ? 'Salvar alterações' : 'Cadastrar emitente' ?></span>
-                    </button>
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <label for="emitente-logo" class="text-label-md text-text"><?= e($logo !== '' ? 'Trocar o logo' : 'Logo') ?></label>
+                    <input type="file" id="emitente-logo" name="userfile" accept=".png,.jpg,.jpeg,.bmp"
+                           aria-describedby="emitente-logo-ajuda<?= isset($errosDeCampo['userfile']) ? ' emitente-logo-erro' : '' ?>"<?= isset($errosDeCampo['userfile']) ? ' aria-invalid="true"' : '' ?>
+                           class="block w-full rounded-sm border border-input bg-field px-3 py-2 text-body-md text-text file:mr-3 file:rounded-sm file:border-0 file:bg-surface-subtle file:px-3 file:py-1 file:text-label-md file:text-text focus:outline-3 focus:outline-offset-0 focus:outline-ring">
+                    <p id="emitente-logo-ajuda" class="text-caption text-muted">Opcional. PNG, JPG ou BMP, até 2 MB. Sai no topo das impressões.</p>
+                    <?php if (isset($errosDeCampo['userfile'])) { ?>
+                        <p id="emitente-logo-erro" class="text-caption text-danger-ink"><?= e($errosDeCampo['userfile']) ?></p>
+                    <?php } ?>
                 </div>
             </div>
-        </form>
+        </section>
 
-        <aside class="emitente-lateral">
-            <?php if ($id > 0) { ?>
-                <div class="widget-box">
-                    <div class="widget-title"><h5>Logo</h5></div>
-                    <div class="widget-content emitente-logo">
-                        <?php if ($temLogo) { ?>
-                            <img src="<?= $e($logo) ?>" alt="Logo da empresa">
-                        <?php } else { ?>
-                            <div class="ui-vazio" style="padding:18px">
-                                <i class="bx bx-image"></i>
-                                <strong>Sem logo</strong>
-                                Os documentos saem só com os dados.
-                            </div>
-                        <?php } ?>
-                        <form action="<?= site_url('mapos/editarLogo') ?>" method="post" enctype="multipart/form-data" class="emitente-logo-form">
-                            <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                            <input type="hidden" name="id" value="<?= $id ?>">
-                            <input class="form-control" type="file" name="userfile" accept="image/png,image/jpeg,image/bmp" required>
-                            <button type="submit" class="button btn btn-dark btn-sm">
-                                <span class="button__icon"><i class="bx bx-upload"></i></span><span class="button__text2"><?= $temLogo ? 'Trocar logo' : 'Enviar logo' ?></span>
-                            </button>
-                        </form>
-                        <?php if ($temLogo) { ?>
-                            <form action="<?= site_url('mapos/removerLogo') ?>" method="post" data-confirmar="Remover a logo atual? Os documentos passam a sair sem ela.">
-                                <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                <input type="hidden" name="id" value="<?= $id ?>">
-                                <button type="submit" class="button btn btn-danger btn-sm">
-                                    <span class="button__icon"><i class="bx bx-trash"></i></span><span class="button__text2">Remover</span>
-                                </button>
-                            </form>
-                        <?php } ?>
+        <?php if ($checklist !== []) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="secao-fiscal">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 id="secao-fiscal" class="text-heading-sm text-text">Pronto para emitir nota</h2>
+                        <p class="text-caption text-muted"><?= e($resumo['prontos'] . ' de ' . $resumo['total'] . ' itens conferidos.') ?></p>
                     </div>
+                    <?= component('pill-status', $tudoPronto ? ['label' => 'Tudo pronto', 'variant' => 'success'] : ['label' => 'Falta configurar', 'variant' => 'warning']) ?>
                 </div>
-            <?php } ?>
+                <ul class="mt-4 flex flex-col gap-2">
+                    <?php foreach ($checklist as $item) { ?>
+                        <li class="flex items-start gap-2 text-body-md">
+                            <span class="mt-0.5 shrink-0 text-muted"><?= icon(! empty($item['ok']) ? 'check' : 'x', ['class' => 'size-4']) ?></span>
+                            <span class="min-w-0">
+                                <span class="text-label-md text-text"><?= e($item['titulo']) ?></span>
+                                <span class="block text-caption text-muted"><?= e($item['detalhe']) ?></span>
+                                <?php if (empty($item['ok']) && ! empty($item['acao'])) { ?>
+                                    <?= component('link', ['label' => 'Resolver', 'href' => site_url($item['acao'])]) ?>
+                                <?php } ?>
+                            </span>
+                        </li>
+                    <?php } ?>
+                </ul>
+                <?php if (! empty($configFiscalExiste)) { ?>
+                    <div class="mt-4"><?= component('button', ['label' => 'Configurações fiscais', 'variant' => 'outline', 'size' => 'sm', 'icon' => 'receipt', 'href' => site_url('nfe/configuracoes')]) ?></div>
+                <?php } ?>
+            </section>
+        <?php } ?>
 
-            <div class="widget-box">
-                <div class="widget-title"><h5>Conferência para emissão</h5></div>
-                <div class="widget-content">
-                    <p class="emitente-ajuda">Estes itens são checados quando o sistema emite uma nota. O que aparece aqui, com o mesmo critério.</p>
-                    <ul class="emitente-check">
-                        <?php foreach ($checklist as $item) { ?>
-                            <li class="<?= ! empty($item['ok']) ? 'ok' : 'falta' ?>">
-                                <i class="bx <?= ! empty($item['ok']) ? 'bx-check-circle' : 'bx-error-circle' ?>"></i>
-                                <div>
-                                    <strong><?= $e($item['titulo']) ?></strong>
-                                    <span><?= $e($item['detalhe']) ?></span>
-                                    <?php if (! empty($item['acao']) && empty($item['ok'])) { ?>
-                                        <a href="<?= site_url($item['acao']) ?>">Resolver</a>
-                                    <?php } ?>
-                                </div>
-                            </li>
-                        <?php } ?>
-                    </ul>
-                </div>
-            </div>
-        </aside>
-    </div>
+        <div class="flex justify-end">
+            <?= component('button', ['label' => $emitente === null ? 'Cadastrar emitente' : 'Salvar alterações', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        </div>
+    </form>
+
+    <?php if ($emitente !== null && $logo !== '') { ?>
+        <form method="post" action="<?= e(site_url('mapos/removerLogo')) ?>" class="flex justify-start">
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <input type="hidden" name="id" value="<?= (int) $emitente->id ?>">
+            <?= component('button', ['label' => 'Remover logo', 'variant' => 'ghost', 'size' => 'sm', 'icon' => 'trash-2', 'type' => 'submit']) ?>
+        </form>
+    <?php } ?>
 </div>
-
-<style>
-    .emitente-grade { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-    .emitente-form .widget-content { padding: 16px 16px 4px; }
-    .emitente-lateral { display: flex; flex-direction: column; gap: 16px; }
-    .emitente-campo-botao { display: flex; gap: 6px; align-items: center; }
-    .emitente-campo-botao input { flex: 1 1 auto; }
-    .emitente-campo-botao .btn { flex: 0 0 auto; }
-    .emitente-logo { display: flex; flex-direction: column; gap: 10px; text-align: center; }
-    .emitente-logo img { max-width: 100%; max-height: 110px; object-fit: contain; margin: 0 auto; }
-    .emitente-logo-form { display: flex; flex-direction: column; gap: 8px; }
-    .emitente-ajuda { font-size: 12px; color: var(--ui-texto-2); margin: 0 0 10px; }
-    .emitente-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-    .emitente-check li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; }
-    .emitente-check li i { font-size: 17px; flex: 0 0 auto; margin-top: 1px; }
-    .emitente-check li strong { display: block; font-size: 13px; }
-    .emitente-check li span { display: block; color: var(--ui-texto-2); font-size: 12px; }
-    .emitente-check li.ok i { color: var(--ui-sucesso); }
-    .emitente-check li.falta i { color: var(--ui-alerta); }
-    @media (max-width: 991px) { .emitente-grade { grid-template-columns: 1fr; } }
-</style>
-
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/jquery.mask.min.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/funcoes.js"></script>

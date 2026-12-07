@@ -158,7 +158,7 @@ class MenuNavegacaoTest extends TestCase
 
         $grupos = menu_navegacao_para(self::liberado(array_keys($todas)));
 
-        $this->assertCount(6, $grupos);
+        $this->assertCount(7, $grupos);
         $this->assertCount($total, self::ids($grupos));
     }
 

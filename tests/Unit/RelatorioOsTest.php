@@ -2,7 +2,6 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once BASEPATH . 'core/Model.php';
 require_once APPPATH . 'models/Relatorio_os_model.php';
 
 /**

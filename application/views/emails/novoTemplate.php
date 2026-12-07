@@ -1,61 +1,34 @@
 <?php
 /**
- * Novo modelo de e-mail (Emailtemplates::novo).
+ * Novo modelo de e-mail (Emailtemplates::novo), fork N4m3r: o modelo nasce
+ * como cópia de um existente (assunto, corpo e tags) e abre no editor. Depois
+ * é só escolhê-lo no evento, em "Modelo de e-mail". A ação principal é
+ * "Criar e editar" (único button-primary).
  *
- * O modelo nasce como cópia de um existente (assunto, corpo e tags) e abre no
- * editor. Depois é só escolhê-lo no evento, em "Modelo de e-mail".
- *
- * Variáveis: $modelosBase
+ * @var list<object> $modelosBase Modelos existentes (slug, nome)
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$opcoes = [];
+foreach ($modelosBase as $modelo) {
+    $opcoes[$modelo->slug] = $modelo->nome;
+}
 ?>
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-plus-circle"></i> Novo modelo de e-mail</h1>
-        <p class="ui-subtitulo">Dê um nome e escolha em qual modelo ele se baseia. O texto pode ser ajustado em seguida.</p>
-    </div>
-    <div class="ui-acoes">
-        <a href="<?= site_url('notificacoes?aba=modelos') ?>" class="button btn btn-warning"><span class="button__icon"><i class="bx bx-arrow-back"></i></span><span class="button__text2">Voltar</span></a>
-    </div>
-</div>
+<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Novo modelo de e-mail</h1>
+        <p class="text-caption text-muted">Dê um nome e escolha em qual modelo ele se baseia. O texto pode ser ajustado em seguida.</p>
+    </header>
 
-<div class="widget-box">
-    <div class="widget-content">
-        <form action="<?= site_url('emailtemplates/criar') ?>" method="post">
-            <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+    <form method="post" action="<?= e(site_url('emailtemplates/criar')) ?>" novalidate class="<?= e($caixa) ?> flex flex-col gap-4" aria-label="Novo modelo de e-mail" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-            <div class="mb-3">
-                <label class="form-label" for="nome">Nome do modelo *</label>
-                <div class="">
-                    <input id="nome" type="text" name="nome" class="w-100 form-control" maxlength="120" required placeholder="Ex.: Aceite do serviço - clientes corporativos">
-                </div>
-            </div>
+        <?= component('input', ['name' => 'nome', 'label' => 'Nome do modelo', 'required' => true, 'placeholder' => 'Ex.: Aceite do serviço - clientes corporativos', 'attrs' => ['maxlength' => 120]]) ?>
+        <?= component('input', ['name' => 'descricao', 'label' => 'Descrição', 'placeholder' => 'Quando este e-mail é usado', 'attrs' => ['maxlength' => 255]]) ?>
+        <?= component('select', ['name' => 'base', 'label' => 'Baseado em', 'options' => $opcoes, 'selected' => isset($opcoes['os']) ? 'os' : null, 'required' => true, 'help' => 'O novo modelo copia o assunto, o corpo e as tags do modelo escolhido.']) ?>
 
-            <div class="mb-3">
-                <label class="form-label" for="descricao">Descrição</label>
-                <div class="">
-                    <input id="descricao" type="text" name="descricao" class="w-100 form-control" maxlength="255" placeholder="Quando este e-mail é usado">
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" for="base">Baseado em *</label>
-                <div class="">
-                    <select id="base" name="base" class="w-100 form-select" required>
-                        <?php foreach ($modelosBase as $m) { ?>
-                            <option value="<?= $e($m->slug) ?>" <?= $m->slug === 'os' ? 'selected' : '' ?>><?= $e($m->nome) ?></option>
-                        <?php } ?>
-                    </select>
-                    <span class="form-text">O novo modelo copia o assunto, o corpo e as tags do modelo escolhido.</span>
-                </div>
-            </div>
-
-            <button type="submit" class="button btn btn-success">
-                <span class="button__icon"><i class="bx bx-save"></i></span>
-                <span class="button__text2">Criar e editar</span>
-            </button>
-        </form>
-    </div>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'href' => site_url('notificacoes?aba=modelos')]) ?>
+            <?= component('button', ['label' => 'Criar e editar', 'icon' => 'save', 'type' => 'submit']) ?>
+        </div>
+    </form>
 </div>

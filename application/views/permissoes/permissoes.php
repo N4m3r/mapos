@@ -1,134 +1,62 @@
 <?php
+/**
+ * Grupos de permissão (#2846): data-table com o nome, quantos usuários usam
+ * cada grupo, a criação e a situação em pill-status. "Novo grupo" na topbar;
+ * desativar confirma em modal-confirm (os usuários do grupo perdem o acesso).
+ * O grupo do usuário logado não pode ser desativado.
+ *
+ * @var list<object> $results
+ * @var int          $grupo_logado
+ */
+$colunas = [
+    ['label' => 'Grupo', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($g) => component('link', ['label' => (string) $g->nome, 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao), 'class' => 'font-medium'])],
+    ['label' => 'Usuários', 'align' => 'right', 'nowrap' => true, 'render' => fn ($g) => (string) (int) $g->usuarios],
+    ['label' => 'Criado em', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($g) => dataBr($g->data)],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($g) => component('pill-status', (int) $g->situacao === 1 ? ['label' => 'Ativo', 'variant' => 'success'] : ['label' => 'Inativo', 'variant' => 'neutral'])],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($g) use ($grupo_logado) {
+        $acoes = [component('button', ['label' => 'Editar ' . $g->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao)]),
+            component('button', ['label' => 'Duplicar ' . $g->nome, 'icon' => 'copy', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('permissoes/duplicar/' . (int) $g->idPermissao)])];
+        if ((int) $g->situacao === 1 && (int) $g->idPermissao !== $grupo_logado && (int) $g->idPermissao !== PERMISSAO_ADMIN) {
+            $acoes[] = component('button', ['label' => 'Desativar ' . $g->nome, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'desativar-grupo',
+                'data-valor-id' => (string) $g->idPermissao,
+                'data-valor-nome' => (string) $g->nome,
+                'data-valor-usuarios' => (string) (int) $g->usuarios,
+            ]]);
+        }
 
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$tokenName = $this->security->get_csrf_token_name();
-$tokenHash = $this->security->get_csrf_hash();
+        return $acoes;
+    }],
+];
 ?>
-<div class="new122">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-lock-alt"></i> Perfis de permissão</h1>
-            <p class="ui-subtitulo">Cada perfil define o que os usuários podem ver e fazer. Um usuário herda o perfil da sua conta.</p>
-        </div>
-        <div class="ui-acoes">
-            <a href="<?= site_url('usuarios') ?>" class="button btn btn-dark">
-                <span class="button__icon"><i class="bx bx-user-circle"></i></span><span class="button__text2">Ver usuários</span>
-            </a>
-            <a href="<?= site_url('permissoes/adicionar') ?>" class="button btn btn-success">
-                <span class="button__icon"><i class="bx bx-plus-circle"></i></span><span class="button__text2">Novo perfil</span>
-            </a>
-        </div>
-    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Permissões</h1>
+        <p class="text-caption text-muted">Cada usuário pertence a um grupo, que define o que ele pode ver e fazer.</p>
+    </header>
 
-    <div class="ui-dica">
-        <i class="bx bx-info-circle"></i>
-        <div>O perfil só pode ser desativado quando nenhuma conta ativa estiver usando. Troque o perfil dessas contas em Usuários antes.</div>
-    </div>
-
-    <div class="widget-box">
-        <div class="widget-content nopadding tab-content ui-tabela-rolagem">
-            <table id="tabela" class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Perfil</th>
-                        <th>Permissões liberadas</th>
-                        <th>Usuários ativos</th>
-                        <th>Criado em</th>
-                        <th>Situação</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($results)): ?>
-                        <tr>
-                            <td colspan="7">
-                                <div class="ui-vazio">
-                                    <i class="bx bx-lock-alt"></i>
-                                    <strong>Nenhum perfil cadastrado</strong>
-                                    Crie um perfil para começar a dar acesso às contas.
-                                </div>
-                            </td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($results as $r): ?>
-                            <?php
-                            $ativo = (int) $r->situacao === 1;
-                            $liberadas = (int) $r->liberadas;
-                            $total = (int) $r->total_chaves;
-                            $percentual = $total > 0 ? (int) round($liberadas * 100 / $total) : 0;
-                            $emUso = (int) $r->usuarios;
-                            ?>
-                            <tr>
-                                <td><?= (int) $r->idPermissao ?></td>
-                                <td>
-                                    <strong><?= $e($r->nome) ?></strong>
-                                    <?php if ((int) $r->idPermissao === 1): ?>
-                                        <span class="ui-selo roxo" title="Perfil do super admin">admin</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <div class="perfil-barra" title="<?= $liberadas ?> de <?= $total ?> permissões">
-                                        <span style="width: <?= $percentual ?>%"></span>
-                                    </div>
-                                    <small><?= $liberadas ?> de <?= $total ?> (<?= $percentual ?>%)</small>
-                                </td>
-                                <td>
-                                    <?php if ($emUso > 0): ?>
-                                        <a href="<?= site_url('usuarios?perfil=' . (int) $r->idPermissao) ?>"><?= $emUso ?></a>
-                                    <?php else: ?>
-                                        <span class="ui-selo neutro">nenhum</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td><?= $r->data ? date('d/m/Y', strtotime($r->data)) : '—' ?></td>
-                                <td>
-                                    <span class="ui-selo <?= $ativo ? 'sucesso' : 'perigo' ?>"><?= $ativo ? 'Ativo' : 'Inativo' ?></span>
-                                </td>
-                                <td>
-                                    <div class="ui-acoes-linha">
-                                        <a href="<?= site_url('permissoes/editar/' . (int) $r->idPermissao) ?>" class="btn-nwe3" title="Editar perfil" aria-label="Editar perfil">
-                                            <i class="bx bx-edit"></i>
-                                        </a>
-                                        <a href="<?= site_url('permissoes/duplicar/' . (int) $r->idPermissao) ?>" class="btn-nwe3" title="Duplicar perfil" aria-label="Duplicar perfil">
-                                            <i class="bx bx-copy"></i>
-                                        </a>
-                                        <?php if ($ativo): ?>
-                                            <form action="<?= site_url('permissoes/desativar') ?>" method="post" style="display:inline" data-confirmar="Desativar o perfil &quot;<?= $e($r->nome) ?>&quot;?">
-                                                <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                                <input type="hidden" name="id" value="<?= (int) $r->idPermissao ?>">
-                                                <button type="submit" class="btn-nwe4" title="Desativar perfil" aria-label="Desativar perfil">
-                                                    <i class="bx bx-power-off"></i>
-                                                </button>
-                                            </form>
-                                        <?php else: ?>
-                                            <form action="<?= site_url('permissoes/reativar') ?>" method="post" style="display:inline">
-                                                <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-                                                <input type="hidden" name="id" value="<?= (int) $r->idPermissao ?>">
-                                                <button type="submit" class="btn-nwe3" title="Reativar perfil" aria-label="Reativar perfil">
-                                                    <i class="bx bx-check-circle"></i>
-                                                </button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Grupos de permissão',
+        'empty' => component('empty-state', ['title' => 'Nenhum grupo de permissão', 'message' => 'Crie um grupo para cadastrar usuários.', 'icon' => 'key-round', 'class' => 'border-0']),
+    ]) ?>
 </div>
 
-<?= $this->pagination->create_links(); ?>
-
-<style>
-    .perfil-barra { height: 8px; width: 120px; border-radius: 999px; background: rgba(127,127,127,.18); overflow: hidden; margin-bottom: 4px; }
-    .perfil-barra > span { display: block; height: 100%; background: var(--ui-primaria); }
-</style>
+<form id="form-desativar-grupo" method="post" action="<?= e(site_url('permissoes/desativar')) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+    <input type="hidden" name="id" value="" data-modal-de="desativar-grupo" data-modal-valor="id">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'desativar-grupo',
+    'title' => 'Desativar grupo?',
+    'message' => [
+        'O grupo ',
+        new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+        ' sai da lista de grupos dos usuários, e quem está nele (',
+        new HtmlSeguro('<span data-modal-valor="usuarios"></span>'),
+        ' usuário(s)) perde o acesso ao painel. Dá para reativar em Editar.',
+    ],
+    'confirm_label' => 'Desativar',
+    'confirm_attrs' => ['form' => 'form-desativar-grupo'],
+]) ?>

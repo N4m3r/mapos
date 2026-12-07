@@ -61,7 +61,6 @@ class AvisosAtendimentoTest extends TestCase
 
     public function testTelefoneSoServeSeForCelular(): void
     {
-        require_once BASEPATH . 'core/Model.php';
         require_once APPPATH . 'models/Os_model.php';
         $this->assertTrue(Os_model::pareceCelular('(92)99215-0107'));
         $this->assertTrue(Os_model::pareceCelular('+55 68 99988-7766'));

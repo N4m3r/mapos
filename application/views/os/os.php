@@ -1,461 +1,314 @@
-<link rel="stylesheet" href="<?php echo base_url(); ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
-<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/table-custom.css" />
-<script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?php echo base_url() ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-<style>
-  select {
-    width: 70px;
-  }
+<?php
+/**
+ * Listagem de ordens de serviço (#2842), no padrão das listagens da v5 (#2852,
+ * ver views/clientes/clientes.php): filtros em GET, data-table que vira
+ * cartões abaixo de 640px, empty-state para "nada cadastrado" e "nada
+ * encontrado", paginação que mantém os filtros, "Nova OS" na topbar e exclusão
+ * com um modal-confirm só, preenchido pelo gatilho da linha (data-valor-*).
+ *
+ * Do fork: filtros por nº do chamado e projeto, selo de tipo de serviço e de
+ * projeto, troca rápida de status (modal), WhatsApp e impressões na linha,
+ * "copiar para outro cliente/CNPJ" (modal) e atalhos para a Central de
+ * Atendimento, Agenda e SLA. O módulo os/lista liga a troca de status.
+ *
+ * @var list<object>          $results
+ * @var array<string, string> $filtros
+ * @var int                   $total
+ * @var bool                  $status_ocultos  Sem filtro, só os status marcados em Configurações aparecem
+ * @var bool                  $controle_editos OS faturada/cancelada continua editável
+ * @var array                 $paginacao
+ * @var array{adicionar: bool, editar: bool, excluir: bool, ver: bool, duplicar: bool, nfe: bool, central: bool} $pode
+ * @var list<object>          $projetosFiltro       Projetos (obras) do filtro
+ * @var array<int, object>    $vinculosPorOs        os_id => vínculo com projeto/etapa
+ * @var list<string>          $statusRapidos        Status da troca rápida (vazio sem eOs)
+ * @var string                $texto_de_notificacao Modelo do WhatsApp (configuração notifica_whats)
+ */
+$this->load->helper('tipo_servico');
+$temFiltro = $filtros !== [];
+$statusTerminais = ['Finalizado', 'Faturado', 'Cancelado', 'Não Realizado'];
 
-  /* Listagem de OS: a tabela cabe na tela sem rolagem lateral. Colunas
-     agrupadas (periodo, valores), acoes secundarias num menu e colunas
-     menos importantes somem em telas menores. */
-  .ui-tabela-rolagem.os-lista-wrap { overflow: visible; }
-  .os-lista { width: 100%; table-layout: auto; }
-  .os-lista th, .os-lista td { vertical-align: middle; white-space: nowrap; }
-  .os-lista .os-col-num .badge { display: inline-block; margin-top: 2px; font-size: .78em; }
-  .os-lista .os-col-num { white-space: normal; min-width: 64px; }
-  .os-lista .os-col-cli { white-space: normal; min-width: 140px; overflow-wrap: anywhere; }
-  .os-lista .os-col-resp { white-space: normal; max-width: 140px; }
-  .os-lista .os-sub { display: block; font-size: .85em; opacity: .7; }
-  .os-lista .os-col-valor strong { font-weight: 600; }
-  .os-lista .os-col-acoes { width: 1%; }
-  .os-lista .os-col-acoes .dropdown-menu { font-size: 13px; min-width: 220px; }
-  .os-lista .os-col-acoes .dropdown-item i { width: 18px; margin-right: 6px; text-align: center; }
-  .os-lista .ui-acoes-linha .dropdown-item { padding: 6px 14px; }
-  .os-lista .btn-mais { padding: 4px 6px; line-height: 1; background: transparent; border: 0; color: inherit; cursor: pointer; }
+$colunas = [
+    ['label' => 'Nº', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($vinculosPorOs) {
+        $partes = [(string) $o->idOs];
+        $vinculo = $vinculosPorOs[(int) $o->idOs] ?? null;
+        if ($vinculo) {
+            $partes[] = component('badge', ['label' => 'Projeto', 'size' => 'sm', 'attrs' => ['title' => $vinculo->obra_nome . ($vinculo->etapa_nome ? ' › ' . $vinculo->etapa_nome : '')]]);
+        }
+        if (! empty($o->tipo_servico) && tipo_servico_valido($o->tipo_servico)) {
+            $partes[] = component('badge', ['label' => tipo_servico_rotulo($o->tipo_servico), 'size' => 'sm', 'attrs' => ['title' => 'Tipo de serviço']]);
+        }
 
-  @media (max-width: 1366px) {
-    .os-lista .os-col-garantia { display: none; }
-  }
-  @media (max-width: 1200px) {
-    .os-lista .os-col-chamado { display: none; }
-  }
-  @media (max-width: 1024px) {
-    .os-lista .os-col-resp { display: none; }
-  }
-  @media (max-width: 768px) {
-    .os-lista .os-col-periodo { display: none; }
-    /* No celular, se ainda nao couber, rola so a tabela (nunca a pagina) */
-    .ui-tabela-rolagem.os-lista-wrap { overflow-x: auto; }
-  }
-</style>
-<div class="new122">
-    <div class="ui-cabecalho">
+        return $partes;
+    }],
+    ['label' => 'Chamado', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => ! empty($o->chamado_id) ? (string) $o->chamado_id : '-'],
+    ['label' => 'Cliente', 'class' => 'min-w-40', 'render' => fn ($o) => $o->nomeCliente !== null
+        ? component('link', ['label' => $o->nomeCliente, 'href' => site_url('clientes/visualizar/' . $o->clientes_id), 'class' => 'font-medium'])
+        : 'Cliente removido'],
+    // A descrição pode ter HTML (vinha do editor); aqui só um resumo em texto.
+    ['label' => 'Equipamento', 'hide_until' => 'lg', 'class' => 'max-w-64', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto, 60)],
+    ['key' => 'responsavel', 'label' => 'Responsável', 'nowrap' => true, 'hide_until' => '2xl'],
+    ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataInicial)],
+    ['label' => 'Entrega', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataFinal)],
+    ['label' => 'Garantia', 'nowrap' => true, 'hide_until' => '2xl', 'render' => function ($o) {
+        if (! isset($o->garantia) || ! is_numeric($o->garantia)) {
+            return '-';
+        }
+        if ((int) $o->garantia <= 0) {
+            return 'Sem garantia';
+        }
+        $ate = osVencimentoGarantia($o->dataFinal, $o->garantia, $o->status);
+
+        return $ate === null
+            ? (int) $o->garantia . ' dias'
+            : component('pill-status', ['label' => 'Até ' . dataBr($ate), 'variant' => $ate >= date('Y-m-d') ? 'success' : 'danger', 'dot' => false]);
+    }],
+    ['label' => 'Status', 'nowrap' => true, 'render' => function ($o) use ($statusRapidos, $statusTerminais) {
+        $pill = component('pill-status', osStatusPillOs($o->status));
+        // Troca rápida: só os status de fluxo (os que mexem em estoque ou faturamento
+        // continuam só pela tela da OS).
+        if ($statusRapidos === [] || in_array($o->status, $statusTerminais, true)) {
+            return $pill;
+        }
+
+        return component('button', [
+            'label' => 'Alterar o status da OS ' . $o->idOs . ' (agora ' . $o->status . ')',
+            'icon' => 'pencil',
+            'icon_only' => true,
+            'variant' => 'ghost',
+            'size' => 'sm',
+            'attrs' => ['data-modal-abrir' => 'status-rapido', 'data-valor-id' => (string) $o->idOs, 'data-valor-numero' => (string) $o->idOs, 'data-valor-atual' => (string) $o->status],
+        ]);
+    }],
+];
+if ($pode['editar']) {
+    $colunas[] = ['label' => 'Total', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) {
+        $bruto = (float) $o->totalProdutos + (float) $o->totalServicos;
+        $texto = [dinheiro($o->total)];
+        if ((float) $o->valor_desconto > 0 && (float) $o->desconto > 0) {
+            $texto[] = component('badge', ['label' => 'de ' . dinheiro($bruto), 'size' => 'sm']);
+        }
+        if ((int) $o->faturado === 1) {
+            $texto[] = component('badge', ['label' => 'faturado', 'size' => 'sm']);
+        }
+
+        return $texto;
+    }];
+}
+$colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode, $controle_editos, $texto_de_notificacao) {
+    $numero = 'OS ' . $o->idOs;
+    $editavel = osEditavel($o, $pode['editar'], $controle_editos);
+    $acoes = [];
+    if ($pode['ver']) {
+        $acoes[] = component('button', ['label' => 'Ver ' . $numero, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . $o->idOs)]);
+    }
+    if ($editavel) {
+        $acoes[] = component('button', ['label' => 'Editar ' . $numero, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/editar/' . $o->idOs)]);
+    }
+    if ($pode['ver']) {
+        // WhatsApp com o mesmo texto do botão da tela da OS.
+        $telefone = osTelefoneWhatsApp($o->celular_cliente ?? null);
+        if ($telefone !== null && trim((string) $texto_de_notificacao) !== '') {
+            $texto = osTextoWhatsApp($texto_de_notificacao, [
+                '{CLIENTE_NOME}' => (string) $o->nomeCliente,
+                '{NUMERO_OS}' => (string) $o->idOs,
+                '{STATUS_OS}' => (string) $o->status,
+                '{VALOR_OS}' => dinheiro($o->total),
+                '{DESCRI_PRODUTOS}' => (string) $o->descricaoProduto,
+                '{DATA_FINAL}' => dataBr($o->dataFinal),
+                '{DATA_INICIAL}' => dataBr($o->dataInicial),
+            ]);
+            $acoes[] = component('button', ['label' => 'WhatsApp da ' . $numero, 'icon' => 'message-circle', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => 'https://wa.me/' . $telefone . '?text=' . rawurlencode($texto), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+        }
+        $acoes[] = component('button', ['label' => 'Imprimir A4 da ' . $numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/imprimir/' . $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+        $acoes[] = component('button', ['label' => 'Imprimir cupom não fiscal da ' . $numero, 'icon' => 'receipt', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/imprimirTermica/' . $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+    }
+    if ($pode['duplicar']) {
+        $acoes[] = component('button', ['label' => 'Copiar ' . $numero . ' para outro cliente ou CNPJ', 'icon' => 'copy', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'duplicar-os', 'data-valor-id' => (string) $o->idOs, 'data-valor-numero' => (string) $o->idOs]]);
+    }
+    if ($pode['nfe'] && in_array($o->status, ['Finalizado', 'Faturado', 'Aprovado'], true)) {
+        $acoes[] = component('button', ['label' => 'Notas fiscais da ' . $numero . ' (emitir NFS-e e NF-e)', 'icon' => 'file-text', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . $o->idOs . '?aba=notas')]);
+    }
+    // Como na v4: excluir exige dOs e uma OS que ainda pode ser editada.
+    if ($pode['excluir'] && $editavel) {
+        $acoes[] = component('button', ['label' => 'Excluir ' . $numero, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            'data-modal-abrir' => 'excluir-os',
+            'data-valor-id' => (string) $o->idOs,
+            'data-valor-numero' => (string) $o->idOs,
+            'data-valor-cliente' => (string) ($o->nomeCliente ?? 'cliente removido'),
+        ]]);
+    }
+
+    return $acoes;
+}];
+
+$vazio = $temFiltro
+    ? component('empty-state', [
+        'title' => 'Nenhuma OS encontrada',
+        'message' => 'Nada corresponde aos filtros. Confira a busca ou limpe os filtros.',
+        'icon' => 'search-x',
+        'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => site_url('os')]),
+        'class' => 'border-0',
+    ])
+    : component('empty-state', [
+        'title' => $status_ocultos ? 'Nenhuma OS nos status exibidos' : 'Nenhuma OS cadastrada',
+        'message' => $status_ocultos
+            ? 'A listagem mostra só os status marcados em Configurações. Filtre por outro status para ver as demais.'
+            : 'As ordens de serviço cadastradas aparecem aqui.',
+        'icon' => 'file-text',
+        'action' => $pode['adicionar'] ? component('button', ['label' => 'Cadastrar OS', 'icon' => 'plus', 'variant' => 'outline', 'href' => site_url('os/adicionar')]) : null,
+        'class' => 'border-0',
+    ]);
+
+$resumo = ($total === 1 ? '1 ordem de serviço' : number_format($total, 0, ',', '.') . ' ordens de serviço')
+    . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : '')
+    . ($status_ocultos ? ' nos status marcados em Configurações' : '');
+
+$opcoesProjeto = [];
+foreach ($projetosFiltro as $projeto) {
+    $opcoesProjeto[(string) (int) $projeto->idObra] = (string) $projeto->nome;
+}
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('os/lista') ?>>
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h1><i class="fas fa-diagnoses"></i> Ordens de Serviço</h1>
-            <p>Acompanhe os serviços em andamento, filtre por cliente, status ou período e abra uma OS para ver os detalhes.</p>
+            <h1 class="font-display text-heading-xl text-text">Ordens de serviço</h1>
+            <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
         </div>
-        <?php if ($this->permission->checkPermission($this->session->userdata('permissao'), 'aOs')) { ?>
-            <div class="ui-acoes">
-                <a href="<?php echo base_url(); ?>index.php/os/adicionar" class="button btn btn-success">
-                    <span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2">Nova Ordem de Serviço</span></a>
-                <a href="<?= site_url('agenda') ?>" class="button btn btn-info" title="Agenda da equipe">
-                    <span class="button__icon"><i class='bx bx-calendar'></i></span><span class="button__text2">Agenda</span></a>
-                <a href="<?= site_url('sla') ?>" class="button btn btn-warning" title="Painel de SLA">
-                    <span class="button__icon"><i class='bx bx-timer'></i></span><span class="button__text2">SLA</span></a>
+        <?php if ($pode['adicionar'] || $pode['central']) { ?>
+            <div class="flex flex-wrap gap-2">
+                <?php if ($pode['central']) { ?>
+                    <?= component('button', ['label' => 'Central de atendimento', 'icon' => 'users', 'variant' => 'outline', 'href' => site_url('os/atribuir')]) ?>
+                <?php } ?>
+                <?php if ($pode['adicionar']) { ?>
+                    <?= component('button', ['label' => 'Agenda', 'icon' => 'history', 'variant' => 'ghost', 'href' => site_url('agenda'), 'attrs' => ['title' => 'Agenda da equipe']]) ?>
+                    <?= component('button', ['label' => 'SLA', 'icon' => 'shield-check', 'variant' => 'ghost', 'href' => site_url('sla'), 'attrs' => ['title' => 'Painel de SLA']]) ?>
+                <?php } ?>
             </div>
         <?php } ?>
-    </div>
+    </header>
 
-    <form method="get" action="<?php echo base_url(); ?>index.php/os/gerenciar" class="ui-filtros">
-        <div class="ui-campo" style="flex-grow: 2">
-            <label for="pesquisa">Cliente</label>
-            <input type="text" name="pesquisa" id="pesquisa" placeholder="Nome do cliente a pesquisar" class="w-100 form-control" value="<?=set_value('pesquisa')?>">
-        </div>
-        <div class="ui-campo">
-            <label for="chamado">Chamado</label>
-            <input type="text" name="chamado" id="chamado" placeholder="Nº do chamado" class="w-100 form-control" value="<?= html_escape($this->input->get('chamado')) ?>">
-        </div>
-        <div class="ui-campo">
-            <label for="status">Status</label>
-            <select name="status" id="status" class="w-100 form-select">
-                    <option value="">Selecione status</option>
-                    <option value="Aberto" <?=$this->input->get('status') == 'Aberto' ? 'selected' : ''?>>Aberto</option>
-                    <option value="Faturado" <?=$this->input->get('status') == 'Faturado' ? 'selected' : ''?>>Faturado</option>
-                    <option value="Negociação" <?=$this->input->get('status') == 'Negociação' ? 'selected' : ''?>>Negociação</option>
-                    <option value="Em Andamento" <?=$this->input->get('status') == 'Em Andamento' ? 'selected' : ''?>>Em Andamento</option>
-                    <option value="Orçamento" <?=$this->input->get('status') == 'Orçamento' ? 'selected' : ''?>>Orçamento</option>
-                    <option value="Finalizado" <?=$this->input->get('status') == 'Finalizado' ? 'selected' : ''?>>Finalizado</option>
-                    <option value="Cancelado" <?=$this->input->get('status') == 'Cancelado' ? 'selected' : ''?>>Cancelado</option>
-                    <option value="Aguardando Peças" <?=$this->input->get('status') == 'Aguardando Peças' ? 'selected' : ''?>>Aguardando Peças</option>
-                    <option value="Aprovado" <?=$this->input->get('status') == 'Aprovado' ? 'selected' : ''?>>Aprovado</option>
-                </select>
-        </div>
-        <div class="ui-campo">
-            <label for="obra_id">Projeto</label>
-            <select name="obra_id" id="obra_id" class="w-100 form-select">
-                <option value="">Todos</option>
-                <?php foreach (($projetosFiltro ?? []) as $pj): ?>
-                    <option value="<?= (int) $pj->idObra ?>" <?= (int) $this->input->get('obra_id') === (int) $pj->idObra ? 'selected' : '' ?>><?= html_escape($pj->nome) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="ui-campo">
-            <label for="data">De</label>
-            <input type="text" name="data" autocomplete="off" id="data" placeholder="Data inicial" class="datepicker w-100 form-control" value="<?= html_escape($this->input->get('data')) ?>">
-        </div>
-        <div class="ui-campo">
-            <label for="data2">Até</label>
-            <input type="text" name="data2" autocomplete="off" id="data2" placeholder="Data final" class="datepicker w-100 form-control" value="<?= html_escape($this->input->get('data2')) ?>">
-        </div>
-        <div class="ui-campo-acao">
-            <button class="button btn btn-warning" title="Filtrar" aria-label="Filtrar">
-                <span class="button__icon"><i class='bx bx-search-alt'></i></span><span class="button__text2">Filtrar</span></button>
+    <form method="get" action="<?= e(site_url('os')) ?>" role="search" aria-label="Filtrar ordens de serviço" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_9rem_11rem_11rem_9rem_9rem_auto]">
+        <?= component('input', [
+            'name' => 'pesquisa',
+            'label' => 'Buscar',
+            'type' => 'search',
+            'value' => $filtros['pesquisa'] ?? null,
+            'placeholder' => 'Nº, cliente, documento ou equipamento',
+            'attrs' => ['maxlength' => 100],
+        ]) ?>
+        <?= component('input', [
+            'name' => 'chamado',
+            'label' => 'Chamado',
+            'value' => $filtros['chamado'] ?? null,
+            'placeholder' => 'Nº do chamado',
+            'attrs' => ['maxlength' => 100],
+        ]) ?>
+        <?= component('select', [
+            'name' => 'status',
+            'label' => 'Status',
+            'placeholder' => 'Todos',
+            'options' => ['andamento' => 'Em andamento (todos)', 'orcamento' => 'Orçamento e negociação'] + array_combine([...array_keys(OS_STATUS_VARIANTES), ...array_keys(OS_STATUS_FORK)], [...array_keys(OS_STATUS_VARIANTES), ...array_keys(OS_STATUS_FORK)]),
+            'selected' => $filtros['status'] ?? null,
+        ]) ?>
+        <?= component('select', [
+            'name' => 'obra_id',
+            'label' => 'Projeto',
+            'placeholder' => 'Todos',
+            'options' => $opcoesProjeto,
+            'selected' => $filtros['obra_id'] ?? null,
+        ]) ?>
+        <?= component('input', [
+            'name' => 'de',
+            'label' => 'Entrada a partir de',
+            'type' => 'date',
+            'value' => $filtros['de'] ?? null,
+        ]) ?>
+        <?= component('input', [
+            'name' => 'ate',
+            'label' => 'Entrega até',
+            'type' => 'date',
+            'value' => $filtros['ate'] ?? null,
+        ]) ?>
+        <div class="flex gap-2">
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?php if ($temFiltro) { ?>
+                <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('os')]) ?>
+            <?php } ?>
         </div>
     </form>
 
-    <div class="widget-box">
-        <div class="widget-content nopadding">
-            <div class="ui-tabela-rolagem os-lista-wrap">
-                <table class="table table-bordered os-lista">
-                    <thead>
-                        <tr>
-                            <th class="os-col-num">N°</th>
-                            <th class="os-col-chamado">Chamado</th>
-                            <th class="os-col-cli">Cliente</th>
-                            <th class="os-col-resp">Responsável</th>
-                            <th class="os-col-periodo">Período</th>
-                            <th class="os-col-garantia">Garantia</th>
-                            <?php if ($this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) { ?>
-                            <th class="os-col-valor">Valor</th>
-                            <?php } ?>
-                            <th>Status</th>
-                            <th class="os-col-acoes">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php
-                        $colspan = $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs') ? 9 : 8;
-                        if (!$results) {
-                            echo '<tr>
-                            <td colspan="' . $colspan . '"><div class="ui-vazio"><i class="bx bx-clipboard"></i><strong>Nenhuma OS encontrada</strong>Ajuste os filtros' . ($this->permission->checkPermission($this->session->userdata('permissao'), 'aOs') ? ' ou <a href="' . base_url() . 'index.php/os/adicionar">crie uma nova OS</a>' : '') . '.</div></td>
-                            </tr>';
-                        }
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'empty' => $vazio,
+        'caption' => 'Ordens de serviço',
+    ]) ?>
 
-                        $this->load->model('os_model'); foreach ($results as $r) {
-                                $dataInicial = date(('d/m/Y'), strtotime($r->dataInicial));
-                                if ($r->dataFinal != null) {
-                                    $dataFinal = date(('d/m/Y'), strtotime($r->dataFinal));
-                                } else {
-                                    $dataFinal = "";
-                                }
-                                if ($this->input->get('pesquisa') === null && is_array(json_decode($configuration['os_status_list']))) {
-                                    if (in_array($r->status, json_decode($configuration['os_status_list'])) != true) {
-                                        continue;
-                                    }
-                                }
-
-                                switch ($r->status) {
-                                    case 'Aberto':
-                                        $cor = '#00cd00';
-                                        break;
-                                    case 'Em Andamento':
-                                        $cor = '#436eee';
-                                        break;
-                                    case 'Orçamento':
-                                        $cor = '#CDB380';
-                                        break;
-                                    case 'Negociação':
-                                        $cor = '#AEB404';
-                                        break;
-                                    case 'Cancelado':
-                                        $cor = '#CD0000';
-                                        break;
-                                    case 'Finalizado':
-                                        $cor = '#256';
-                                        break;
-                                    case 'Faturado':
-                                        $cor = '#B266FF';
-                                        break;
-                                    case 'Aguardando Peças':
-                                        $cor = '#FF7F00';
-                                        break;
-                                    case 'Aprovado':
-                                        $cor = '#808080';
-                                        break;
-                                    default:
-                                        $cor = '#E0E4CC';
-                                        break;
-                                }
-                                $vencGarantia = '';
-
-                                if ($r->garantia && is_numeric($r->garantia)) {
-                                    $vencGarantia = dateInterval($r->dataFinal, $r->garantia);
-                                }
-                                $corGarantia = '';
-                                if (!empty($vencGarantia)) {
-                                    $dataGarantia = explode('/', $vencGarantia);
-                                    $dataGarantiaFormatada = $dataGarantia[2] . '-' . $dataGarantia[1] . '-' . $dataGarantia[0];
-                                    if (strtotime($dataGarantiaFormatada) >= strtotime(date('d-m-Y'))) {
-                                        $corGarantia = '#4d9c79';
-                                    } else {
-                                        $corGarantia = '#f24c6f';
-                                    }
-                                } elseif ($r->garantia == "0") {
-                                    $vencGarantia = 'Sem Garantia';
-                                    $corGarantia = '';
-                                } else {
-                                    $vencGarantia = '';
-                                    $corGarantia = '';
-                                }
-
-                                echo '<tr>';
-                                $vp = $vinculosPorOs[(int) $r->idOs] ?? null;
-                                $seloProjeto = $vp ? ' <span title="Projeto: ' . html_escape($vp->obra_nome . ($vp->etapa_nome ? ' › ' . $vp->etapa_nome : '')) . '" style="color:#436eee"><i class="bx bx-buildings"></i></span>' : '';
-                                $this->load->helper('tipo_servico');
-                                echo '<td class="os-col-num">' . $r->idOs . $seloProjeto . tipo_servico_selo($r->tipo_servico ?? '') . '</td>';
-                                echo '<td class="os-col-chamado">' . (! empty($r->chamado_id) ? html_escape($r->chamado_id) : '-') . '</td>';
-                                echo '<td class="os-col-cli"><a href="' . base_url() . 'index.php/clientes/visualizar/' . $r->idClientes . '">' . html_escape($r->nomeCliente) . '</a></td>';
-                                echo '<td class="os-col-resp">' . html_escape($r->nome) . '</td>';
-                                echo '<td class="os-col-periodo">' . $dataInicial . ($dataFinal !== '' ? '<span class="os-sub">até ' . $dataFinal . '</span>' : '') . '</td>';
-                                echo '<td class="os-col-garantia">' . ($vencGarantia !== '' ? '<span class="badge text-bg-secondary" style="background-color: ' . $corGarantia . '; border-color: ' . $corGarantia . '">' . $vencGarantia . '</span>' : '') . '</td>';
-                                if ($this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
-                                    // Total, desconto e faturado agrupados numa coluna so
-                                    $valorTotal = $r->totalProdutos + $r->totalServicos;
-                                    $temDesconto = floatval($r->desconto) > 0 && floatval($r->valor_desconto) > 0;
-                                    $valorFinal = $temDesconto ? floatval($r->valor_desconto) : $valorTotal;
-                                    $descTexto = ($r->tipo_desconto ?? '') === 'porcento'
-                                        ? number_format(floatval($r->desconto), 2, ',', '.') . '%'
-                                        : 'R$ ' . number_format(floatval($r->desconto), 2, ',', '.');
-                                    $titulo = 'Valor total: R$ ' . number_format($valorTotal, 2, ',', '.')
-                                        . ($temDesconto ? ' | Desconto: ' . $descTexto . ' | Com desconto: R$ ' . number_format($valorFinal, 2, ',', '.') : '')
-                                        . ' | Faturado: ' . ($r->faturado ? 'sim' : 'não');
-                                    echo '<td class="os-col-valor" title="' . html_escape($titulo) . '"><strong>R$ ' . number_format($valorFinal, 2, ',', '.') . '</strong>';
-                                    if ($temDesconto) {
-                                        echo '<span class="os-sub">de R$ ' . number_format($valorTotal, 2, ',', '.') . ' (−' . $descTexto . ')</span>';
-                                    }
-                                    if ($r->faturado) {
-                                        echo '<span class="os-sub"><i class="bx bx-check-circle"></i> faturado</span>';
-                                    }
-                                    echo '</td>';
-                                }
-                                // Acao rapida: clicar no status abre a troca (so status de fluxo; os que
-                                // mexem em estoque/faturamento continuam so pela tela da OS)
-                                $statusRapido = isset($statusRapidos)
-                                    && $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')
-                                    && ! in_array($r->status, ['Finalizado', 'Faturado', 'Cancelado', 'Não Realizado'], true);
-                                if ($statusRapido) {
-                                    echo '<td><span class="badge os-status-rapido text-bg-secondary" role="button" tabindex="0" data-os="' . $r->idOs . '" data-atual="' . html_escape($r->status) . '" title="Clique para mudar o status" style="cursor: pointer; background-color: ' . $cor . '; border-color: ' . $cor . '">' . $r->status . ' <i class="bx bx-chevron-down"></i></span> </td>';
-                                } else {
-                                    echo '<td><span class="badge text-bg-secondary" style="background-color: ' . $cor . '; border-color: ' . $cor . '">' . $r->status . '</span> </td>';
-                                }
-                                echo '<td class="os-col-acoes"><span class="ui-acoes-linha">';
-
-                                $editavel = $this->os_model->isEditable($r->idOs);
-                                $podeVer = $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs');
-                                // Acoes principais ficam visiveis; as demais vao para o menu "mais"
-                                $menu = [];
-
-                                if ($podeVer) {
-                                    echo '<a href="' . base_url() . 'index.php/os/visualizar/' . $r->idOs . '" class="btn-nwe" title="Ver mais detalhes"><i class="bx bx-show"></i></a>';
-                                }
-                                if ($editavel) {
-                                    echo '<a href="' . base_url() . 'index.php/os/editar/' . $r->idOs . '" class="btn-nwe3" title="Editar OS"><i class="bx bx-edit"></i></a>';
-                                }
-                                if ($podeVer) {
-                                    // WhatsApp com o mesmo texto do botao da tela da OS
-                                    $zapnumber = preg_replace('/[^0-9]/', '', (string) $r->celular_cliente);
-                                    if (strlen($zapnumber) >= 10 && ! empty($texto_de_notificacao)) {
-                                        $troca = [$r->nomeCliente, $r->idOs, $r->status, 'R$ ' . ($r->desconto != 0 && $r->valor_desconto != 0 ? number_format($r->valor_desconto, 2, ',', '.') : number_format($r->totalProdutos + $r->totalServicos, 2, ',', '.')), strip_tags((string) $r->descricaoProduto), ($emitente ? $emitente->nome : ''), ($emitente ? $emitente->telefone : ''), strip_tags((string) $r->observacoes), strip_tags((string) $r->defeito), strip_tags((string) $r->laudoTecnico), $r->dataFinal ? date('d/m/Y', strtotime($r->dataFinal)) : '', date('d/m/Y', strtotime($r->dataInicial)), formatar_garantia($r->garantia)];
-                                        echo '<a href="https://api.whatsapp.com/send?phone=55' . $zapnumber . '&text=' . $this->os_model->criarTextoWhats($texto_de_notificacao, $troca) . '" target="_blank" rel="noopener" class="btn-nwe" title="Enviar por WhatsApp"><i class="bx bxl-whatsapp"></i></a>';
-                                    }
-                                    $menu[] = '<a class="dropdown-item" href="' . base_url() . 'index.php/os/imprimir/' . $r->idOs . '" target="_blank"><i class="bx bx-printer"></i>Imprimir A4</a>';
-                                    $menu[] = '<a class="dropdown-item" href="' . base_url() . 'index.php/os/imprimirTermica/' . $r->idOs . '" target="_blank"><i class="bx bx-printer"></i>Imprimir não fiscal</a>';
-                                }
-                                if ($this->permission->checkPermission($this->session->userdata('permissao'), 'aOs')) {
-                                    $menu[] = '<a class="dropdown-item btn-duplicar-os" href="#modal-duplicar" role="button" data-bs-toggle="modal" data-os-origem="' . $r->idOs . '"><i class="bx bx-copy"></i>Copiar para outro cliente/CNPJ</a>';
-                                }
-                                if (in_array($r->status, ['Finalizado', 'Faturado', 'Aprovado']) && $this->permission->checkPermission($this->session->userdata('permissao'), 'eNfe')) {
-                                    $menu[] = '<a class="dropdown-item btn-transmitir-nfse" href="#modal-nfse" role="button" data-bs-toggle="modal" data-os="' . $r->idOs . '"><i class="bx bx-receipt"></i>Transmitir NFS-e (serviços)</a>';
-                                    $menu[] = '<a class="dropdown-item btn-transmitir-nfe" href="#modal-nfe" role="button" data-bs-toggle="modal" data-os="' . $r->idOs . '"><i class="bx bx-box"></i>Transmitir NF-e (produtos)</a>';
-                                }
-                                if ($this->permission->checkPermission($this->session->userdata('permissao'), 'dOs') && $editavel) {
-                                    $menu[] = '<hr class="dropdown-divider">';
-                                    $menu[] = '<a class="dropdown-item text-danger" href="#modal-excluir" role="button" data-bs-toggle="modal" os="' . $r->idOs . '"><i class="bx bx-trash-alt"></i>Excluir OS</a>';
-                                }
-                                if ($menu) {
-                                    echo '<span class="dropdown"><button type="button" class="btn-mais os-menu-acoes" data-bs-toggle="dropdown" aria-expanded="false" title="Mais ações" aria-label="Mais ações da OS ' . $r->idOs . '"><i class="bx bx-dots-vertical-rounded"></i></button>'
-                                        . '<ul class="dropdown-menu dropdown-menu-end"><li>' . implode('</li><li>', $menu) . '</li></ul></span>';
-                                }
-                                echo '</span></td>';
-                                echo '</tr>';
-                            } ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <?php echo $this->pagination->create_links(); ?>
-
-    <!-- Modal -->
-    <div id="modal-excluir" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-        <form action="<?php echo base_url() ?>index.php/os/excluir" method="post">
-            <div class="modal-header">
-                <h5 class="modal-title" id="myModalLabel">Excluir OS</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="idOs" name="id" value="" />
-                <h5 style="text-align: center">Deseja realmente excluir esta OS?</h5>
-            </div>
-            <div class="modal-footer" style="display:flex;justify-content: center">
-                <button class="button btn btn-warning" data-bs-dismiss="modal" aria-hidden="true">
-                    <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span></button>
-                <button class="button btn btn-danger"><span class="button__icon"><i class='bx bx-trash'></i></span> <span class="button__text2">Excluir</span></button>
-            </div>
-        </form>
-    </div></div></div>
-
-    <!-- Modal Duplicar OS para outro cliente/CNPJ -->
-    <div id="modal-duplicar" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-        <form id="form-duplicar" action="<?php echo base_url() ?>index.php/os/duplicar" method="post">
-            <div class="modal-header">
-                <h5 class="modal-title">Copiar OS para outro cliente/CNPJ</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="dup-idOs" name="idOs" value="" />
-                <input type="hidden" id="dup-clientes_id" name="clientes_id" value="" />
-                <p>A OS <strong>#<span id="dup-num"></span></strong> será copiada (cabeçalho, produtos e serviços) para o cliente selecionado. A nova OS nasce como <strong>Orçamento</strong> não faturado. Assinaturas, cobranças e notas fiscais não são copiadas.</p>
-                <label for="dup-cliente">Cliente / CNPJ de destino</label>
-                <input type="text" id="dup-cliente" class="w-100 form-control" autocomplete="off" placeholder="Digite o nome do cliente de destino" />
-                <span id="dup-erro" style="color:#f24c6f; display:none">Selecione um cliente da lista.</span>
-            </div>
-            <div class="modal-footer" style="display:flex;justify-content: center">
-                <button type="button" class="button btn btn-warning" data-bs-dismiss="modal" aria-hidden="true">
-                    <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span></button>
-                <button type="submit" class="button btn btn-success"><span class="button__icon"><i class='bx bx-copy'></i></span> <span class="button__text2">Copiar OS</span></button>
-            </div>
-        </form>
-    </div></div></div>
-
+    <?= component('pagination', $paginacao) ?>
 </div>
 
-<?php if ($this->permission->checkPermission($this->session->userdata('permissao'), 'eNfe')) {
-    echo $this->load->view('os/_modal_emissao_nfse', [], true);
-    echo $this->load->view('os/_modal_emissao_nfe', ['configNfe' => (isset($configNfe) ? $configNfe : null)], true);
-} ?>
+<?php if ($pode['excluir']) { ?>
+    <form id="form-excluir-os" method="post" action="<?= e(site_url('os/excluir') . listagemQuery($filtros)) ?>" hidden>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="excluir-os" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'excluir-os',
+        'title' => 'Excluir OS?',
+        // Nº e cliente entram pelo modal.js (textContent) a partir do
+        // data-valor-* do botão da linha; aqui só os marcadores vazios.
+        'message' => [
+            'A OS ',
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="numero"></strong>'),
+            ' de ',
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="cliente"></strong>'),
+            ' será removida com os produtos, serviços, anexos e anotações. O estoque dos produtos volta e a fatura, se houver, é excluída. Essa ação não pode ser desfeita.',
+        ],
+        'confirm_label' => 'Excluir',
+        'confirm_attrs' => ['form' => 'form-excluir-os'],
+    ]) ?>
+<?php } ?>
 
-<script nonce="<?= csp_nonce() ?>" type="text/javascript">
-    $(document).ready(function() {
-        // Menu de acoes da linha: posicao fixa para nao ser cortado pela tabela
-        if (window.bootstrap && bootstrap.Dropdown) {
-            document.querySelectorAll('.os-menu-acoes').forEach(function(el) {
-                bootstrap.Dropdown.getOrCreateInstance(el, { popperConfig: function(cfg) { cfg.strategy = 'fixed'; return cfg; } });
-            });
-        }
+<?php if ($pode['duplicar']) { ?>
+    <?php /* Copiar a OS para outro cliente/CNPJ (os/duplicar): cliente de destino pelo autocomplete. */ ?>
+    <form id="form-duplicar-os" method="post" action="<?= e(site_url('os/duplicar')) ?>" novalidate hidden>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="idOs" value="" data-modal-de="duplicar-os" data-modal-valor="id">
+    </form>
+    <?= component('modal', [
+        'id' => 'duplicar-os',
+        'title' => 'Copiar OS para outro cliente ou CNPJ',
+        'body' => [
+            new HtmlSeguro('<p class="text-body-md text-text">A OS <strong class="font-semibold" data-modal-valor="numero"></strong> é copiada com os itens como rascunho (Orçamento), sem estoque, assinaturas, cobranças nem notas fiscais.</p>'),
+            new HtmlSeguro('<div class="relative mt-4" data-autocomplete="' . e(site_url('os/autoCompleteCliente')) . '" data-autocomplete-alvo="duplicar-cliente-id">'),
+            component('input', ['name' => 'cliente', 'id' => 'duplicar-cliente', 'label' => 'Cliente de destino', 'required' => true, 'autocomplete' => 'off', 'placeholder' => 'Nome, documento ou telefone', 'attrs' => ['form' => 'form-duplicar-os', 'data-msg-vazio' => 'Escolha o cliente de destino.', 'data-msg-invalido' => 'Escolha um cliente da lista.']]),
+            new HtmlSeguro('<input type="hidden" id="duplicar-cliente-id" name="clientes_id" value="" form="form-duplicar-os"></div>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Copiar OS', 'icon' => 'copy', 'type' => 'submit', 'attrs' => ['form' => 'form-duplicar-os']]),
+        ],
+    ]) ?>
+<?php } ?>
 
-        // ---- Acao rapida: mudar status pela listagem (mesmo endpoint da Central de Atendimento) ----
-        var statusRapidos = <?= json_encode(isset($statusRapidos) ? $statusRapidos : []) ?>;
-        $(document).on('click keydown', '.os-status-rapido', function(e) {
-            if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') {
-                return;
-            }
-            e.preventDefault();
-            var $badge = $(this);
-            var osId = $badge.data('os');
-            var atual = $badge.data('atual');
-            var opcoes = {};
-            $.each(statusRapidos, function(i, s) {
-                opcoes[s] = s;
-            });
-
-            Swal.fire({
-                title: 'Status da OS #' + osId,
-                input: 'select',
-                inputOptions: opcoes,
-                inputValue: atual,
-                showCancelButton: true,
-                confirmButtonText: 'Salvar',
-                cancelButtonText: 'Cancelar',
-                footer: 'Para finalizar, faturar ou cancelar, use a tela da OS.'
-            }).then(function(res) {
-                if (!res.isConfirmed || !res.value || res.value === atual) {
-                    return;
-                }
-                $.ajax({
-                    url: '<?= site_url('os/alterarStatusAction') ?>',
-                    type: 'POST',
-                    dataType: 'json',
-                    data: { os_id: osId, status: res.value },
-                    success: function(r) {
-                        if (r && r.success) {
-                            // Recarrega para atualizar cor, filtros e paginacao
-                            window.location.reload();
-                        } else {
-                            Swal.fire({ icon: 'error', title: 'Não foi possível alterar', text: (r && r.message) || 'Erro ao alterar status.' });
-                        }
-                    },
-                    error: function() {
-                        Swal.fire({ icon: 'error', title: 'Falha de comunicação', text: 'Tente novamente.' });
-                    }
-                });
-            });
-        });
-
-        $(document).on('click', 'a', function(event) {
-            var os = $(this).attr('os');
-            $('#idOs').val(os);
-        });
-        $(document).on('click', '#excluir-notificacao', function(event) {
-            event.preventDefault();
-            $.ajax({
-                    url: '<?php echo site_url() ?>/os/excluir_notificacao',
-                    type: 'GET',
-                    dataType: 'json',
-                })
-                .done(function(data) {
-                    if (data.result == true) {
-                        Swal.fire({
-                            type: "success",
-                            title: "Sucesso",
-                            text: "Notificação excluída com sucesso."
-                        });
-                        location.reload();
-                    } else {
-                        Swal.fire({
-                            type: "success",
-                            title: "Sucesso",
-                            text: "Ocorreu um problema ao tentar exlcuir notificação."
-                        });
-                    }
-                });
-        });
-        $(".datepicker").datepicker({
-            dateFormat: 'dd/mm/yy'
-        });
-
-        // Duplicar OS: preenche o modal com a OS de origem
-        $(document).on('click', '.btn-duplicar-os', function() {
-            var os = $(this).attr('data-os-origem');
-            $('#dup-idOs').val(os);
-            $('#dup-num').text(os);
-            $('#dup-cliente').val('');
-            $('#dup-clientes_id').val('');
-            $('#dup-erro').hide();
-        });
-
-        // Autocomplete de cliente destino (reusa endpoint da tela de adicionar)
-        $('#dup-cliente').autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteCliente",
-            minLength: 1,
-            select: function(event, ui) {
-                $('#dup-clientes_id').val(ui.item.id);
-                $('#dup-erro').hide();
-            }
-        });
-
-        // Se o usuário digitar sem escolher da lista, invalida a seleção anterior
-        $('#dup-cliente').on('input', function() {
-            $('#dup-clientes_id').val('');
-        });
-
-        // Exige um cliente escolhido antes de enviar
-        $('#form-duplicar').on('submit', function(e) {
-            if (!$('#dup-clientes_id').val()) {
-                e.preventDefault();
-                $('#dup-erro').show();
-            }
-        });
-    });
-</script>
+<?php if ($statusRapidos !== []) { ?>
+    <?php /* Troca rápida de status (os/alterarStatusAction): o módulo os/lista envia sem recarregar a página. */ ?>
+    <form id="form-status-rapido" method="post" action="<?= e(site_url('os/alterarStatusAction')) ?>" novalidate hidden data-os-status-rapido>
+        <input type="hidden" name="os_id" value="" data-modal-de="status-rapido" data-modal-valor="id">
+    </form>
+    <?= component('modal', [
+        'id' => 'status-rapido',
+        'title' => 'Alterar o status da OS',
+        'size' => 'sm',
+        'body' => [
+            new HtmlSeguro('<p class="text-body-md text-text">OS <strong class="font-semibold" data-modal-valor="numero"></strong>, agora em <strong class="font-semibold" data-modal-valor="atual"></strong>. Cancelar, finalizar ou faturar continuam pela tela da OS.</p>'),
+            new HtmlSeguro('<div class="mt-4">'),
+            component('select', ['name' => 'status', 'id' => 'status-rapido-novo', 'label' => 'Novo status', 'options' => array_combine($statusRapidos, $statusRapidos), 'placeholder' => 'Escolha', 'required' => true, 'attrs' => ['form' => 'form-status-rapido']]),
+            new HtmlSeguro('</div><p class="mt-3 text-caption text-danger-ink" data-os-status-erro role="alert" hidden></p>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Alterar status', 'icon' => 'check', 'type' => 'submit', 'attrs' => ['form' => 'form-status-rapido', 'data-rotulo-carregando' => 'Alterando…']]),
+        ],
+    ]) ?>
+<?php } ?>

@@ -1,321 +1,189 @@
 <?php
-
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Cadastro e edicao de conta de acesso, num formulario so.
+ * Formulário de usuário, para cadastrar e editar (#2846), no padrão dos
+ * formulários da v5 (#2851, views/clientes/formulario.php).
  *
- * Antes eram duas telas (adicionarUsuario e editarUsuario) com os mesmos
- * campos em ordens diferentes, sem indicar o que era obrigatorio de fato e
- * sem a validade poder ficar em branco. Aqui os dados ficam em abas - dados,
- * endereco, acesso e seguranca - e a senha so e obrigatoria na criacao.
+ * - Obrigatórios: nome, CPF, e-mail, telefone, situação, grupo e, ao
+ *   cadastrar, a senha (mínimo de 8 caracteres). Endereço e RG são opcionais.
+ * - Ao editar, a senha em branco mantém a atual.
+ * - O módulo usuarios/formulario (o mesmo dos clientes) preenche o endereço
+ *   pelo CEP.
+ * - O administrador principal e o próprio usuário logado não podem ser
+ *   desativados (a situação fica bloqueada).
  *
- * Variaveis: $usuario (objeto|null), $editar, $custom_error, $perfis,
- * $tokenName, $tokenHash, $doisFatoresAtivo, $codigosRestantes, $proprioId,
- * $bloqueioSegundos (espera por tentativas de senha erradas; 0 = liberado).
+ * @var object|null           $usuario  null ao cadastrar
+ * @var array<string, string> $valores  usuarioValoresDoFormulario()
+ * @var array<string, string> $erros
+ * @var array<string, string> $grupos   id => nome
+ * @var bool                  $protegido
+ * @var bool                  $dois_fatores_ativo  O usuário editado tem o 2FA ativo (botão de redefinir)
+ * @var int                   $bloqueio_segundos   Tempo que falta do bloqueio por tentativas de senha (0 = livre)
  */
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
+$editando = $usuario !== null;
+$erroGeral = $erros['_geral'] ?? null;
+$errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 
-$usuario = $usuario ?? null;
-$editar = ! empty($editar);
-$id = $usuario ? (int) $usuario->idUsuarios : 0;
-$proprio = $id > 0 && $id === (int) ($proprioId ?? 0);
-$superAdmin = $id === 1;
-$doisFatoresAtivo = ! empty($doisFatoresAtivo);
-$codigosRestantes = (int) ($codigosRestantes ?? 0);
-$bloqueioSegundos = (int) ($bloqueioSegundos ?? 0);
-[$forcaTexto, $forcaClasse] = senha_forca_rotulo($usuario->senha_forca ?? null);
+$campo = static fn (string $nome, array $props) => $props + [
+    'name' => $nome,
+    'value' => ($valores[$nome] ?? '') !== '' ? $valores[$nome] : null,
+    'error' => $errosDeCampo[$nome] ?? null,
+];
 
-// set_value() devolve o POST quando houve erro e o valor atual na edicao.
-$v = static function ($campo, $padrao = '') use ($usuario) {
-    $atual = ($usuario && isset($usuario->$campo)) ? $usuario->$campo : $padrao;
-
-    return set_value($campo, $atual);
-};
-
-$acao = $editar ? site_url('usuarios/editar/' . $id) : site_url('usuarios/adicionar');
-$validade = (string) $v('dataExpiracao');
-if (strpos($validade, '0000-00-00') === 0) {
-    $validade = '';
-}
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 ?>
-<div class="new122">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx <?= $editar ? 'bx-user' : 'bx-user-plus' ?>"></i> <?= $editar ? 'Editar usuário' : 'Novo usuário' ?></h1>
-            <p class="ui-subtitulo">
-                <?= $editar
-                    ? 'Altere os dados, o perfil de acesso e a validade desta conta.'
-                    : 'Preencha os dados e escolha o perfil de acesso. A senha definida aqui pode ser trocada depois em Minha conta.' ?>
-            </p>
-        </div>
-        <div class="ui-acoes">
-            <a href="<?= site_url('usuarios') ?>" class="button btn btn-warning">
-                <span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Voltar</span>
-            </a>
-        </div>
-    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/formulario') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar usuário' : 'Novo usuário') ?></h1>
+        <p class="text-caption text-muted"><?= e($editando ? $usuario->nome : 'Quem entra no painel. O grupo define o que a pessoa pode ver e fazer.') ?></p>
+    </header>
 
-    <?php if (! empty($custom_error)) { ?>
-        <?= $custom_error ?>
+    <?php if ($erroGeral !== null) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
+    <?php } elseif ($errosDeCampo !== []) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
     <?php } ?>
 
-    <form action="<?= $acao ?>" id="formUsuario" method="post">
-        <input type="hidden" name="<?= $e($tokenName ?? $this->security->get_csrf_token_name()) ?>" value="<?= $e($tokenHash ?? $this->security->get_csrf_hash()) ?>">
-        <?php if ($editar) { ?>
-            <input type="hidden" name="idUsuarios" value="<?= $id ?>">
-        <?php } ?>
+    <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <div class="widget-box">
-            <div class="widget-title">
-                <ul class="nav nav-tabs">
-                    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#u-dados">Dados pessoais</a></li>
-                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#u-endereco">Endereço</a></li>
-                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#u-acesso">Acesso</a></li>
-                    <?php if ($editar && $doisFatoresAtivo) { ?>
-                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#u-seguranca">Segurança</a></li>
-                    <?php } ?>
-                </ul>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-dados">
+            <h2 id="secao-dados" class="text-heading-sm text-text">Dados pessoais</h2>
+            <div class="<?= e($grade) ?>">
+                <div class="sm:col-span-2">
+                    <?= component('input', $campo('nome', ['label' => 'Nome', 'required' => true, 'autocomplete' => 'name', 'attrs' => ['maxlength' => 80, 'autofocus' => ! $editando, 'data-msg-vazio' => 'Informe o nome.']])) ?>
+                </div>
+                <?= component('input', $campo('cpf', ['label' => 'CPF', 'required' => true, 'attrs' => ['data-mascara' => 'documento', 'maxlength' => 20, 'inputmode' => 'numeric', 'autocomplete' => 'off', 'data-msg-vazio' => 'Informe o CPF.']])) ?>
+                <?= component('input', $campo('rg', ['label' => 'RG', 'attrs' => ['maxlength' => 20]])) ?>
+                <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20, 'data-msg-vazio' => 'Informe o telefone.']])) ?>
+                <?= component('input', $campo('celular', ['label' => 'Celular', 'type' => 'tel', 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20]])) ?>
             </div>
+        </section>
 
-            <div class="widget-content tab-content">
-                <div id="u-dados" class="tab-pane fade show active">
-                    <div class="ui-secao">
-                        <h4 class="ui-secao-titulo">Identificação e contato</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="nome" class="form-label">Nome<span class="required">*</span></label>
-                                <div class="">
-                                    <input class="form-control" id="nome" type="text" name="nome" maxlength="80" value="<?= $v('nome') ?>" autocomplete="name">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="rg" class="form-label">RG</label>
-                                <div class="">
-                                    <input class="form-control" id="rg" type="text" name="rg" maxlength="20" value="<?= $v('rg') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="cpf" class="form-label">CPF</label>
-                                <div class="">
-                                    <input id="cpfUser" class="cpfUser form-control" type="text" name="cpf" maxlength="20" value="<?= $v('cpf') ?>">
-                                    <span class="form-text">Opcional, mas não pode repetir em outra conta.</span>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="telefone" class="form-label">Telefone<span class="required">*</span></label>
-                                <div class="">
-                                    <input class="form-control" id="telefone" type="text" name="telefone" maxlength="20" value="<?= $v('telefone') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="celular" class="form-label">Celular</label>
-                                <div class="">
-                                    <input class="form-control" id="celular" type="text" name="celular" maxlength="20" value="<?= $v('celular') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="email" class="form-label">E-mail<span class="required">*</span></label>
-                                <div class="">
-                                    <input class="form-control" id="email" type="email" name="email" maxlength="80" value="<?= $v('email') ?>" autocomplete="email">
-                                    <span class="form-text">É por ele que a pessoa entra no sistema.</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-acesso">
+            <h2 id="secao-acesso" class="text-heading-sm text-text">Acesso</h2>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', $campo('email', ['label' => 'E-mail', 'type' => 'email', 'required' => true, 'autocomplete' => 'username', 'help' => 'Usado para entrar no painel.', 'attrs' => ['maxlength' => 80, 'data-msg-vazio' => 'Informe o e-mail.']])) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <?= component('input', [
+                        'name' => 'senha',
+                        'label' => 'Senha',
+                        'type' => 'password',
+                        'required' => ! $editando,
+                        'autocomplete' => 'new-password',
+                        'error' => $errosDeCampo['senha'] ?? null,
+                        'help' => $editando ? 'Deixe em branco para manter a senha atual. Mínimo de 8 caracteres.' : 'Mínimo de 8 caracteres.',
+                        'attrs' => ['minlength' => USUARIO_SENHA_MINIMA, 'data-msg-vazio' => 'Informe a senha.', 'data-msg-invalido' => 'A senha tem pelo menos 8 caracteres.'],
+                    ]) ?>
+                    <?= component('button', ['label' => 'Mostrar senha', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'class' => 'mt-7', 'attrs' => ['data-mostrar-senha' => 'campo-senha', 'aria-controls' => 'campo-senha', 'aria-pressed' => 'false']]) ?>
                 </div>
-
-                <div id="u-endereco" class="tab-pane fade">
-                    <div class="ui-secao">
-                        <h4 class="ui-secao-titulo">Endereço</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="cep" class="form-label">CEP</label>
-                                <div class="">
-                                    <input class="form-control" id="cep" type="text" name="cep" maxlength="9" value="<?= $v('cep') ?>" inputmode="numeric">
-                                    <span class="form-text">Preenche o endereço ao sair do campo.</span>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="rua" class="form-label">Logradouro</label>
-                                <div class="">
-                                    <input class="form-control" id="rua" type="text" name="rua" maxlength="70" value="<?= $v('rua') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="numero" class="form-label">Número</label>
-                                <div class="">
-                                    <input class="form-control" id="numero" type="text" name="numero" maxlength="15" value="<?= $v('numero') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="bairro" class="form-label">Bairro</label>
-                                <div class="">
-                                    <input class="form-control" id="bairro" type="text" name="bairro" maxlength="45" value="<?= $v('bairro') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="cidade" class="form-label">Cidade</label>
-                                <div class="">
-                                    <input class="form-control" id="cidade" type="text" name="cidade" maxlength="45" value="<?= $v('cidade') ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="estado" class="form-label">UF</label>
-                                <div class="">
-                                    <input class="form-control" id="estado" type="text" name="estado" maxlength="2" value="<?= $v('estado') ?>" placeholder="SP">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="u-acesso" class="tab-pane fade">
-                    <div class="ui-secao">
-                        <h4 class="ui-secao-titulo">Acesso ao sistema</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="permissoes_id" class="form-label">Perfil de permissão<span class="required">*</span></label>
-                                <div class="">
-                                    <?php $perfilAtual = (int) $v('permissoes_id', 0); ?>
-                                    <select class="form-select" name="permissoes_id" id="permissoes_id">
-                                        <option value="">— escolha um perfil —</option>
-                                        <?php foreach ($perfis as $perfil) {
-                                            $inativo = (int) $perfil->situacao !== 1;
-                                            $selecionado = (int) $perfil->idPermissao === $perfilAtual;
-                                            // Perfil inativo continua listado quando ja e o atual,
-                                            // senao editar outro campo trocaria o acesso sem aviso.
-                                            if ($inativo && ! $selecionado) {
-                                                continue;
-                                            }
-                                            ?>
-                                            <option value="<?= (int) $perfil->idPermissao ?>" <?= $selecionado ? 'selected' : '' ?>>
-                                                <?= $e($perfil->nome) ?><?= $inativo ? ' (inativo)' : '' ?>
-                                            </option>
-                                        <?php } ?>
-                                    </select>
-                                    <?php if (! empty($podeVerPerfis)) { ?>
-                                        <span class="form-text">Para criar ou ajustar perfis, use <a href="<?= site_url('permissoes') ?>">Perfis de permissão</a>.</span>
-                                    <?php } ?>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="situacao" class="form-label">Situação</label>
-                                <div class="">
-                                    <?php $situacaoAtual = (string) $v('situacao', '1'); ?>
-                                    <select class="form-select" name="situacao" id="situacao" <?= $superAdmin ? 'disabled' : '' ?>>
-                                        <option value="1" <?= $situacaoAtual === '1' ? 'selected' : '' ?>>Ativo</option>
-                                        <option value="0" <?= $situacaoAtual === '0' ? 'selected' : '' ?>>Inativo</option>
-                                    </select>
-                                    <?php if ($superAdmin) { ?>
-                                        <input type="hidden" name="situacao" value="1">
-                                        <span class="form-text">O super admin não pode ser desativado.</span>
-                                    <?php } ?>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="dataExpiracao" class="form-label">Acesso válido até</label>
-                                <div class="">
-                                    <input class="form-control" id="dataExpiracao" type="date" name="dataExpiracao" value="<?= $validade ?>">
-                                    <span class="form-text">Em branco = sem expiração. Depois da data, o login é recusado.</span>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="senha" class="form-label">Senha<?= $editar ? '' : '<span class="required">*</span>' ?></label>
-                                <div class="">
-                                    <input class="form-control" id="senha" type="password" name="senha" value="" autocomplete="new-password"
-                                        placeholder="<?= $editar ? 'Deixe em branco para manter a atual' : 'Mínimo 6 caracteres' ?>">
-                                    <div class="progress mt-1" role="presentation" style="height:6px"><div class="progress-bar" id="forcaSenhaBarra" style="width: 0%"></div></div>
-                                    <span class="form-text d-block" id="forcaSenhaTexto" aria-live="polite">
-                                        <?= $editar ? 'Só preencha se quiser trocar a senha desta conta.' : 'Mínimo de 6 caracteres. Misture letras, números e símbolos.' ?>
-                                    </span>
-                                    <?php if ($editar) { ?>
-                                        <span class="form-text d-block">
-                                            Segurança da senha atual:
-                                            <span class="ui-selo <?= $forcaClasse ?>"><?= $e($forcaTexto) ?></span>
-                                            <?php if ($forcaTexto === 'não avaliada') { ?>
-                                                (definida antes desta avaliação; aparece na próxima troca)
-                                            <?php } ?>
-                                        </span>
-                                    <?php } ?>
-                                </div>
-                            </div>
-                        </div>
-
-                        <?php if ($editar && $bloqueioSegundos > 0) { ?>
-                            <div class="ui-dica alerta">
-                                <i class="bx bx-lock-alt"></i>
-                                <div>
-                                    <strong>Acesso bloqueado por tentativas de senha.</strong>
-                                    Libera sozinho em <?= (int) ceil($bloqueioSegundos / 60) ?> min.
-                                    <button type="submit" form="formLiberarAcesso" class="btn btn-sm btn-warning ms-1">
-                                        <i class="bx bx-lock-open-alt"></i> Liberar agora
-                                    </button>
-                                </div>
-                            </div>
-                        <?php } ?>
-
-                        <?php if ($editar) { ?>
-                            <div class="ui-dica">
-                                <i class="bx bx-info-circle"></i>
-                                <div>
-                                    <strong>Último acesso:</strong>
-                                    <?= ! empty($usuario->ultimo_acesso) ? date('d/m/Y H:i', strtotime($usuario->ultimo_acesso)) : 'nunca entrou' ?>.
-                                    Cadastrado em <?= ! empty($usuario->dataCadastro) ? date('d/m/Y', strtotime($usuario->dataCadastro)) : '—' ?>.
-                                </div>
-                            </div>
-                        <?php } ?>
-                    </div>
-                </div>
-
-                <?php if ($editar && $doisFatoresAtivo) { ?>
-                    <div id="u-seguranca" class="tab-pane fade">
-                        <div class="ui-secao">
-                            <h4 class="ui-secao-titulo">Verificação em duas etapas</h4>
-                            <p>
-                                <span class="ui-selo sucesso">Ativa</span>
-                                Códigos de recuperação restantes: <strong><?= $codigosRestantes ?></strong>.
-                            </p>
-                            <?php if ($codigosRestantes <= 3) { ?>
-                                <div class="ui-dica alerta">
-                                    <i class="bx bx-error"></i>
-                                    <div>Restam poucos códigos. Peça à pessoa para gerar novos em Minha conta antes de acabar.</div>
-                                </div>
-                            <?php } ?>
-                            <label class="ui-opcao" style="display:inline-flex">
-                                <input class="form-check-input" type="checkbox" name="desativar_dois_fatores" value="1">
-                                Desativar (use só se a pessoa perdeu o celular e os códigos de recuperação)
-                            </label>
-                        </div>
-                    </div>
+                <?= component('select', [
+                    'name' => 'permissoes_id',
+                    'label' => 'Grupo de permissão',
+                    'required' => true,
+                    'placeholder' => 'Escolha',
+                    'options' => $grupos,
+                    'selected' => $valores['permissoes_id'] !== '' ? $valores['permissoes_id'] : null,
+                    'error' => $errosDeCampo['permissoes_id'] ?? null,
+                    'help' => 'Os grupos ficam em Configurações > Permissões.',
+                    'attrs' => ['data-msg-vazio' => 'Escolha o grupo de permissão.'],
+                ]) ?>
+                <?= component('select', [
+                    'name' => 'situacao',
+                    'label' => 'Situação',
+                    'required' => true,
+                    'options' => ['1' => 'Ativo', '0' => 'Inativo'],
+                    'selected' => $valores['situacao'] !== '' ? $valores['situacao'] : '1',
+                    'error' => $errosDeCampo['situacao'] ?? null,
+                    'disabled' => $protegido,
+                    'help' => $protegido ? 'Este usuário não pode ser desativado.' : 'Inativo não entra no painel.',
+                ]) ?>
+                <?php if ($protegido) { ?>
+                    <input type="hidden" name="situacao" value="1">
                 <?php } ?>
+                <?= component('input', $campo('dataExpiracao', ['label' => 'Acesso até', 'type' => 'date', 'help' => 'Opcional. Depois desta data o login é negado.'])) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="ui-rodape-form">
-            <a href="<?= site_url('usuarios') ?>" class="button btn btn-warning">
-                <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span>
-            </a>
-            <button type="submit" class="button btn btn-primary">
-                <span class="button__icon"><i class="bx bx-save"></i></span><span class="button__text2"><?= $editar ? 'Salvar alterações' : 'Cadastrar usuário' ?></span>
-            </button>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-endereco">
+            <h2 id="secao-endereco" class="text-heading-sm text-text">Endereço</h2>
+            <p class="mt-0.5 text-caption text-muted">Opcional. Digite o CEP para preencher o resto.</p>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', $campo('cep', ['label' => 'CEP', 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9]])) ?>
+                <div class="hidden sm:block" aria-hidden="true"></div>
+                <?= component('input', $campo('rua', ['label' => 'Rua', 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70]])) ?>
+                <?= component('input', $campo('numero', ['label' => 'Número', 'attrs' => ['maxlength' => 15]])) ?>
+                <?= component('input', $campo('bairro', ['label' => 'Bairro', 'attrs' => ['maxlength' => 45]])) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+                    <?= component('input', $campo('cidade', ['label' => 'Cidade', 'autocomplete' => 'address-level2', 'attrs' => ['maxlength' => 45]])) ?>
+                    <?= component('select', [
+                        'name' => 'estado',
+                        'label' => 'UF',
+                        'placeholder' => '—',
+                        'options' => array_combine(array_keys(ufsDoBrasil()), array_keys(ufsDoBrasil())),
+                        'selected' => $valores['estado'] !== '' ? strtoupper($valores['estado']) : null,
+                        'error' => $errosDeCampo['estado'] ?? null,
+                        'attrs' => ['autocomplete' => 'address-level1'],
+                    ]) ?>
+                </div>
+            </div>
+        </section>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('usuarios')]) ?>
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Cadastrar usuário', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
     </form>
 
-    <?php if ($editar) { ?>
-        <form id="formLiberarAcesso" action="<?= site_url('usuarios/liberarAcesso') ?>" method="post" class="d-none">
-            <input type="hidden" name="<?= $e($tokenName ?? $this->security->get_csrf_token_name()) ?>" value="<?= $e($tokenHash ?? $this->security->get_csrf_hash()) ?>">
-            <input type="hidden" name="id" value="<?= $id ?>">
-            <input type="hidden" name="voltar" value="editar">
+    <?php if ($editando) { ?>
+        <?php
+        [$forcaTexto, $forcaClasse] = senha_forca_rotulo($usuario->senha_forca ?? null);
+        $variantesForca = ['perigo' => 'danger', 'alerta' => 'warning', 'info' => 'info', 'sucesso' => 'success', 'neutro' => 'neutral'];
+        $bloqueioMin = (int) ceil((int) ($bloqueio_segundos ?? 0) / 60);
+        $temporaria = ! empty($usuario->senha_temporaria);
+        ?>
+        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-acesso">
+            <h2 id="secao-acesso" class="text-heading-sm text-text">Acesso e senha</h2>
+            <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                    <dt class="text-caption text-muted">Último acesso</dt>
+                    <dd class="text-body-md text-text"><?= e(dataBr($usuario->ultimo_acesso ?? null) ?: 'Nunca entrou') ?></dd>
+                </div>
+                <div>
+                    <dt class="text-caption text-muted">Segurança da senha</dt>
+                    <dd><?= component('pill-status', ['label' => $forcaTexto . ($temporaria ? ' (temporária)' : ''), 'variant' => $temporaria ? 'warning' : ($variantesForca[$forcaClasse] ?? 'neutral')]) ?></dd>
+                </div>
+                <div>
+                    <dt class="text-caption text-muted">Tentativas de senha</dt>
+                    <dd class="text-body-md text-text"><?= $bloqueioMin > 0 ? e('Bloqueado por mais ' . $bloqueioMin . ' min') : 'Sem bloqueio' ?></dd>
+                </div>
+            </dl>
+            <?php if ($bloqueioMin > 0) { ?>
+                <form method="post" action="<?= e(site_url('usuarios/liberarAcesso')) ?>" class="mt-4">
+                    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+                    <input type="hidden" name="id" value="<?= e((string) $usuario->idUsuarios) ?>">
+                    <input type="hidden" name="voltar" value="editar">
+                    <?= component('button', ['label' => 'Liberar acesso', 'icon' => 'key-round', 'variant' => 'outline', 'type' => 'submit']) ?>
+                </form>
+            <?php } ?>
+        </section>
+    <?php } ?>
+
+    <?php if ($editando && ! empty($dois_fatores_ativo)) { ?>
+        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-2fa">
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 id="secao-2fa" class="text-heading-sm text-text">Autenticação em dois fatores</h2>
+                <?= component('pill-status', ['label' => 'Ativada', 'variant' => 'success']) ?>
+            </div>
+            <p class="mt-1 text-caption text-muted">Se este usuário perdeu o celular e os códigos de recuperação, redefina: ele volta a entrar só com a senha (e, se o grupo exigir o 2FA, ativa de novo).</p>
+            <div class="mt-4">
+                <?= component('button', ['label' => 'Redefinir o 2FA', 'icon' => 'shield-off', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'redefinir-2fa']]) ?>
+            </div>
+        </section>
+        <form id="form-redefinir-2fa" method="post" action="<?= e(site_url('usuarios/redefinirDoisFatores')) ?>" hidden>
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <input type="hidden" name="id" value="<?= e((string) $usuario->idUsuarios) ?>">
         </form>
+        <?= component('modal-confirm', ['id' => 'redefinir-2fa', 'title' => 'Redefinir o 2FA deste usuário?', 'message' => 'O 2FA e os códigos de recuperação dele são apagados. Faça isso só depois de confirmar quem está pedindo.', 'confirm_label' => 'Redefinir', 'icon' => 'triangle-alert', 'confirm_attrs' => ['form' => 'form-redefinir-2fa']]) ?>
     <?php } ?>
 </div>
-
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/jquery.mask.min.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/funcoes.js"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/forca-senha.js') ?>?v=<?= asset_versao('assets/js/forca-senha.js') ?>"></script>

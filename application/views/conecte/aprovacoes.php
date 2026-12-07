@@ -1,70 +1,61 @@
-<div class="col-md-12" style="margin-left: 0">
-    <div class="widget-box">
-        <div class="widget-title">
-            <span class="icon">
-                <i class="fas fa-check-double"></i>
-            </span>
-            <h5>Ordens de Serviço pendentes de aprovação</h5>
-        </div>
+<?php
+/**
+ * OS pendentes de aprovação (portal multi-CNPJ): o cliente confere cada
+ * orçamento e aprova ou reprova, com observação opcional. Reprovar pede
+ * confirmação (modal-confirm). A decisão é gravada por Mine::aprovarOs(), que
+ * confere se a OS é de um dos CNPJs do login.
+ *
+ * @var list<object> $results
+ */
+?>
+<div class="flex flex-col gap-4">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Aprovações</h1>
+        <p class="text-caption text-muted">Confira cada orçamento e escolha Aprovar ou Reprovar. A observação é opcional.</p>
+    </header>
 
-        <div class="ui-dica"><i class="bx bx-info-circle"></i><div>Confira cada orçamento e toque em <strong>Aprovar</strong> ou <strong>Reprovar</strong>. A observação é opcional.</div></div>
-        <div class="widget-content nopadding tab-content">
-            <div class="ui-tabela-rolagem"><table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>Nº</th>
-                        <th>Cliente / CNPJ</th>
-                        <th>Descrição</th>
-                        <th>Data</th>
-                        <th style="width: 320px">Decisão</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($results)) { ?>
-                        <tr>
-                            <td colspan="5"><div class="ui-vazio"><i class="bx bx-check-circle"></i><strong>Nenhuma OS pendente de aprovação.</strong></div></td>
-                        </tr>
-                    <?php } else {
-                        foreach ($results as $r) {
-                            $doc = trim((string) $r->documento);
-                            $data = $r->dataInicial ? date('d/m/Y', strtotime($r->dataInicial)) : '-';
-                            $desc = $r->descricaoProduto ? mb_substr(strip_tags($r->descricaoProduto), 0, 80) : '';
-                            ?>
-                            <tr>
-                                <td><?= $r->idOs ?></td>
-                                <td><?= htmlspecialchars($r->nomeCliente) ?><?= $doc !== '' ? '<br><small>' . htmlspecialchars($doc) . '</small>' : '' ?></td>
-                                <td>
-                                    <?= htmlspecialchars($desc) ?>
-                                    <a href="<?= base_url() ?>index.php/mine/visualizarOs/<?= $r->idOs ?>" title="Ver OS"><i class="bx bx-show-alt"></i></a>
-                                </td>
-                                <td><?= $data ?></td>
-                                <td>
-                                    <form method="post" action="<?= site_url('mine/aprovarOs') ?>" class="form-aprovacao" style="margin:0">
-                                        <input type="hidden" name="idOs" value="<?= $r->idOs ?>">
-                                        <input class="form-control" type="text" name="obs" placeholder="Observação (opcional)" style="width:100%;margin-bottom:6px">
-                                        <button type="submit" name="decisao" value="aprovado" class="button btn btn-success btn-sm">
-                                            <span class="button__icon"><i class="bx bx-check"></i></span><span class="button__text2">Aprovar</span>
-                                        </button>
-                                        <button type="submit" name="decisao" value="reprovado" class="button btn btn-danger btn-sm btn-reprovar">
-                                            <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Reprovar</span>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        <?php }
-                    } ?>
-                </tbody>
-            </table></div>
-        </div>
-    </div>
+    <?php if ($results === []) { ?>
+        <?= component('empty-state', [
+            'title' => 'Nenhuma OS pendente de aprovação',
+            'message' => 'Quando a assistência pedir a sua aprovação de um orçamento, ele aparece aqui.',
+            'icon' => 'circle-check',
+        ]) ?>
+    <?php } else { ?>
+        <ul class="flex flex-col gap-4" aria-label="OS pendentes de aprovação">
+            <?php foreach ($results as $os) { ?>
+                <?php
+                $idOs = (int) $os->idOs;
+                $documento = trim((string) $os->documento);
+                ?>
+                <li class="rounded-xl border border-border bg-surface p-4 sm:p-6">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h2 class="text-heading-sm text-text"><?= component('link', ['label' => 'OS #' . $idOs, 'href' => site_url('mine/visualizarOs/' . $idOs)]) ?></h2>
+                            <p class="text-caption text-muted"><?= e(trim($os->nomeCliente . ($documento !== '' ? ' (' . $documento . ')' : '') . ' · ' . dataBr($os->dataInicial))) ?></p>
+                        </div>
+                        <?= component('pill-status', ['label' => 'Pendente', 'variant' => 'warning']) ?>
+                    </div>
+                    <p class="mt-2 text-body-md [overflow-wrap:anywhere] text-text"><?= e(osTextoCurto($os->descricaoProduto) ?: '—') ?></p>
+
+                    <form id="<?= e('form-aprovacao-' . $idOs) ?>" method="post" action="<?= e(site_url('mine/aprovarOs')) ?>" class="mt-4 flex flex-col gap-3">
+                        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+                        <input type="hidden" name="idOs" value="<?= e((string) $idOs) ?>">
+                        <?= component('input', ['name' => 'obs', 'id' => 'obs-' . $idOs, 'label' => 'Observação (opcional)', 'attrs' => ['maxlength' => 500]]) ?>
+                        <div class="flex flex-wrap gap-2">
+                            <?= component('button', ['label' => 'Aprovar', 'icon' => 'circle-check', 'type' => 'submit', 'attrs' => ['name' => 'decisao', 'value' => 'aprovado']]) ?>
+                            <?= component('button', ['label' => 'Reprovar', 'icon' => 'x', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'reprovar-' . $idOs]]) ?>
+                        </div>
+                    </form>
+
+                    <?= component('modal-confirm', [
+                        'id' => 'reprovar-' . $idOs,
+                        'title' => 'Reprovar a OS #' . $idOs . '?',
+                        'message' => 'A assistência será avisada de que você não aprovou este orçamento.',
+                        'confirm_label' => 'Reprovar',
+                        'confirm_attrs' => ['form' => 'form-aprovacao-' . $idOs, 'name' => 'decisao', 'value' => 'reprovado'],
+                    ]) ?>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } ?>
 </div>
-
-<script nonce="<?= csp_nonce() ?>">
-    $(function() {
-        $('.btn-reprovar').on('click', function(e) {
-            if (!confirm('Confirma a REPROVAÇÃO desta OS?')) {
-                e.preventDefault();
-            }
-        });
-    });
-</script>

@@ -1,52 +1,34 @@
-<div class="col-md-12" style="margin-left: 0">
-    <div class="widget-box">
-        <div class="widget-title">
-            <span class="icon">
-                <i class="fas fa-clipboard-check"></i>
-            </span>
-            <h5>Relatório de Atendimento</h5>
-        </div>
+<?php
+/**
+ * Relatório de atendimento (portal do cliente): OS com atendimento do técnico
+ * registrado (check-in ou formulários). "Ver relatório" abre o relatório
+ * imprimível em outra aba (Mine::relatorioAtendimento()).
+ *
+ * @var list<object> $results
+ */
+$colunas = [
+    ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => component('link', ['label' => 'OS #' . (int) $o->idOs, 'href' => site_url('mine/visualizarOs/' . (int) $o->idOs), 'class' => 'font-medium'])],
+    ['label' => 'Equipamento', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto) ?: '—'],
+    ['label' => 'Abertura', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dataBr($o->dataInicial)],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))],
+    ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => component('button', ['label' => 'Ver relatório', 'icon' => 'printer', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('mine/relatorioAtendimento/' . (int) $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'aria-label' => 'Ver o relatório de atendimento da OS #' . (int) $o->idOs]])],
+];
+?>
+<div class="flex flex-col gap-4">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Relatório de atendimento</h1>
+        <p class="text-caption text-muted">Ordens de serviço com atendimento registrado: histórico, fotos, assinaturas e formulários preenchidos.</p>
+    </header>
 
-        <div class="widget-content nopadding tab-content">
-            <p style="padding: 12px 14px 0; color:#6b7191; margin:0;">
-                Ordens de serviço com atendimento registrado. Clique em <strong>Ver relatório</strong>
-                para visualizar o histórico, as fotos, as assinaturas e os formulários preenchidos.
-            </p>
-            <table class="table table-bordered" style="margin-top: 10px">
-                <thead>
-                    <tr>
-                        <th style="width:70px">OS</th>
-                        <th>Descrição</th>
-                        <th style="width:110px">Abertura</th>
-                        <th style="width:120px">Status</th>
-                        <th style="width:130px; text-align:center">Relatório</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($results)) { ?>
-                        <tr>
-                            <td colspan="5">Nenhum atendimento registrado ainda.</td>
-                        </tr>
-                    <?php } else {
-                        foreach ($results as $r) {
-                            $abertura = $r->dataInicial ? date('d/m/Y', strtotime($r->dataInicial)) : '-';
-                            $descricao = trim(strip_tags((string) $r->descricaoProduto));
-                            if (mb_strlen($descricao) > 60) { $descricao = mb_substr($descricao, 0, 60) . '…'; }
-                            echo '<tr>';
-                            echo '<td>#' . sprintf('%04d', $r->idOs) . '</td>';
-                            echo '<td>' . htmlspecialchars($descricao !== '' ? $descricao : '—') . '</td>';
-                            echo '<td>' . $abertura . '</td>';
-                            echo '<td><span class="badge text-bg-secondary" style="background-color:#2D335B;border-color:#2D335B">' . htmlspecialchars($r->status) . '</span></td>';
-                            echo '<td style="text-align:center">
-                                    <a href="' . base_url() . 'index.php/mine/relatorioAtendimento/' . $r->idOs . '" class="btn btn-sm btn-dark" title="Ver relatório de atendimento" target="_blank">
-                                        <i class="bx bx-printer"></i> Ver relatório
-                                    </a>
-                                  </td>';
-                            echo '</tr>';
-                        }
-                    } ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Relatório de atendimento',
+        'empty' => component('empty-state', [
+            'title' => 'Nenhum atendimento registrado',
+            'message' => 'Quando o técnico registrar o atendimento de uma OS sua, o relatório aparece aqui.',
+            'icon' => 'wrench',
+            'class' => 'border-0',
+        ]),
+    ]) ?>
 </div>

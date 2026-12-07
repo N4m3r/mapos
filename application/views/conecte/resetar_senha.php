@@ -1,126 +1,50 @@
-<!DOCTYPE html>
-<html lang="pt-br">
+<?php
+/**
+ * Recuperar a senha da área do cliente (#2848), na superfície de entrada. O
+ * e-mail recebe o link e o código (mine/gerarTokenResetarSenha); a resposta é
+ * a mesma para e-mail com ou sem cadastro.
+ *
+ * @var string|null $erro
+ */
+$entrada = [
+    'titulo' => 'Recuperar senha',
+    'secundaria' => ['label' => 'Voltar ao login', 'href' => site_url('mine'), 'icon' => 'log-in'],
+];
+include APPPATH . 'views/entrada/inicio.php';
+?>
+    <main class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6 lg:py-12">
+        <section class="superficie-entrada w-full rounded-xxl border border-hairline-violet bg-night p-6 text-text sm:p-8" aria-labelledby="titulo-recuperar">
+            <h1 id="titulo-recuperar" class="font-display text-heading-md text-text">Esqueceu a senha?</h1>
+            <p class="mt-2 text-body-md text-muted">Informe o e-mail do cadastro. Enviamos um link e um código para criar uma senha nova, válidos por 1 hora.</p>
 
-<head>
-    <title>Mine - Área do Cliente - <?php echo $this->config->item('app_name') ?></title>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="<?php echo $this->config->item('app_name') . ' - ' . $this->config->item('app_subname') ?>">
-    <meta name="csrf-token-name" content="<?= config_item("csrf_token_name") ?>">
-    <meta name="csrf-cookie-name" content="<?= config_item("csrf_cookie_name") ?>">
-    <link rel="shortcut icon" type="image/png" href="<?php echo base_url(); ?>assets/img/favicon.png" />
-    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    
-    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/matrix-style.css?v=<?= asset_versao('assets/css/matrix-style.css') ?>" />
-    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/matrix-media.css?v=<?= asset_versao('assets/css/matrix-media.css') ?>" />
-    <link href="<?php echo base_url(); ?>assets/font-awesome/css/font-awesome.css" rel="stylesheet" />
-    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/fullcalendar.css" />
-    <link href='<?= base_url('assets/boxicons/css/boxicons.min.css') ?>' rel='stylesheet'>
-    <?= jquery_tags() ?>
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/jquery.mask.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/funcoes.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url(); ?>assets/js/funcoesGlobal.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url(); ?>assets/js/csrf.js?v=<?= asset_versao('assets/js/csrf.js', '4') ?>"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= base_url('assets/css/moderno.css') ?>?v=<?= asset_versao('assets/css/moderno.css', '1') ?>" />
-</head>
+            <?php if (! empty($erro)) { ?>
+                <div class="mt-4"><?= component('alert', ['message' => (string) $erro, 'variant' => 'danger']) ?></div>
+            <?php } ?>
 
-<body>
-    <div style="width: 100%;min-height: 100vh;display: flex;align-items: center;justify-content: center">
-        <div class="widget-box" style="align-items: center;padding: 0 15px">
-            <div class="widget-title">
-                <h5 style="padding-left: 10px">Recuperar Senha do Sistema</h5>
-            </div>
-            <div class="widget-content nopadding tab-content">
+            <form method="post" action="<?= e(site_url('mine/gerarTokenResetarSenha')) ?>" novalidate class="mt-6 flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+                <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+                <?= component('input', [
+                    'name' => 'email',
+                    'label' => 'E-mail',
+                    'type' => 'email',
+                    'required' => true,
+                    'autocomplete' => 'email',
+                    'placeholder' => 'voce@email.com.br',
+                    'attrs' => ['autofocus' => true, 'inputmode' => 'email', 'maxlength' => 100, 'data-msg-vazio' => 'Informe o e-mail.', 'data-msg-invalido' => 'Informe um e-mail válido.'],
+                ]) ?>
+                <?= component('button', [
+                    'label' => 'Enviar instruções',
+                    'type' => 'submit',
+                    'size' => 'lg',
+                    'icon' => 'mail',
+                    'class' => 'mt-2 w-full shadow-elev-3',
+                    'attrs' => ['data-rotulo-carregando' => 'Enviando…'],
+                ]) ?>
+            </form>
 
-                <form action="<?php echo base_url() . "index.php/mine/gerarTokenResetarSenha" ?>" id="formCliente" method="post" class="form-horizontal">
-
-                    <div class="row mb-2" style="display: flex;margin-bottom: 7pxpx;grid-column-gap: 5px;justify-content: space-evenly;border-bottom: 0px">
-                        <label style="width: auto" for="email" class="col-sm-3 col-form-label">Email<span class="required">*</span></label>
-                        <div class="col-sm-9" style="margin: 0">
-                            <input class="form-control" id="email" type="text" name="email" value="" />
-                        </div>
-                    </div>
-
-                    <div class="form-actions row" style="background-color:transparent;border:none;padding: 10px;margin-top: 15px">
-                        <div class="col-md-12 row">
-                            <div class="col-md-6 offset-md-3" style="display:flex;justify-content: center">
-                                <button type="submit" class="button btn btn-success btn-lg"><span class="button__icon"><i class='bx bx-mail-send'></i></span><span class="button__text2">Enviar</span></button>
-                                <a href="<?php echo base_url() ?>index.php/mine" id="" class="button btn btn-warning"><span class="button__icon"><i class='bx bx-lock-alt'></i></span><span class="button__text2">Acessar</span></a>
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/jquery.validate.js"></script>
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-    <?php if ($this->session->flashdata('success') != null) { ?>
-        <script nonce="<?= csp_nonce() ?>">
-            Swal.fire({
-                position: 'center',
-                icon: 'success',
-                title: '<?php echo $this->session->flashdata('success'); ?>',
-                showConfirmButton: false,
-                timer: 4000
-            })
-        </script>
-    <?php } ?>
-
-    <?php if ($this->session->flashdata('error') != null) { ?>
-        <script nonce="<?= csp_nonce() ?>">
-            Swal.fire({
-                position: 'center',
-                icon: 'error',
-                title: '<?php echo $this->session->flashdata('error'); ?>',
-                showConfirmButton: false,
-                timer: 4000
-            })
-        </script>
-    <?php } ?>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript">
-        $(document).ready(function() {
-            $('#formCliente').validate({
-                rules: {
-                    email: {
-                        required: true
-                    }
-                },
-                messages: {
-                    email: {
-                        required: 'Campo Requerido.'
-                    }
-                },
-
-                errorClass: "invalid-feedback",
-                errorElement: "span",
-                highlight: function(element, errorClass, validClass) {
-                    $(element).addClass('is-invalid');
-                },
-                unhighlight: function(element, errorClass, validClass) {
-                    $(element).removeClass('is-invalid');
-                    $(element).addClass('is-valid');
-                }
-            });
-        });
-    </script>
-
-
-    <!--Footer-part-->
-    <div class="row g-0">
-        <div id="footer" class="col-md-12" style="padding: 10px"> <a class="pecolor" href="https://github.com/RamonSilva20/mapos" target="_blank">
-                <?= date('Y') ?> &copy; Ramon Silva - <?php echo $this->config->item('app_name') ?> - Versão: <?= $this->config->item('app_version'); ?>
-            </a></div>
-    </div>
-
-    <!-- javascript
-================================================== -->
-
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url(); ?>assets/js/bootstrap.bundle.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" src="<?php echo base_url(); ?>assets/js/bootstrap-jquery.js"></script>
-</body>
-
-</html>
+            <p class="mt-6 text-body-md">
+                <a href="<?= e(site_url('mine/tokenManual')) ?>" class="rounded-xs text-on-dark underline underline-offset-4 hover:decoration-2 focus-visible:outline-3 focus-visible:outline-ring max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Já tenho o código</a>
+            </p>
+        </section>
+    </main>
+<?php include APPPATH . 'views/entrada/fim.php'; ?>

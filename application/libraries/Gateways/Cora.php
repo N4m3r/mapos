@@ -878,7 +878,10 @@ class Cora extends BasePaymentGateway
         } else {
             $desconto = 0;
         }
-        $cents = getMoneyAsCents(round($bruto - $desconto, 2));
+        // Documento inteiro: o mesmo total da tela da OS/venda (v5); seleção parcial: soma dos itens escolhidos.
+        $cents = getMoneyAsCents($this->selecao === null
+            ? $this->valorDaCobranca($entity, $tipo)
+            : round($bruto - $desconto, 2));
         if ($cents < 500) {
             throw new \Exception('Valor do boleto abaixo do mínimo da Cora (R$ 5,00).');
         }

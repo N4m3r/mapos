@@ -1,51 +1,39 @@
-<div class="col-md-12" style="margin-left: 0">
-    <div class="widget-box">
-        <div class="widget-title">
-            <span class="icon">
-                <i class="fas fa-file-invoice"></i>
-            </span>
-            <h5>Notas Fiscais</h5>
-        </div>
+<?php
+/**
+ * Notas fiscais autorizadas dos CNPJs que o login enxerga (portal multi-CNPJ):
+ * ver o DANFE/DANFSe em outra aba e baixar o XML. A posse da nota é conferida
+ * em Mine::notaDanfe() e Mine::notaXml().
+ *
+ * @var list<object> $results
+ */
+$colunas = [
+    ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($n) => (string) $n->numero],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($n) => strtolower((string) $n->tipo) === 'nfe' ? 'NF-e' : 'NFS-e'],
+    ['label' => 'Cliente / CNPJ', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($n) => trim((string) $n->nomeCliente . ((string) $n->documento !== '' ? ' (' . $n->documento . ')' : ''))],
+    ['label' => 'Emissão', 'align' => 'right', 'nowrap' => true, 'render' => fn ($n) => dataBr($n->data_emissao ?: $n->data_autorizacao)],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($n) => dinheiro($n->valor_total)],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($n) => component('pill-status', ['label' => ucfirst((string) $n->status), 'variant' => $n->status === 'autorizada' ? 'success' : 'neutral'])],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($n) => [
+        component('button', ['label' => 'Ver ou imprimir a nota ' . $n->numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/notaDanfe/' . (int) $n->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+        component('button', ['label' => 'Baixar o XML da nota ' . $n->numero, 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/notaXml/' . (int) $n->idNota)]),
+    ]],
+];
+?>
+<div class="flex flex-col gap-4">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Notas fiscais</h1>
+        <p class="text-caption text-muted" aria-live="polite"><?= e(count($results) === 1 ? '1 nota autorizada' : count($results) . ' notas autorizadas') ?></p>
+    </header>
 
-        <div class="widget-content nopadding tab-content">
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>Nº</th>
-                        <th>Tipo</th>
-                        <th>Cliente / CNPJ</th>
-                        <th>Emissão</th>
-                        <th>Valor</th>
-                        <th>Status</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($results)) { ?>
-                        <tr>
-                            <td colspan="7">Nenhuma nota fiscal encontrada.</td>
-                        </tr>
-                    <?php } else {
-                        foreach ($results as $r) {
-                            $tipo = strtolower($r->tipo) === 'nfe' ? 'NF-e' : 'NFS-e';
-                            $emissao = $r->data_emissao ? date('d/m/Y', strtotime($r->data_emissao)) : ($r->data_autorizacao ? date('d/m/Y', strtotime($r->data_autorizacao)) : '-');
-                            $doc = trim((string) $r->documento);
-                            echo '<tr>';
-                            echo '<td>' . htmlspecialchars($r->numero) . '</td>';
-                            echo '<td>' . $tipo . '</td>';
-                            echo '<td>' . htmlspecialchars($r->nomeCliente) . ($doc !== '' ? '<br><small>' . htmlspecialchars($doc) . '</small>' : '') . '</td>';
-                            echo '<td>' . $emissao . '</td>';
-                            echo '<td>R$ ' . number_format((float) $r->valor_total, 2, ',', '.') . '</td>';
-                            echo '<td><span class="badge text-bg-secondary" style="background-color:#256;border-color:#256">' . htmlspecialchars($r->status) . '</span></td>';
-                            echo '<td>
-                                    <a href="' . base_url() . 'index.php/mine/notaDanfe/' . $r->idNota . '" class="btn-nwe" title="Visualizar/Imprimir DANFE" target="_blank"><i class="bx bx-file"></i></a>
-                                    <a href="' . base_url() . 'index.php/mine/notaXml/' . $r->idNota . '" class="btn-nwe3" title="Baixar XML"><i class="bx bx-download"></i></a>
-                                  </td>';
-                            echo '</tr>';
-                        }
-                    } ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Notas fiscais',
+        'empty' => component('empty-state', [
+            'title' => 'Nenhuma nota fiscal',
+            'message' => 'As notas fiscais autorizadas das suas OS e compras aparecem aqui.',
+            'icon' => 'file-text',
+            'class' => 'border-0',
+        ]),
+    ]) ?>
 </div>

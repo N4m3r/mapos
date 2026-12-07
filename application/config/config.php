@@ -2,10 +2,12 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once __DIR__ . '/../helpers/cookie_seguro_helper.php';
+
 /**
  * App current version
  */
-$config['app_version'] = '4.52.0';
+$config['app_version'] = '5.3.3';
 
 /**
  * Nome do sistema
@@ -405,7 +407,9 @@ $config['sess_expiration'] = $_ENV['APP_SESS_EXPIRATION'] ?? 7200;
 $config['sess_save_path'] = $_ENV['APP_SESS_SAVE_PATH'] ?? 'ci_sessions';
 $config['sess_match_ip'] = isset($_ENV['APP_SESS_MATCH_IP']) ? filter_var($_ENV['APP_SESS_MATCH_IP'], FILTER_VALIDATE_BOOLEAN) : false;
 $config['sess_time_to_update'] = $_ENV['APP_SESS_TIME_TO_UPDATE'] ?? 300;
-$config['sess_regenerate_destroy'] = isset($_ENV['APP_SESS_REGENERATE_DESTROY']) ? filter_var($_ENV['APP_SESS_REGENERATE_DESTROY'], FILTER_VALIDATE_BOOLEAN) : false;
+// Ao regenerar o ID, o anterior é apagado na hora: um ID vazado deixa de
+// valer na próxima regeneração, em vez de esperar o garbage collector.
+$config['sess_regenerate_destroy'] = cookieEnvFlag($_ENV['APP_SESS_REGENERATE_DESTROY'] ?? null, true);
 
 /*
 |--------------------------------------------------------------------------
@@ -417,6 +421,7 @@ $config['sess_regenerate_destroy'] = isset($_ENV['APP_SESS_REGENERATE_DESTROY'])
 | 'cookie_path'     = Typically will be a forward slash
 | 'cookie_secure'   = Cookie will only be set if a secure HTTPS connection exists.
 | 'cookie_httponly' = Cookie will only be accessible via HTTP(S) (no javascript)
+| 'cookie_samesite' = Cookie's samesite attribute (Lax, Strict or None)
 |
 | Note: These settings (with the exception of 'cookie_prefix' and
 |       'cookie_httponly') will also affect sessions.
@@ -425,10 +430,18 @@ $config['sess_regenerate_destroy'] = isset($_ENV['APP_SESS_REGENERATE_DESTROY'])
 $config['cookie_prefix'] = $_ENV['APP_COOKIE_PREFIX'] ?? '';
 $config['cookie_domain'] = $_ENV['APP_COOKIE_DOMAIN'] ?? '';
 $config['cookie_path'] = $_ENV['APP_COOKIE_PATH'] ?? '/';
-// Secure: ligado pelo .env ou automaticamente quando o acesso e HTTPS (inclusive atras
-// de proxy com X-Forwarded-Proto). Assim o cookie de sessao nunca trafega sem criptografia.
-$config['cookie_secure'] = (isset($_ENV['APP_COOKIE_SECURE']) && filter_var($_ENV['APP_COOKIE_SECURE'], FILTER_VALIDATE_BOOLEAN)) || is_https();
-$config['cookie_httponly'] = isset($_ENV['APP_COOKIE_HTTPONLY']) ? filter_var($_ENV['APP_COOKIE_HTTPONLY'], FILTER_VALIDATE_BOOLEAN) : false;
+// Os padrões ficam em cookie_seguro_helper.php. Resumo, com a variável ausente
+// do .env:
+// - cookie_secure: Secure só quando a requisição chega por HTTPS
+//   (APP_COOKIE_SECURE=auto). X-Forwarded-Proto só vale vindo de APP_PROXY_IPS.
+// - cookie_httponly: ligado. O cookie do CSRF é a exceção, porque o
+//   assets/js/csrf.js precisa lê-lo (ver MY_Security).
+// - cookie_samesite / sess_samesite: Lax.
+// Valores explícitos no .env são respeitados. Ver docs/cookies-e-sessao.md.
+$config['cookie_secure'] = cookieSecure($_ENV['APP_COOKIE_SECURE'] ?? null, $_SERVER, $_ENV['APP_PROXY_IPS'] ?? '');
+$config['cookie_httponly'] = cookieEnvFlag($_ENV['APP_COOKIE_HTTPONLY'] ?? null, true);
+$config['cookie_samesite'] = cookieSameSite($_ENV['APP_COOKIE_SAMESITE'] ?? 'Lax', $config['cookie_secure']);
+$config['sess_samesite'] = $config['cookie_samesite'];
 
 /*
 |--------------------------------------------------------------------------
@@ -453,6 +466,7 @@ $config['csrf_exclude_uris'] = [
     'api.*+',
     // Relatorio de violacao da CSP: enviado pelo navegador, sem token
     'csp/relatorio',
+    'csp/report',
     // Chamada externa da Cora; o webhook reconsulta a API antes de dar baixa
     'webhook/cora',
     // Check-in, fotos e preview de e-mail voltaram a exigir CSRF (ADR-006): os scripts
@@ -527,4 +541,14 @@ $config['proxy_ips'] = $_ENV['APP_PROXY_IPS'] ?? '';
 |          for backwards compatibility purposes!
 |
 */
-$config['global_xss_filtering'] = $_ENV['GLOBAL_XSS_FILTERING'] ? filter_var($_ENV['GLOBAL_XSS_FILTERING'], FILTER_VALIDATE_BOOLEAN) : true;
+// Desligado na v5 (#2873): o filtro alterava os dados de entrada; as views
+// escapam a saída com e() (scripts/check-escape.php) e o HTML confiável passa
+// pelo HTMLPurifier (printSafeHtml()).
+$config['global_xss_filtering'] = false;
+
+/*
+|--------------------------------------------------------------------------
+| REST Handle Exceptions
+|--------------------------------------------------------------------------
+*/
+$config['rest_handle_exceptions'] = isset($_ENV['WHOOPS_ERROR_PAGE_ENABLED']) ? filter_var($_ENV['WHOOPS_ERROR_PAGE_ENABLED'], FILTER_VALIDATE_BOOLEAN) === false : true ;

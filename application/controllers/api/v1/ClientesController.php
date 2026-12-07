@@ -11,7 +11,7 @@ class ClientesController extends REST_Controller
         parent::__construct();
 
         $this->load->model('clientes_model');
-        $this->load->helper('validation_helper');
+        $this->load->helper(['validation_helper', 'api']);
     }
 
     public function index_get($id = '')
@@ -25,7 +25,7 @@ class ClientesController extends REST_Controller
         }
 
         if (! $id) {
-            $search = trim($this->get('search', true));
+            $search = trim((string) $this->get('search', true));
 
             $perPage = (int) ($this->get('perPage', true) ?: 20);
             $page = (int) ($this->get('page', true) ?: 0);
@@ -38,7 +38,7 @@ class ClientesController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Lista de Clientes',
-                'result' => is_array($clientes) ? $clientes : [],
+                'result' => is_array($clientes) ? apiSemSenha($clientes) : [],
             ], REST_Controller::HTTP_OK);
         }
 
@@ -50,7 +50,7 @@ class ClientesController extends REST_Controller
                 $this->response([
                     'status' => true,
                     'message' => 'Detalhes do Cliente',
-                    'result' => $cliente,
+                    'result' => apiSemSenha($cliente),
                 ], REST_Controller::HTTP_OK);
             }
 
@@ -120,7 +120,7 @@ class ClientesController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Cliente adicionado com sucesso!',
-                'result' => $this->clientes_model->getById($idCliente),
+                'result' => apiSemSenha($this->clientes_model->getById($idCliente)),
             ], REST_Controller::HTTP_CREATED);
         }
 
@@ -172,7 +172,7 @@ class ClientesController extends REST_Controller
             $this->response([
                 'status' => true,
                 'message' => 'Cliente editado com sucesso!',
-                'result' => $this->clientes_model->getById($id),
+                'result' => apiSemSenha($this->clientes_model->getById($id)),
             ], REST_Controller::HTTP_OK);
         }
 

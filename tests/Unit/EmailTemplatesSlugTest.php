@@ -2,7 +2,6 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once BASEPATH . 'core/Model.php';
 require_once APPPATH . 'models/Email_templates_model.php';
 
 class EmailTemplatesSlugTest extends TestCase

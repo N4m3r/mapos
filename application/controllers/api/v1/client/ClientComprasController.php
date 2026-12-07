@@ -51,8 +51,9 @@ class ClientComprasController extends REST_Controller
             ], REST_Controller::HTTP_OK);
         }
 
+        $vendaId = (int) $idVendas;
+
         $this->load->model('vendas_model');
-        $vendaId = (int) $this->uri->segment(5);
         $result = $this->vendas_model->getById($vendaId);
         if (empty($result)) {
             $this->response([
@@ -61,9 +62,8 @@ class ClientComprasController extends REST_Controller
             ], REST_Controller::HTTP_NOT_FOUND);
         }
 
-        // IDOR: impede que o cliente logado leia compras de outro tenant;
-        // o vínculo multi-CNPJ é respeitado via getVinculados().
-        $permitidos = $this->Conecte_model->getVinculados($clientLogged->usuario->idClientes);
+        // A venda precisa pertencer ao cliente autenticado ou a um CNPJ vinculado (multi-CNPJ do fork).
+        $permitidos = array_map('intval', (array) $this->Conecte_model->getVinculados($clientLogged->usuario->idClientes));
         if (! in_array((int) $result->clientes_id, $permitidos, true)) {
             $this->response([
                 'status' => false,
@@ -79,6 +79,7 @@ class ClientComprasController extends REST_Controller
             $emitente
         );
         $chaveFormatada = $this->format->formatarChave($pixKey);
+
         $produtos = $this->vendas_model->getProdutos($vendaId);
         unset(
             $result->senha,

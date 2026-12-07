@@ -113,10 +113,10 @@ $totalProdutos = 0; ?>
                     <table>
                         <tr>
                             <td class="title">
-                                <img src="<?= $emitente->url_logo; ?>" style="width:100%; max-width:120px;">
+                                <img src="<?= e($emitente->url_logo) ?>" style="width:100%; max-width:120px;">
                             </td>
                             <td style="text-align: right">
-                                OS #: <?= $result->idOs ?><br>
+                                OS #: <?= e($result->idOs) ?><br>
                                 Data Inicial: <?= date('d/m/Y', strtotime($result->dataInicial)); ?> <br>
                                 Data Final: <?= $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : ''; ?>
                             </td>
@@ -130,18 +130,18 @@ $totalProdutos = 0; ?>
                     <table>
                         <tr>
                             <td>
-                                Cliente: <?= html_escape($result->nomeCliente) ?><br>
-                                <?= html_escape($result->rua) ?>, <?= html_escape($result->numero) ?>, <?= html_escape($result->bairro) ?><br>
-                                <?= html_escape($result->cidade) ?> - <?= html_escape($result->estado) ?> <br>
-                                <?= html_escape($result->email) ?> <br>
-                                <?= html_escape($result->celular_cliente) ?>
+                                Cliente: <?= e($result->nomeCliente) ?><br>
+                                <?= e($result->rua) ?>, <?= e($result->numero) ?>, <?= e($result->bairro) ?><br>
+                                <?= e($result->cidade) ?> - <?= e($result->estado) ?> <br>
+                                <?= e($result->email) ?> <br>
+                                <?= e($result->celular_cliente) ?>
                             </td>
 
                             <td style="text-align: right">
-                                <?= html_escape($emitente->nome) ?> <br>
-                                <?= html_escape($emitente->rua) ?>, <?= html_escape($emitente->numero) ?>, <?= html_escape($emitente->bairro) ?><br>
-                                <?= html_escape($emitente->cidade) ?> - <?= html_escape($emitente->uf) ?> CEP: <?= html_escape($emitente->cep) ?> <br>
-                                Responsável: <?= html_escape($result->nome) ?>
+                                <?= e($emitente->nome) ?> <br>
+                                <?= e($emitente->rua) ?>, <?= e($emitente->numero) ?>, <?= e($emitente->bairro) ?><br>
+                                <?= e($emitente->cidade) ?> - <?= e($emitente->uf) ?> CEP: <?= e($emitente->cep) ?> <br>
+                                Responsável: <?= e($result->nome) ?>
                             </td>
                         </tr>
                     </table>
@@ -153,7 +153,7 @@ $totalProdutos = 0; ?>
                     Status
                 </td>
                 <td colspan="2" style="text-align: center">
-                    <?= $result->status ?>
+                    <?= e($result->status) ?>
                 </td>
             </tr>
 
@@ -164,7 +164,7 @@ $totalProdutos = 0; ?>
                     </td>
 
                     <td colspan="2" style="text-align: center">
-                        <?= $result->garantia ?>
+                        <?= e($result->garantia) ?>
                     </td>
                 </tr>
             <?php } ?>
@@ -177,7 +177,7 @@ $totalProdutos = 0; ?>
                 </tr>
                 <tr>
                     <td class="justify" colspan="4">
-                        <?= html_seguro($result->descricaoProduto) ?>
+                        <?= printSafeHtml($result->descricaoProduto) ?>
                     </td>
                 </tr>
             <?php } ?>
@@ -190,7 +190,7 @@ $totalProdutos = 0; ?>
                 </tr>
                 <tr>
                     <td class="justify" colspan="4">
-                        <?= html_seguro($result->defeito) ?>
+                        <?= printSafeHtml($result->defeito) ?>
                     </td>
                 </tr>
             <?php } ?>
@@ -203,7 +203,7 @@ $totalProdutos = 0; ?>
                 </tr>
                 <tr>
                     <td class="justify" colspan="4">
-                        <?= html_seguro($result->observacoes) ?>
+                        <?= printSafeHtml($result->observacoes) ?>
                     </td>
                 </tr>
             <?php } ?>
@@ -216,7 +216,7 @@ $totalProdutos = 0; ?>
                 </tr>
                 <tr>
                     <td class="justify" colspan="4">
-                        <?= html_seguro($result->laudoTecnico) ?>
+                        <?= printSafeHtml($result->laudoTecnico) ?>
                     </td>
                 </tr>
             <?php } ?>
@@ -233,9 +233,9 @@ $totalProdutos = 0; ?>
                 <?php foreach ($produtos as $p) {
                     $totalProdutos = $totalProdutos + $p->subTotal;
                     echo '<tr class="item">';
-                    echo '<td>' . $p->descricao . '</td>';
-                    echo '<td>' . $p->quantidade . '</td>';
-                    echo '<td>' . $p->preco ?: $p->precoVenda . '</td>';
+                    echo '<td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                    echo '<td>' . e($p->quantidade) . '</td>';
+                    echo '<td>' . e($p->preco ?: $p->precoVenda) . '</td>';
                     echo '<td style="text-align: center">R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                     echo '</tr>';
                 } ?>
@@ -257,12 +257,12 @@ $totalProdutos = 0; ?>
 
                 <?php foreach ($servicos as $s) {
                     $preco = $s->preco ?: $s->precoVenda;
-                    $subtotal = $preco * ($s->quantidade ?: 1);
+                    $subtotal = osValorDoItem($s);
                     $totalServico = $totalServico + $subtotal;
                     echo '<tr class="item">';
-                    echo '<td>' . $s->nome . '</td>';
-                    echo '<td>' . ($s->quantidade ?: 1) . '</td>';
-                    echo '<td>' . $preco . '</td>';
+                    echo '<td>' . e($s->nome) . osDescontoItemNota($s) . '</td>';
+                    echo '<td>' . e(($s->quantidade ?: 1)) . '</td>';
+                    echo '<td>' . e($preco) . '</td>';
                     echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
                     echo '</tr>';
                 } ?>

@@ -18,6 +18,13 @@ if (! defined('BASEPATH')) {
  */
 class Usuarios extends MY_Controller
 {
+    /** Filtros da listagem, na query string (listagemFiltros()). */
+    public const FILTROS = [
+        'pesquisa' => 'texto',
+        'perfil' => 'texto',
+        'situacao' => ['ativo', 'inativo'],
+    ];
+
     public function __construct()
     {
         parent::__construct();
@@ -27,7 +34,7 @@ class Usuarios extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->helper(['form', 'permissoes']);
+        $this->load->helper(['form', 'usuarios']);
         $this->load->model(['usuarios_model', 'permissoes_model']);
         $this->data['menuUsuarios'] = 'Usuários';
         $this->data['menuConfiguracoes'] = 'Configurações';
@@ -38,28 +45,31 @@ class Usuarios extends MY_Controller
         $this->gerenciar();
     }
 
+    /**
+     * Listagem de usuários migrada para os componentes da v5 (#2846), no
+     * padrão das listagens (#2852).
+     */
     public function gerenciar()
     {
-        $this->load->library('pagination');
+        $filtros = listagemFiltros(self::FILTROS, $this->input->get());
+        $offset = (int) $this->uri->segment(3);
+        $total = $this->usuarios_model->contar($filtros);
 
-        $filtros = $this->filtrosDaRequisicao();
-
-        $config = $this->data['configuration'];
-        $config['base_url'] = site_url('usuarios/gerenciar');
-        $config['total_rows'] = $this->usuarios_model->countComFiltros($filtros);
-        $config['reuse_query_string'] = true;
-        $config['page_query_string'] = true;
-        $config['query_string_segment'] = 'pagina';
-        $this->pagination->initialize($config);
-
-        $pagina = max(0, (int) $this->input->get('pagina'));
-        $this->data['results'] = $this->usuarios_model->get($config['per_page'], $pagina, false, $filtros);
         $this->data['filtros'] = $filtros;
+        $this->data['total'] = $total;
+        $this->data['results'] = $this->usuarios_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('usuarios/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['logado'] = (int) $this->session->userdata('id_admin');
         $this->data['perfis'] = $this->permissoes_model->todos();
+
+        // Quem errou a senha demais (Limite_login): selo e botão "liberar acesso" na lista.
+        $this->data['bloqueios'] = [];
         $this->load->library('limite_login');
-        $this->data['bloqueios'] = $this->limite_login->bloqueiosPorEmail(array_map(static function ($u) {
-            return (string) $u->email;
-        }, $this->data['results'] ?: []));
+        if (method_exists($this->limite_login, 'bloqueiosPorEmail')) {
+            $this->data['bloqueios'] = $this->limite_login->bloqueiosPorEmail(array_map(static fn ($u) => (string) $u->email, $this->data['results'] ?: []));
+        }
+        $this->data['hoje'] = date('Y-m-d');
+        $this->data['topbar_acao'] = ['label' => 'Novo usuário', 'icon' => 'plus', 'href' => site_url('usuarios/adicionar')];
         $this->data['view'] = 'usuarios/usuarios';
 
         return $this->layout();
@@ -67,74 +77,111 @@ class Usuarios extends MY_Controller
 
     public function adicionar()
     {
-        $this->data['usuario'] = null;
-        $this->data['editar'] = false;
-        $this->data['custom_error'] = '';
-
-        if ($this->input->post()) {
-            $erros = $this->validar(null);
-            if (empty($erros)) {
-                $dados = $this->dadosDoPost(null);
-
-                if ($this->usuarios_model->add('usuarios', $dados)) {
-                    log_info('Adicionou um usuário.');
-                    $this->session->set_flashdata('success', 'Usuário cadastrado com sucesso.');
-                    redirect(site_url('usuarios'));
-                }
-                $this->data['custom_error'] = '<div class="alert alert-danger">Não foi possível cadastrar o usuário.</div>';
-            } else {
-                $this->data['custom_error'] = $this->mensagemErros($erros);
-            }
-        }
-
-        $this->carregarAuxiliares();
-
-        $this->data['view'] = 'usuarios/formulario';
-
-        return $this->layout();
+        return $this->formulario(null);
     }
 
     public function editar()
     {
-        $id = (int) $this->uri->segment(3);
-        $usuario = $id > 0 ? $this->usuarios_model->getById($id) : null;
+        $usuario = is_numeric($this->uri->segment(3)) ? $this->usuarios_model->getById((int) $this->uri->segment(3)) : null;
         if (! $usuario) {
-            $this->session->set_flashdata('error', 'Usuário não encontrado.');
-            redirect('usuarios');
+            $this->session->set_flashdata('error', 'Usuário não encontrado ou parâmetro inválido.');
+            redirect('usuarios/gerenciar');
         }
 
-        $this->data['usuario'] = $usuario;
-        $this->data['editar'] = true;
-        $this->data['custom_error'] = '';
+        $motivo = usuarioPodeSerEditadoPor((int) $usuario->idUsuarios, (int) $this->session->userdata('id_admin'));
+        if ($motivo === null && ! $this->podeDelegarGrupo((int) $usuario->permissoes_id)) {
+            $motivo = 'Este usuário tem permissões que você não tem. Só quem as tem pode alterá-lo.';
+        }
+        if ($motivo !== null) {
+            $this->session->set_flashdata('error', $motivo);
+            redirect('usuarios/gerenciar');
+        }
 
-        if ($this->input->post()) {
-            $erros = $this->validar($usuario);
-            if (empty($erros)) {
-                $dados = $this->dadosDoPost($usuario);
+        return $this->formulario($usuario);
+    }
 
-                if ($usuario->idUsuarios == 1 && (int) $this->input->post('situacao') === 0) {
-                    $this->session->set_flashdata('error', 'O usuário super admin não pode ser desativado.');
-                    redirect(site_url('usuarios/editar/' . $usuario->idUsuarios));
+    /**
+     * Formulário de usuário (#2846), no padrão dos formulários da v5 (#2851).
+     * O usuário editado vem da URL (na v4 vinha do idUsuarios do POST).
+     */
+    private function formulario(?object $usuario)
+    {
+        $erros = [];
+        $logado = (int) $this->session->userdata('id_admin');
+
+        if ($this->input->method() === 'post') {
+            $erros = $this->validarFormulario('usuarios_formulario');
+            [$dados, $errosDoFormulario, $senha] = usuarioDadosDoFormulario($this->input->post(), $usuario === null);
+            $erros += $errosDoFormulario;
+
+            if (! isset($erros['cpf']) && $this->usuarios_model->cpfEmUso($dados['cpf'], $usuario !== null ? (int) $usuario->idUsuarios : null)) {
+                $erros['cpf'] = 'Este CPF já está cadastrado para outro usuário.';
+            }
+
+            if ($erros === [] && $usuario !== null && $dados['situacao'] === 0 && ($motivo = usuarioPodeSerRemovido((int) $usuario->idUsuarios, $logado)) !== null) {
+                $erros['situacao'] = $motivo;
+            }
+
+            // Trocar o próprio grupo pode tirar o acesso a esta tela.
+            if ($erros === [] && $usuario !== null && (int) $usuario->idUsuarios === $logado && $dados['permissoes_id'] !== (int) $usuario->permissoes_id) {
+                $erros['permissoes_id'] = 'Você não pode trocar o grupo do seu próprio usuário.';
+            }
+
+            if ($erros === []) {
+                $this->load->model('permissoes_model');
+                $grupo = $this->permissoes_model->getById($dados['permissoes_id']);
+                // Grupo inativo só fica se o usuário já estava nele.
+                if (! $grupo || ((int) $grupo->situacao !== 1 && (int) ($usuario->permissoes_id ?? 0) !== (int) $grupo->idPermissao)) {
+                    $erros['permissoes_id'] = 'Escolha um grupo de permissão ativo.';
+                } elseif ((int) ($usuario->permissoes_id ?? 0) !== (int) $grupo->idPermissao && ! $this->podeDelegarGrupo((int) $grupo->idPermissao)) {
+                    // Só concede grupo com permissões que o próprio operador tem (#2879).
+                    $erros['permissoes_id'] = 'Você só pode escolher grupos com permissões que você também tem.';
+                }
+            }
+
+            if ($erros === []) {
+                if ($senha !== null) {
+                    // Hash + nível de segurança + fim da senha temporária (colunas do fork, se existirem).
+                    $dados = array_merge($dados, $this->usuarios_model->camposSenha($senha));
                 }
 
-                if ($this->usuarios_model->edit('usuarios', $dados, 'idUsuarios', $usuario->idUsuarios)) {
-                    log_info('Alterou um usuário. ID: ' . $usuario->idUsuarios);
-                    $this->session->set_flashdata('success', 'Usuário atualizado com sucesso.');
-                    redirect(site_url('usuarios/editar/' . $usuario->idUsuarios));
+                $salvou = $usuario === null
+                    ? $this->usuarios_model->add('usuarios', $dados + ['dataCadastro' => date('Y-m-d')])
+                    : $this->usuarios_model->edit('usuarios', $dados, 'idUsuarios', (int) $usuario->idUsuarios);
+
+                if ($salvou) {
+                    // Trocou a própria senha por aqui: a sessão atual segue valendo, as outras caem (#2879).
+                    if ($usuario !== null && isset($dados['senha']) && (int) $usuario->idUsuarios === $logado) {
+                        $this->load->model('mapos_model');
+                        $this->session->set_userdata('sessao_versao', (int) ($this->mapos_model->estadoDaSessao($logado)['versao'] ?? 0));
+                    }
+
+                    log_info($usuario === null ? 'Adicionou um usuário.' : 'Alterou um usuário. ID: ' . (int) $usuario->idUsuarios);
+                    $this->session->set_flashdata('success', $usuario === null ? 'Usuário cadastrado.' : 'Alterações salvas.');
+
+                    return redirect($usuario === null ? 'usuarios' : 'usuarios/editar/' . (int) $usuario->idUsuarios);
                 }
-                $this->data['custom_error'] = '<div class="alert alert-danger">Não foi possível atualizar o usuário.</div>';
-            } else {
-                $this->data['custom_error'] = $this->mensagemErros($erros);
+
+                $erros['_geral'] = 'Não foi possível salvar. Tente de novo.';
             }
         }
 
-        $this->load->library(['dois_fatores', 'limite_login']);
-        $bloqueio = $this->limite_login->bloqueiosPorEmail([(string) $usuario->email]);
-        $this->data['bloqueioSegundos'] = (int) (reset($bloqueio) ?: 0);
-        $this->data['doisFatoresAtivo'] = ! empty($usuario->totp_ativo);
-        $this->data['codigosRestantes'] = Dois_fatores::codigosRestantes($usuario->totp_recuperacao ?? null);
-        $this->carregarAuxiliares();
+        $this->load->model('permissoes_model');
+        $this->data['usuario'] = $usuario;
+        $this->data['valores'] = usuarioValoresDoFormulario($this->input->method() === 'post' ? $this->input->post() : null, $usuario);
+        $this->data['erros'] = $erros;
+        $this->data['grupos'] = $this->gruposParaEscolher($usuario);
+        $this->data['protegido'] = $usuario !== null && usuarioPodeSerRemovido((int) $usuario->idUsuarios, $logado) !== null;
+        $this->data['dois_fatores_ativo'] = $usuario !== null && $this->usuarios_model->doisFatoresAtivo((int) $usuario->idUsuarios);
 
+        $this->data['bloqueio_segundos'] = 0;
+        if ($usuario !== null) {
+            $this->load->library('limite_login');
+            if (method_exists($this->limite_login, 'bloqueiosPorEmail')) {
+                $bloqueio = $this->limite_login->bloqueiosPorEmail([(string) $usuario->email]);
+                $this->data['bloqueio_segundos'] = (int) (reset($bloqueio) ?: 0);
+            }
+        }
         $this->data['view'] = 'usuarios/formulario';
 
         return $this->layout();
@@ -142,8 +189,8 @@ class Usuarios extends MY_Controller
 
     /**
      * Libera o login de quem ficou bloqueado por errar a senha várias vezes
-     * ("Muitas tentativas de acesso. Aguarde X minutos"), sem esperar os 15
-     * minutos. Vale para o painel, a Área do Técnico, o app e o código de
+     * ("Muitas tentativas de acesso. Aguarde X minutos"), sem esperar o fim do
+     * bloqueio. Vale para o painel, a Área do Técnico, o app e o código de
      * duas etapas. Só por POST.
      */
     public function liberarAcesso()
@@ -158,7 +205,7 @@ class Usuarios extends MY_Controller
         $usuario = $id > 0 ? $this->usuarios_model->getById($id) : null;
         $voltar = $this->input->post('voltar') === 'editar' && $usuario
             ? site_url('usuarios/editar/' . $id)
-            : site_url('usuarios');
+            : site_url('usuarios/gerenciar');
 
         if (! $usuario) {
             $this->session->set_flashdata('error', 'Usuário não encontrado.');
@@ -166,7 +213,7 @@ class Usuarios extends MY_Controller
         }
 
         $this->load->library('limite_login');
-        $apagados = $this->limite_login->liberar($usuario->email);
+        $apagados = method_exists($this->limite_login, 'liberar') ? $this->limite_login->liberar($usuario->email) : 0;
         log_info('Liberou o acesso (tentativas de login) do usuário ID: ' . $id);
 
         $this->session->set_flashdata(
@@ -179,37 +226,91 @@ class Usuarios extends MY_Controller
     }
 
     /**
-     * Remove a conta. Só por POST e apenas quando não há lançamento, OS,
-     * venda ou garantia apontando para ela — senão o histórico perderia o
-     * responsável. Nesse caso, o caminho é desativar.
+     * Redefine o 2FA de um usuário que perdeu o celular e os códigos de
+     * recuperação (#2876): desliga o 2FA e apaga os códigos (POST com CSRF). O
+     * usuário entra só com a senha; se o grupo exige o 2FA, será levado a
+     * ativá-lo de novo.
+     */
+    public function redefinirDoisFatores()
+    {
+        $id = (int) $this->input->post('id');
+        $usuario = $id > 0 ? $this->usuarios_model->getById($id) : null;
+
+        if ($this->input->method() !== 'post' || ! $usuario) {
+            $this->session->set_flashdata('error', 'Usuário não encontrado.');
+
+            return redirect('usuarios/gerenciar');
+        }
+
+        // Redefinir o 2FA remove a segunda barreira de uma conta: vale a regra da edição (#2879).
+        $motivo = usuarioPodeSerEditadoPor($id, (int) $this->session->userdata('id_admin'));
+        if ($motivo === null && ! $this->podeDelegarGrupo((int) $usuario->permissoes_id)) {
+            $motivo = 'Este usuário tem permissões que você não tem. Só quem as tem pode redefinir o 2FA dele.';
+        }
+        if ($motivo !== null) {
+            $this->session->set_flashdata('error', $motivo);
+
+            return redirect('usuarios/gerenciar');
+        }
+
+        $this->load->model('mapos_model');
+        $this->mapos_model->desativarTotp($id);
+        log_info('Redefiniu o 2FA de um usuário. ID: ' . $id);
+        $this->session->set_flashdata('success', 'Autenticação em dois fatores do usuário redefinida.');
+
+        return redirect('usuarios/editar/' . $id);
+    }
+
+    /**
+     * Grupos ativos e, ao editar, o grupo atual do usuário mesmo inativo
+     * (para o select não trocar de grupo sem ninguém pedir).
+     *
+     * @return array<string, string> id => nome
+     */
+    private function gruposParaEscolher(?object $usuario): array
+    {
+        $grupos = [];
+        foreach ($this->permissoes_model->getActive('permissoes', 'permissoes.idPermissao,permissoes.nome') as $grupo) {
+            $grupos[(string) $grupo->idPermissao] = (string) $grupo->nome;
+        }
+
+        if ($usuario !== null && ! isset($grupos[(string) $usuario->permissoes_id])) {
+            $atual = $this->permissoes_model->getById((int) $usuario->permissoes_id);
+            if ($atual) {
+                $grupos[(string) $atual->idPermissao] = $atual->nome . ' (inativo)';
+            }
+        }
+
+        return $grupos;
+    }
+
+    /**
+     * Exclui um usuário (POST com o token CSRF; na v4 era um link GET). O
+     * super admin, o próprio usuário logado e quem tem OS, vendas,
+     * lançamentos ou garantias não são excluídos: o caminho é desativar.
      */
     public function excluir()
     {
-        if ($this->input->method() !== 'post') {
-            show_404();
-
-            return;
-        }
-
         $id = (int) $this->input->post('id');
-        $atual = (int) $this->session->userdata('id_admin');
+        $listagem = site_url('usuarios/gerenciar') . listagemQuery(listagemFiltros(self::FILTROS, $this->input->get()));
 
-        if ($id < 1 || $id === $atual) {
-            $this->session->set_flashdata('error', 'Você não pode excluir a própria conta.');
-            redirect(site_url('usuarios'));
-        }
-        if ($id === 1) {
-            $this->session->set_flashdata('error', 'O usuário super admin não pode ser excluído.');
-            redirect(site_url('usuarios'));
+        if ($this->input->method() !== 'post' || $id <= 0 || ! $this->usuarios_model->getById($id)) {
+            $this->session->set_flashdata('error', 'Usuário não encontrado.');
+            redirect($listagem);
         }
 
-        $vinculos = $this->usuarios_model->contarVinculos($id);
-        if ($vinculos > 0) {
-            $this->session->set_flashdata(
-                'error',
-                'Este usuário está ligado a ' . $vinculos . ' registro(s) do histórico (OS, vendas, lançamentos ou garantias). Desative a conta em vez de excluir.'
-            );
-            redirect(site_url('usuarios'));
+        $motivo = usuarioPodeSerRemovido($id, (int) $this->session->userdata('id_admin'));
+        $alvo = $this->usuarios_model->getById($id);
+        if ($motivo === null && ! $this->podeDelegarGrupo((int) $alvo->permissoes_id)) {
+            $motivo = 'Este usuário tem permissões que você não tem. Só quem as tem pode excluí-lo.';
+        }
+        if ($motivo === null && $this->usuarios_model->referencias($id) > 0) {
+            $motivo = 'Este usuário tem OS, vendas, lançamentos ou termos de garantia. Desative-o em vez de excluir.';
+        }
+
+        if ($motivo !== null) {
+            $this->session->set_flashdata('error', $motivo);
+            redirect($listagem);
         }
 
         if ($this->usuarios_model->delete('usuarios', 'idUsuarios', $id)) {
@@ -219,151 +320,6 @@ class Usuarios extends MY_Controller
             $this->session->set_flashdata('error', 'Não foi possível excluir o usuário.');
         }
 
-        redirect(site_url('usuarios'));
-    }
-
-    /**
-     * @return array{pesquisa: string, perfil: int, situacao: string}
-     */
-    private function filtrosDaRequisicao()
-    {
-        $situacao = (string) $this->input->get('situacao');
-
-        return [
-            'pesquisa' => trim((string) $this->input->get('pesquisa')),
-            'perfil' => (int) $this->input->get('perfil'),
-            'situacao' => in_array($situacao, ['0', '1'], true) ? $situacao : '',
-        ];
-    }
-
-    /**
-     * @param object|null $usuario conta em edição (null ao criar)
-     *
-     * @return array<string, string>
-     */
-    private function validar($usuario)
-    {
-        $this->load->library('form_validation');
-        $this->form_validation->set_rules('nome', 'Nome', 'trim|required|max_length[80]');
-        $this->form_validation->set_rules('email', 'E-mail', 'trim|required|valid_email|max_length[80]');
-        $this->form_validation->set_rules('telefone', 'Telefone', 'trim|required|max_length[20]');
-        $this->form_validation->set_rules('situacao', 'Situação', 'trim|required|in_list[0,1]');
-        $this->form_validation->set_rules('permissoes_id', 'Perfil', 'trim|required|numeric');
-
-        $erros = [];
-        if ($this->form_validation->run() == false) {
-            $erros = array_filter([
-                form_error('nome'),
-                form_error('email'),
-                form_error('telefone'),
-                form_error('situacao'),
-                form_error('permissoes_id'),
-            ]);
-        }
-
-        $email = trim((string) $this->input->post('email'));
-        $idAtual = $usuario ? (int) $usuario->idUsuarios : 0;
-        if ($email !== '' && $this->usuarios_model->emailEmUso($email, $idAtual)) {
-            $erros[] = 'Já existe outra conta com este e-mail.';
-        }
-
-        $cpf = trim((string) $this->input->post('cpf'));
-        if ($cpf !== '') {
-            if (function_exists('verific_cpf_cnpj') && ! verific_cpf_cnpj($cpf)) {
-                $erros[] = 'O CPF informado não é válido.';
-            } elseif ($this->usuarios_model->cpfEmUso($cpf, $idAtual)) {
-                $erros[] = 'Já existe outra conta com este CPF.';
-            }
-        }
-
-        $senha = (string) $this->input->post('senha');
-        if (! $usuario && $senha === '') {
-            $erros[] = 'Defina uma senha para a nova conta.';
-        }
-        if ($senha !== '' && mb_strlen($senha) < 6) {
-            $erros[] = 'A senha precisa de pelo menos 6 caracteres.';
-        }
-
-        $perfil = (int) $this->input->post('permissoes_id');
-        if ($perfil > 0) {
-            $registro = $this->permissoes_model->getById($perfil);
-            if (! $registro) {
-                $erros[] = 'O perfil escolhido não existe.';
-            } elseif ((int) $registro->situacao !== 1 && (! $usuario || (int) $usuario->permissoes_id !== $perfil)) {
-                $erros[] = 'O perfil escolhido está inativo.';
-            }
-        }
-
-        $validade = $this->dataOuNull($this->input->post('dataExpiracao'));
-        if ($validade !== null && ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $validade)) {
-            $erros[] = 'A data de validade não é válida.';
-        }
-
-        return $erros;
-    }
-
-    /**
-     * @param object|null $usuario
-     *
-     * @return array<string, mixed>
-     */
-    private function dadosDoPost($usuario)
-    {
-        $dados = [
-            'nome' => trim((string) $this->input->post('nome')),
-            'rg' => trim((string) $this->input->post('rg')),
-            'cpf' => trim((string) $this->input->post('cpf')),
-            'cep' => trim((string) $this->input->post('cep')),
-            'rua' => trim((string) $this->input->post('rua')),
-            'numero' => trim((string) $this->input->post('numero')),
-            'bairro' => trim((string) $this->input->post('bairro')),
-            'cidade' => trim((string) $this->input->post('cidade')),
-            'estado' => strtoupper(trim((string) $this->input->post('estado'))),
-            'email' => trim((string) $this->input->post('email')),
-            'telefone' => trim((string) $this->input->post('telefone')),
-            'celular' => trim((string) $this->input->post('celular')),
-            'dataExpiracao' => $this->dataOuNull($this->input->post('dataExpiracao')),
-            'situacao' => (int) $this->input->post('situacao') === 1 ? 1 : 0,
-            'permissoes_id' => (int) $this->input->post('permissoes_id'),
-        ];
-
-        $senha = (string) $this->input->post('senha');
-        if ($senha !== '') {
-            $dados = array_merge($dados, $this->usuarios_model->camposSenha($senha));
-        }
-        if (! $usuario) {
-            $dados['dataCadastro'] = date('Y-m-d');
-        }
-
-        // Administrador desliga a verificação em duas etapas de quem perdeu o
-        // celular e os códigos de recuperação.
-        if ($usuario && $this->input->post('desativar_dois_fatores')) {
-            $dados['totp_segredo'] = null;
-            $dados['totp_ativo'] = 0;
-            $dados['totp_recuperacao'] = null;
-            $dados['totp_ultimo_passo'] = null;
-            log_info('Desativou a verificação em duas etapas do usuário ID: ' . $usuario->idUsuarios);
-        }
-
-        return $dados;
-    }
-
-    /** @param array<int, string> $erros */
-    private function mensagemErros(array $erros)
-    {
-        return '<div class="alert alert-danger"><ul style="margin:0;padding-left:18px">'
-            . implode('', array_map(static function ($e) {
-                return '<li>' . htmlspecialchars(strip_tags((string) $e), ENT_QUOTES, 'UTF-8') . '</li>';
-            }, $erros))
-            . '</ul></div>';
-    }
-
-    private function carregarAuxiliares()
-    {
-        $this->data['perfis'] = $this->permissoes_model->todos();
-        $this->data['tokenName'] = $this->security->get_csrf_token_name();
-        $this->data['tokenHash'] = $this->security->get_csrf_hash();
-        $this->data['podeVerPerfis'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'cPermissao');
-        $this->data['proprioId'] = (int) $this->session->userdata('id_admin');
+        redirect($listagem);
     }
 }

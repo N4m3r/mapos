@@ -16,6 +16,7 @@ class ClientOsController extends REST_Controller
     {
         parent::__construct();
         $this->load->model('Conecte_model');
+        $this->load->helper('os');
         $this->load->library('Authorization_Token');
         $this->load->library('pagination');
         $this->load->library('format');
@@ -30,7 +31,7 @@ class ClientOsController extends REST_Controller
         $data['os'] = $this->Conecte_model->getLastOs($this->logged_client()->usuario->idClientes);
         $data['compras'] = $this->Conecte_model->getLastCompras($this->logged_client()->usuario->idClientes);
         
-        if(empty($data['os'])) {
+        if (empty($data['os'])) {
             $this->response([
                 'status' => true,
                 'message' => 'Nenhuma ordem de serviço encontrada'
@@ -64,27 +65,28 @@ class ClientOsController extends REST_Controller
             ], REST_Controller::HTTP_OK);
         }
         
+        $osId = (int) $id;
+
         $data['pix_key'] = $this->CI->db->get_where('configuracoes', ['config' => 'pix_key'])->row_object()->valor;
-        $osId = (int) $this->uri->segment(5);
         $data['result'] = $this->os_model->getById($osId);
         if (empty($data['result'])) {
             $this->response([
                 'status' => false,
-                'message' => 'Ordem de serviço encontrada'
+                'message' => 'Ordem de serviço não encontrada'
             ], REST_Controller::HTTP_NOT_FOUND);
         }
 
-        // IDOR: garante que a OS pertence ao cliente logado ou a um CNPJ vinculado
-        // antes de carregar produtos, serviços e anexos de outro tenant.
-        $permitidos = $this->Conecte_model->getVinculados($clientLogged->usuario->idClientes);
-        if (! in_array((int) $data['result']->clientes_id, $permitidos, true)) {
+        // A OS precisa pertencer ao cliente autenticado ou a um CNPJ vinculado (multi-CNPJ do fork).
+        $permitidos = array_map('intval', (array) $this->Conecte_model->getVinculados($clientLogged->usuario->idClientes));
+        $donoOs = (int) ($data['result']->clientes_id ?? $data['result']->idClientes ?? 0);
+        if (! in_array($donoOs, $permitidos, true)) {
             $this->response([
                 'status' => false,
-                'message' => 'Ordem de serviço encontrada'
+                'message' => 'Ordem de serviço não encontrada'
             ], REST_Controller::HTTP_NOT_FOUND);
         }
 
-        $os = $this->os_model->getById($osId);
+        $os = $data['result'];
         $produtos = $this->os_model->getProdutos($osId);
         $servicos = $this->os_model->getServicos($osId);
         $anexos = $this->os_model->getAnexos($osId);
@@ -105,9 +107,7 @@ class ClientOsController extends REST_Controller
             );
         }
 
-        foreach ($anexos as $anexo){
-            unset($anexo->path);
-        }
+        $anexos = osAnexosParaApi($anexos, site_url('api/v1/client/os/' . (int) $osId . '/anexos'));
 
         unset($os->senha);
 
@@ -132,9 +132,6 @@ class ClientOsController extends REST_Controller
     public function os_post()
     {
         header('Content-Type: application/json');
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: POST');
-        header('Access-Control-Allow-Headers: Content-Type, Authorization');
         
         $_POST = (array) json_decode(file_get_contents('php://input'), true);
 
@@ -176,10 +173,10 @@ class ClientOsController extends REST_Controller
             'clientes_id' => $this->logged_client()->usuario->idClientes,
             'usuarios_id' => $usuarioId,
             'dataFinal' => date('Y-m-d'),
-            'descricaoProduto' => $this->security->xss_clean($this->input->post('descricaoProduto')),
-            'defeito' => $this->security->xss_clean($this->input->post('defeito')),
+            'descricaoProduto' => osTextoParaGravar((string) $this->input->post('descricaoProduto')),
+            'defeito' => osTextoParaGravar((string) $this->input->post('defeito')),
             'status' => 'Aberto',
-            'observacoes' => $this->security->xss_clean($this->input->post('observacoes')),
+            'observacoes' => osTextoParaGravar((string) $this->input->post('observacoes')),
             'faturado' => 0,
         ];
 
@@ -207,5 +204,32 @@ class ClientOsController extends REST_Controller
                 'message' => 'Ocorreu um erro ao criar a ordem de serviço.',
             ], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    /** Arquivo (ou miniatura com ?miniatura=1) de um anexo de uma OS do cliente autenticado. */
+    public function anexo_get(int $id, int $idAnexo)
+    {
+        $clientLogged = $this->logged_client();
+        $os = $this->os_model->getById($id);
+
+        $permitidos = array_map('intval', (array) $this->Conecte_model->getVinculados($clientLogged->usuario->idClientes));
+        if (! $os || ! in_array((int) $os->idClientes, $permitidos, true)) {
+            $this->response([
+                'status' => false,
+                'message' => 'Anexo não encontrado',
+            ], REST_Controller::HTTP_NOT_FOUND);
+        }
+
+        $anexo = $this->os_model->getAnexoDaOs($id, $idAnexo);
+        $arquivo = $anexo ? armazenamentoArquivoDoAnexo($anexo, $this->get('miniatura') !== null) : null;
+
+        if ($arquivo === null) {
+            $this->response([
+                'status' => false,
+                'message' => 'Anexo não encontrado',
+            ], REST_Controller::HTTP_NOT_FOUND);
+        }
+
+        armazenamentoEnviar($arquivo, 'anexo-' . (int) $anexo->idAnexos . '.' . strtolower(pathinfo($arquivo, PATHINFO_EXTENSION)));
     }
 }
