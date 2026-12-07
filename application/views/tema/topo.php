@@ -105,6 +105,9 @@ $urlCssTema = function ($tema) {
       </ul>
     </div>
 
+    <!-- Atalhos "Mais usados": preenchido por assets/js/menu-lateral.js -->
+    <nav class="nv-mais-topo" id="nv-mais-topo" aria-label="Mais usados" hidden></nav>
+
     <!-- New User -->
     <div id="userr" style="padding-right:45px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;">
       <div class="user-names userT0">

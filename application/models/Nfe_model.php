@@ -202,16 +202,51 @@ class Nfe_model extends CI_Model
             ->result();
     }
 
-    public function getNotas($porPagina = 0, $inicio = 0, $status = null)
+    /**
+     * Aplica os filtros da tela de notas. $filtros: tipo, status, q, de, ate
+     * (datas Y-m-d). Tudo via query builder (valores escapados).
+     * Se $comTipo for false, ignora o filtro de tipo (contagem por tipo).
+     */
+    private function aplicarFiltrosNotas(array $filtros, $comTipo = true)
     {
-        $this->db->select($this->selectNotasSemXml() . ', clientes.nomeCliente', false);
         $this->db->from('notas_fiscais');
         $this->db->join('vendas', 'vendas.idVendas = notas_fiscais.vendas_id', 'left');
         $this->db->join('os', 'os.idOs = notas_fiscais.os_id', 'left');
         $this->db->join('clientes', 'clientes.idClientes = COALESCE(vendas.clientes_id, os.clientes_id)', 'left', false);
-        if ($status) {
-            $this->db->where('notas_fiscais.status', $status);
+
+        if ($comTipo && ! empty($filtros['tipo'])) {
+            $this->db->where('notas_fiscais.tipo', $filtros['tipo']);
         }
+        if (! empty($filtros['status'])) {
+            $this->db->where('notas_fiscais.status', $filtros['status']);
+        }
+        if (! empty($filtros['de'])) {
+            $this->db->where('notas_fiscais.data_emissao >=', $filtros['de'] . ' 00:00:00');
+        }
+        if (! empty($filtros['ate'])) {
+            $this->db->where('notas_fiscais.data_emissao <=', $filtros['ate'] . ' 23:59:59');
+        }
+        $q = trim((string) ($filtros['q'] ?? ''));
+        if ($q !== '') {
+            $this->db->group_start();
+            $this->db->like('clientes.nomeCliente', $q);
+            $this->db->or_like('notas_fiscais.numero', $q);
+            if (ctype_digit($q)) {
+                $this->db->or_where('notas_fiscais.os_id', (int) $q);
+                $this->db->or_where('notas_fiscais.vendas_id', (int) $q);
+            }
+            $this->db->group_end();
+        }
+    }
+
+    public function getNotas($porPagina = 0, $inicio = 0, $filtros = [])
+    {
+        if (! is_array($filtros)) { // compatibilidade: antigo parametro $status
+            $filtros = $filtros ? ['status' => $filtros] : [];
+        }
+
+        $this->db->select($this->selectNotasSemXml() . ', clientes.nomeCliente', false);
+        $this->aplicarFiltrosNotas($filtros);
         $this->db->order_by('notas_fiscais.idNota', 'DESC');
         if ($porPagina > 0) {
             $this->db->limit($porPagina, $inicio);
@@ -220,13 +255,34 @@ class Nfe_model extends CI_Model
         return $this->db->get()->result();
     }
 
-    public function countNotas($status = null)
+    public function countNotas($filtros = [])
     {
-        if ($status) {
-            $this->db->where('status', $status);
+        if (! is_array($filtros)) {
+            $filtros = $filtros ? ['status' => $filtros] : [];
         }
 
-        return $this->db->count_all_results('notas_fiscais');
+        $this->aplicarFiltrosNotas($filtros);
+
+        return $this->db->count_all_results();
+    }
+
+    /**
+     * Contagem por tipo respeitando os demais filtros (ignora o de tipo).
+     *
+     * @return array<string,int> tipo => total
+     */
+    public function contarNotasPorTipo(array $filtros = [])
+    {
+        $this->db->select('notas_fiscais.tipo, COUNT(*) AS total', false);
+        $this->aplicarFiltrosNotas($filtros, false);
+        $this->db->group_by('notas_fiscais.tipo');
+
+        $res = [];
+        foreach ($this->db->get()->result() as $l) {
+            $res[$l->tipo] = (int) $l->total;
+        }
+
+        return $res;
     }
 
     /**

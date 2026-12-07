@@ -119,6 +119,12 @@
     padding-left: 6px;
 }
 
+/* Foco visivel nos links do menu. */
+#sidebar a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
 /* Recolhido (80px): nao ha largura para o submenu, entao tudo volta a ser uma
    lista unica de icones, que e o comportamento esperado nesse modo.
    Escopo em min-width: no celular `#sidebar.open` significa a gaveta visivel
@@ -152,5 +158,104 @@
 @media print {
     #sidebar {
         display: none;
+    }
+}
+
+/* "Mais usados" na barra superior (#nv-mais-topo, em tema/topo.php).
+   So currentColor/herdados: valem nos temas claro e escuro. */
+.nv-mais-topo {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0 12px;
+    padding: 2px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: thin;
+}
+
+.nv-mais-topo[hidden] {
+    display: none !important;
+}
+
+.nv-mais-topo .nv-mais-chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid currentColor;
+    border-radius: 14px;
+    color: inherit;
+    font-size: .8em;
+    line-height: 1;
+    text-decoration: none;
+    opacity: .75;
+}
+
+.nv-mais-topo .nv-mais-chip i {
+    font-size: 16px;
+    line-height: 1;
+}
+
+.nv-mais-topo .nv-mais-chip:hover,
+.nv-mais-topo .nv-mais-chip:focus-visible {
+    opacity: 1;
+    background: rgba(127, 127, 127, .16);
+    text-decoration: none;
+}
+
+.nv-mais-topo .nv-mais-chip-atual {
+    opacity: 1;
+    font-weight: 700;
+    background: rgba(127, 127, 127, .24);
+}
+
+.nv-mais-topo a:focus-visible,
+.nv-mais-topo button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.nv-mais-topo .nv-mais-limpar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: .6;
+}
+
+.nv-mais-topo .nv-mais-limpar:hover,
+.nv-mais-topo .nv-mais-limpar:focus-visible {
+    opacity: 1;
+    background: rgba(127, 127, 127, .2);
+}
+
+/* Telas estreitas: so os icones (rotulo fica em title/aria-label). */
+@media (max-width: 767px) {
+    .nv-mais-topo {
+        margin: 0 6px;
+    }
+
+    .nv-mais-topo .nv-mais-txt {
+        display: none;
+    }
+
+    .nv-mais-topo .nv-mais-chip {
+        width: 30px;
+        padding: 0;
+        justify-content: center;
     }
 }

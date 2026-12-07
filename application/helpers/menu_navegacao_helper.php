@@ -71,9 +71,19 @@ if (! function_exists('menu_navegacao_catalogo')) {
                     ['id' => 'cobrancachamados', 'rotulo' => 'Cobrança dos chamados', 'dica' => 'Chamados', 'icone' => 'bx-receipt', 'rota' => 'chamadoscobranca', 'permissoes' => ['vCobranca']],
                     ['id' => 'cobrancacora', 'rotulo' => 'Cobrança Cora (API)', 'dica' => 'Cora', 'icone' => 'bx-credit-card', 'rota' => 'cobrancas/configCora', 'permissoes' => ['cNfe']],
                     ['id' => 'entradas', 'rotulo' => 'Entradas', 'dica' => 'Entradas', 'icone' => 'bx-import', 'rota' => 'entradas', 'permissoes' => ['vEntrada']],
-                    ['id' => 'nfe', 'rotulo' => 'Notas Fiscais', 'dica' => 'NFS-e', 'icone' => 'bx-receipt', 'rota' => 'nfe', 'permissoes' => ['vNfe']],
                     ['id' => 'conciliacao', 'rotulo' => 'Conciliação bancária', 'dica' => 'Conciliação', 'icone' => 'bx-link-external', 'rota' => 'conciliacao', 'permissoes' => ['vLancamento']],
                     ['id' => 'margem', 'rotulo' => 'Custo e margem por OS', 'dica' => 'Margem', 'icone' => 'bx-tachometer', 'rota' => 'margem', 'permissoes' => ['rFinanceiro']],
+                ],
+            ],
+            'fiscal' => [
+                'titulo' => 'Fiscal',
+                'icone' => 'bx-receipt',
+                'itens' => [
+                    ['id' => 'nfe', 'rotulo' => 'Notas emitidas', 'dica' => 'Notas', 'icone' => 'bx-receipt', 'rota' => 'nfe', 'permissoes' => ['vNfe'], 'aliases' => ['nfe/gerenciar']],
+                    ['id' => 'tributacao_central', 'rotulo' => 'Central tributária', 'dica' => 'Tributação', 'icone' => 'bx-calculator', 'rota' => 'tributacao/central', 'permissoes' => ['cNfe']],
+                    ['id' => 'tributacao_tabelas', 'rotulo' => 'Tabelas tributárias', 'dica' => 'Tabelas', 'icone' => 'bx-table', 'rota' => 'tributacao/tabelas', 'permissoes' => ['cNfe']],
+                    ['id' => 'tributacao_simulador', 'rotulo' => 'Simulador IVA', 'dica' => 'Simulador', 'icone' => 'bx-line-chart', 'rota' => 'tributacao/simulador', 'permissoes' => ['cNfe']],
+                    ['id' => 'nfe_config', 'rotulo' => 'Configurações fiscais', 'dica' => 'Config. fiscais', 'icone' => 'bx-cog', 'rota' => 'nfe/configuracoes', 'permissoes' => ['cNfe']],
                 ],
             ],
             'relatorios' => [

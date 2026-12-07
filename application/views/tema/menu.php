@@ -23,7 +23,7 @@ $logoEmitente = emitente_logo_url();
 $logoEmitenteEsc = $logoEmitente !== null ? htmlspecialchars($logoEmitente, ENT_QUOTES, 'UTF-8') : null;
 ?>
 <!--sidebar-menu-->
-<nav id="sidebar">
+<nav id="sidebar" data-usuario="<?= (int) $this->session->userdata('id_admin') ?>" aria-label="Menu principal">
     <?php if ($logoEmitenteEsc !== null) { ?>
     <!-- Logo do emitente: uma imagem so, que acompanha a largura do menu -->
     <div id="newlog" class="com-logo-emitente">
@@ -91,6 +91,7 @@ $logoEmitenteEsc = $logoEmitente !== null ? htmlspecialchars($logoEmitente, ENT_
                                 ?>
                                 <li class="<?= $ativo ? 'active' : '' ?>">
                                     <a class="tip-bottom" title="<?= html_escape($item['dica']) ?>"
+                                       data-menu-id="<?= html_escape($item['id']) ?>"
                                        href="<?= $destino ?>"<?= $ativo ? ' aria-current="page"' : '' ?>>
                                         <i class='bx <?= html_escape($item['icone']) ?> iconX' aria-hidden="true"></i>
                                         <span class="title"><?= html_escape($item['rotulo']) ?></span>
