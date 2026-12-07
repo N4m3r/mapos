@@ -39,21 +39,41 @@ class Nfe extends MY_Controller
 
         $this->load->library('pagination');
 
-        $status = $this->input->get('status') ?: null;
+        $statusValidos = ['autorizada', 'rejeitada', 'cancelada', 'substituida', 'erro', 'pendente'];
+        $tiposValidos = ['nfe', 'nfse', 'nfce'];
+        $dataValida = function ($v) {
+            $v = (string) $v;
+            $d = DateTime::createFromFormat('Y-m-d', $v);
+
+            return ($d && $d->format('Y-m-d') === $v) ? $v : null;
+        };
+
+        $status = $this->input->get('status', true);
+        $tipo = $this->input->get('tipo', true);
+        $filtros = [
+            'status' => in_array($status, $statusValidos, true) ? $status : null,
+            'tipo' => in_array($tipo, $tiposValidos, true) ? $tipo : null,
+            'q' => mb_substr(trim((string) $this->input->get('q', true)), 0, 80),
+            'de' => $dataValida($this->input->get('de', true)),
+            'ate' => $dataValida($this->input->get('ate', true)),
+        ];
         $porPagina = 20;
 
         $config = [
-            'base_url' => base_url() . 'index.php/nfe/gerenciar/',
-            'total_rows' => $this->nfe_model->countNotas($status),
+            'base_url' => site_url('nfe/gerenciar'),
+            'total_rows' => $this->nfe_model->countNotas($filtros),
             'per_page' => $porPagina,
             'uri_segment' => 3,
+            'reuse_query_string' => true,
         ];
         $this->pagination->initialize($config);
 
         $inicio = (int) $this->uri->segment(3);
 
         $this->data['menuNfe'] = 'Notas Fiscais';
-        $this->data['results'] = $this->nfe_model->getNotas($porPagina, $inicio, $status);
+        $this->data['filtros'] = $filtros;
+        $this->data['contagemTipos'] = $this->nfe_model->contarNotasPorTipo($filtros);
+        $this->data['results'] = $this->nfe_model->getNotas($porPagina, $inicio, $filtros);
         $this->data['configNfe'] = $this->nfe_model->getConfig();
         $this->data['view'] = 'nfe/gerenciar';
 

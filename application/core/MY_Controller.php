@@ -73,20 +73,17 @@ class MY_Controller extends CI_Controller
     }
 
     /**
-     * Verifica se o usuario logado eh um tecnico
-     * Baseado na permissao ou grupo
+     * Usuario so de campo: tem a Area do Tecnico e NAO ve as OS do painel.
+     * Mesma regra do login (Login::concluirLogin) e do Mapos::index; quem tem
+     * vOs (ex.: Administrador) usa o menu completo, mesmo tendo vTecnicoDashboard.
      */
     protected function isTecnico()
     {
-        // Verifica se tem permissao especifica de tecnico
         $permissao_id = $this->session->userdata('permissao');
-
-        // Grupo Tecnico tipicamente tem permissoes_id = 6 ou similar
-        // Ou verifica se tem a permissao vTecnicoDashboard
         $this->load->library('permission');
-        $hasTecnicoPerm = $this->permission->checkPermission($permissao_id, 'vTecnicoDashboard');
 
-        return $hasTecnicoPerm;
+        return $this->permission->checkPermission($permissao_id, 'vTecnicoDashboard')
+            && ! $this->permission->checkPermission($permissao_id, 'vOs');
     }
 
     /**

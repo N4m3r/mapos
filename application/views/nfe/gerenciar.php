@@ -10,10 +10,6 @@
                     <span class="button__icon"><i class='bx bx-cog'></i></span>
                     <span class="button__text2">Configurações Fiscais</span>
                 </a>
-                <a href="<?= site_url('cobrancas/configCora') ?>" class="button btn btn-success" title="Configurar cobrança Cora">
-                    <span class="button__icon"><i class='bx bx-dollar-circle'></i></span>
-                    <span class="button__text2">Configurar Cobrança Cora</span>
-                </a>
             </div>
         <?php } ?>
     </div>
@@ -25,22 +21,70 @@
         </div>
     <?php } ?>
 
-    <form method="get" action="<?= site_url('nfe/gerenciar') ?>" class="ui-filtros">
+    <?php
+    $filtros = $filtros ?? [];
+    $contagemTipos = $contagemTipos ?? [];
+    $tipoAtual = $filtros['tipo'] ?? '';
+    $temFiltro = !empty(array_filter($filtros));
+    $urlTipo = function ($tipo) use ($filtros) {
+        $params = array_filter(array_merge($filtros, ['tipo' => $tipo]));
+
+        return site_url('nfe/gerenciar') . ($params ? '?' . http_build_query($params) : '');
+    };
+    $pilulas = [
+        '' => ['Todas', array_sum($contagemTipos)],
+        'nfe' => ['NF-e', $contagemTipos['nfe'] ?? 0],
+        'nfse' => ['NFS-e', $contagemTipos['nfse'] ?? 0],
+        'nfce' => ['NFC-e', $contagemTipos['nfce'] ?? 0],
+    ];
+    ?>
+    <div class="ui-pilulas" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <?php foreach ($pilulas as $valor => [$rotuloTipo, $total]) {
+            if ($valor === 'nfce' && $total === 0 && $tipoAtual !== 'nfce') {
+                continue;
+            }
+            $ativa = $tipoAtual === $valor; ?>
+            <a href="<?= html_escape($urlTipo($valor)) ?>" class="btn btn-sm <?= $ativa ? 'btn-primary' : 'btn-outline-secondary' ?>"<?= $ativa ? ' aria-current="true"' : '' ?>>
+                <?= html_escape($rotuloTipo) ?> <span class="badge bg-light text-dark"><?= (int) $total ?></span>
+            </a>
+        <?php } ?>
+    </div>
+
+    <form method="get" action="<?= site_url('nfe/gerenciar') ?>" class="ui-filtros" id="nfe-filtros">
+        <?php if ($tipoAtual !== '') { ?>
+            <input type="hidden" name="tipo" value="<?= html_escape($tipoAtual) ?>">
+        <?php } ?>
+        <div class="ui-campo">
+            <label for="q">Buscar</label>
+            <input type="search" class="form-control" id="q" name="q" value="<?= html_escape($filtros['q'] ?? '') ?>" placeholder="Nº da nota, cliente, OS ou venda" autocomplete="off">
+        </div>
         <div class="ui-campo">
             <label for="status">Status</label>
             <select class="form-select" id="status" name="status">
                 <option value="">Todos os status</option>
                 <?php foreach (['autorizada', 'rejeitada', 'cancelada', 'substituida', 'erro', 'pendente'] as $st) { ?>
-                    <option value="<?= $st ?>" <?= $this->input->get('status') == $st ? 'selected' : '' ?>><?= ucfirst($st) ?></option>
+                    <option value="<?= html_escape($st) ?>" <?= ($filtros['status'] ?? '') === $st ? 'selected' : '' ?>><?= html_escape(ucfirst($st)) ?></option>
                 <?php } ?>
             </select>
+        </div>
+        <div class="ui-campo">
+            <label for="de">Emissão de</label>
+            <input type="date" class="form-control" id="de" name="de" value="<?= html_escape($filtros['de'] ?? '') ?>">
+        </div>
+        <div class="ui-campo">
+            <label for="ate">até</label>
+            <input type="date" class="form-control" id="ate" name="ate" value="<?= html_escape($filtros['ate'] ?? '') ?>">
         </div>
         <div class="ui-campo ui-campo-acao">
             <button class="button btn btn-warning" title="Filtrar">
                 <span class="button__icon"><i class='bx bx-search-alt'></i></span><span class="button__text2">Filtrar</span>
             </button>
+            <?php if ($temFiltro) { ?>
+                <a href="<?= site_url('nfe/gerenciar') ?>" class="btn btn-link">Limpar filtros</a>
+            <?php } ?>
         </div>
     </form>
+    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/nfe-filtros.js') ?>?v=<?= asset_versao('assets/js/nfe-filtros.js') ?>"></script>
 
     <div class="widget-box">
         <div class="widget-content nopadding tab-content ui-tabela-rolagem">
@@ -70,18 +114,21 @@
                             'substituida' => 'info',
                             default => 'alerta',
                         };
-                        $origem = $nota->tipo === 'nfe'
-                            ? '<a href="' . site_url('vendas/visualizar/' . $nota->vendas_id) . '">Venda ' . $nota->vendas_id . '</a>'
-                            : '<a href="' . site_url('os/visualizar/' . $nota->os_id) . '">OS ' . $nota->os_id . '</a>';
+                        $rotuloTipoNota = ['nfe' => 'NF-e', 'nfce' => 'NFC-e'][$nota->tipo] ?? 'NFS-e';
+                        $origem = $nota->tipo === 'nfse'
+                            ? '<a href="' . site_url('os/visualizar/' . (int) $nota->os_id) . '">OS ' . (int) $nota->os_id . '</a>'
+                            : (!empty($nota->vendas_id)
+                                ? '<a href="' . site_url('vendas/visualizar/' . (int) $nota->vendas_id) . '">Venda ' . (int) $nota->vendas_id . '</a>'
+                                : '<a href="' . site_url('os/visualizar/' . (int) $nota->os_id) . '">OS ' . (int) $nota->os_id . '</a>');
 
                         echo '<tr>';
-                        echo '<td>' . $nota->numero . ' / ' . $nota->serie . '</td>';
-                        echo '<td>' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e') . ($nota->ambiente == 2 ? ' <span class="ui-selo alerta">Homolog.</span>' : '') . '</td>';
+                        echo '<td>' . html_escape($nota->numero) . ' / ' . html_escape($nota->serie) . '</td>';
+                        echo '<td>' . $rotuloTipoNota . ($nota->ambiente == 2 ? ' <span class="ui-selo alerta">Homolog.</span>' : '') . '</td>';
                         echo '<td>' . $origem . '</td>';
                         echo '<td>' . html_escape($nota->nomeCliente) . '</td>';
                         echo '<td>R$ ' . number_format($nota->valor_total, 2, ',', '.') . '</td>';
                         echo '<td>' . ($nota->data_emissao ? date('d/m/Y H:i', strtotime($nota->data_emissao)) : '-') . '</td>';
-                        echo '<td><span class="ui-selo ' . $classeStatus . '">' . ucfirst($nota->status) . '</span></td>';
+                        echo '<td><span class="ui-selo ' . $classeStatus . '">' . html_escape(ucfirst($nota->status)) . '</span></td>';
                         echo '<td style="max-width:260px;font-size:11px">' . html_escape(mb_substr((string) $nota->motivo, 0, 160)) . '</td>';
                         echo '<td><span class="ui-acoes-linha">';
 

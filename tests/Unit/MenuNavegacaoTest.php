@@ -37,7 +37,7 @@ class MenuNavegacaoTest extends TestCase
     public function testOrdemDosGrupos(): void
     {
         $this->assertSame(
-            ['operacao', 'cadastros', 'comercial', 'financeiro', 'relatorios', 'sistema'],
+            ['operacao', 'cadastros', 'comercial', 'financeiro', 'fiscal', 'relatorios', 'sistema'],
             array_keys(menu_navegacao_catalogo())
         );
     }
@@ -94,14 +94,14 @@ class MenuNavegacaoTest extends TestCase
         $this->assertSame(['operacao'], array_keys($grupos));
     }
 
-    public function testCatalogoTem49Itens(): void
+    public function testCatalogoTem53Itens(): void
     {
         $total = 0;
         foreach (menu_navegacao_catalogo() as $grupo) {
             $total += count($grupo['itens']);
         }
 
-        $this->assertSame(49, $total, 'o catalogo mudou de tamanho; confira se e intencional');
+        $this->assertSame(53, $total, 'o catalogo mudou de tamanho; confira se e intencional');
     }
 
     /**
