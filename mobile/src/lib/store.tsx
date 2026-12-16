@@ -1,6 +1,6 @@
 /** Estado global do app: servidor, sessão, área, branding e permissões. */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as api from './api';
 import { ApiError } from './http';
@@ -145,19 +145,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Renova o access token com o refresh token (uso único) um minuto antes de vencer,
   // ao voltar ao primeiro plano e quando o app abre. Falha de rede mantém a sessão;
   // refresh recusado (401/403) encerra a sessão.
-  const renovarSessao = useCallback(async () => {
+  // Uma renovação por vez: o refresh token é de uso único, e uma segunda chamada
+  // com o mesmo token (montagem, intervalo e volta ao primeiro plano juntos)
+  // receberia 401 e derrubaria a sessão.
+  const renovando = useRef<Promise<void> | null>(null);
+  const renovarSessao = useCallback((): Promise<void> => {
+    if (renovando.current) return renovando.current;
     const atual = getSession();
-    if (!serverUrl || !atual?.refreshToken || !venceEm(atual)) return;
-    try {
-      const result = await api.refresh(serverUrl, atual.refreshToken);
-      setSessionState(saveSession(result.access_token, atual.user, atual.permissions, renovacaoDe(result)));
-    } catch (err) {
-      if (err instanceof ApiError && err.isAuthFailure) {
-        clearSession();
-        setSessionState(null);
-        setStatus('logged-out');
+    if (!serverUrl || !atual?.refreshToken || !venceEm(atual)) return Promise.resolve();
+    const refreshToken = atual.refreshToken;
+    const tarefa = (async () => {
+      try {
+        const result = await api.refresh(serverUrl, refreshToken);
+        setSessionState(saveSession(result.access_token, atual.user, atual.permissions, renovacaoDe(result)));
+      } catch (err) {
+        if (err instanceof ApiError && err.isAuthFailure) {
+          clearSession();
+          setSessionState(null);
+          setStatus('logged-out');
+        }
+      } finally {
+        renovando.current = null;
       }
-    }
+    })();
+    renovando.current = tarefa;
+    return tarefa;
   }, [serverUrl]);
 
   useEffect(() => {
