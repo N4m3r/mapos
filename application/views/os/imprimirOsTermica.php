@@ -190,6 +190,9 @@ $totalProdutos = 0; ?>
                                 <tr>
                                     <th>Qtd</th>
                                     <th>Produto</th>
+                                    <th>Cód. fab.</th>
+                                    <th>NCM</th>
+                                    <th>EAN</th>
                                     <?php if ($permissao_eOs) : ?>
                                     <th>Unitário</th>
                                     <th>Subtotal</th>
@@ -202,7 +205,10 @@ $totalProdutos = 0; ?>
                                     $totalProdutos = $totalProdutos + $p->subTotal;
                                     echo '<tr>';
                                     echo '<td>' . $p->quantidade . '</td>';
-                                    $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '<td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
+                                    echo '<td>' . $p->descricao . '</td>';
+                                    echo '<td>' . html_escape($p->cod_fabricante ?? '') . '</td>';
+                                    echo '<td>' . html_escape($p->ncm ?? '') . '</td>';
+                                    echo '<td>' . html_escape($p->ean ?? '') . '</td>';
                                     if ($permissao_eOs) {
                                         echo '<td>R$ ' . $p->preco ?: $p->precoVenda . '</td>';
                                         echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
@@ -211,7 +217,7 @@ $totalProdutos = 0; ?>
                                 } ?>
                                 <?php if ($permissao_eOs) : ?>
                                 <tr>
-                                    <td colspan="3" style="text-align: right"><strong>Total:</strong></td>
+                                    <td colspan="6" style="text-align: right"><strong>Total:</strong></td>
                                     <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                                 </tr>
                                 <?php endif; ?>
@@ -419,6 +425,9 @@ $totalProdutos = 0; ?>
                                     <tr>
                                         <th>Qtd</th>
                                         <th>Produto</th>
+                                        <th>Cód. fab.</th>
+                                        <th>NCM</th>
+                                        <th>EAN</th>
                                         <?php if ($permissao_eOs) : ?>
                                         <th>Unitário</th>
                                         <th>Subtotal</th>
@@ -431,7 +440,10 @@ $totalProdutos = 0; ?>
                                         $totalProdutos = $totalProdutos + $p->subTotal;
                                         echo '<tr>';
                                         echo '<td>' . $p->quantidade . '</td>';
-                                        $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '<td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
+                                        echo '<td>' . $p->descricao . '</td>';
+                                        echo '<td>' . html_escape($p->cod_fabricante ?? '') . '</td>';
+                                        echo '<td>' . html_escape($p->ncm ?? '') . '</td>';
+                                        echo '<td>' . html_escape($p->ean ?? '') . '</td>';
                                         if ($permissao_eOs) {
                                             echo '<td>R$ ' . $p->preco ?: $p->precoVenda . '</td>';
                                             echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
@@ -440,7 +452,7 @@ $totalProdutos = 0; ?>
                                     } ?>
                                     <?php if ($permissao_eOs) : ?>
                                     <tr>
-                                        <td colspan="3" style="text-align: right"><strong>Total:</strong></td>
+                                        <td colspan="6" style="text-align: right"><strong>Total:</strong></td>
                                         <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                                     </tr>
                                     <?php endif; ?>

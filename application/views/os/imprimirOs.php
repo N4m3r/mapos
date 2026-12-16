@@ -123,6 +123,9 @@
                             <thead>
                                 <tr class="table-secondary">
                                     <th>PRODUTO(S)</th>
+                                    <th class="text-center" width="12%">CÓD. FAB.</th>
+                                <th class="text-center" width="10%">NCM</th>
+                                <th class="text-center" width="12%">EAN</th>
                                     <th class="text-center" width="10%">QTD</th>
                                     <?php if ($permissao_eOs) : ?>
                                     <th class="text-center" width="10%">UNT</th>
@@ -134,7 +137,10 @@
                                 <?php foreach ($produtos as $p) :
                                     $totalProdutos = $totalProdutos + $p->subTotal;
                                     echo '<tr>';
-                                    $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '  <td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
+                                    echo '  <td>' . $p->descricao . '</td>';
+                                    echo '  <td class="text-center">' . html_escape($p->cod_fabricante ?? '') . '</td>';
+                                    echo '  <td class="text-center">' . html_escape($p->ncm ?? '') . '</td>';
+                                    echo '  <td class="text-center">' . html_escape($p->ean ?? '') . '</td>';
                                     echo '  <td class="text-center">' . $p->quantidade . '</td>';
                                     if ($permissao_eOs) {
                                         echo '  <td class="text-center">' . number_format($p->preco ?: $p->precoVenda, 2, ',', '.') . '</td>';
@@ -144,7 +150,7 @@
                                 endforeach; ?>
                                 <?php if ($permissao_eOs) : ?>
                                 <tr>
-                                    <td colspan="3" class="text-end"><b>TOTAL PRODUTOS:</b></td>
+                                    <td colspan="6" class="text-end"><b>TOTAL PRODUTOS:</b></td>
                                     <td class="text-end"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                 </tr>
                                 <?php endif; ?>
@@ -412,6 +418,9 @@
                                 <thead>
                                     <tr class="table-secondary">
                                         <th>PRODUTO(S)</th>
+                                        <th class="text-center" width="12%">CÓD. FAB.</th>
+                                <th class="text-center" width="10%">NCM</th>
+                                <th class="text-center" width="12%">EAN</th>
                                         <th class="text-center" width="10%">QTD</th>
                                         <?php if ($permissao_eOs) : ?>
                                         <th class="text-center" width="10%">UNT</th>
@@ -423,7 +432,10 @@
                                     <?php foreach ($produtos as $p) :
                                         $totalProdutos = $totalProdutos + $p->subTotal;
                                         echo '<tr>';
-                                        $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '  <td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
+                                        echo '  <td>' . $p->descricao . '</td>';
+                                        echo '  <td class="text-center">' . html_escape($p->cod_fabricante ?? '') . '</td>';
+                                        echo '  <td class="text-center">' . html_escape($p->ncm ?? '') . '</td>';
+                                        echo '  <td class="text-center">' . html_escape($p->ean ?? '') . '</td>';
                                         echo '  <td class="text-center">' . $p->quantidade . '</td>';
                                         if ($permissao_eOs) {
                                             echo '  <td class="text-center">' . number_format($p->preco ?: $p->precoVenda, 2, ',', '.') . '</td>';
@@ -433,7 +445,7 @@
                                     endforeach; ?>
                                     <?php if ($permissao_eOs) : ?>
                                     <tr>
-                                        <td colspan="3" class="text-end"><b>TOTAL PRODUTOS:</b></td>
+                                        <td colspan="6" class="text-end"><b>TOTAL PRODUTOS:</b></td>
                                         <td class="text-end"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                     </tr>
                                     <?php endif; ?>

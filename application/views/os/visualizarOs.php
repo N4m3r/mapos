@@ -831,6 +831,9 @@ $permissao_eOs = isset($permissao_eOs) ? $permissao_eOs : false;
                                 <thead>
                                     <tr>
                                         <th>PRODUTO</th>
+                                        <th>CÓD. FAB.</th>
+                                        <th>NCM</th>
+                                        <th>EAN</th>
                                         <th>QTD</th>
                                         <?php if ($permissao_eOs) { ?>
                                         <th>UNT</th>
@@ -841,7 +844,10 @@ $permissao_eOs = isset($permissao_eOs) ? $permissao_eOs : false;
                                 <tbody>
                                     <?php foreach ($produtos as $p) {
                                         echo '<tr>';
-                                        $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '<td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
+                                        echo '<td>' . $p->descricao . '</td>';
+                                        echo '<td>' . html_escape($p->cod_fabricante ?? '') . '</td>';
+                                        echo '<td>' . html_escape($p->ncm ?? '') . '</td>';
+                                        echo '<td>' . html_escape($p->ean ?? '') . '</td>';
                                         echo '<td>' . $p->quantidade . '</td>';
                                         if ($permissao_eOs) {
                                             echo '<td>R$ ' . $p->preco ?: $p->precoVenda . '</td>';
@@ -852,7 +858,7 @@ $permissao_eOs = isset($permissao_eOs) ? $permissao_eOs : false;
                                     <?php if ($permissao_eOs) { ?>
                                     <tr>
                                         <td></td>
-                                        <td colspan="2" style="text-align: right"><strong>TOTAL:</strong></td>
+                                        <td colspan="5" style="text-align: right"><strong>TOTAL:</strong></td>
                                         <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong>
                                         </td>
                                     </tr>
