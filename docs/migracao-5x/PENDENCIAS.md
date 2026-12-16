@@ -18,7 +18,7 @@
 
 ## Itens não portados (decidir)
 - Garantias: autoCompleteProduto/Cliente/Usuario removidos (v5 não usa).
-- Vendas: alias `vendas/visualizarVenda/ID` → `vendas/visualizar/ID` (links antigos).
+- ~~Vendas: alias `vendas/visualizarVenda/ID`~~ — feito: rota em `routes.php` (`vendas/visualizarVenda/(:num)` → `vendas/visualizar/$1`), com `VendasAliasRotaTest`; o método antigo não volta, a permissão `vVenda` vale pelo método real.
 - Vendas: impressões sem o "esperar imagens antes de imprimir" e sem `comum/_emitente_cabecalho` do fork.
 
 ## Banco
@@ -90,7 +90,7 @@
 - **Scripts clássicos e jQuery:** removidos de `assets/js` (jQuery, Migrate, Bootstrap, `checkin*`, `anexo-viewer`, `minha-conta`, `menu-lateral`, `modo-tema`, `provisionar-camera` antigo e outros 11 sem uso; o helper `jquery_tags()` e `APP_JQUERY3` também saíram). Restam em `assets/js` só arquivos em uso: `app`, `tema`, `imprimir`, `login-cftv`, `fila-offline`, `pwa-tecnico`, `tecnico-posicao` (sem jQuery), `rh-facial` (carregado por `lib/facial.js`) e `forca-senha` (espelho em JS do teste de força de senha). Converter esses para módulos ES fica opcional. A linha `APP_JQUERY3` do seu `application/.env` local pode ser apagada.
 - **Ações por GET:** varredura feita em todos os controllers (métodos públicos que escrevem sem checar POST). Corrigidos `Mapos::reenviarEmail`, `Notificacoes::alternar` e `Rh::holeritePdf` (`?liberar=1` gravava e liberava o holerite por GET; agora é POST com CSRF, e a pré-visualização do PDF segue por GET). Sem risco por já exigirem POST de fato: `Os::zerarProdutos`/`anexar` (id vem do POST), `Entradas::importar` e `Mapos::uploadUserImage` (dependem de `$_FILES`), `Backup::executar` (só CLI) e os métodos `*_put/_post/_delete` da API (o verbo é a rota). Uma checagem estática por heurística: não cobre ação escondida atrás de helper.
 - **Testes:** `LayoutTest::testNaoExisteMaisOModoLegado` deve ser reavaliado (`assets/css/` já foi removido; `login_cftv_domo.php` ainda cita `login-cftv.css`).
-- **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; alias `vendas/visualizarVenda/ID`; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.
+- **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.
 - **Telas não migradas:** `conecte/emails/clientenovasenha.php` e os PDFs do RH (`rh/*_pdf.php`).
 - **Código morto do PHPStan:** revisado (os ~70 avisos de condição sempre verdadeira/falsa e código inalcançável). Corrigido: `Naorealizada_model::reagendar` (a checagem de data inválida nunca disparava: `date()` de `strtotime()` falso dava 1970-01-01; os 3 chamadores já validavam antes), com `NaorealizadaReagendarTest`, e o `@return` de `Rh_calculo::gerarLancamentoFaltas`. O resto é defesa redundante ou falso positivo (`imagesx`, `base64_decode`, `redirect()` seguido de `return`, multiplicação de dígitos de CPF/CNPJ, libs de terceiros `Format`/`REST_Controller`/`Gateways`/`captcha`). O legado `helpers/menu_navegacao_helper.php` e o `MenuNavegacaoTest` foram removidos (o menu vem de `layoutMenu()`).
 - **Mobile:** `npm ci && npm run build` em `mobile/` (renovação por refresh token sem type-check nem teste).

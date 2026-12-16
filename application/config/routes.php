@@ -80,5 +80,8 @@ $route['relatorioatendimentos/estatisticas'] = 'relatorioatendimentos/estatistic
 $route['relatorioatendimentos/exportar'] = 'relatorioatendimentos/exportar';
 $route['relatorioatendimentos/visualizar/(:num)'] = 'relatorioatendimentos/visualizar/$1';
 
+// Links antigos da 4.x (favoritos, e-mails, WhatsApp): a tela da venda era vendas/visualizarVenda/ID.
+$route['vendas/visualizarVenda/(:num)'] = 'vendas/visualizar/$1';
+
 /* End of file routes.php */
 /* Location: ./application/config/routes.php */
