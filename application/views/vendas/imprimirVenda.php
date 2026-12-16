@@ -13,30 +13,7 @@ $totalProdutos = 0;
     <div class="doc-folha">
         <div>
             <header class="doc-cabecalho">
-                <?php if ($emitente == null) : ?>
-                    <div class="w-full bg-danger-soft p-2 text-danger-ink" role="alert">
-                        Você precisa configurar os dados do emitente. >>> <a href="<?=base_url()?>index.php/mapos/emitente">Configurar</a>
-                    </div>
-                <?php else : ?>
-                    <div class="flex items-center">
-                        <img src="<?= e($emitente->url_logo) ?>" class="h-auto w-[140px] max-w-full" alt="">
-                    </div>
-                    <div class="mt-0.5 px-2.5">
-                        <span class="text-base"><b><?= e($emitente->nome) ?></b></span><br>
-                        <?php if ($emitente->cnpj != "00.000.000/0000-00") : ?>
-                            <span>CNPJ: <?= e($emitente->cnpj) ?></span><br>
-                        <?php endif; ?>
-                        <span>
-                            <?= e($emitente->rua.', '.$emitente->numero.', '.$emitente->bairro) ?><br>
-                            <?= e($emitente->cidade.' - '.$emitente->uf.' - '.$emitente->cep) ?>
-                        </span>
-                    </div>
-                    <div class="mt-2.5 max-w-[230px] text-right">
-                        <span class="font-bold">Tel: <?= e($emitente->telefone) ?></span><br>
-                        <span class="font-bold"><?= e($emitente->email) ?></span><br>
-                        <span class="break-words">Vendedor: <b><?= e($result->nome) ?></b></span>
-                    </div>
-                <?php endif; ?>
+                <?php $this->load->view('comum/_emitente_cabecalho', ['emitente' => $emitente, 'quem' => $result->nome ?? '', 'rotulo_quem' => 'Vendedor']); ?>
             </header>
             <section class="w-full py-2.5">
                 <div class="doc-titulo">

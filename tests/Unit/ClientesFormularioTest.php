@@ -42,6 +42,19 @@ final class ClientesFormularioTest extends MaposTestCase
         $this->assertArrayNotHasKey('dataCadastro', $dados);
     }
 
+    public function testCadastroRapidoSemCamposFiscaisGravaOsFiscaisComoNaoInformado(): void
+    {
+        // O modal de cadastro rápido não tem IE, regime nem órgão público: o
+        // que não vem fica nulo/0 (completa-se em "Cadastro completo").
+        $dados = clienteDadosDoFormulario(self::POST, true);
+
+        $this->assertNull($dados['ind_ie_dest']);
+        $this->assertNull($dados['regime_tributario']);
+        $this->assertNull($dados['tp_ret_issqn']);
+        $this->assertNull($dados['inscricao_suframa']);
+        $this->assertSame(0, $dados['orgao_publico']);
+    }
+
     public function testEdicaoSemSenhaNaoMudaASenha(): void
     {
         $this->assertArrayNotHasKey('senha', clienteDadosDoFormulario(self::POST, false));
