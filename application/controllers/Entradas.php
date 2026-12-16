@@ -190,6 +190,12 @@ class Entradas extends MY_Controller
 
     public function excluir($id = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('entradas');
+        }
+
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'dEntrada')) {
             $this->session->set_flashdata('error', 'Você não tem permissão para excluir Entradas.');
             redirect(base_url());

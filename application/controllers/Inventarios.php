@@ -88,6 +88,12 @@ class Inventarios extends MY_Controller
 
     public function cancelar($id = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('inventarios');
+        }
+
         $inventario = $this->inventarioAbertoParaEditar($id);
         $this->inventarios_model->cancelar($inventario->id);
         log_info('Cancelou o inventário #' . $inventario->id);

@@ -5,6 +5,7 @@
  *
  * @var list<object> $motivos
  */
+$this->load->helper('tecnico_ui');
 $this->load->view('tecnico/_topo', [
     'titulo' => 'Motivos de Não Realizado',
     'voltar_url' => site_url('tecnico/nao_realizadas'),
@@ -32,13 +33,14 @@ $this->load->view('tecnico/_topo', [
                 <li class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 <?= empty($m->ativo) ? 'opacity-70' : '' ?>">
                     <span class="flex min-w-0 items-center gap-2 text-body-md text-text">
                         <?= e($m->nome) ?>
-                        <?php if (empty($m->ativo)) { ?><?= component('pill-status', ['label' => 'Inativo', 'variant' => 'neutral']) ?><?php } ?>
-                    </span>
-                    <?php if (empty($m->ativo)) { ?>
-                        <?= component('button', ['label' => 'Reativar ' . $m->nome, 'icon' => 'rotate-ccw', 'icon_only' => true, 'variant' => 'ghost', 'href' => site_url('tecnico/reativar_motivo_nao_realizado/' . (int) $m->idMotivo), 'class' => 'min-h-11 min-w-11']) ?>
-                    <?php } else { ?>
-                        <?= component('button', ['label' => 'Remover ' . $m->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'href' => site_url('tecnico/remover_motivo_nao_realizado/' . (int) $m->idMotivo), 'class' => 'min-h-11 min-w-11 hover:text-danger-ink', 'attrs' => ['data-confirmar' => 'Remover este motivo? Se já foi usado, ele apenas será desativado.']]) ?>
-                    <?php } ?>
+                        <form method="post" action="<?= e(site_url('tecnico/' . (empty($m->ativo) ? 'reativar' : 'remover') . '_motivo_nao_realizado/' . (int) $m->idMotivo)) ?>" <?= empty($m->ativo) ? '' : 'data-confirmar="Remover este motivo? Se já foi usado, ele apenas será desativado."' ?>>
+                        <?= tecnicoCsrf() ?>
+                        <?php if (empty($m->ativo)) { ?>
+                            <?= component('button', ['label' => 'Reativar ' . $m->nome, 'icon' => 'rotate-ccw', 'icon_only' => true, 'variant' => 'ghost', 'type' => 'submit', 'class' => 'min-h-11 min-w-11']) ?>
+                        <?php } else { ?>
+                            <?= component('button', ['label' => 'Remover ' . $m->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'type' => 'submit', 'class' => 'min-h-11 min-w-11 hover:text-danger-ink']) ?>
+                        <?php } ?>
+                    </form>
                 </li>
             <?php } ?>
         </ul>

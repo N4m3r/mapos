@@ -31,8 +31,11 @@ export default function iniciar(raiz) {
         }
     });
     document.querySelector('[data-excluir-entrada]')?.addEventListener('click', () => {
-        if (destino) {
-            window.location.assign(destino);
+        // A exclusão é POST com o token CSRF: o formulário oculto recebe a URL da linha.
+        const form = document.getElementById('form-excluir-entrada');
+        if (destino && form) {
+            form.action = destino;
+            form.submit();
         }
     });
 }

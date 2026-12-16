@@ -119,6 +119,7 @@ $colunas = [
     ]) ?>
 </div>
 
+<form id="form-excluir-entrada" method="post" action="" hidden><input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>"></form>
 <?= component('modal-confirm', [
     'id' => 'excluir-entrada',
     'title' => 'Excluir esta entrada?',

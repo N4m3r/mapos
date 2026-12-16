@@ -1393,6 +1393,11 @@ class Tecnico extends MY_Controller
 
     public function remover_motivo_nao_realizado($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('tecnico/motivos_nao_realizado');
+        }
+
         if (!$this->podeGerenciarMotivos()) {
             $this->session->set_flashdata('error', 'Você não tem permissão para gerenciar motivos.');
             redirect('tecnico/nao_realizadas');
@@ -1409,6 +1414,11 @@ class Tecnico extends MY_Controller
 
     public function reativar_motivo_nao_realizado($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('tecnico/motivos_nao_realizado');
+        }
+
         if (!$this->podeGerenciarMotivos()) {
             $this->session->set_flashdata('error', 'Você não tem permissão para gerenciar motivos.');
             redirect('tecnico/nao_realizadas');
