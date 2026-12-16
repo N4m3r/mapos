@@ -94,67 +94,67 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
     <?php
     // Painel do periodo (graficos SVG acessiveis; dados de Projeto_acompanhamento_model::dashboardPeriodo)
     $dashboard = $dashboard ?? [];
-    if (! empty($dashboard) && ! empty($dashboard['kpis'])) {
-        require_once APPPATH . 'libraries/Grafico_svg.php';
-        $gn = static fn ($v, $d = 0) => Grafico_svg::num($v, $d);
-        $dk = $dashboard['kpis'];
-        $dka = $dashboard['kpis_anterior'] ?? [];
-        $vsRotulo = ['diario' => 'dia anterior', 'semanal' => 'semana anterior', 'mensal' => 'mês anterior'][$periodo['tipo'] ?? ''] ?? 'período anterior';
-        $igualA = (($periodo['tipo'] ?? '') === 'semanal' ? 'igual à ' : 'igual ao ') . $vsRotulo;
-        $tiles = [
-            ['projetos', 'Projetos', 0, false], ['registros', 'Registros', 0, false], ['fotos', 'Fotos', 0, false],
-            ['horas', 'Horas', 1, false], ['avancos', 'Avanços', 0, false], ['testados', 'Testados', 0, false],
-            ['ocorrencias', 'Ocorrências', 0, true],
+if (! empty($dashboard) && ! empty($dashboard['kpis'])) {
+    require_once APPPATH . 'libraries/Grafico_svg.php';
+    $gn = static fn ($v, $d = 0) => Grafico_svg::num($v, $d);
+    $dk = $dashboard['kpis'];
+    $dka = $dashboard['kpis_anterior'] ?? [];
+    $vsRotulo = ['diario' => 'dia anterior', 'semanal' => 'semana anterior', 'mensal' => 'mês anterior'][$periodo['tipo'] ?? ''] ?? 'período anterior';
+    $igualA = (($periodo['tipo'] ?? '') === 'semanal' ? 'igual à ' : 'igual ao ') . $vsRotulo;
+    $tiles = [
+        ['projetos', 'Projetos', 0, false], ['registros', 'Registros', 0, false], ['fotos', 'Fotos', 0, false],
+        ['horas', 'Horas', 1, false], ['avancos', 'Avanços', 0, false], ['testados', 'Testados', 0, false],
+        ['ocorrencias', 'Ocorrências', 0, true],
+    ];
+    $delta = function (string $k, int $dec, bool $ruim) use ($dk, $dka, $vsRotulo, $igualA, $gn) {
+        if (! isset($dka[$k])) {
+            return ['→', 'sem comparação', false];
+        }
+        $d = round((float) ($dk[$k] ?? 0) - (float) $dka[$k], $dec);
+        if ($d == 0) {
+            return ['→', $igualA, false];
+        }
+
+        return [$d > 0 ? '▲' : '▼', ($d > 0 ? '+' : '−') . $gn(abs($d), $dec) . ' vs ' . $vsRotulo, $ruim && $d > 0];
+    };
+
+    $porDia = $dashboard['por_dia'] ?? [];
+    $diasSemana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    $pontosDia = [];
+    foreach ($porDia as $d) {
+        $ts = strtotime($d['dia']);
+        $rotDia = ($periodo['tipo'] ?? '') === 'mensal' ? date('d', $ts) : $diasSemana[(int) date('w', $ts)] . ' ' . date('d', $ts);
+        $pontosDia[] = [
+            'rotulo' => $rotDia, 'valor' => (int) $d['avancos'],
+            'dica' => date('d/m/Y', $ts) . "\n" . $gn($d['avancos']) . ' avanços' . "\n" . $gn($d['registros']) . ' registros · ' . $gn($d['fotos']) . ' fotos',
         ];
-        $delta = function (string $k, int $dec, bool $ruim) use ($dk, $dka, $vsRotulo, $igualA, $gn) {
-            if (! isset($dka[$k])) {
-                return ['→', 'sem comparação', false];
-            }
-            $d = round((float) ($dk[$k] ?? 0) - (float) $dka[$k], $dec);
-            if ($d == 0) {
-                return ['→', $igualA, false];
-            }
+    }
 
-            return [$d > 0 ? '▲' : '▼', ($d > 0 ? '+' : '−') . $gn(abs($d), $dec) . ' vs ' . $vsRotulo, $ruim && $d > 0];
-        };
-
-        $porDia = $dashboard['por_dia'] ?? [];
-        $diasSemana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-        $pontosDia = [];
-        foreach ($porDia as $d) {
-            $ts = strtotime($d['dia']);
-            $rotDia = ($periodo['tipo'] ?? '') === 'mensal' ? date('d', $ts) : $diasSemana[(int) date('w', $ts)] . ' ' . date('d', $ts);
-            $pontosDia[] = [
-                'rotulo' => $rotDia, 'valor' => (int) $d['avancos'],
-                'dica' => date('d/m/Y', $ts) . "\n" . $gn($d['avancos']) . ' avanços' . "\n" . $gn($d['registros']) . ' registros · ' . $gn($d['fotos']) . ' fotos',
-            ];
-        }
-
-        $nomesStatus = ['previsto' => 'Previsto', 'infra' => 'Infra', 'cabeado' => 'Cabeado', 'instalado' => 'Instalado', 'configurado' => 'Configurado', 'testado' => 'Testado'];
-        $coresStatus = ['infra' => '#86b6ef', 'cabeado' => '#5598e7', 'instalado' => '#2a78d6', 'configurado' => '#1c5cab', 'testado' => '#104281'];
-        $linhasStatus = [];
-        foreach ($dashboard['status_pontos'] ?? [] as $sp) {
-            $total = (int) $sp['total'];
-            $ps = $sp['por_status'] ?? [];
-            $tes = (int) ($ps['testado'] ?? 0);
-            $segs = [];
-            foreach ($coresStatus as $chave => $cor) {
-                $q = (int) ($ps[$chave] ?? 0);
-                $segs[] = ['rotulo' => $nomesStatus[$chave], 'valor' => $q, 'cor' => $cor, 'dica' => $sp['nome'] . "\n" . $nomesStatus[$chave] . ': ' . $gn($q) . ' de ' . $gn($total) . ' pontos'];
-            }
-            $linhasStatus[] = ['rotulo' => $sp['nome'], 'total' => $total, 'segmentos' => $segs, 'texto' => $total > 0 ? $gn($tes / $total * 100) . '% testado · ' . $gn($tes) . ' de ' . $gn($total) : 'sem pontos'];
-        }
-        $legendaStatus = [['rotulo' => 'Previsto', 'cor' => null]];
+    $nomesStatus = ['previsto' => 'Previsto', 'infra' => 'Infra', 'cabeado' => 'Cabeado', 'instalado' => 'Instalado', 'configurado' => 'Configurado', 'testado' => 'Testado'];
+    $coresStatus = ['infra' => '#86b6ef', 'cabeado' => '#5598e7', 'instalado' => '#2a78d6', 'configurado' => '#1c5cab', 'testado' => '#104281'];
+    $linhasStatus = [];
+    foreach ($dashboard['status_pontos'] ?? [] as $sp) {
+        $total = (int) $sp['total'];
+        $ps = $sp['por_status'] ?? [];
+        $tes = (int) ($ps['testado'] ?? 0);
+        $segs = [];
         foreach ($coresStatus as $chave => $cor) {
-            $legendaStatus[] = ['rotulo' => $nomesStatus[$chave], 'cor' => $cor];
+            $q = (int) ($ps[$chave] ?? 0);
+            $segs[] = ['rotulo' => $nomesStatus[$chave], 'valor' => $q, 'cor' => $cor, 'dica' => $sp['nome'] . "\n" . $nomesStatus[$chave] . ': ' . $gn($q) . ' de ' . $gn($total) . ' pontos'];
         }
-        $pontosHoras = [];
-        foreach ($dashboard['horas_tecnico'] ?? [] as $ht) {
-            $pontosHoras[] = ['rotulo' => $ht['nome'], 'valor' => (float) $ht['horas'], 'dica' => $ht['nome'] . "\n" . $gn($ht['horas'], 1) . ' h apontadas' . "\n" . $gn($ht['avancos']) . ' avanços'];
-        }
-        $figura = 'break-inside-avoid rounded-xl border border-border bg-surface p-3';
-        $detalhes = static fn (string $cabecalhos, string $linhas) => new HtmlSeguro('<details class="mt-2 print:hidden"><summary class="min-h-9 cursor-pointer text-caption text-muted">Ver como tabela</summary><table class="mt-2 w-full text-left text-caption"><thead class="text-muted">' . $cabecalhos . '</thead><tbody>' . $linhas . '</tbody></table></details>');
-        ?>
+        $linhasStatus[] = ['rotulo' => $sp['nome'], 'total' => $total, 'segmentos' => $segs, 'texto' => $total > 0 ? $gn($tes / $total * 100) . '% testado · ' . $gn($tes) . ' de ' . $gn($total) : 'sem pontos'];
+    }
+    $legendaStatus = [['rotulo' => 'Previsto', 'cor' => null]];
+    foreach ($coresStatus as $chave => $cor) {
+        $legendaStatus[] = ['rotulo' => $nomesStatus[$chave], 'cor' => $cor];
+    }
+    $pontosHoras = [];
+    foreach ($dashboard['horas_tecnico'] ?? [] as $ht) {
+        $pontosHoras[] = ['rotulo' => $ht['nome'], 'valor' => (float) $ht['horas'], 'dica' => $ht['nome'] . "\n" . $gn($ht['horas'], 1) . ' h apontadas' . "\n" . $gn($ht['avancos']) . ' avanços'];
+    }
+    $figura = 'break-inside-avoid rounded-xl border border-border bg-surface p-3';
+    $detalhes = static fn (string $cabecalhos, string $linhas) => new HtmlSeguro('<details class="mt-2 print:hidden"><summary class="min-h-9 cursor-pointer text-caption text-muted">Ver como tabela</summary><table class="mt-2 w-full text-left text-caption"><thead class="text-muted">' . $cabecalhos . '</thead><tbody>' . $linhas . '</tbody></table></details>');
+    ?>
         <section class="flex flex-col gap-3" aria-labelledby="pn-titulo">
             <h2 class="text-heading-md text-text" id="pn-titulo">Painel do período</h2>
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7 print:grid-cols-7">
@@ -174,10 +174,10 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
                     <?= componenteConteudo(new HtmlSeguro(Grafico_svg::colunas($pontosDia, ['titulo' => 'Avanços por dia', 'descricao' => 'Colunas com o número de avanços de pontos em cada dia do período.']))) ?>
                     <?php
                     $linhasDia = '';
-                    foreach ($porDia as $d) {
-                        $linhasDia .= '<tr class="border-t border-border"><td class="py-1">' . e(date('d/m/Y', strtotime($d['dia']))) . '</td><td>' . e($gn($d['avancos'])) . '</td><td>' . e($gn($d['registros'])) . '</td><td>' . e($gn($d['fotos'])) . '</td></tr>';
-                    }
-                    ?>
+    foreach ($porDia as $d) {
+        $linhasDia .= '<tr class="border-t border-border"><td class="py-1">' . e(date('d/m/Y', strtotime($d['dia']))) . '</td><td>' . e($gn($d['avancos'])) . '</td><td>' . e($gn($d['registros'])) . '</td><td>' . e($gn($d['fotos'])) . '</td></tr>';
+    }
+    ?>
                     <?= componenteConteudo($detalhes('<tr><th class="py-1">Dia</th><th>Avanços</th><th>Registros</th><th>Fotos</th></tr>', $linhasDia)) ?>
                 </figure>
 
@@ -186,20 +186,20 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
                         <figcaption class="mb-1.5 text-label-md text-text">Status dos pontos por projeto</figcaption>
                         <?= componenteConteudo(new HtmlSeguro(Grafico_svg::empilhada100($linhasStatus, ['titulo' => 'Status dos pontos por projeto', 'descricao' => 'Barra por projeto mostrando a proporção de pontos em cada etapa, de infra a testado.', 'legenda' => $legendaStatus]))) ?>
                         <?php
-                        $cabStatus = '<tr><th class="py-1">Projeto</th>';
-                        foreach ($nomesStatus as $nm) {
-                            $cabStatus .= '<th>' . e($nm) . '</th>';
+        $cabStatus = '<tr><th class="py-1">Projeto</th>';
+                    foreach ($nomesStatus as $nm) {
+                        $cabStatus .= '<th>' . e($nm) . '</th>';
+                    }
+                    $cabStatus .= '<th>Total</th></tr>';
+                    $linhasSt = '';
+                    foreach ($dashboard['status_pontos'] as $sp) {
+                        $linhasSt .= '<tr class="border-t border-border"><td class="py-1">' . e($sp['nome']) . '</td>';
+                        foreach ($nomesStatus as $ch => $nm) {
+                            $linhasSt .= '<td>' . e($gn($sp['por_status'][$ch] ?? 0)) . '</td>';
                         }
-                        $cabStatus .= '<th>Total</th></tr>';
-                        $linhasSt = '';
-                        foreach ($dashboard['status_pontos'] as $sp) {
-                            $linhasSt .= '<tr class="border-t border-border"><td class="py-1">' . e($sp['nome']) . '</td>';
-                            foreach ($nomesStatus as $ch => $nm) {
-                                $linhasSt .= '<td>' . e($gn($sp['por_status'][$ch] ?? 0)) . '</td>';
-                            }
-                            $linhasSt .= '<td>' . e($gn($sp['total'])) . '</td></tr>';
-                        }
-                        ?>
+                        $linhasSt .= '<td>' . e($gn($sp['total'])) . '</td></tr>';
+                    }
+                    ?>
                         <?= componenteConteudo($detalhes($cabStatus, $linhasSt)) ?>
                     </figure>
                 <?php } ?>
@@ -209,17 +209,17 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
                         <figcaption class="mb-1.5 text-label-md text-text">Horas por técnico</figcaption>
                         <?= componenteConteudo(new HtmlSeguro(Grafico_svg::barrasHorizontais($pontosHoras, ['titulo' => 'Horas apontadas por técnico', 'descricao' => 'Barras horizontais com as horas apontadas por cada técnico no período.', 'decimais' => 1, 'sufixo' => ' h']))) ?>
                         <?php
-                        $linhasHt = '';
-                        foreach ($dashboard['horas_tecnico'] as $ht) {
-                            $linhasHt .= '<tr class="border-t border-border"><td class="py-1">' . e($ht['nome']) . '</td><td>' . e($gn($ht['horas'], 1)) . '</td><td>' . e($gn($ht['avancos'])) . '</td></tr>';
-                        }
-                        ?>
+                    $linhasHt = '';
+                    foreach ($dashboard['horas_tecnico'] as $ht) {
+                        $linhasHt .= '<tr class="border-t border-border"><td class="py-1">' . e($ht['nome']) . '</td><td>' . e($gn($ht['horas'], 1)) . '</td><td>' . e($gn($ht['avancos'])) . '</td></tr>';
+                    }
+                    ?>
                         <?= componenteConteudo($detalhes('<tr><th class="py-1">Técnico</th><th>Horas</th><th>Avanços</th></tr>', $linhasHt)) ?>
                     </figure>
                 <?php } ?>
             </div>
         </section>
-        <script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/grafico-svg.js')) ?>"></script>
+        <?= js_lib('grafico-svg') ?>
     <?php } ?>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6 print:grid-cols-6">

@@ -30,6 +30,26 @@ if (! function_exists('js_module')) {
     }
 }
 
+if (! function_exists('js_lib')) {
+    /**
+     * Tag <script type="module"> de uma biblioteca de assets/js/lib que se liga
+     * sozinha ao carregar (acoes, foto-compacta, etiqueta-camera, grafico-svg).
+     * Serve às páginas que não usam js_module (impressões, telas avulsas).
+     *
+     *     <?= js_lib('foto-compacta') ?>
+     */
+    function js_lib(string $nome): string
+    {
+        if (! preg_match('#^[a-z0-9_-]+$#', $nome)) {
+            throw new InvalidArgumentException("Nome de biblioteca JS inválido: {$nome}");
+        }
+        $ci = &get_instance();
+        $caminho = 'assets/js/lib/' . $nome . '.js';
+
+        return '<script type="module" nonce="' . htmlspecialchars((string) csp_nonce(), ENT_QUOTES, 'UTF-8') . '" src="' . htmlspecialchars(assetUrl($caminho), ENT_QUOTES, 'UTF-8') . '"></script>';
+    }
+}
+
 if (! function_exists('page_data')) {
     /**
      * Dados da página para os módulos, num <script type="application/json">.

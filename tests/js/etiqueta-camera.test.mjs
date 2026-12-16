@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const { interpretar } = require('../../assets/js/etiqueta-camera.js');
+import { interpretar } from '../../assets/js/lib/etiqueta-camera.js';
 
 test('Hikvision serie completa', () => {
     const r = interpretar(['DS-2CD1023G0E-I20220315AAWRK12345678']);

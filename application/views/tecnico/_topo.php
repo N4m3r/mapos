@@ -39,7 +39,7 @@ $nomeSistema = (string) (($configuracao['app_name'] ?? '') ?: 'Map-OS');
     <link rel="stylesheet" href="<?= e(assetUrl('assets/dist/app.css')) ?>">
     <script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/fila-offline.js')) ?>?v=<?= e(asset_versao('assets/js/fila-offline.js')) ?>" defer></script>
     <script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/pwa-tecnico.js')) ?>?v=<?= e(asset_versao('assets/js/pwa-tecnico.js')) ?>"></script>
-    <script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/acoes.js')) ?>?v=<?= e(asset_versao('assets/js/acoes.js')) ?>"></script>
+    <?= js_lib('acoes') ?>
     <script type="module" src="<?= e(assetUrl('assets/js/app.js')) ?>"></script>
 </head>
 <body class="flex min-h-screen flex-col bg-bg font-sans text-text antialiased" data-tec-corpo>

@@ -213,9 +213,9 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
                                     <form action="<?= e(site_url('tecnico/ponto_status')) ?>" method="post" class="flex flex-col gap-3 pb-3">
                                         <?= componenteConteudo($ocultos()) ?>
                                         <?php $opcoesStatus = [];
-                        foreach ($status_lista as $sk => $sinfo) {
-                            $opcoesStatus[(string) $sk] = (string) $sinfo['rotulo'];
-                        } ?>
+                                foreach ($status_lista as $sk => $sinfo) {
+                                    $opcoesStatus[(string) $sk] = (string) $sinfo['rotulo'];
+                                } ?>
                                         <?= component('select', ['name' => 'status', 'label' => 'Status', 'options' => $opcoesStatus, 'selected' => (string) $pt->status, 'id' => 'status-' . $pid]) ?>
                                         <?= componenteConteudo($texto('ip', 'IP', $pt->ip, 45)) ?>
                                         <?= componenteConteudo($texto('canal', 'Canal (NVR) / porta do controlador', $pt->canal, 10)) ?>
@@ -327,8 +327,8 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
 
     <?php
     $consMat = array_filter($consumo, fn ($c) => $c->tipo === 'material');
-    $consServ = array_filter($consumo, fn ($c) => $c->tipo === 'servico');
-    ?>
+$consServ = array_filter($consumo, fn ($c) => $c->tipo === 'servico');
+?>
     <?php if (! empty($consMat) || ! empty($consServ)) { ?>
         <?= componenteConteudo($titulo('Já registrado')) ?>
         <?php foreach ([['Material utilizado', 'package', $consMat], ['Serviços realizados', 'circle-check', $consServ]] as [$tituloCons, $iconeCons, $listaCons]) { ?>
@@ -368,6 +368,5 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'projetos', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/assinatura-canvas.js')) ?>?v=<?= e(asset_versao('assets/js/assinatura-canvas.js', '4')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '1')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/etiqueta-camera.js')) ?>?v=<?= e(asset_versao('assets/js/etiqueta-camera.js', '1')) ?>"></script>
+<?= js_lib('foto-compacta') ?>
+<?= js_lib('etiqueta-camera') ?>

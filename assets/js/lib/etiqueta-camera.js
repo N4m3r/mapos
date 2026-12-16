@@ -1,22 +1,13 @@
 /*
  * Leitura da etiqueta da camera NO APARELHO (ADR-019). Sem IA, sem envio de imagem.
  *
- * Parte 1: interpretar(textos) - funcao pura (sem DOM), UMD. Devolve {modelo, serie, mac, origem}.
+ * Parte 1: interpretar(textos) - funcao pura (sem DOM), exportada. Devolve {modelo, serie, mac, origem}.
  * Parte 2: UI - input[type=file][data-etiqueta] (junto com data-foto-compacta): le QR/codigo de
  *   barras da foto (BarcodeDetector; reserva jsQR) e preenche modelo e serie do mesmo form.
  *   Atributos opcionais: data-etiqueta-modelo / data-etiqueta-serie (seletores CSS).
  */
-(function (raiz, fabrica) {
-    'use strict';
-    var api = fabrica();
-    if (typeof module === 'object' && module.exports) {
-        module.exports = api;
-    } else {
-        raiz.EtiquetaCamera = api;
-        api.iniciarUI(raiz);
-    }
-}(typeof window !== 'undefined' ? window : this, function () {
-    'use strict';
+import { carregarJsQR as carregarJsQRLib } from './jsqr.js';
+
 
     var MAX_MODELO = 80;
     var MAX_SERIE = 60;
@@ -127,28 +118,8 @@
         var doc = win.document;
         if (!doc) { return; }
         var LADO_MAX = 1600;
-        var URL_JSQR = null;
-        var NONCE = '';
-        if (doc.currentScript) {
-            NONCE = doc.currentScript.nonce || doc.currentScript.getAttribute('nonce') || '';
-            URL_JSQR = (doc.currentScript.src || '').replace(/etiqueta-camera\.js(\?.*)?$/, 'jsQR.js$1');
-        }
-        var carregandoJsQR = null;
-
         function carregarJsQR() {
-            if (typeof win.jsQR === 'function') { return Promise.resolve(true); }
-            if (!URL_JSQR) { return Promise.resolve(false); }
-            if (!carregandoJsQR) {
-                carregandoJsQR = new Promise(function (ok) {
-                    var s = doc.createElement('script');
-                    if (NONCE) { s.setAttribute('nonce', NONCE); }
-                    s.src = URL_JSQR;
-                    s.onload = function () { ok(typeof win.jsQR === 'function'); };
-                    s.onerror = function () { ok(false); };
-                    doc.head.appendChild(s);
-                });
-            }
-            return carregandoJsQR;
+            return carregarJsQRLib(doc, win).then(function (f) { return typeof f === 'function'; });
         }
 
         function desenhar(bitmap, sx, sy, sw, sh, ladoMax) {
@@ -281,5 +252,9 @@
         }
     }
 
-    return { interpretar: interpretar, iniciarUI: iniciarUI };
-}));
+export { interpretar, iniciarUI };
+
+if (typeof window !== 'undefined' && window.document && !globalThis[Symbol.for('mapos.lib.etiqueta-camera')]) {
+    globalThis[Symbol.for('mapos.lib.etiqueta-camera')] = true;
+    iniciarUI(window);
+}

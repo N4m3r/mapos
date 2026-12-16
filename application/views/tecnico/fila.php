@@ -183,18 +183,22 @@ $cartao = function ($it, $minha) use ($executores, $uidAtual, $status_lista, $ha
     <?php if (! empty($minhas)) { ?>
         <h2 class="inline-flex items-center gap-2 text-heading-sm text-text">Comigo <?= component('badge', ['label' => (string) count($minhas)]) ?></h2>
         <ul class="flex flex-col gap-3">
-            <?php foreach ($minhas as $it) { $cartao($it, true); } ?>
+            <?php foreach ($minhas as $it) {
+                $cartao($it, true);
+            } ?>
         </ul>
     <?php } ?>
 
     <?php if (! empty($equipe)) { ?>
         <h2 class="inline-flex items-center gap-2 text-heading-sm text-text">Da equipe (livre) <?= component('badge', ['label' => (string) count($equipe)]) ?></h2>
         <ul class="flex flex-col gap-3">
-            <?php foreach ($equipe as $it) { $cartao($it, false); } ?>
+            <?php foreach ($equipe as $it) {
+                $cartao($it, false);
+            } ?>
         </ul>
     <?php } ?>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'fila', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '1')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/etiqueta-camera.js')) ?>?v=<?= e(asset_versao('assets/js/etiqueta-camera.js', '1')) ?>"></script>
+<?= js_lib('foto-compacta') ?>
+<?= js_lib('etiqueta-camera') ?>

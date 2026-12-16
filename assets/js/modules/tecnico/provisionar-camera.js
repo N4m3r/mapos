@@ -4,6 +4,7 @@
 // e depois provisionamento/passo em sequência até concluir ou parar com uma orientação.
 
 import { criarIcone } from '../../lib/icone.js';
+import { carregarJsQR } from '../../lib/jsqr.js';
 import { post } from '../../lib/http.js';
 
 /** Serial mais provável de um texto de QR (mesmo critério do servidor). */
@@ -34,6 +35,7 @@ export default function iniciar(raiz, { enviar = post, recarregar = () => window
     const abrirBtn = $('prov-abrir');
     let stream = null;
     let detector = null;
+    let leitorJsQR = null;
     let laco = null;
     let jobId = null;
     let rodando = false;
@@ -93,7 +95,7 @@ export default function iniciar(raiz, { enviar = post, recarregar = () => window
         if (v.readyState >= 2) {
             if (detector) {
                 detector.detect(v).then((c) => { if (c?.length && c[0].rawValue) { lido(c[0].rawValue); } }).catch(() => {});
-            } else if (window.jsQR) {
+            } else if (leitorJsQR) {
                 const cv = $('prov-canvas');
                 const w = v.videoWidth;
                 const h = v.videoHeight;
@@ -104,7 +106,7 @@ export default function iniciar(raiz, { enviar = post, recarregar = () => window
                     const ctx = cv.getContext('2d', { willReadFrequently: true });
                     ctx.drawImage(v, 0, 0, cv.width, cv.height);
                     const img = ctx.getImageData(0, 0, cv.width, cv.height);
-                    const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+                    const r = leitorJsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
                     if (r?.data) {
                         lido(r.data);
                     }
@@ -125,6 +127,9 @@ export default function iniciar(raiz, { enviar = post, recarregar = () => window
         }
         if ('BarcodeDetector' in window) {
             try { detector = new window.BarcodeDetector({ formats: ['qr_code', 'data_matrix'] }); } catch { detector = null; }
+        }
+        if (!detector) {
+            leitorJsQR = await carregarJsQR();
         }
         try {
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });

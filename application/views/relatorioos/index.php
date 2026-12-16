@@ -189,7 +189,7 @@ $dashboard = $dashboard ?? [];
                 <?php } ?>
             </div>
         </section>
-        <script src="<?= e(assetUrl('assets/js/grafico-svg.js')) ?>"></script>
+        <?= js_lib('grafico-svg') ?>
     <?php } ?>
 
     <?php if (! empty($relatorio['tecnicos'])) { ?>

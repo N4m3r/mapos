@@ -72,5 +72,4 @@ foreach (($cftv_nvrs ?? []) as $n) {
     <?php } ?>
 </section>
 <?php if ($podeLer) { ?>
-    <script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/jsQR.js')) ?>?v=<?= e(asset_versao('assets/js/jsQR.js', '1')) ?>" defer></script>
 <?php } ?>

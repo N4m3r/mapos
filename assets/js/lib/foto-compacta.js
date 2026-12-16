@@ -4,7 +4,7 @@
  * - input[type=file][data-foto-compacta]: cada imagem e reduzida com canvas
  *   (lado maior 1600 px, image/jpeg 0,8) e vira <input type="hidden" name="fotos[]">
  *   no proprio form, com miniatura em [data-foto-preview] e botao para remover.
- * - Orientacao EXIF corrigida (createImageBitmap) e API window.FotoCompacta.comprimir(file).
+ * - Orientacao EXIF corrigida (createImageBitmap) e export comprimir(file).
  * - Sem atributo capture no input, o celular oferece Camera ou Galeria.
  * - Maximo de 6 fotos por form.
  * - Enquanto comprime, os botoes de envio do form ficam desabilitados.
@@ -15,8 +15,6 @@
  * - form[data-exige-etiqueta]: bloqueia o envio sem foto da etiqueta, salvo
  *   data-ja-tem-etiqueta="1".
  */
-(function () {
-    'use strict';
 
     var MAX_FOTOS = 6;
     var LADO_MAX = 1600;
@@ -107,7 +105,7 @@
     }
 
     // Reduz a imagem: lado maior no maximo LADO_MAX, JPEG com QUALIDADE, orientacao EXIF corrigida.
-    // Devolve Promise<data URL>. Exposta como window.FotoCompacta.comprimir.
+    // Devolve Promise<data URL>. Exportada (import { comprimir }).
     function comprimir(arquivo) {
         return new Promise(function (resolve, reject) {
             if (window.createImageBitmap) {
@@ -125,7 +123,6 @@
         });
     }
 
-    window.FotoCompacta = { comprimir: comprimir, LADO_MAX: LADO_MAX, QUALIDADE: QUALIDADE };
 
     function adicionarFoto(form, preview, dataUrl, nome) {
         var hidden = document.createElement('input');
@@ -260,9 +257,13 @@
         forms.forEach(ligarForm);
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciar);
-    } else {
-        iniciar();
+    if (typeof document !== 'undefined' && !globalThis[Symbol.for('mapos.lib.foto-compacta')]) {
+        globalThis[Symbol.for('mapos.lib.foto-compacta')] = true;
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', iniciar);
+        } else {
+            iniciar();
+        }
     }
-})();
+
+export { comprimir, LADO_MAX, QUALIDADE };

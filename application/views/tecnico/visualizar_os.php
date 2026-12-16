@@ -8,7 +8,9 @@ $this->load->view('tecnico/_topo', [
 $fone = !empty($cliente->celular) ? $cliente->celular : (!empty($cliente->telefone) ? $cliente->telefone : '');
 $foneTel = preg_replace('/[^\d+]/', '', $fone);
 $wa = preg_replace('/\D/', '', $fone);
-if ($wa !== '' && strlen($wa) <= 11) { $wa = '55' . $wa; }
+if ($wa !== '' && strlen($wa) <= 11) {
+    $wa = '55' . $wa;
+}
 
 // Endereco para navegacao
 $endParts = array_filter([
@@ -38,19 +40,25 @@ $atendimento_encerrado = $os_concluida || (!$checkin_ativo && $assinatura_bloque
 
 // Status em palavras simples
 if ($nr_pendente) {
-    $statusTxt = 'Não deu para fazer'; $statusCls = 'danger';
+    $statusTxt = 'Não deu para fazer';
+    $statusCls = 'danger';
 } elseif ($atendimento_encerrado) {
-    $statusTxt = $os->status === 'Cancelado' ? 'Cancelada' : 'Concluída'; $statusCls = 'success';
+    $statusTxt = $os->status === 'Cancelado' ? 'Cancelada' : 'Concluída';
+    $statusCls = 'success';
 } elseif ($checkin_ativo || $os->status === 'Em Andamento') {
-    $statusTxt = 'Em atendimento'; $statusCls = 'progress';
+    $statusTxt = 'Em atendimento';
+    $statusCls = 'progress';
 } elseif ($os->status === 'Aguardando Peças') {
-    $statusTxt = 'Aguardando peças'; $statusCls = 'warning';
+    $statusTxt = 'Aguardando peças';
+    $statusCls = 'warning';
 } elseif ($os_reaberta) {
     // OS que voltou ao tecnico depois de finalizada: e atendimento novo, nao
     // um agendamento qualquer — o rotulo deixa isso explicito na tela.
-    $statusTxt = 'Reaberta pelo escritório'; $statusCls = 'info';
+    $statusTxt = 'Reaberta pelo escritório';
+    $statusCls = 'info';
 } else {
-    $statusTxt = 'Agendada'; $statusCls = 'info';
+    $statusTxt = 'Agendada';
+    $statusCls = 'info';
 }
 
 // Tipo de servico (campo opcional, criado em outra tarefa)
@@ -190,7 +198,8 @@ $dados = [
         <section class="<?= e($cartao) ?>" aria-labelledby="tec-hist-t">
             <h3 id="tec-hist-t" class="<?= e($h3) ?>">Histórico deste cliente</h3>
             <ul class="mt-2 flex flex-col">
-                <?php foreach ($historico_cliente as $h) { $dh = trim(strip_tags((string) $h->defeito)); ?>
+                <?php foreach ($historico_cliente as $h) {
+                    $dh = trim(strip_tags((string) $h->defeito)); ?>
                     <li class="border-b border-border py-2 text-body-md last:border-b-0">
                         <b>OS #<?= e(sprintf('%04d', $h->idOs)) ?></b> &middot; <?= e(! empty($h->dataInicial) ? date('d/m/Y', strtotime($h->dataInicial)) : '--') ?> &middot; <?= e($statusSimples($h->status)) ?>
                         <?php if ($dh !== '') { ?><span class="block text-caption text-muted"><?= e(mb_strlen($dh) > 90 ? mb_substr($dh, 0, 90) . '…' : $dh) ?></span><?php } ?>
@@ -217,10 +226,13 @@ $dados = [
         <section class="<?= e($cartao) ?>">
             <h3 class="<?= e($h3) ?>">Fotos já enviadas</h3>
             <?php foreach (['entrada' => 'antes', 'durante' => 'durante o serviço', 'saida' => 'depois'] as $et => $rotuloEtapa) { ?>
-                <?php if (empty($fotos_etapa[$et])) { continue; } ?>
+                <?php if (empty($fotos_etapa[$et])) {
+                    continue;
+                } ?>
                 <h4 class="<?= e($h4) ?>">Fotos de <?= e($rotuloEtapa) ?></h4>
                 <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
-                    <?php foreach ($fotos_etapa[$et] as $foto) { $imgUrl = ! empty($foto->imagem_base64) ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto) : $foto->url; ?>
+                    <?php foreach ($fotos_etapa[$et] as $foto) {
+                        $imgUrl = ! empty($foto->imagem_base64) ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto) : $foto->url; ?>
                         <figure class="overflow-hidden rounded-md border border-border">
                             <button type="button" class="block w-full focus-visible:outline-3 focus-visible:outline-ring" data-foto-visor="<?= e($imgUrl) ?>" aria-label="Ampliar foto <?= e($rotuloEtapa) ?>"><img src="<?= e($imgUrl) ?>" alt="Foto <?= e($rotuloEtapa) ?>" class="block h-24 w-full object-cover" loading="lazy"></button>
                             <?php if (! empty($foto->descricao)) { ?><figcaption class="p-1 text-caption text-muted"><?= e($foto->descricao) ?></figcaption><?php } ?>
@@ -234,17 +246,17 @@ $dados = [
     <?php
     // "cliente_aceite" e "solicitante" são a MESMA assinatura (quem solicita o serviço): mostra uma só, "Solicitante".
     $assinaturas_exibicao = [];
-    $solicitante_exibido = false;
-    foreach ($assinaturas as $a) {
-        if (in_array($a->tipo, ['solicitante', 'cliente_aceite'], true)) {
-            if ($solicitante_exibido || ($a->tipo === 'cliente_aceite' && ! empty($assinaturas_tipo['solicitante']))) {
-                continue;
-            }
-            $solicitante_exibido = true;
+$solicitante_exibido = false;
+foreach ($assinaturas as $a) {
+    if (in_array($a->tipo, ['solicitante', 'cliente_aceite'], true)) {
+        if ($solicitante_exibido || ($a->tipo === 'cliente_aceite' && ! empty($assinaturas_tipo['solicitante']))) {
+            continue;
         }
-        $assinaturas_exibicao[] = $a;
+        $solicitante_exibido = true;
     }
-    ?>
+    $assinaturas_exibicao[] = $a;
+}
+?>
     <?php if (! empty($assinaturas_exibicao)) { ?>
         <section class="<?= e($cartao) ?>">
             <h3 class="<?= e($h3) ?>">Assinaturas</h3>
@@ -353,6 +365,5 @@ $dados = [
         <?php $this->load->view('checkin/atendimento_ui', ['os_id' => $os->idOs, 'nao_programada' => ! empty($os->nao_programada)]); ?>
     <?php } ?>
 </div>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/assinatura-canvas.js')) ?>?v=<?= e(asset_versao('assets/js/assinatura-canvas.js', '4')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '2')) ?>"></script>
+<?= js_lib('foto-compacta') ?>
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => $pode_ver_sistema ?? false]); ?>

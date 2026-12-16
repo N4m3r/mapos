@@ -11,7 +11,7 @@ $linha = 'flex justify-between gap-3 border-b border-dashed border-border py-1';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Comprovante de Ponto</title>
     <link rel="stylesheet" href="<?= e(base_url('assets/dist/imprimir.css')) ?>">
-    <script src="<?= e(base_url('assets/js/acoes.js')) ?>?v=<?= e(asset_versao('assets/js/acoes.js')) ?>" nonce="<?= e(csp_nonce()) ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <div class="cupom">

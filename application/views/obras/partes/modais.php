@@ -51,7 +51,10 @@ $opcoesEtapas = $opcaoLista($etapas, 'idEtapa', 'nome');
         'title' => 'Vincular OS existente',
         'body' => [
             $abre('form-vincular-os', site_url('obras/vincularOs')), $csrf, $obraId,
-            component('select', ['name' => 'os_id', 'id' => 'vos-os', 'label' => 'Ordem de serviço', 'placeholder' => 'Selecione a OS...', 'required' => true, 'options' => array_reduce($os_disponiveis, function ($c, $d) { $c[(string) (int) $d->idOs] = '#' . (int) $d->idOs . ' — ' . ($d->nomeCliente ?: 'sem cliente') . ($d->status ? ' (' . $d->status . ')' : ''); return $c; }, []), 'help' => ! $os_disponiveis ? 'Nenhuma OS livre para vincular (todas já estão em algum projeto).' : null]),
+            component('select', ['name' => 'os_id', 'id' => 'vos-os', 'label' => 'Ordem de serviço', 'placeholder' => 'Selecione a OS...', 'required' => true, 'options' => array_reduce($os_disponiveis, function ($c, $d) {
+                $c[(string) (int) $d->idOs] = '#' . (int) $d->idOs . ' — ' . ($d->nomeCliente ?: 'sem cliente') . ($d->status ? ' (' . $d->status . ')' : '');
+                return $c;
+            }, []), 'help' => ! $os_disponiveis ? 'Nenhuma OS livre para vincular (todas já estão em algum projeto).' : null]),
             component('select', ['name' => 'etapa_id', 'id' => 'vos-etapa', 'label' => 'Etapa (opcional)', 'placeholder' => 'Sem etapa', 'options' => $opcoesEtapas]),
             $fecha,
         ],
@@ -295,5 +298,5 @@ $opcoesEtapas = $opcaoLista($etapas, 'idEtapa', 'nome');
     ]) ?>
 <?php } ?>
 
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '2')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/etiqueta-camera.js')) ?>?v=<?= e(asset_versao('assets/js/etiqueta-camera.js', '1')) ?>"></script>
+<?= js_lib('foto-compacta') ?>
+<?= js_lib('etiqueta-camera') ?>

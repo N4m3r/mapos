@@ -1,9 +1,10 @@
 // Assinatura do solicitante da OS (views/tecnico/assinatura_solicitante.php):
-// assinar no aparelho (AssinaturaManager, script clássico), ou gerar o link
+// assinar no aparelho (AssinaturaManager, módulo ES), ou gerar o link
 // público e enviar por WhatsApp, e-mail ou cópia. Os endpoints respondem JSON
 // {success, message, ...}; o CSRF vai pelo post() de lib/http.js.
 
 import { ErroHttp, post } from '../../lib/http.js';
+import { AssinaturaManager } from '../../lib/assinatura.js';
 
 /** Número para wa.me: só dígitos, com 55 na frente quando vier sem o país. */
 export function numeroWhatsApp(texto) {
@@ -43,7 +44,7 @@ export default function iniciar(raiz, { enviar = post, ir = (url) => { window.lo
     }
 
     // ---- Quadro de assinatura ----
-    const gerente = window.AssinaturaManager;
+    const gerente = AssinaturaManager;
     let assinatura = null;
     if (gerente) {
         gerente.criar('solicitante', 'asg-canvas');

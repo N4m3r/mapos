@@ -4,7 +4,7 @@
  * temporário (sem login). Visual da área do cliente, mobile-first
  * (publico/inicio.php). Espelha aprovacao/publico.php.
  *
- * A assinatura é desenhada num canvas (assets/js/assinatura-canvas.js, sem
+ * A assinatura é desenhada num canvas (assets/js/lib/assinatura.js, sem
  * dependências) e vai no campo oculto "assinatura" em base64; o módulo
  * aceite/formulario.js confere os campos e pede a confirmação. Os botões de
  * decisão são de envio (name="decisao"), então Recusar funciona sem
@@ -198,7 +198,6 @@ $totalFotos = count($fotos_etapa['entrada']) + count($fotos_etapa['durante']) + 
             <p class="text-center text-caption text-muted">Válido até <?= e(dataBr($os->aceite_expira) ?: '--') ?>. Este link é pessoal e deixa de funcionar após a sua decisão.</p>
         </section>
 
-        <script src="<?= e(assetUrl('assets/js/assinatura-canvas.js')) ?>"></script>
     <?php } ?>
 <?php } ?>
 <?php include APPPATH . 'views/publico/fim.php'; ?>

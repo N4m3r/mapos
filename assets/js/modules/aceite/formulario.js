@@ -1,7 +1,6 @@
 // Aceite do serviço na página pública (views/aceite/publico.php).
 //
-// Liga o quadro de assinatura (assets/js/assinatura-canvas.js, carregado como
-// script comum antes dos módulos) e confere os campos antes de enviar. Os
+// Liga o quadro de assinatura (assets/js/lib/assinatura.js, importado) e confere os campos antes de enviar. Os
 // botões Aceitar e Recusar são de envio (name="decisao"): sem JavaScript a
 // recusa ainda funciona, e o servidor valida tudo de novo (Aceite::confirmar).
 //
@@ -11,6 +10,7 @@
 // - Os dois pedem a confirmação (data-confirmar do botão).
 
 import { marcarCarregando, mostrarErroDoCampo } from '../../lib/formulario.js';
+import { AssinaturaCanvas } from '../../lib/assinatura.js';
 
 /**
  * Erros por campo da decisão. Mensagens vazias significam campo válido.
@@ -49,7 +49,7 @@ export default function iniciar(formulario) {
     const dadosAssinatura = formulario.querySelector('[data-assinatura-dados]');
     const canvas = formulario.querySelector('#canvasAssinatura');
     const caixa = formulario.querySelector('[data-assinatura-caixa]');
-    const Assinatura = globalThis.AssinaturaCanvas;
+    const Assinatura = AssinaturaCanvas;
     const quadro = Assinatura && canvas ? new Assinatura('canvasAssinatura', { altura: 180 }) : null;
 
     formulario.querySelector('[data-assinatura-limpar]')?.addEventListener('click', () => quadro?.limpar());

@@ -35,6 +35,6 @@
     </div>
 <?php endforeach; ?>
 </div>
-<script src="<?= e(base_url('assets/js/acoes.js')) ?>" nonce="<?= e(csp_nonce()) ?>"></script>
+<?= js_lib('acoes') ?>
 </body>
 </html>

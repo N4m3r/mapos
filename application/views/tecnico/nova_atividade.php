@@ -88,5 +88,4 @@ $cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => '', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/assinatura-canvas.js')) ?>?v=<?= e(asset_versao('assets/js/assinatura-canvas.js', '3')) ?>"></script>
-<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '2')) ?>"></script>
+<?= js_lib('foto-compacta') ?>

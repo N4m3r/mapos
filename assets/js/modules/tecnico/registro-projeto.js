@@ -1,8 +1,10 @@
 // Registro da execução do projeto (views/tecnico/projeto.php): assinatura do
-// cliente opcional. O desenho é do AssinaturaManager (assets/js/assinatura-canvas.js,
-// script clássico); este módulo mostra o quadro, liga limpar/desfazer e grava a
+// cliente opcional. O desenho é do AssinaturaManager (assets/js/lib/assinatura.js,
+// módulo ES); este módulo mostra o quadro, liga limpar/desfazer e grava a
 // imagem no campo oculto ao enviar. Marcou "coletar assinatura" e não assinou:
 // não registra.
+
+import { AssinaturaManager } from '../../lib/assinatura.js';
 
 export default function iniciar(raiz) {
     const $ = (seletor) => raiz.querySelector(seletor);
@@ -24,8 +26,8 @@ export default function iniciar(raiz) {
     marca.addEventListener('change', () => {
         caixa.hidden = !marca.checked;
         // Cria depois de exibir, para o canvas medir a largura certa.
-        if (marca.checked && !gerente && window.AssinaturaManager) {
-            gerente = window.AssinaturaManager.criar('rdo', 'reg-assinatura-canvas');
+        if (marca.checked && !gerente && AssinaturaManager) {
+            gerente = AssinaturaManager.criar('rdo', 'reg-assinatura-canvas');
         }
     });
     $('#reg-assinatura-limpar')?.addEventListener('click', () => { gerente?.limpar(); mostrarErro(''); });

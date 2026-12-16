@@ -15,6 +15,7 @@ import { aviso, emitir, enviar, marcarCarregando, mensagemDoErro, semConexao, ur
 import * as formularios from './formularios.js';
 import { enviarFoto, processarImagem, validarArquivo } from './fotos.js';
 import { garantirAssinatura, marcarAssinado } from './assinatura.js';
+import { AssinaturaManager } from '../../lib/assinatura.js';
 
 const mobile = () => window.innerWidth <= 768 || 'ontouchstart' in window;
 
@@ -119,7 +120,7 @@ export function criarGerente(cfg, doc = document) {
         $('checkin-latitude').value = '';
         $('checkin-longitude').value = '';
         $('checkin-geo-status').textContent = '';
-        window.AssinaturaManager?.obter('assinatura-tecnico-entrada')?.limpar();
+        AssinaturaManager?.obter('assinatura-tecnico-entrada')?.limpar();
         marcarAssinado('assinatura-tecnico-entrada', false);
         $('preview-fotos-entrada').replaceChildren();
 
@@ -137,7 +138,7 @@ export function criarGerente(cfg, doc = document) {
         $('checkout-longitude').value = '';
         $('checkout-geo-status').textContent = '';
         for (const id of ['assinatura-tecnico-saida', 'assinatura-cliente-saida']) {
-            window.AssinaturaManager?.obter(id)?.limpar();
+            AssinaturaManager?.obter(id)?.limpar();
             marcarAssinado(id, false);
         }
         $('preview-fotos-saida').replaceChildren();
@@ -200,8 +201,8 @@ export function criarGerente(cfg, doc = document) {
 
             return;
         }
-        const assinatura = window.AssinaturaManager?.obter('assinatura-tecnico-entrada');
-        if (!window.AssinaturaManager) {
+        const assinatura = AssinaturaManager?.obter('assinatura-tecnico-entrada');
+        if (!AssinaturaManager) {
             aviso('A assinatura não carregou. Atualize a página e tente de novo.', 'error');
 
             return;
@@ -262,13 +263,13 @@ export function criarGerente(cfg, doc = document) {
 
             return;
         }
-        if (!window.AssinaturaManager) {
+        if (!AssinaturaManager) {
             aviso('A assinatura não carregou. Atualize a página e tente de novo.', 'error');
 
             return;
         }
-        const tecnico = window.AssinaturaManager.obter('assinatura-tecnico-saida');
-        const cliente = window.AssinaturaManager.obter('assinatura-cliente-saida');
+        const tecnico = AssinaturaManager.obter('assinatura-tecnico-saida');
+        const cliente = AssinaturaManager.obter('assinatura-cliente-saida');
         if (!tecnico || !cliente) {
             aviso('O quadro de assinatura não abriu. Feche esta janela e abra de novo.', 'error');
 

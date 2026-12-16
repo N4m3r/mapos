@@ -1,19 +1,20 @@
 // Quadro de assinatura do técnico (views/checkin/assinatura_canvas.php).
 //
-// O desenho é do AssinaturaCanvas/AssinaturaManager (assets/js/assinatura-canvas.js,
-// script clássico compartilhado com o aceite público). Este módulo liga os
+// O desenho é do AssinaturaCanvas/AssinaturaManager (assets/js/lib/assinatura.js,
+// módulo ES compartilhado com o aceite público). Este módulo liga os
 // botões de cada quadro (limpar, desfazer, pré-visualizar) e a tela cheia: no
 // celular o canvas do modal é pequeno, então o overlay ocupa a tela toda e, ao
 // confirmar, devolve os traços vetoriais ao quadro de origem.
 
 import { criarIcone } from '../../lib/icone.js';
 import { aviso } from './base.js';
+import { AssinaturaCanvas, AssinaturaManager } from '../../lib/assinatura.js';
 
 const LADO_MOBILE = () => window.innerWidth <= 768 || 'ontouchstart' in window;
 
 /** Cria (uma vez) a assinatura do quadro `id`, já visível. */
 export function garantirAssinatura(id) {
-    const gerente = window.AssinaturaManager;
+    const gerente = AssinaturaManager;
     if (!gerente) {
         return null;
     }
@@ -177,12 +178,12 @@ export function abrirTelaCheia(containerId, titulo) {
     // Espera o layout do overlay para medir o canvas e recarregar a assinatura existente.
     setTimeout(() => {
         grande?.destruir?.();
-        grande = new window.AssinaturaCanvas('assinatura-fs-canvas', {
+        grande = new AssinaturaCanvas('assinatura-fs-canvas', {
             espessura: 4,
             preencherContainer: true,
             onChange: () => mostrarErro(''),
         });
-        const origem = window.AssinaturaManager?.obter(containerId);
+        const origem = AssinaturaManager?.obter(containerId);
         if (origem?.temTracos()) {
             if (origem.tracos.length) {
                 grande.definirTracos(origem.obterTracos());
@@ -210,7 +211,7 @@ export function fecharTelaCheia() {
 }
 
 function confirmar() {
-    const origem = window.AssinaturaManager?.obter(alvo);
+    const origem = AssinaturaManager?.obter(alvo);
     if (!origem || !grande) {
         fecharTelaCheia();
 
@@ -243,7 +244,7 @@ function confirmar() {
 
 export default function iniciar(quadro) {
     const id = quadro.id;
-    const obter = () => window.AssinaturaManager?.obter(id) ?? null;
+    const obter = () => AssinaturaManager?.obter(id) ?? null;
     const previa = quadro.querySelector('[data-assinatura-preview]');
 
     quadro.addEventListener('click', (evento) => {

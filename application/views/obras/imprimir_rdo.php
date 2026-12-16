@@ -34,7 +34,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
         .btn-print { position: fixed; top: 12px; right: 12px; padding: 8px 16px; background: #2b7; color: #fff; border: 0; border-radius: 4px; cursor: pointer; font-size: 14px; }
         @media print { .btn-print { display: none; } body { margin: 0; } }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <button class="btn-print" data-acao="imprimir">🖨 Imprimir</button>

@@ -31,7 +31,7 @@ $homolog = (int) $config->ambiente === 2;
         .btn { background: #256; color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; }
         @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .folha { border: 0; } }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <div class="toolbar">
@@ -131,7 +131,7 @@ $homolog = (int) $config->ambiente === 2;
                             <td class="dir"><?= number_format($sub, 2, ',', '.') ?></td>
                         </tr>
                     <?php }
-                } ?>
+                    } ?>
             </tbody>
         </table>
 

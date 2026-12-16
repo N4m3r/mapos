@@ -1,11 +1,12 @@
 // Fotos do atendimento: validação, compressão e envio.
 //
-// A compressão (lado maior 1600 px, orientação EXIF) é do FotoCompacta
-// (assets/js/foto-compacta.js, script clássico compartilhado). O envio usa
+// A compressão (lado maior 1600 px, orientação EXIF) é de
+// assets/js/lib/foto-compacta.js (módulo compartilhado). O envio usa
 // XMLHttpRequest só para ter o progresso do upload (fetch não tem). Sem
 // internet, a foto vai para a fila offline do aparelho (FilaOffline) e o envio
 // responde como sucesso com offline: true.
 
+import { comprimir } from '../../lib/foto-compacta.js';
 import { tokenCsrf } from '../../lib/http.js';
 import { camposParaFila, semConexao, urlDe } from './base.js';
 
@@ -29,21 +30,11 @@ export function validarArquivo(arquivo) {
 
 /** Reduz a foto. Devolve o data URL, ou null se não deu para preparar. */
 export async function processarImagem(arquivo) {
-    if (window.FotoCompacta?.comprimir) {
-        try {
-            return await window.FotoCompacta.comprimir(arquivo);
-        } catch {
-            return null;
-        }
+    try {
+        return await comprimir(arquivo);
+    } catch {
+        return null;
     }
-
-    // Sem o helper compartilhado, manda a foto como está (já validada).
-    return new Promise((resolve) => {
-        const leitor = new FileReader();
-        leitor.onload = () => resolve(String(leitor.result));
-        leitor.onerror = () => resolve(null);
-        leitor.readAsDataURL(arquivo);
-    });
 }
 
 /**

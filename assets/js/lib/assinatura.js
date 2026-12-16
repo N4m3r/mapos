@@ -1,5 +1,5 @@
 /**
- * Canvas de Assinatura Digital
+ * Canvas de Assinatura Digital (módulo ES: import { AssinaturaCanvas, AssinaturaManager } from './assinatura.js')
  * MAPOS OS - Sistema de Check-in
  *
  * Uso:
@@ -18,8 +18,6 @@
  *   minComprimento, preencherContainer, onBegin, onEnd, onChange.
  */
 
-(function (global) {
-    'use strict';
 
     function extend(base, extra) {
         var out = {}, k;
@@ -564,6 +562,5 @@
         }
     };
 
-    global.AssinaturaCanvas = AssinaturaCanvas;
-    global.AssinaturaManager = AssinaturaManager;
-})(window);
+
+export { AssinaturaCanvas, AssinaturaManager };

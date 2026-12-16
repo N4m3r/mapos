@@ -1,7 +1,7 @@
 <?php
 /**
  * Quadro de assinatura (v5). O módulo checkin/assinatura liga os botões e a
- * tela cheia; o canvas é desenhado por assets/js/assinatura-canvas.js
+ * tela cheia; o canvas é desenhado por assets/js/lib/assinatura.js
  * (AssinaturaManager), criado quando o quadro fica visível (checkin/atendimento).
  *
  * Uso: $this->load->view('checkin/assinatura_canvas', [

@@ -34,6 +34,8 @@ const ESCAPE_FUNCOES_SEGURAS = [
     // os flags JSON_HEX_*, seguro dentro de <script>.
     'js_module',
     'page_data',
+    // js_helper.php: tag <script type="module"> de assets/js/lib; o nome é validado por regex e a URL sai escapada.
+    'js_lib',
     'intval',
     'floatval',
     'count',

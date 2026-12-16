@@ -1,10 +1,11 @@
 // Nova atividade não programada do técnico (views/tecnico/nova_atividade.php):
 // busca de cliente, serviços e produtos (endpoints tecnico/buscar_*, que
 // respondem uma lista JSON de {id, label, ...}), quantidades e assinatura do
-// solicitante (AssinaturaManager, script clássico).
+// solicitante (AssinaturaManager, módulo ES).
 
 import { get } from '../../lib/http.js';
 import { criarIcone } from '../../lib/icone.js';
+import { AssinaturaManager } from '../../lib/assinatura.js';
 
 export const MIN_BUSCA = 2;
 
@@ -176,8 +177,8 @@ export default function iniciar(raiz, { buscar = get } = {}) {
     marca.addEventListener('change', () => {
         $('atv-assinatura-box').hidden = !marca.checked;
         // Cria depois de exibir, para o canvas medir a largura certa.
-        if (marca.checked && !gerente && window.AssinaturaManager) {
-            gerente = window.AssinaturaManager.criar('solicitante', 'atv-assinatura-canvas');
+        if (marca.checked && !gerente && AssinaturaManager) {
+            gerente = AssinaturaManager.criar('solicitante', 'atv-assinatura-canvas');
         }
     });
     $('atv-assinatura-limpar').addEventListener('click', () => gerente?.limpar());
