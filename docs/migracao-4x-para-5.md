@@ -320,6 +320,9 @@ O fork N4m3r traz a base do Map-OS 5.3.3 mantendo as funcionalidades próprias (
 - Ações que alteram dados só aceitam POST com CSRF: exclusão e duplicação de formulário de atendimento, motivos do técnico, entradas (`excluir` e `toggleCredita`), inventários, notificações e modelos de WhatsApp. Links salvos que apontavam para essas ações por GET passam a mostrar "Ação inválida: use o botão da tela".
 - Os scripts `acoes`, `foto-compacta`, `etiqueta-camera`, `assinatura`, `grafico-svg` e `jsqr` são módulos ES em `assets/js/lib/`. O jsQR de terceiros fica em `assets/js/terceiros/` (a pasta `vendor/` é ignorada pelo git). Personalizações que carregavam os caminhos antigos (`assets/js/acoes.js` etc.) precisam usar `js_lib('acoes')` nas views.
 - O cache do service worker da Área do Técnico (`sw-tecnico.js`) está na versão `v11`; o navegador apaga o cache antigo sozinho.
+- Links antigos `vendas/visualizarVenda/ID` continuam funcionando (rota para `vendas/visualizar/ID`).
+- PDFs: o `pdf.css` agora é aplicado de verdade (antes o mPDF não o lia e os relatórios saíam sem estilo). Se você personalizou views de PDF, use só classes sem `.`, `/` ou `[` e rode `npm run build`.
+- App móvel: rode `npm ci && npm run build` em `mobile/`; a renovação por refresh token é feita uma por vez.
 - `composer analyse` passa limpo: os 197 erros herdados de código estão no `phpstan-baseline.neon`. Não aumente o baseline para esconder erro novo.
 
 

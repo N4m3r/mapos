@@ -86,13 +86,23 @@
 - PHPStan: stubs com caminhos reais do repositório, stubs de `CI_Loader`, `CI_DB_query_builder` e `CI_Email`, `NfceTools` em `NfeService::tools()`. `composer analyse` passa limpo; os 197 erros de código restantes estão em `phpstan-baseline.neon` e não devem crescer.
 - `composer format` aplicado; PHPUnit (2980 testes) e testes de JS (246) verdes.
 
+## Onda 5 (concluído)
+- **Senha pela API:** `usuarioApiPlanoEdicao` usa `Usuarios_model::camposSenha()` (atualiza `senha_forca` e encerra `senha_temporaria`), com teste.
+- **`aCobrar()` e cobrança parcial:** usam o `subTotal` do serviço com desconto individual (#2880); `CobrancasDescontoPorItemTest` (falha sem a correção).
+- **Impressões:** OS, venda, orçamento e as duas do portal voltam a usar `comum/_emitente_cabecalho` (nome fantasia, CNPJ, IE, IM); `EmitenteCabecalhoViewTest` renderiza o partial.
+- **Portal do cliente:** logo do emitente na barra (marca do Map-OS como reserva).
+- **Cadastro rápido de cliente:** decidido manter mínimo; os campos fiscais (IE, regime, órgão público, SUFRAMA) ficam em "Cadastro completo". Campos ausentes gravam nulo/0 (teste em `ClientesFormularioTest`).
+- **Alias `vendas/visualizarVenda/ID`:** rota em `routes.php`, com `VendasAliasRotaTest`.
+- **PDFs (achado importante):** o mPDF sem rede devolvia 403 até para o `pdf.css` do próprio site, então **os relatórios em PDF saíam sem estilo** (também na v5 original). `pdf_create()` agora troca o `<link>` de `assets/dist/*.css` pelo arquivo local (`mpdf_css_local`). O build do `pdf.css` converte `font-weight` numérico em `normal/bold` (o mPDF não lê 700). O mPDF também **ignora classes com `.`, `/` ou `[`** (`my-2.5`, `w-1/4`, `w-[120px]`): nas views de PDF use só classes inteiras; `RhPdfViewsTest` confere isso e que toda classe existe no CSS.
+- **PDFs do RH** (folha, holerite, espelho, ficha, crachá) migrados para o `pdf.css` (parciais `rh/partes/pdf-*`), sem `<style>` inline nem cores fixas; conferidos gerando o PDF de verdade.
+- **E-mail `clientenovasenha`:** igual ao da v5 original e com `<style>` clássico, que é o certo para cliente de e-mail; não se migra para Tailwind.
+- **App móvel:** `npm ci`, `typecheck` e `build` passam. Corrigida a corrida da renovação (o refresh token é de uso único e três gatilhos chamavam juntos); `tests/js/mobile-sessao.test.mjs`.
+- **Legado removido:** `tema/login_cftv_domo.php` e `assets/js/login-cftv.js` (nenhuma tela os usava).
+
 ## Ainda aberto
-- **Scripts clássicos e jQuery:** removidos de `assets/js` (jQuery, Migrate, Bootstrap, `checkin*`, `anexo-viewer`, `minha-conta`, `menu-lateral`, `modo-tema`, `provisionar-camera` antigo e outros 11 sem uso; o helper `jquery_tags()` e `APP_JQUERY3` também saíram). Restam em `assets/js` só arquivos em uso: `app`, `tema`, `imprimir`, `login-cftv`, `fila-offline`, `pwa-tecnico`, `tecnico-posicao` (sem jQuery), `rh-facial` (carregado por `lib/facial.js`) e `forca-senha` (espelho em JS do teste de força de senha). Converter esses para módulos ES fica opcional. A linha `APP_JQUERY3` do seu `application/.env` local pode ser apagada.
-- **Ações por GET:** varredura feita em todos os controllers (métodos públicos que escrevem sem checar POST). Corrigidos `Mapos::reenviarEmail`, `Notificacoes::alternar` e `Rh::holeritePdf` (`?liberar=1` gravava e liberava o holerite por GET; agora é POST com CSRF, e a pré-visualização do PDF segue por GET). Sem risco por já exigirem POST de fato: `Os::zerarProdutos`/`anexar` (id vem do POST), `Entradas::importar` e `Mapos::uploadUserImage` (dependem de `$_FILES`), `Backup::executar` (só CLI) e os métodos `*_put/_post/_delete` da API (o verbo é a rota). Uma checagem estática por heurística: não cobre ação escondida atrás de helper.
-- **Testes:** `LayoutTest::testNaoExisteMaisOModoLegado` deve ser reavaliado (`assets/css/` já foi removido; `login_cftv_domo.php` ainda cita `login-cftv.css`).
-- **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.
-- **Telas não migradas:** `conecte/emails/clientenovasenha.php` e os PDFs do RH (`rh/*_pdf.php`).
-- **Código morto do PHPStan:** revisado (os ~70 avisos de condição sempre verdadeira/falsa e código inalcançável). Corrigido: `Naorealizada_model::reagendar` (a checagem de data inválida nunca disparava: `date()` de `strtotime()` falso dava 1970-01-01; os 3 chamadores já validavam antes), com `NaorealizadaReagendarTest`, e o `@return` de `Rh_calculo::gerarLancamentoFaltas`. O resto é defesa redundante ou falso positivo (`imagesx`, `base64_decode`, `redirect()` seguido de `return`, multiplicação de dígitos de CPF/CNPJ, libs de terceiros `Format`/`REST_Controller`/`Gateways`/`captcha`). O legado `helpers/menu_navegacao_helper.php` e o `MenuNavegacaoTest` foram removidos (o menu vem de `layoutMenu()`).
-- **Mobile:** `npm ci && npm run build` em `mobile/` (renovação por refresh token sem type-check nem teste).
-- **Release:** publicar em `N4m3r/mapos` para o botão "Atualizar" do painel.
-- **Páginas de impressão** não foram abertas no navegador (chamam `print()` ao carregar).
+- **Release:** publicar em `N4m3r/mapos` para o botão "Atualizar" do painel (ação externa, depende de você).
+- **Push:** a branch `atualizacao-5.3.3` tem os commits locais; falta enviar.
+- **Páginas de impressão e telas** não foram abertas no navegador (sem MySQL aqui); os PDFs foram conferidos de verdade, as impressões HTML só por testes de renderização.
+- **Scripts em `assets/js` (opcional):** `fila-offline`, `pwa-tecnico`, `tecnico-posicao`, `app`, `tema`, `imprimir`, `rh-facial`, `forca-senha` seguem como estão (sem jQuery); converter para módulos ES é opcional. A linha `APP_JQUERY3` do seu `application/.env` pode ser apagada.
+- **PHPStan:** os 190 avisos restantes estão no `phpstan-baseline.neon` (defesas redundantes e falsos positivos revisados); não deixe o baseline crescer.
+- **Ações por GET:** a varredura foi estática (heurística); não cobre ação escondida atrás de helper.
