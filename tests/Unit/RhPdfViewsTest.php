@@ -113,14 +113,16 @@ final class RhPdfViewsTest extends TestCase
      * ponto, barra ou colchete na view não teria efeito. E toda classe usada
      * precisa existir no pdf.css compilado.
      */
-    public function testClassesDasViewsExistemNoPdfCssEOMpdfAsEntende(): void
+    public function testClassesDasViewsDePdfExistemNoPdfCssEOMpdfAsEntende(): void
     {
         $css = (string) file_get_contents(FCPATH . 'assets/dist/pdf.css');
         $problemas = [];
 
         $arquivos = array_merge(
             array_map(static fn ($v) => APPPATH . "views/rh/{$v}.php", self::VIEWS),
-            glob(APPPATH . 'views/rh/partes/pdf-*.php') ?: []
+            glob(APPPATH . 'views/rh/partes/pdf-*.php') ?: [],
+            // Os relatórios em PDF usam o mesmo pdf.css e a mesma limitação do mPDF.
+            glob(APPPATH . 'views/relatorios/imprimir/{,partes/}*.php', GLOB_BRACE) ?: []
         );
         foreach ($arquivos as $arquivo) {
             preg_match_all('/class="([^"]*)"/', (string) file_get_contents($arquivo), $m);

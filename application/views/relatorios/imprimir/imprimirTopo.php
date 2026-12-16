@@ -1,7 +1,7 @@
 <?php if ($emitente) : ?>
     <table class="w-full">
         <tr>
-            <td class="w-1/3 align-top">
+            <td class="w-48 align-top">
                 <?php if (file_exists(convertUrlToUploadsPath($emitente->url_logo))) : ?>
                     <img class="w-36" src="<?= e(convertUrlToUploadsPath($emitente->url_logo)) ?>" alt="<?= e($emitente->nome) ?>">
                 <?php endif; ?>
