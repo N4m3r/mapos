@@ -66,7 +66,7 @@ $maskCpf = function ($cpf) {
     </div>
     <div class="body">
         <?php if (! empty($c->foto_base64)): ?>
-            <img class="foto" src="<?= $c->foto_base64 ?>">
+            <img class="foto" src="<?= e($c->foto_base64) ?>">
         <?php else: ?>
             <div class="foto" style="line-height:120px;color:#9ca3af;font-size:10px">SEM FOTO</div>
         <?php endif; ?>
@@ -80,7 +80,7 @@ $maskCpf = function ($cpf) {
             Admissão: <?= $c->admissao ? date('d/m/Y', strtotime($c->admissao)) : '—' ?><br>
             <?php if ($unidade): ?>Unidade: <?= htmlspecialchars($unidade->nome) ?><br><?php endif; ?>
         </div>
-        <div class="badge-id">ID <?= str_pad((string) $c->id, 5, '0', STR_PAD_LEFT) ?></div>
+        <div class="badge-id">ID <?= e(str_pad((string) $c->id, 5, '0', STR_PAD_LEFT)) ?></div>
     </div>
     <div class="footer">
         <?= $c->situacao ? 'ATIVO' : 'INATIVO' ?> · <?= htmlspecialchars($c->tipo_contrato ?? 'CLT') ?>

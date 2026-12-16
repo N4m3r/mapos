@@ -1,119 +1,101 @@
 <?php
-$this->load->view('rh/_subnav', ['ativo' => 'colaboradores']);
-$lblTipo = ['entrada'=>'Entrada','saida'=>'Saída','inicio_intervalo'=>'Início intervalo','fim_intervalo'=>'Fim intervalo'];
-$diasSemana = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+/**
+ * Ajuste de ponto de um colaborador: batidas da competência, edição, exclusão
+ * e batida manual (modais). A batida manual é a ação principal da topbar.
+ *
+ * @var object       $colaborador
+ * @var string       $competencia
+ * @var list<object> $registros
+ */
+$lblTipo = rhTiposBatida();
+$dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+$origens = ['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'app_offline' => 'App (sem internet)'];
+$f = fn (array $a = []) => ['form' => 'form-batida'] + $a;
+$csrfN = $this->security->get_csrf_token_name();
+$csrfH = $this->security->get_csrf_hash();
+$colunas = [
+    ['label' => 'Data', 'nowrap' => true, 'render' => fn ($r) => date('d/m', strtotime($r->data_hora)) . ' ' . $dias[(int) date('w', strtotime($r->data_hora))]],
+    ['label' => 'Hora', 'nowrap' => true, 'render' => fn ($r) => date('H:i', strtotime($r->data_hora))],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($r) => $lblTipo[$r->tipo] ?? $r->tipo],
+    ['label' => 'Origem', 'hide_until' => 'md', 'render' => fn ($r) => $origens[$r->origem] ?? 'App'],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($r) => component('pill-status', $r->status === 'rejeitado' ? ['label' => 'Rejeitada', 'variant' => 'danger'] : ($r->status === 'ajustado' ? ['label' => 'Ajustada', 'variant' => 'warning'] : ['label' => 'Válida', 'variant' => 'success']))],
+    ['label' => 'Local', 'hide_until' => 'lg', 'render' => fn ($r) => rhBloco('flex flex-wrap items-center gap-x-2 gap-y-1', array_filter([
+        $r->dentro_geofence === '1' ? component('pill-status', ['label' => 'Na área', 'variant' => 'success']) : null,
+        $r->dentro_geofence === '0' ? component('pill-status', ['label' => 'Fora (' . (int) $r->distancia_metros . ' m)', 'variant' => 'danger']) : null,
+        ! empty($r->latitude) && ! empty($r->longitude) ? component('link', ['label' => 'Mapa', 'href' => rhMapaUrl($r->latitude, $r->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) : null,
+        ! empty($r->os_id) ? rhBloco('text-caption text-muted', ['OS #' . sprintf('%04d', $r->os_id)], 'span') : null,
+        $r->face_score !== null ? rhBloco('text-caption text-muted', ['facial ' . number_format($r->face_score, 2)], 'span') : null,
+    ]))],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($r) => [
+        component('button', ['label' => 'Editar batida', 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+            'data-modal-abrir' => 'modal-batida',
+            'data-rh-dados' => rhJson(['id' => $r->id, 'data_hora' => date('Y-m-d\TH:i', strtotime($r->data_hora)), 'tipo' => $r->tipo, 'status' => in_array($r->status, ['valido', 'rejeitado'], true) ? $r->status : 'ajustado', '_titulo' => 'Editar batida', '_action' => site_url('rh/editarBatida')]),
+        ]]),
+        component('button', ['label' => 'Excluir batida', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            'data-modal-abrir' => 'excluir-batida', 'data-valor-id' => (string) $r->id,
+        ]]),
+    ]],
+];
 ?>
-<div class="new122 row">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-edit"></i> Ajustar ponto</h1>
-            <p class="ui-subtitulo">Colaborador: <?= htmlspecialchars($colaborador->nome) ?>. Corrija as batidas do dia.</p>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+    <?php $this->load->view('rh/_subnav', ['ativo' => 'colaboradores']); ?>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Ajustar ponto</h1>
+        <p class="text-caption text-muted">Colaborador: <?= e($colaborador->nome) ?>. Corrija as batidas do dia.</p>
+    </header>
+
+    <div class="flex flex-wrap items-end justify-between gap-3" <?= js_module('rh/navegacao') ?>>
+        <div class="w-full max-w-xs" data-rh-ir-base="<?= e(site_url('rh/ajustarPonto/' . $colaborador->id) . '/') ?>">
+            <?= component('input', ['name' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-rh-ir-valor' => true]]) ?>
         </div>
+        <?= component('button', ['label' => 'Batida manual', 'icon' => 'plus', 'attrs' => ['data-modal-abrir' => 'modal-batida', 'data-rh-novo' => true]]) ?>
     </div>
 
-    <div class="col-md-12" style="margin-left:0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <input class="form-control" type="month" value="<?= $competencia ?>" data-ao-mudar-ir="<?= site_url('rh/ajustarPonto/'.$colaborador->id) ?>/">
-        <a href="#modal-batida" data-bs-toggle="modal" role="button" class="button btn btn-sm btn-success" data-chamar="novaBatida">
-            <span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2"> Batida manual</span>
-        </a>
-    </div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $registros,
+        'caption' => 'Batidas da competência',
+        'empty' => 'Nenhuma batida nesta competência.',
+    ]) ?>
 
-    <div class="widget-box"><div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="table table-bordered">
-            <thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Situação</th><th>Local</th><th>Ações</th></tr></thead>
-            <tbody>
-            <?php if (empty($registros)): ?>
-                <tr><td colspan="7">Nenhuma batida nesta competência.</td></tr>
-            <?php else: foreach ($registros as $r):
-                $ts = strtotime($r->data_hora);
-                $dtLocal = date('Y-m-d\TH:i', $ts); ?>
-                <tr class="<?= $r->status === 'rejeitado' ? 'table-danger' : '' ?>">
-                    <td><?= date('d/m', $ts) ?> <small><?= $diasSemana[(int)date('w',$ts)] ?></small></td>
-                    <td><strong><?= date('H:i', $ts) ?></strong></td>
-                    <td><?= $lblTipo[$r->tipo] ?? $r->tipo ?></td>
-                    <td><?= $r->origem === 'manual' ? '<span style="color:#d97706">Manual</span>' : ($r->origem === 'whatsapp' ? 'WhatsApp' : ($r->origem === 'app_offline' ? 'App (sem internet)' : 'App')) ?></td>
-                    <td><?= $r->status === 'ajustado' ? '<span style="color:#d97706">Ajustado</span>' : ($r->status === 'rejeitado' ? '<span style="color:#dc2626">Rejeitado</span>' : 'Válido') ?></td>
-                    <td><?php if ($r->dentro_geofence === '1') echo '<span style="color:#16a34a">Na área</span>';
-                        elseif ($r->dentro_geofence === '0') echo '<span style="color:#dc2626">Fora ('.(int)$r->distancia_metros.'m)</span>';
-                        else echo '—'; ?>
-                        <?php if (! empty($r->latitude) && ! empty($r->longitude)): ?>
-                            <a href="https://www.google.com/maps?q=<?= $r->latitude ?>,<?= $r->longitude ?>" target="_blank" rel="noopener" title="Ver no mapa"><i class='bx bx-map-pin'></i> mapa</a>
-                        <?php endif; ?>
-                        <?php if (! empty($r->os_id)): ?><br><small><i class='bx bx-wrench'></i> OS #<?= sprintf('%04d', $r->os_id) ?></small><?php endif; ?>
-                        <?php if ($r->face_score !== null): ?><br><small>facial <?= number_format($r->face_score,2) ?></small><?php endif; ?>
-                    </td>
-                    <td style="white-space:nowrap">
-                        <a href="#modal-batida" data-bs-toggle="modal" role="button" class="btn-nwe3" title="Editar" aria-label="Editar"
-                           data-chamar="editarBatida" data-args="<?= html_escape(json_encode([["id"=>$r->id,"dt"=>$dtLocal,"tipo"=>$r->tipo,"status"=>$r->status]])) ?>"><i class="bx bx-edit bx-xs"></i></a>
-                        <a href="#modal-excluir-b" data-bs-toggle="modal" role="button" reg="<?= $r->id ?>" class="btn-nwe4" title="Excluir" aria-label="Excluir"><i class="bx bx-trash-alt bx-xs"></i></a>
-                    </td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div></div>
-    <div class="col-12 d-flex flex-wrap gap-2">
-    <a href="<?= site_url('rh/ficha/'.$colaborador->id) ?>" class="button btn btn-warning"><span class="button__text2">Voltar à ficha</span></a>
-    <a href="<?= site_url('rh/espelho/'.$colaborador->id.'/'.$competencia) ?>" class="button btn btn-dark"><span class="button__text2">Ver espelho</span></a>
+    <div class="flex flex-wrap gap-2">
+        <?= component('button', ['label' => 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('rh/ficha/' . $colaborador->id)]) ?>
+        <?= component('button', ['label' => 'Ver espelho', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('rh/espelho/' . $colaborador->id . '/' . $competencia)]) ?>
     </div>
 </div>
 
-<!-- Modal criar/editar batida -->
-<div id="modal-batida" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form id="form-batida" method="post">
-        <div class="modal-header"><h5 id="b-titulo">Batida</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body">
-            <input type="hidden" name="id" id="b-id">
-            <input type="hidden" name="colaborador_id" value="<?= $colaborador->id ?>">
-            <input type="hidden" name="competencia" value="<?= $competencia ?>">
-            <label>Data e hora</label><input type="datetime-local" name="data_hora" id="b-dt" class="w-100 form-control" required>
-            <label>Tipo</label>
-            <select name="tipo" id="b-tipo" class="w-100 form-select">
-                <option value="entrada">Entrada</option><option value="inicio_intervalo">Início do intervalo</option>
-                <option value="fim_intervalo">Fim do intervalo</option><option value="saida">Saída</option>
-            </select>
-            <div id="b-status-wrap" style="display:none">
-                <label>Situação</label>
-                <select name="status" id="b-status" class="w-100 form-select">
-                    <option value="ajustado">Ajustado</option><option value="valido">Válido</option><option value="rejeitado">Rejeitado (desconsiderar)</option>
-                </select>
-            </div>
-        </div>
-        <div class="modal-footer"><button class="button btn btn-success"><span class="button__text2">Salvar</span></button></div>
-    </form>
-</div></div></div>
+<form id="form-batida" method="post" action="<?= e(site_url('rh/registrarPontoManual')) ?>" hidden>
+    <input type="hidden" name="<?= e($csrfN) ?>" value="<?= e($csrfH) ?>">
+    <input type="hidden" name="id" value="">
+    <input type="hidden" name="colaborador_id" value="<?= (int) $colaborador->id ?>">
+    <input type="hidden" name="competencia" value="<?= e($competencia) ?>">
+</form>
+<?= component('modal', [
+    'id' => 'modal-batida',
+    'title' => 'Nova batida manual',
+    'size' => 'sm',
+    'attrs' => ['data-rh-formulario' => 'form-batida', 'data-acao-nova' => site_url('rh/registrarPontoManual')],
+    'body' => [rhBloco('flex flex-col gap-4', [
+        component('input', ['name' => 'data_hora', 'id' => 'b-dt', 'label' => 'Data e hora', 'type' => 'datetime-local', 'required' => true, 'attrs' => $f()]),
+        component('select', ['name' => 'tipo', 'id' => 'b-tipo', 'label' => 'Tipo', 'options' => $lblTipo, 'attrs' => $f()]),
+        component('select', ['name' => 'status', 'id' => 'b-status', 'label' => 'Situação (só ao editar)', 'options' => ['ajustado' => 'Ajustado', 'valido' => 'Válido', 'rejeitado' => 'Rejeitado (desconsiderar)'], 'attrs' => $f()]),
+    ])],
+    'footer' => [
+        component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+        component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'variant' => 'outline', 'attrs' => ['form' => 'form-batida']]),
+    ],
+]) ?>
 
-<div id="modal-excluir-b" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('rh/excluirBatida') ?>" method="post">
-        <div class="modal-header"><h5>Excluir batida</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body">
-            <input type="hidden" id="b-del-id" name="id">
-            <input type="hidden" name="colaborador_id" value="<?= $colaborador->id ?>">
-            <input type="hidden" name="competencia" value="<?= $competencia ?>">
-            <h5 style="text-align:center">Confirma a exclusão desta batida?</h5>
-        </div>
-        <div class="modal-footer"><button class="button btn btn-danger"><span class="button__text2">Excluir</span></button></div>
-    </form>
-</div></div></div>
-<script nonce="<?= csp_nonce() ?>">
-var URL_ADD = '<?= site_url('rh/registrarPontoManual') ?>';
-var URL_EDIT = '<?= site_url('rh/editarBatida') ?>';
-function novaBatida(){
-    document.getElementById('b-titulo').textContent = 'Nova batida manual';
-    document.getElementById('form-batida').action = URL_ADD;
-    document.getElementById('b-id').value = '';
-    document.getElementById('b-dt').value = '';
-    document.getElementById('b-tipo').value = 'entrada';
-    document.getElementById('b-status-wrap').style.display = 'none';
-}
-function editarBatida(b){
-    document.getElementById('b-titulo').textContent = 'Editar batida';
-    document.getElementById('form-batida').action = URL_EDIT;
-    document.getElementById('b-id').value = b.id;
-    document.getElementById('b-dt').value = b.dt;
-    document.getElementById('b-tipo').value = b.tipo;
-    document.getElementById('b-status').value = (b.status === 'valido' || b.status === 'rejeitado') ? b.status : 'ajustado';
-    document.getElementById('b-status-wrap').style.display = 'block';
-}
-$(document).on('click','a[reg]',function(){ $('#b-del-id').val($(this).attr('reg')); });
-</script>
+<form id="form-excluir-batida" method="post" action="<?= e(site_url('rh/excluirBatida')) ?>" hidden>
+    <input type="hidden" name="<?= e($csrfN) ?>" value="<?= e($csrfH) ?>">
+    <input type="hidden" name="id" value="" data-modal-de="excluir-batida" data-modal-valor="id">
+    <input type="hidden" name="colaborador_id" value="<?= (int) $colaborador->id ?>">
+    <input type="hidden" name="competencia" value="<?= e($competencia) ?>">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-batida',
+    'title' => 'Excluir batida?',
+    'message' => 'A batida será removida do espelho de ponto.',
+    'confirm_label' => 'Excluir',
+    'confirm_attrs' => ['form' => 'form-excluir-batida'],
+]) ?>

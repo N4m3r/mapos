@@ -1,53 +1,51 @@
 <?php
+/**
+ * Folga / férias / atestado / licença: pedido ao RH e histórico das solicitações.
+ *
+ * @var list<object> $ausencias
+ */
+$this->load->helper('tecnico_ui');
 $this->load->view('colaborador/_topo', [
     'titulo' => 'Folga / Férias',
-    'header_icone' => 'bx-calendar-star',
     'voltar_url' => site_url('colaborador'),
 ]);
-$tipos = ['folga'=>'Folga','ferias'=>'Férias','atestado'=>'Atestado','licenca'=>'Licença'];
-$csrf_n = $this->security->get_csrf_token_name();
-$csrf_h = $this->security->get_csrf_hash();
+$tipos = ['folga' => 'Folga', 'ferias' => 'Férias', 'atestado' => 'Atestado', 'licenca' => 'Licença'];
+$variantes = ['pendente' => 'warning', 'aprovado' => 'success', 'aprovada' => 'success', 'recusado' => 'danger', 'recusada' => 'danger', 'rejeitado' => 'danger', 'rejeitada' => 'danger'];
 ?>
-<div class="ponto-wrap">
-<div class="ui-dica"><i class="bx bx-info-circle"></i><div>Preencha o tipo e o período e envie. Acompanhe o andamento da solicitação na lista abaixo.</div></div>
-    <?php if ($var = $this->session->flashdata('success')): ?><div class="tec-alert success"><?= $var ?></div><?php endif; ?>
-    <?php if ($var = $this->session->flashdata('error')): ?><div class="tec-alert error"><?= $var ?></div><?php endif; ?>
+<div class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+    <?= component('alert', ['variant' => 'info', 'message' => 'Preencha o tipo e o período e envie. Acompanhe o andamento da solicitação na lista abaixo.']) ?>
 
-    <form method="post" action="<?= site_url('colaborador/solicitarAusencia') ?>" enctype="multipart/form-data"
-          class="rh-card" style="margin-bottom:16px">
-        <input type="hidden" name="<?= $csrf_n ?>" value="<?= $csrf_h ?>">
-        <h4 style="margin:0 0 10px"><i class='bx bx-plus-circle'></i> Nova solicitação</h4>
-        <label>Tipo</label>
-        <select name="tipo" class="w-100 form-select" style="width:100%">
-            <?php foreach ($tipos as $k=>$v): ?><option value="<?= $k ?>"><?= $v ?></option><?php endforeach; ?>
-        </select>
-        <div style="display:flex;gap:8px;margin-top:8px">
-            <div style="flex:1"><label>Início</label><input type="date" name="data_inicio" class="w-100 form-control" style="width:100%" required></div>
-            <div style="flex:1"><label>Fim</label><input type="date" name="data_fim" class="w-100 form-control" style="width:100%"></div>
+    <form method="post" action="<?= e(site_url('colaborador/solicitarAusencia')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+        <?= tecnicoCsrf() ?>
+        <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('plus', ['class' => 'size-4']) ?>Nova solicitação</h2>
+        <?= component('select', ['name' => 'tipo', 'label' => 'Tipo', 'options' => $tipos]) ?>
+        <div class="grid grid-cols-2 gap-3">
+            <?= component('input', ['name' => 'data_inicio', 'label' => 'Início', 'type' => 'date', 'required' => true]) ?>
+            <?= component('input', ['name' => 'data_fim', 'label' => 'Fim', 'type' => 'date']) ?>
         </div>
-        <label style="margin-top:8px">Motivo</label>
-        <textarea name="motivo" rows="2" class="w-100 form-control" style="width:100%"></textarea>
-        <label style="margin-top:8px">Anexo (ex.: atestado) — opcional</label>
-        <input type="file" name="anexo" accept="image/*,application/pdf" class="w-100 form-control" style="width:100%">
-        <button type="submit" class="btn-bater" style="margin-top:12px"><i class='bx bx-send'></i> Enviar ao RH</button>
+        <?= component('textarea', ['name' => 'motivo', 'label' => 'Motivo', 'rows' => 2]) ?>
+        <?= component('input', ['name' => 'anexo', 'label' => 'Anexo (ex.: atestado), opcional', 'type' => 'file', 'attrs' => ['accept' => 'image/*,application/pdf']]) ?>
+        <?= component('button', ['label' => 'Enviar ao RH', 'icon' => 'send', 'type' => 'submit', 'class' => 'min-h-12 w-full']) ?>
     </form>
 
-    <h4 style="color:var(--tec-ink, #374151)"><i class='bx bx-history'></i> Minhas solicitações</h4>
-    <?php if (empty($ausencias)): ?>
-        <div style="color:var(--tec-muted, #9ca3af);font-size:13px">Nenhuma solicitação ainda.</div>
-    <?php else: foreach ($ausencias as $a): ?>
-        <div class="rh-list-item">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong><?= $tipos[$a->tipo] ?? $a->tipo ?></strong>
-                <span class="rh-badge <?= $a->status ?>"><?= ucfirst($a->status) ?></span>
-            </div>
-            <small style="color:var(--tec-muted, #6b7280)"><?= date('d/m/Y', strtotime($a->data_inicio)) ?> a <?= date('d/m/Y', strtotime($a->data_fim)) ?> (<?= (int)$a->dias ?> dia<?= $a->dias > 1 ? 's':'' ?>)</small>
-            <?php if ($a->motivo): ?><div style="font-size:13px;margin-top:4px"><?= nl2br(htmlspecialchars($a->motivo)) ?></div><?php endif; ?>
-            <?php if (! empty($a->anexo_base64)): ?><a href="<?= site_url('colaborador/anexo/ausencia/'.$a->id) ?>" target="_blank" style="font-size:12px">Ver anexo</a><?php endif; ?>
-            <?php if ($a->resposta): ?><div style="font-size:12px;color:var(--tec-success, #065f46);margin-top:4px">RH: <?= htmlspecialchars($a->resposta) ?></div><?php endif; ?>
-        </div>
-    <?php endforeach; endif; ?>
+    <h2 class="inline-flex items-center gap-2 text-heading-sm text-text"><?= icon('history', ['class' => 'size-5']) ?>Minhas solicitações</h2>
+    <?php if (empty($ausencias)) { ?>
+        <?= component('empty-state', ['title' => 'Nenhuma solicitação ainda', 'icon' => 'inbox']) ?>
+    <?php } else { ?>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($ausencias as $a) { ?>
+                <li class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <strong class="text-label-md text-text"><?= e($tipos[$a->tipo] ?? $a->tipo) ?></strong>
+                        <?= component('pill-status', ['label' => ucfirst((string) $a->status), 'variant' => $variantes[strtolower((string) $a->status)] ?? 'neutral']) ?>
+                    </div>
+                    <p class="text-caption text-muted"><?= e(date('d/m/Y', strtotime($a->data_inicio))) ?> a <?= e(date('d/m/Y', strtotime($a->data_fim))) ?> (<?= (int) $a->dias ?> dia<?= $a->dias > 1 ? 's' : '' ?>)</p>
+                    <?php if ($a->motivo) { ?><p class="text-body-md text-text"><?= nl2br(e($a->motivo)) ?></p><?php } ?>
+                    <?php if (! empty($a->anexo_base64)) { ?><?= component('link', ['label' => 'Ver anexo', 'href' => site_url('colaborador/anexo/ausencia/' . (int) $a->id), 'external' => true, 'class' => 'text-caption']) ?><?php } ?>
+                    <?php if ($a->resposta) { ?><p class="text-caption text-success-ink">RH: <?= e($a->resposta) ?></p><?php } ?>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } ?>
 </div>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => 'solicitacoes', 'pode_bater_ponto' => $pode_bater_ponto]); ?>
-</body>
-</html>

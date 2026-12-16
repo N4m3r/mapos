@@ -1,71 +1,58 @@
 <?php
+/**
+ * Holerite do colaborador: PDF oficial (quando liberado) e demonstrativo da competência.
+ */
 $this->load->view('colaborador/_topo', [
     'titulo' => 'Holerite',
-    'header_icone' => 'bx-receipt',
     'header_sub' => 'Competência ' . date('m/Y', strtotime($competencia . '-01')),
     'voltar_url' => site_url('colaborador'),
 ]);
 $labelTipo = [
-    'hora_extra'=>'Horas extras','adicional'=>'Adicional','comissao'=>'Comissão','bonus'=>'Bônus',
-    'adiantamento'=>'Adiantamento','desconto'=>'Desconto','falta'=>'Falta','vale'=>'Vale',
-    'inss'=>'INSS','irrf'=>'IRRF','vale_transporte'=>'Vale-transporte','salario'=>'Salário base',
+    'hora_extra' => 'Horas extras', 'adicional' => 'Adicional', 'comissao' => 'Comissão', 'bonus' => 'Bônus',
+    'adiantamento' => 'Adiantamento', 'desconto' => 'Desconto', 'falta' => 'Falta', 'vale' => 'Vale',
+    'inss' => 'INSS', 'irrf' => 'IRRF', 'vale_transporte' => 'Vale-transporte', 'salario' => 'Salário base',
 ];
+$brl = static fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
 ?>
-<div class="ponto-wrap">
-    <input type="month" id="competencia" value="<?= $competencia ?>" class="w-100 form-control" style="width:100%;margin-bottom:12px">
+<div class="flex flex-col gap-4" <?= js_module('colaborador/competencia') ?> data-url-base="<?= e(site_url('colaborador/holerite')) ?>">
+    <?= component('input', ['name' => 'competencia', 'id' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-competencia' => '']]) ?>
 
-    <?php if (! empty($holerite) && ! empty($holerite->arquivo_base64)): ?>
-        <a href="<?= site_url('colaborador/baixarHolerite/'.$competencia) ?>" target="_blank" class="btn-bater" style="text-align:center;text-decoration:none;margin-bottom:12px;display:block">
-            <i class='bx bx-download'></i> Ver / baixar holerite (PDF)
-        </a>
-        <?php if (! empty($holerite->liberado_em)): ?>
-            <div style="font-size:12px;color:var(--tec-success, #065f46);text-align:center;margin-bottom:10px">
-                Liberado em <?= date('d/m/Y H:i', strtotime($holerite->liberado_em)) ?>
-            </div>
-        <?php endif; ?>
-    <?php else: ?>
-        <div class="rh-card" style="margin-bottom:12px;text-align:center;color:var(--tec-muted, #6b7280);font-size:13px">
-            <i class='bx bx-lock-alt' style="font-size:22px;display:block;margin-bottom:4px"></i>
-            O holerite oficial desta competência ainda não foi liberado pelo RH.
-        </div>
-    <?php endif; ?>
+    <?php if (! empty($holerite) && ! empty($holerite->arquivo_base64)) { ?>
+        <?= component('button', ['label' => 'Ver / baixar holerite (PDF)', 'icon' => 'download', 'href' => site_url('colaborador/baixarHolerite/' . $competencia), 'class' => 'min-h-12 w-full', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+        <?php if (! empty($holerite->liberado_em)) { ?>
+            <p class="text-center text-caption text-success-ink">Liberado em <?= e(date('d/m/Y H:i', strtotime($holerite->liberado_em))) ?></p>
+        <?php } ?>
+    <?php } else { ?>
+        <?= component('empty-state', ['title' => 'Holerite ainda não liberado', 'message' => 'O holerite oficial desta competência ainda não foi liberado pelo RH.', 'icon' => 'shield-off']) ?>
+    <?php } ?>
 
-    <div class="rh-card">
-        <h4 style="margin:0 0 10px"><i class='bx bx-money'></i> Demonstrativo</h4>
-        <?php if (empty($resumo['itens'])): ?>
-            <div style="color:var(--tec-muted, #9ca3af);font-size:13px">Nenhum lançamento aprovado nesta competência.</div>
-        <?php else: ?>
-            <table style="width:100%;font-size:13px">
-                <?php foreach ($resumo['itens'] as $it): ?>
-                <tr>
-                    <td style="padding:4px 0"><?= htmlspecialchars($it->descricao ?: ($labelTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                    <td style="text-align:right;color:<?= $it->natureza==='desconto' ? 'var(--tec-danger, #ef4444)':'var(--tec-success, #065f46)' ?>">
-                        <?= $it->natureza==='desconto' ? '-' : '+' ?> R$ <?= number_format($it->valor, 2, ',', '.') ?>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
+    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" aria-labelledby="demonstrativo">
+        <h2 id="demonstrativo" class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('banknote', ['class' => 'size-4']) ?>Demonstrativo</h2>
+        <?php if (empty($resumo['itens'])) { ?>
+            <p class="text-body-md text-muted">Nenhum lançamento aprovado nesta competência.</p>
+        <?php } else { ?>
+            <table class="w-full text-body-md">
+                <caption class="sr-only">Lançamentos da competência</caption>
+                <tbody>
+                    <?php foreach ($resumo['itens'] as $it) { ?>
+                        <tr class="border-b border-border last:border-b-0">
+                            <td class="py-1.5 text-text"><?= e($it->descricao ?: ($labelTipo[$it->tipo] ?? $it->tipo)) ?></td>
+                            <td class="py-1.5 text-right whitespace-nowrap <?= $it->natureza === 'desconto' ? 'text-danger-ink' : 'text-success-ink' ?>"><?= $it->natureza === 'desconto' ? '−' : '+' ?> <?= e($brl($it->valor)) ?></td>
+                        </tr>
+                    <?php } ?>
+                </tbody>
             </table>
-            <hr style="margin:10px 0">
-            <div style="display:flex;justify-content:space-between;font-size:13px"><span>Proventos</span><strong style="color:var(--tec-success, #065f46)">R$ <?= number_format($resumo['proventos'],2,',','.') ?></strong></div>
-            <div style="display:flex;justify-content:space-between;font-size:13px"><span>Descontos</span><strong style="color:var(--tec-danger, #ef4444)">R$ <?= number_format($resumo['descontos'],2,',','.') ?></strong></div>
-            <div style="display:flex;justify-content:space-between;font-size:16px;margin-top:6px"><span><strong>Líquido</strong></span><strong>R$ <?= number_format($resumo['liquido'],2,',','.') ?></strong></div>
-            <?php if (! empty($resumo['fgts']) && $resumo['fgts'] > 0): ?>
-                <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;color:var(--tec-muted, #6b7280)">
-                    <span>FGTS (informativo)</span><span>R$ <?= number_format($resumo['fgts'],2,',','.') ?></span>
-                </div>
-            <?php endif; ?>
-        <?php endif; ?>
-    </div>
+            <dl class="flex flex-col gap-1 border-t border-border pt-3 text-body-md">
+                <div class="flex justify-between"><dt class="text-muted">Proventos</dt><dd class="font-medium text-success-ink"><?= e($brl($resumo['proventos'])) ?></dd></div>
+                <div class="flex justify-between"><dt class="text-muted">Descontos</dt><dd class="font-medium text-danger-ink"><?= e($brl($resumo['descontos'])) ?></dd></div>
+                <div class="flex justify-between text-heading-sm"><dt class="text-text">Líquido</dt><dd class="font-semibold text-text"><?= e($brl($resumo['liquido'])) ?></dd></div>
+                <?php if (! empty($resumo['fgts']) && $resumo['fgts'] > 0) { ?>
+                    <div class="flex justify-between text-caption"><dt class="text-muted">FGTS (informativo)</dt><dd class="text-muted"><?= e($brl($resumo['fgts'])) ?></dd></div>
+                <?php } ?>
+            </dl>
+        <?php } ?>
+    </section>
 
-    <div style="font-size:12px;color:var(--tec-muted, #9ca3af);margin-top:12px;text-align:center">
-        Demonstrativo com descontos legais (CLT). O PDF oficial é liberado pelo RH.
-    </div>
+    <p class="text-center text-caption text-muted">Demonstrativo com descontos legais (CLT). O PDF oficial é liberado pelo RH.</p>
 </div>
-<script nonce="<?= csp_nonce() ?>">
-document.getElementById('competencia').addEventListener('change', function(){
-    window.location = '<?= site_url('colaborador/holerite') ?>/' + this.value;
-});
-</script>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => '', 'pode_bater_ponto' => $pode_bater_ponto]); ?>
-</body>
-</html>

@@ -1,107 +1,87 @@
 <?php
+/**
+ * Espelho de ponto do colaborador: totais da semana e do mês e as batidas de
+ * cada dia. A troca de mês vai pelo módulo colaborador/competencia.
+ */
 $this->load->view('colaborador/_topo', [
     'titulo' => 'Meu Espelho',
-    'header_icone' => 'bx-calendar-check',
     'header_sub' => 'Competência ' . date('m/Y', strtotime($competencia . '-01')),
     'voltar_url' => site_url('colaborador'),
 ]);
-$diasSemana = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-$lblBat = [
-    'entrada' => 'Entrada',
-    'saida' => 'Saída',
-    'inicio_intervalo' => 'Início int.',
-    'fim_intervalo' => 'Fim int.',
-];
-$corBat = [
-    'entrada' => 'var(--tec-success, #166534)',
-    'saida' => 'var(--tec-danger, #991b1b)',
-    'inicio_intervalo' => 'var(--tec-warning, #92400e)',
-    'fim_intervalo' => 'var(--tec-info, #1e40af)',
+$diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+$lblBat = ['entrada' => 'Entrada', 'saida' => 'Saída', 'inicio_intervalo' => 'Início int.', 'fim_intervalo' => 'Fim int.'];
+$sem = $totais_semana ?? [];
+$saldoMes = (int) ($totais['saldo_banco_min'] ?? 0);
+$min = static fn ($v) => $calc->minParaHoras($v);
+$resumo = [
+    ['Semana trab.', $min($sem['minutos_trabalhados'] ?? 0), ''],
+    ['Semana deve', $min($sem['minutos_faltas'] ?? 0), 'text-danger-ink'],
+    ['Banco (mês)', $min($saldoMes), $saldoMes < 0 ? 'text-danger-ink' : 'text-success-ink'],
+    ['Extras 50%', $min($totais['minutos_extras_50'] ?? 0), ''],
+    ['Extras 100%', $min($totais['minutos_extras_100'] ?? 0), ''],
+    ['Faltas (mês)', $min($totais['minutos_faltas'] ?? 0), ''],
+    ['Trabalhadas', $min($totais['minutos_trabalhados'] ?? 0), ''],
+    ['Previstas', $min($totais['minutos_previstos'] ?? 0), ''],
 ];
 ?>
-<div class="ponto-wrap">
-<div class="ui-dica"><i class="bx bx-info-circle"></i><div>Confira suas batidas do mês. Se algo estiver errado, peça ajuste em <strong>Solicitar</strong>.</div></div>
-    <form method="get" action="<?= site_url('colaborador/espelho') ?>" style="margin-bottom:12px" data-ao-enviar="irCompetencia" data-args='["@event"]'>
-        <input type="month" id="competencia" value="<?= $competencia ?>" class="w-100 form-control" style="width:100%">
-    </form>
+<div class="flex flex-col gap-4" <?= js_module('colaborador/competencia') ?> data-url-base="<?= e(site_url('colaborador/espelho')) ?>">
+    <?= component('alert', ['variant' => 'info', 'message' => new HtmlSeguro('Confira suas batidas do mês. Se algo estiver errado, peça ajuste em <strong>Solicitar</strong>.')]) ?>
 
-    <?php if (empty($ponto_inicio)): ?>
-        <div style="background:var(--tec-info-bg, #eff6ff);border:1px solid var(--tec-info, #bfdbfe);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:var(--tec-info, #1e40af)">
-            Sem data de início do controle: dias sem batida não geram dívida no banco.
-        </div>
-    <?php endif; ?>
+    <?= component('input', ['name' => 'competencia', 'id' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-competencia' => '']]) ?>
 
-    <?php $sem = $totais_semana ?? []; ?>
-    <div class="espelho-tot" style="margin-bottom:8px">
-        <div class="box"><div class="k">Semana trab.</div><div class="v"><?= $calc->minParaHoras($sem['minutos_trabalhados'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Semana deve</div><div class="v" style="color:var(--tec-danger, #ef4444)"><?= $calc->minParaHoras($sem['minutos_faltas'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Banco (mês)</div>
-            <div class="v" style="color:<?= ($totais['saldo_banco_min'] ?? 0) < 0 ? 'var(--tec-danger, #ef4444)':'var(--tec-success, #10b981)' ?>"><?= $calc->minParaHoras($totais['saldo_banco_min'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Extras 50%</div><div class="v"><?= $calc->minParaHoras($totais['minutos_extras_50'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Extras 100%</div><div class="v"><?= $calc->minParaHoras($totais['minutos_extras_100'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Faltas (mês)</div><div class="v"><?= $calc->minParaHoras($totais['minutos_faltas'] ?? 0) ?></div></div>
-    </div>
-    <div class="espelho-tot">
-        <div class="box"><div class="k">Trabalhadas</div><div class="v"><?= $calc->minParaHoras($totais['minutos_trabalhados'] ?? 0) ?></div></div>
-        <div class="box"><div class="k">Previstas</div><div class="v"><?= $calc->minParaHoras($totais['minutos_previstos'] ?? 0) ?></div></div>
-    </div>
+    <?php if (empty($ponto_inicio)) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => 'Sem data de início do controle: dias sem batida não geram dívida no banco.']) ?>
+    <?php } ?>
 
-    <div style="font-size:11px;color:var(--tec-muted, #9ca3af);margin-bottom:8px;text-align:center">
-        <span style="color:<?= $corBat['entrada'] ?>">E</span> Entrada ·
-        <span style="color:<?= $corBat['inicio_intervalo'] ?>">II</span> Início int. ·
-        <span style="color:<?= $corBat['fim_intervalo'] ?>">FI</span> Fim int. ·
-        <span style="color:<?= $corBat['saida'] ?>">S</span> Saída · 📍 local
-    </div>
+    <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <?php foreach ($resumo as [$rotulo, $valor, $cor]) { ?>
+            <div class="rounded-lg border border-border bg-surface p-3 text-center">
+                <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
+                <dd class="text-label-md <?= e($cor ?: 'text-text') ?>"><?= e($valor) ?></dd>
+            </div>
+        <?php } ?>
+    </dl>
 
-    <div style="overflow-x:auto">
-    <table class="espelho-tab">
-        <thead><tr><th>Dia</th><th>Batidas</th><th>Trab.</th><th>Saldo</th></tr></thead>
-        <tbody>
-        <?php foreach ($linhas as $l):
-            $cls = ! empty($l['abonado']) ? 'folga' : (! $l['eh_util'] ? 'folga' : ($l['calc']['falta'] > 0 ? 'falta' : ''));
-            $d = (int) substr($l['data'], 8, 2); ?>
-            <tr class="<?= $cls ?>">
-                <td><?= sprintf('%02d', $d) ?><br><small><?= $diasSemana[$l['dia_semana']] ?></small></td>
-                <td style="text-align:left;font-size:12px">
-                    <?php if (! empty($l['abonado'])): ?>
-                        <span style="color:var(--tec-info, #0369a1);font-size:11px">Abono</span>
-                    <?php elseif (empty($l['batidas']) && empty($l['cobra_falta']) && ! empty($l['eh_util'])): ?>
-                        <span style="color:var(--tec-muted, #9ca3af)">—</span>
-                    <?php elseif (empty($l['batidas'])): ?>—
-                    <?php else: foreach ($l['batidas'] as $b):
-                        $cor = $corBat[$b->tipo] ?? 'var(--tec-ink, #374151)';
-                        $lab = $lblBat[$b->tipo] ?? $b->tipo; ?>
-                        <div style="margin:3px 0;padding:2px 0;border-left:3px solid <?= $cor ?>;padding-left:6px">
-                            <strong style="color:<?= $cor ?>"><?= $lab ?></strong>
-                            <?= date('H:i', strtotime($b->data_hora)) ?>
-                            <?php if (! empty($b->latitude) && ! empty($b->longitude)): ?>
-                                <a href="https://www.google.com/maps?q=<?= rawurlencode($b->latitude . ',' . $b->longitude) ?>"
-                                   target="_blank" rel="noopener" style="color:var(--tec-primary, #2563eb);margin-left:2px" title="Ver local">📍</a>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; endif; ?>
-                    <?php if (strtotime($l['data']) <= strtotime(date('Y-m-d'))): ?>
-                        <a href="<?= site_url('colaborador/ocorrencias') ?>?ref=<?= $l['data'] ?>" title="Justificar/corrigir este dia" style="color:var(--tec-muted, #c3c9d4);font-size:12px"><i class='bx bx-edit'></i> justificar</a>
-                    <?php endif; ?>
-                </td>
-                <td><?= $calc->minParaHoras($l['calc']['trabalhado']) ?></td>
-                <td style="color:<?= $l['calc']['saldo'] < 0 ? 'var(--tec-danger, #ef4444)':'var(--tec-ink, #111827)' ?>"><?= $calc->minParaHoras($l['calc']['saldo']) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
+    <div class="overflow-x-auto rounded-xl border border-border bg-surface">
+        <table class="w-full text-left text-body-md">
+            <caption class="sr-only">Batidas por dia da competência</caption>
+            <thead class="bg-surface-subtle text-caption text-muted">
+                <tr><th scope="col" class="px-3 py-2">Dia</th><th scope="col" class="px-3 py-2">Batidas</th><th scope="col" class="px-3 py-2">Trab.</th><th scope="col" class="px-3 py-2">Saldo</th></tr>
+            </thead>
+            <tbody>
+                <?php foreach ($linhas as $l) {
+                    $folga = ! empty($l['abonado']) || ! $l['eh_util'];
+                    $falta = ! $folga && $l['calc']['falta'] > 0;
+                    $d = (int) substr($l['data'], 8, 2);
+                    ?>
+                    <tr class="border-t border-border align-top <?= $folga ? 'bg-surface-subtle' : '' ?>">
+                        <td class="px-3 py-2 whitespace-nowrap text-text"><?= e(sprintf('%02d', $d)) ?><br><small class="text-muted"><?= e($diasSemana[$l['dia_semana']]) ?></small><?php if ($falta) { ?><br><?= component('pill-status', ['label' => 'Falta', 'variant' => 'danger', 'dot' => false]) ?><?php } ?></td>
+                        <td class="px-3 py-2 text-caption">
+                            <?php if (! empty($l['abonado'])) { ?>
+                                <?= component('pill-status', ['label' => 'Abono', 'variant' => 'info', 'dot' => false]) ?>
+                            <?php } elseif (empty($l['batidas'])) { ?>
+                                <span class="text-muted">—</span>
+                            <?php } else { ?>
+                                <?php foreach ($l['batidas'] as $b) { ?>
+                                    <div class="my-0.5 flex items-center gap-1.5">
+                                        <strong class="font-medium text-text"><?= e($lblBat[$b->tipo] ?? $b->tipo) ?></strong>
+                                        <span class="text-text"><?= e(date('H:i', strtotime($b->data_hora))) ?></span>
+                                        <?php if (! empty($b->latitude) && ! empty($b->longitude)) { ?>
+                                            <a href="<?= e('https://www.google.com/maps?q=' . rawurlencode($b->latitude . ',' . $b->longitude)) ?>" target="_blank" rel="noopener" class="inline-flex min-h-8 items-center text-muted hover:text-text" title="Ver local" aria-label="Ver local da batida"><?= icon('map-pin', ['class' => 'size-4']) ?></a>
+                                        <?php } ?>
+                                    </div>
+                                <?php } ?>
+                            <?php } ?>
+                            <?php if (strtotime($l['data']) <= strtotime(date('Y-m-d'))) { ?>
+                                <a href="<?= e(site_url('colaborador/ocorrencias') . '?ref=' . $l['data']) ?>" class="inline-flex min-h-8 items-center gap-1 text-muted hover:text-text"><?= icon('pencil', ['class' => 'size-3.5']) ?>justificar</a>
+                            <?php } ?>
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap text-text"><?= e($min($l['calc']['trabalhado'])) ?></td>
+                        <td class="px-3 py-2 whitespace-nowrap <?= $l['calc']['saldo'] < 0 ? 'text-danger-ink' : 'text-text' ?>"><?= e($min($l['calc']['saldo'])) ?></td>
+                    </tr>
+                <?php } ?>
+            </tbody>
+        </table>
     </div>
 </div>
-<script nonce="<?= csp_nonce() ?>">
-function irCompetencia(e){ e.preventDefault();
-    var c = document.getElementById('competencia').value;
-    if (c) window.location = '<?= site_url('colaborador/espelho') ?>/' + c;
-    return false;
-}
-document.getElementById('competencia').addEventListener('change', function(){
-    window.location = '<?= site_url('colaborador/espelho') ?>/' + this.value;
-});
-</script>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => 'espelho', 'pode_bater_ponto' => $pode_bater_ponto]); ?>
-</body>
-</html>

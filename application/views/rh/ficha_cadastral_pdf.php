@@ -44,7 +44,7 @@ $maskCpf = function ($cpf) {
 <table style="width:100%"><tr>
     <td style="width:100px;vertical-align:top">
         <?php if (! empty($c->foto_base64)): ?>
-            <img class="foto" src="<?= $c->foto_base64 ?>">
+            <img class="foto" src="<?= e($c->foto_base64) ?>">
         <?php else: ?>
             <div class="foto" style="background:#eee;text-align:center;line-height:110px;color:#999">SEM FOTO</div>
         <?php endif; ?>

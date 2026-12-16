@@ -19,7 +19,7 @@ $compLabel = date('m/Y', strtotime($competencia . '-01'));
     <table style="border:none"><tr>
         <td style="border:none;text-align:left"><h2><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></h2>
             <?php if (! empty($emp->cnpj)): ?><div>CNPJ: <?= htmlspecialchars($emp->cnpj) ?></div><?php endif; ?></td>
-        <td style="border:none;text-align:right"><strong>FOLHA DE PAGAMENTO</strong><br>Competência: <?= $compLabel ?></td>
+        <td style="border:none;text-align:right"><strong>FOLHA DE PAGAMENTO</strong><br>Competência: <?= e($compLabel) ?></td>
     </tr></table>
 </div>
 
@@ -34,25 +34,25 @@ $compLabel = date('m/Y', strtotime($competencia . '-01'));
         <tr>
             <td><?= htmlspecialchars($c->nome) ?></td>
             <td><?= htmlspecialchars($c->cargo ?: '-') ?></td>
-            <td class="num"><?= $fmt($l['horas']['minutos_trabalhados'] ?? 0) ?></td>
-            <td class="num"><?= $fmt(($l['horas']['minutos_extras_50'] ?? 0) + ($l['horas']['minutos_extras_100'] ?? 0)) ?></td>
-            <td class="num"><?= $fmt($l['horas']['minutos_faltas'] ?? 0) ?></td>
-            <td class="num"><?= $brl($l['salario_base']) ?></td>
-            <td class="num"><?= $brl($l['proventos']) ?></td>
-            <td class="num"><?= $brl($l['descontos']) ?></td>
-            <td class="num"><?= $brl($l['liquido']) ?></td>
+            <td class="num"><?= e($fmt($l['horas']['minutos_trabalhados'] ?? 0)) ?></td>
+            <td class="num"><?= e($fmt(($l['horas']['minutos_extras_50'] ?? 0) + ($l['horas']['minutos_extras_100'] ?? 0))) ?></td>
+            <td class="num"><?= e($fmt($l['horas']['minutos_faltas'] ?? 0)) ?></td>
+            <td class="num"><?= e($brl($l['salario_base'])) ?></td>
+            <td class="num"><?= e($brl($l['proventos'])) ?></td>
+            <td class="num"><?= e($brl($l['descontos'])) ?></td>
+            <td class="num"><?= e($brl($l['liquido'])) ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>
     <tfoot><tr>
         <td colspan="2">TOTAIS (<?= count($linhas) ?> colaboradores)</td>
-        <td class="num"><?= $fmt($tot['trab']) ?></td>
-        <td class="num"><?= $fmt($tot['extras']) ?></td>
-        <td class="num"><?= $fmt($tot['faltas']) ?></td>
-        <td class="num"><?= $brl($tot['salario']) ?></td>
-        <td class="num"><?= $brl($tot['proventos']) ?></td>
-        <td class="num"><?= $brl($tot['descontos']) ?></td>
-        <td class="num"><?= $brl($tot['liquido']) ?></td>
+        <td class="num"><?= e($fmt($tot['trab'])) ?></td>
+        <td class="num"><?= e($fmt($tot['extras'])) ?></td>
+        <td class="num"><?= e($fmt($tot['faltas'])) ?></td>
+        <td class="num"><?= e($brl($tot['salario'])) ?></td>
+        <td class="num"><?= e($brl($tot['proventos'])) ?></td>
+        <td class="num"><?= e($brl($tot['descontos'])) ?></td>
+        <td class="num"><?= e($brl($tot['liquido'])) ?></td>
     </tr></tfoot>
 </table>
 

@@ -42,9 +42,9 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
     <tbody>
     <?php foreach ($linhas as $l):
         $cls = ! $l['eh_util'] ? 'folga' : ($l['calc']['falta'] > 0 ? 'falta' : ''); ?>
-        <tr class="<?= $cls ?>">
+        <tr class="<?= e($cls) ?>">
             <td><?= (int) substr($l['data'],8,2) ?></td>
-            <td><?= $diasSemana[$l['dia_semana']] ?></td>
+            <td><?= e($diasSemana[$l['dia_semana']]) ?></td>
             <td style="text-align:left;font-size:9px"><?php
                 if (empty($l['batidas'])) {
                     echo '—';
@@ -61,10 +61,10 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
                     echo htmlspecialchars(implode(' · ', $parts));
                 }
             ?></td>
-            <td><?= $fmt($l['calc']['trabalhado']) ?></td>
-            <td><?= $fmt($l['calc']['extra50'] + $l['calc']['extra100']) ?></td>
-            <td><?= $fmt($l['calc']['falta']) ?></td>
-            <td><?= $fmt($l['calc']['saldo']) ?></td>
+            <td><?= e($fmt($l['calc']['trabalhado'])) ?></td>
+            <td><?= e($fmt($l['calc']['extra50'] + $l['calc']['extra100'])) ?></td>
+            <td><?= e($fmt($l['calc']['falta'])) ?></td>
+            <td><?= e($fmt($l['calc']['saldo'])) ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>
@@ -73,15 +73,15 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
 
 <table class="tot">
     <tr>
-        <td><strong>Trabalhadas:</strong> <?= $fmt($totais['minutos_trabalhados'] ?? 0) ?></td>
-        <td><strong>Previstas:</strong> <?= $fmt($totais['minutos_previstos'] ?? 0) ?></td>
-        <td><strong>Extra 50%:</strong> <?= $fmt($totais['minutos_extras_50'] ?? 0) ?></td>
-        <td><strong>Extra 100%:</strong> <?= $fmt($totais['minutos_extras_100'] ?? 0) ?></td>
+        <td><strong>Trabalhadas:</strong> <?= e($fmt($totais['minutos_trabalhados'] ?? 0)) ?></td>
+        <td><strong>Previstas:</strong> <?= e($fmt($totais['minutos_previstos'] ?? 0)) ?></td>
+        <td><strong>Extra 50%:</strong> <?= e($fmt($totais['minutos_extras_50'] ?? 0)) ?></td>
+        <td><strong>Extra 100%:</strong> <?= e($fmt($totais['minutos_extras_100'] ?? 0)) ?></td>
     </tr>
     <tr>
-        <td><strong>Faltas:</strong> <?= $fmt($totais['minutos_faltas'] ?? 0) ?></td>
+        <td><strong>Faltas:</strong> <?= e($fmt($totais['minutos_faltas'] ?? 0)) ?></td>
         <td><strong>Dias trab.:</strong> <?= (int) ($totais['dias_trabalhados'] ?? 0) ?></td>
-        <td colspan="2"><strong>Saldo banco:</strong> <?= $fmt($totais['saldo_banco_min'] ?? 0) ?></td>
+        <td colspan="2"><strong>Saldo banco:</strong> <?= e($fmt($totais['saldo_banco_min'] ?? 0)) ?></td>
     </tr>
 </table>
 

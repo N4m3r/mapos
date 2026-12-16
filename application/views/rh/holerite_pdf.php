@@ -30,7 +30,7 @@ $fgts = $dados['fgts'] ?? ($dados['resumo']['fgts'] ?? 0);
     <table style="width:100%"><tr>
         <td style="text-align:left"><h2><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></h2>
             <?php if (! empty($emp->cnpj)): ?><div>CNPJ: <?= htmlspecialchars($emp->cnpj) ?></div><?php endif; ?></td>
-        <td style="text-align:right"><strong>RECIBO DE PAGAMENTO</strong><br>Competência: <?= $compLabel ?></td>
+        <td style="text-align:right"><strong>RECIBO DE PAGAMENTO</strong><br>Competência: <?= e($compLabel) ?></td>
     </tr></table>
 </div>
 
@@ -48,36 +48,36 @@ $fgts = $dados['fgts'] ?? ($dados['resumo']['fgts'] ?? 0);
 <table class="itens">
     <thead><tr><th>Descrição</th><th class="num" style="width:120px">Proventos</th><th class="num" style="width:120px">Descontos</th></tr></thead>
     <tbody>
-        <tr><td>Salário base</td><td class="num"><?= $brl($dados['salario_base']) ?></td><td class="num">—</td></tr>
+        <tr><td>Salário base</td><td class="num"><?= e($brl($dados['salario_base'])) ?></td><td class="num">—</td></tr>
         <?php foreach ($proventosItens as $it): ?>
             <tr><td><?= htmlspecialchars($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                <td class="num"><?= $brl($it->valor) ?></td><td class="num">—</td></tr>
+                <td class="num"><?= e($brl($it->valor)) ?></td><td class="num">—</td></tr>
         <?php endforeach; ?>
         <?php foreach ($descontosItens as $it): ?>
             <tr><td><?= htmlspecialchars($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                <td class="num">—</td><td class="num"><?= $brl($it->valor) ?></td></tr>
+                <td class="num">—</td><td class="num"><?= e($brl($it->valor)) ?></td></tr>
         <?php endforeach; ?>
     </tbody>
     <tfoot>
-        <tr class="sec"><td class="num">Totais</td><td class="num"><?= $brl($dados['proventos']) ?></td><td class="num"><?= $brl($dados['descontos']) ?></td></tr>
-        <tr class="tot"><td colspan="2" class="num">LÍQUIDO A RECEBER</td><td class="num">R$ <?= $brl($dados['liquido']) ?></td></tr>
+        <tr class="sec"><td class="num">Totais</td><td class="num"><?= e($brl($dados['proventos'])) ?></td><td class="num"><?= e($brl($dados['descontos'])) ?></td></tr>
+        <tr class="tot"><td colspan="2" class="num">LÍQUIDO A RECEBER</td><td class="num">R$ <?= e($brl($dados['liquido'])) ?></td></tr>
     </tfoot>
 </table>
 
 <div style="margin-top:12px"><strong>Resumo de horas (competência):</strong></div>
 <table class="resumo-horas" style="width:100%;border-collapse:collapse;margin-top:4px">
     <tr>
-        <td>Trabalhadas: <?= $fmt($h['minutos_trabalhados'] ?? 0) ?></td>
-        <td>Extras 50%: <?= $fmt($h['minutos_extras_50'] ?? 0) ?></td>
-        <td>Extras 100%: <?= $fmt($h['minutos_extras_100'] ?? 0) ?></td>
-        <td>Faltas: <?= $fmt($h['minutos_faltas'] ?? 0) ?></td>
-        <td>Saldo banco: <?= $fmt($h['saldo_banco_min'] ?? 0) ?></td>
+        <td>Trabalhadas: <?= e($fmt($h['minutos_trabalhados'] ?? 0)) ?></td>
+        <td>Extras 50%: <?= e($fmt($h['minutos_extras_50'] ?? 0)) ?></td>
+        <td>Extras 100%: <?= e($fmt($h['minutos_extras_100'] ?? 0)) ?></td>
+        <td>Faltas: <?= e($fmt($h['minutos_faltas'] ?? 0)) ?></td>
+        <td>Saldo banco: <?= e($fmt($h['saldo_banco_min'] ?? 0)) ?></td>
     </tr>
 </table>
 
 <?php if ($fgts > 0): ?>
 <div style="margin-top:10px;font-size:11px">
-    <strong>FGTS (depósito do empregador — não descontado do colaborador):</strong> R$ <?= $brl($fgts) ?>
+    <strong>FGTS (depósito do empregador — não descontado do colaborador):</strong> R$ <?= e($brl($fgts)) ?>
 </div>
 <?php endif; ?>
 
