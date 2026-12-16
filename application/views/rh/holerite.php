@@ -98,7 +98,11 @@ $cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
     <div><?= component('button', ['label' => $rh_voltar_rotulo ?? 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => (string) ($rh_voltar_url ?? site_url('rh/ficha/' . (int) $colaborador->id))]) ?></div>
 </div>
 
-<?= component('modal-confirm', ['id' => 'gerar-liberar', 'title' => 'Gerar e liberar?', 'message' => 'Gera o holerite e libera para o colaborador ver na área dele.', 'confirm_label' => 'Gerar e liberar', 'confirm_href' => site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia . '?liberar=1')]) ?>
+<?= component('modal-confirm', ['id' => 'gerar-liberar', 'title' => 'Gerar e liberar?', 'message' => 'Gera o holerite e libera para o colaborador ver na área dele.', 'confirm_label' => 'Gerar e liberar', 'confirm_attrs' => ['form' => 'form-gerar-liberar']]) ?>
+<form id="form-gerar-liberar" method="post" action="<?= e(site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia)) ?>">
+    <?= componenteConteudo($csrf) ?>
+    <input type="hidden" name="liberar" value="1">
+</form>
 <?php if ($holerite) { ?>
     <?= component('modal-confirm', ['id' => 'remover-holerite', 'title' => 'Remover holerite?', 'message' => 'Remove o holerite desta competência.', 'confirm_label' => 'Remover', 'confirm_attrs' => ['form' => 'form-holerite', 'formaction' => site_url('rh/excluirHolerite')]]) ?>
 <?php } ?>

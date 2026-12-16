@@ -88,7 +88,7 @@
 
 ## Ainda aberto
 - **Scripts clássicos:** `fila-offline`, `pwa-tecnico`, `menu-tecnico`, `checkin`, `checkin-fotos`, `assinatura-fullscreen`, o `provisionar-camera.js` antigo (o módulo novo está em `modules/tecnico/`) e `jquery`/`bootstrap` ainda em `assets/js`. Conferir o que ainda os carrega e remover o que sobrou.
-- **Ações por GET:** conferir outros controllers que alteram dados sem exigir POST (a lista de Onda 3 foi tratada; não houve varredura geral).
+- **Ações por GET:** varredura feita em todos os controllers (métodos públicos que escrevem sem checar POST). Corrigidos `Mapos::reenviarEmail`, `Notificacoes::alternar` e `Rh::holeritePdf` (`?liberar=1` gravava e liberava o holerite por GET; agora é POST com CSRF, e a pré-visualização do PDF segue por GET). Sem risco por já exigirem POST de fato: `Os::zerarProdutos`/`anexar` (id vem do POST), `Entradas::importar` e `Mapos::uploadUserImage` (dependem de `$_FILES`), `Backup::executar` (só CLI) e os métodos `*_put/_post/_delete` da API (o verbo é a rota). Uma checagem estática por heurística: não cobre ação escondida atrás de helper.
 - **Testes:** os dois bugs de API corrigidos não têm teste; `LayoutTest::testNaoExisteMaisOModoLegado` deve ser reavaliado (`assets/css/` já foi removido; `login_cftv_domo.php` ainda cita `login-cftv.css`).
 - **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; alias `vendas/visualizarVenda/ID`; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.
 - **Telas não migradas:** `conecte/emails/clientenovasenha.php` e os PDFs do RH (`rh/*_pdf.php`).

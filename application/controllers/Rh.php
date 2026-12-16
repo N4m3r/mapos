@@ -1100,7 +1100,9 @@ class Rh extends MY_Controller
             return;
         }
         $competencia = $competencia ?: date('Y-m');
-        $liberar = $this->input->get('liberar') == '1';
+        // Gerar e liberar grava o holerite e o abre ao colaborador: só por POST
+        // (a pré-visualização em PDF continua por GET).
+        $liberar = $this->input->method() === 'post' && $this->input->post('liberar') === '1';
 
         $this->data['dados'] = $this->dadosFolha($colaborador, $competencia);
         $this->data['colaborador'] = $colaborador;

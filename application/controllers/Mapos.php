@@ -1012,6 +1012,12 @@ class Mapos extends MY_Controller
      */
     public function reenviarEmail($id = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect(site_url('notificacoes?aba=historico'));
+        }
+
         if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'cEmail')) {
             $this->session->set_flashdata('error', 'Você não tem permissão para reenviar e-mails');
             redirect(base_url());
