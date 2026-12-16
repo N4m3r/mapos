@@ -90,6 +90,46 @@ if (! function_exists('produtoEanValido')) {
     }
 }
 
+if (! function_exists('produtoItemDadosFiscais')) {
+    /**
+     * Código do fabricante, NCM e EAN de um item da OS, vindos do formulário de
+     * edição do item. Campo vazio grava NULL (vale o do cadastro do produto).
+     * NCM: 8 dígitos. EAN: 8, 12, 13 ou 14 dígitos com o dígito verificador GS1.
+     *
+     * @param  mixed  $post  $this->input->post()
+     * @return array{0: array<string, string|null>, 1: array<string, string>}  dados e erros por campo
+     */
+    function produtoItemDadosFiscais($post): array
+    {
+        $post = is_array($post) ? $post : [];
+        $texto = static fn (string $campo): string => is_string($post[$campo] ?? null) ? trim($post[$campo]) : '';
+        $digitos = static fn (string $campo): string => (string) preg_replace('/\D/', '', $texto($campo));
+
+        $erros = [];
+        $cod = $texto('cod_fabricante');
+        if (mb_strlen($cod) > 60) {
+            $erros['cod_fabricante'] = 'O código do fabricante tem no máximo 60 caracteres.';
+        }
+        $ncm = $digitos('ncm');
+        if ($ncm !== '' && strlen($ncm) !== 8) {
+            $erros['ncm'] = 'O NCM tem 8 dígitos, ou deixe em branco para usar o do cadastro.';
+        }
+        $ean = $digitos('ean');
+        if ($ean !== '' && ! produtoEanValido($ean)) {
+            $erros['ean'] = 'EAN/GTIN inválido: confira os dígitos (8, 12, 13 ou 14), ou deixe em branco.';
+        }
+
+        return [
+            [
+                'cod_fabricante' => $cod === '' ? null : $cod,
+                'ncm' => $ncm === '' ? null : $ncm,
+                'ean' => $ean === '' ? null : $ean,
+            ],
+            $erros,
+        ];
+    }
+}
+
 if (! function_exists('produtoEstoqueBaixo')) {
     /** No mínimo ou abaixo dele, com mínimo definido. */
     function produtoEstoqueBaixo(object $produto): bool

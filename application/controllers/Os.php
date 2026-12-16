@@ -432,7 +432,7 @@ class Os extends MY_Controller
         $totais = $this->os_model->totais($os);
         $editavel = $this->os_model->isEditable($idOs);
         $cobrancas = $this->os_model->getCobrancas($idOs);
-        $produtos = $this->os_model->getProdutos($idOs);
+        $produtos = $this->os_model->getProdutos($idOs, true);
         $servicos = $this->os_model->getServicos($idOs);
         $anexos = $this->os_model->getAnexos($idOs);
         $anotacoes = $this->os_model->getAnotacoes($idOs);
@@ -634,7 +634,7 @@ class Os extends MY_Controller
         $this->load->model('mapos_model');
         $this->load->model('assinaturas_model');
         $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
+        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3), true);
         $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
         $this->data['anexos'] = $this->os_model->getAnexos($this->uri->segment(3));
         $this->data['emitente'] = $this->mapos_model->getEmitente();
@@ -671,7 +671,7 @@ class Os extends MY_Controller
         $this->data['custom_error'] = '';
         $this->load->model('mapos_model');
         $this->data['result'] = $this->os_model->getById($this->uri->segment(3));
-        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3));
+        $this->data['produtos'] = $this->os_model->getProdutos($this->uri->segment(3), true);
         $this->data['servicos'] = $this->os_model->getServicos($this->uri->segment(3));
         $this->data['emitente'] = $this->mapos_model->getEmitente();
         $this->data['qrCode'] = $this->os_model->getQrCode(
@@ -1292,6 +1292,16 @@ class Os extends MY_Controller
         if ($preco === null || (float) $preco < 0) {
             $erros['preco'] = 'Informe um preço válido, como 49,90.';
         }
+
+        // Produto: código do fabricante, NCM e EAN deste item (só se o banco já tem as colunas).
+        $fiscalDoItem = [];
+        $postFiscal = array_intersect_key((array) $this->input->post(), array_flip(['cod_fabricante', 'ncm', 'ean']));
+        // Só mexe nos três campos quando o formulário os enviou: editar só a quantidade não apaga o que já está no item.
+        if ($produto && $postFiscal !== [] && $this->os_model->dadosFiscaisPorItemDisponiveis()) {
+            $this->load->helper('produtos');
+            [$fiscalDoItem, $errosFiscais] = produtoItemDadosFiscais($this->input->post());
+            $erros += $errosFiscais;
+        }
         if ($erros !== []) {
             $this->responderJson(422, ['result' => false, 'message' => 'Confira os campos destacados.', 'erros' => $erros]);
 
@@ -1308,6 +1318,8 @@ class Os extends MY_Controller
             $dados = ['quantidade' => $quantidade, 'preco' => $preco, 'subTotal' => $errosDesconto === [] ? $desconto['subTotal'] : $bruto]
                 + ($errosDesconto === [] ? ['desconto' => $desconto['desconto'], 'tipo_desconto' => $desconto['tipo_desconto']] : ['desconto' => 0, 'tipo_desconto' => null]);
         }
+
+        $dados += $fiscalDoItem;
 
         $tabela = $produto ? 'produtos_os' : 'servicos_os';
         $chave = $produto ? 'idProdutos_os' : 'idServicos_os';

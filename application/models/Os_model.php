@@ -381,14 +381,56 @@ class Os_model extends CI_Model
         return $this->db->get()->row();
     }
 
-    public function getProdutos($id = null)
+    /**
+     * Produtos da OS com os dados do cadastro (produtos.*).
+     *
+     * Com $dadosDoItem, cod_fabricante, ncm e ean passam a ser os do item da OS
+     * (produtos_os), e o do cadastro só entra quando o item não tem o seu. É o que
+     * telas e impressões mostram. Sem o parâmetro (padrão), nada muda: NF-e,
+     * cobrança e e-mail seguem com o NCM do cadastro do produto.
+     */
+    public function getProdutos($id = null, bool $dadosDoItem = false)
     {
         $this->db->select('produtos_os.*, produtos.*');
+        if ($dadosDoItem && $this->dadosFiscaisPorItemDisponiveis()) {
+            // Por último: em colunas repetidas, o objeto fica com a última.
+            foreach (self::CAMPOS_DO_ITEM as $campo) {
+                $this->db->select("COALESCE(NULLIF(produtos_os.{$campo}, ''), produtos.{$campo}) AS {$campo}", false);
+            }
+        }
         $this->db->from('produtos_os');
         $this->db->join('produtos', 'produtos.idProdutos = produtos_os.produtos_id');
         $this->db->where('os_id', $id);
 
         return $this->db->get()->result();
+    }
+
+    /** Cód. fabricante, NCM e EAN do item copiado (vazio quando as colunas não existem). */
+    private function camposDoItemParaCopia(object $item): array
+    {
+        $campos = [];
+        foreach (self::CAMPOS_DO_ITEM as $campo) {
+            if (property_exists($item, $campo)) {
+                $campos[$campo] = $item->{$campo};
+            }
+        }
+
+        return $campos;
+    }
+
+    /** Campos que o item da OS pode ter diferentes do cadastro do produto. */
+    public const CAMPOS_DO_ITEM = ['cod_fabricante', 'ncm', 'ean'];
+
+    /** O banco já tem cod_fabricante, ncm e ean em produtos_os e em produtos (migrations rodadas)? */
+    public function dadosFiscaisPorItemDisponiveis(): bool
+    {
+        foreach (self::CAMPOS_DO_ITEM as $campo) {
+            if (! $this->db->field_exists($campo, 'produtos_os') || ! $this->db->field_exists($campo, 'produtos')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function getServicos($id = null)
@@ -464,7 +506,7 @@ class Os_model extends CI_Model
                 'preco'       => $p->preco,
                 'subTotal'    => $p->subTotal,
                 'os_id'       => $novoId,
-            ]);
+            ] + $this->camposDoItemParaCopia($p));
         }
 
         foreach ($this->db->where('os_id', $idOrigem)->get('servicos_os')->result() as $s) {

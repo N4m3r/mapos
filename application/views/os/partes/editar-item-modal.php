@@ -20,7 +20,7 @@ $produto = $tipo === 'produto';
 <?= component('modal', [
     'id' => 'editar-' . $tipo,
     'title' => $produto ? 'Editar produto' : 'Editar serviço',
-    'size' => 'sm',
+    'size' => $produto ? 'md' : 'sm',
     'body' => [
         new HtmlSeguro('<p class="mb-4 text-body-md text-text"><strong class="font-semibold" data-modal-valor="nome"></strong></p><div class="grid gap-4">'),
         component('input', [
@@ -45,6 +45,29 @@ $produto = $tipo === 'produto';
             'help' => 'O desconto geral da OS é removido, porque o total muda.',
             'attrs' => ['form' => $idForm, 'data-modal-valor' => 'preco', 'inputmode' => 'numeric', 'data-mascara' => 'dinheiro', 'data-msg-vazio' => 'Informe o preço.'],
         ]),
+        $produto ? new HtmlSeguro('<fieldset class="grid gap-4 border-t border-border pt-4"><legend class="mb-2 text-label-md text-text">Dados deste item na OS</legend>') : '',
+        $produto ? component('input', [
+            'name' => 'cod_fabricante',
+            'id' => 'editar-cod-fabricante',
+            'label' => 'Código do fabricante',
+            'help' => 'Já vem do cadastro. Mude aqui se a compra deste item foi outra; vazio usa o do cadastro.',
+            'attrs' => ['form' => $idForm, 'data-modal-valor' => 'codigo', 'maxlength' => 60, 'autocomplete' => 'off'],
+        ]) : '',
+        $produto ? component('input', [
+            'name' => 'ncm',
+            'id' => 'editar-ncm',
+            'label' => 'NCM',
+            'help' => '8 dígitos.',
+            'attrs' => ['form' => $idForm, 'data-modal-valor' => 'ncm', 'inputmode' => 'numeric', 'maxlength' => 10, 'autocomplete' => 'off'],
+        ]) : '',
+        $produto ? component('input', [
+            'name' => 'ean',
+            'id' => 'editar-ean',
+            'label' => 'EAN / GTIN',
+            'help' => '8, 12, 13 ou 14 dígitos. Só preencha com o código confirmado.',
+            'attrs' => ['form' => $idForm, 'data-modal-valor' => 'ean', 'inputmode' => 'numeric', 'maxlength' => 14, 'autocomplete' => 'off'],
+        ]) : '',
+        $produto ? new HtmlSeguro('</fieldset>') : '',
         new HtmlSeguro('</div>'),
     ],
     'footer' => [

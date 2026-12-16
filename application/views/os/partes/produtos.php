@@ -31,7 +31,7 @@ if ($pode['editar']) {
             'icon_only' => true,
             'variant' => 'ghost',
             'size' => 'sm',
-            'attrs' => ['data-modal-abrir' => 'editar-produto', 'data-valor-id' => (string) $p->idProdutos_os, 'data-valor-nome' => (string) $p->descricao, 'data-valor-quantidade' => str_replace('.', ',', (string) (0 + $p->quantidade)), 'data-valor-preco' => number_format((float) ($p->preco ?: $p->precoVenda), 2, ',', '')],
+            'attrs' => ['data-modal-abrir' => 'editar-produto', 'data-valor-id' => (string) $p->idProdutos_os, 'data-valor-nome' => (string) $p->descricao, 'data-valor-quantidade' => str_replace('.', ',', (string) (0 + $p->quantidade)), 'data-valor-preco' => number_format((float) ($p->preco ?: $p->precoVenda), 2, ',', ''), 'data-valor-codigo' => (string) ($p->cod_fabricante ?? ''), 'data-valor-ncm' => (string) ($p->ncm ?? ''), 'data-valor-ean' => (string) ($p->ean ?? '')],
         ]),
         osBotaoDescontoDoItem($p, 'produto', (int) $p->idProdutos_os, (string) $p->descricao),
         component('button', [
