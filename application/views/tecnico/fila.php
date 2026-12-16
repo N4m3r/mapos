@@ -1,9 +1,19 @@
 <?php
+/**
+ * Fila do técnico: pontos de projeto repassados para ele ("Comigo") ou para a
+ * equipe ("Da equipe", para assumir). As mensagens aparecem como toast, pela
+ * moldura (tecnico/_nav). As fotos passam por assets/js/foto-compacta.js.
+ *
+ * @var list<object> $fila
+ * @var array        $executores
+ * @var array        $status_lista
+ * @var array        $tipos
+ */
+$this->load->helper('tecnico_ui');
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Minha fila',
-    'header_icone' => 'bx-transfer-alt',
-    'header_sub'   => 'Pontos que chegaram para você',
-    'voltar_url'   => site_url('tecnico'),
+    'titulo' => 'Minha fila',
+    'header_sub' => 'Pontos que chegaram para você',
+    'voltar_url' => site_url('tecnico'),
 ]);
 
 $uidAtual = (int) ($uid ?? 0);
@@ -11,7 +21,7 @@ $fila = $fila ?? [];
 $minhas = [];
 $equipe = [];
 foreach ($fila as $it) {
-    if (!empty($it->minha)) {
+    if (! empty($it->minha)) {
         $minhas[] = $it;
     } else {
         $equipe[] = $it;
@@ -20,29 +30,29 @@ foreach ($fila as $it) {
 
 // "há N h" desde o repasse (ou a ultima atualizacao, se nunca foi repassado)
 $haQuanto = function ($it) {
-    $ref = !empty($it->repassado_em) ? $it->repassado_em : ($it->atualizado_em ?? null);
-    if (empty($ref) || !($ts = strtotime($ref))) {
+    $ref = ! empty($it->repassado_em) ? $it->repassado_em : ($it->atualizado_em ?? null);
+    if (empty($ref) || ! ($ts = strtotime($ref))) {
         return '';
     }
     $h = (int) floor((time() - $ts) / 3600);
+
     return $h < 1 ? 'há menos de 1 h' : 'há ' . $h . ' h';
 };
 
-// Bloco de foto compactada (liga em foto-compacta.js): botao, miniaturas e erro.
-$blocoFoto = function ($rotulo, $etiqueta = false) {
-    ?>
-    <label class="btn-tec ghost block" style="cursor:pointer;margin-top:8px;">
-        <i class='bx <?= $etiqueta ? 'bx-barcode-reader' : 'bx-camera' ?>'></i> <?= html_escape($rotulo) ?>
-        <input class="form-control" type="file" accept="image/*"<?= $etiqueta ? ' capture="environment"' : '' ?> multiple data-foto-compacta<?= $etiqueta ? ' data-etiqueta data-foto-nome="fotos_etiqueta[]"' : '' ?> style="display:none;">
-    </label>
-    <div data-foto-preview style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
-    <div data-foto-erro role="alert" style="display:none;color:var(--tec-danger, #e74c3c);font-weight:600;margin-top:6px;"></div>
-    <?php
+$texto = static fn (string $nome, string $rotulo, $valor, int $max) => component('input', ['name' => $nome, 'label' => $rotulo, 'value' => (string) $valor, 'attrs' => ['maxlength' => $max]]);
+$opcoesDestino = static function (array $destinos, string $primeira): array {
+    $o = ['' => $primeira, 'equipe' => 'Equipe (qualquer técnico)'];
+    foreach ($destinos as $ex) {
+        $o[(string) (int) $ex['idUsuarios']] = (string) $ex['nome'];
+    }
+
+    return $o;
 };
+$botaoAcao = static fn (string $rotulo, string $variante = 'primary', ?string $icone = null) => component('button', ['label' => $rotulo, 'variant' => 'outline', 'type' => 'submit', 'icon' => $icone, 'class' => 'mt-3 min-h-12 w-full']);
 
 // Um cartao da fila. $minha = true: o ponto esta comigo (acoes); false: da equipe (assumir).
 $com_etiqueta = $com_etiqueta ?? [];
-$cartao = function ($it, $minha) use ($executores, $uidAtual, $status_lista, $tipos, $haQuanto, $blocoFoto, $com_etiqueta) {
+$cartao = function ($it, $minha) use ($executores, $uidAtual, $status_lista, $haQuanto, $com_etiqueta, $texto, $opcoesDestino, $botaoAcao) {
     $pid = (int) $it->idPonto;
     $oid = (int) $it->obra_id;
     $aguardando = (string) ($it->aguardando ?? '');
@@ -50,205 +60,141 @@ $cartao = function ($it, $minha) use ($executores, $uidAtual, $status_lista, $ti
     if ($rotulo === '') {
         $rotulo = $status_lista[$it->status]['rotulo'] ?? (string) $it->status;
     }
-    $destinos = array_filter($executores[$oid] ?? [], function ($ex) use ($uidAtual) {
-        return (int) $ex['idUsuarios'] !== $uidAtual;
-    });
-    $tipoIcone = $tipos[$it->tipo]['icone'] ?? 'bx-devices';
+    $destinos = array_filter($executores[$oid] ?? [], fn ($ex) => (int) $ex['idUsuarios'] !== $uidAtual);
     $ha = $haQuanto($it);
-    $urlFoto = !empty($it->foto_id) ? site_url('obras/fotoPonto/' . (int) $it->foto_id) : null;
+    $urlFoto = ! empty($it->foto_id) ? site_url('obras/fotoPonto/' . (int) $it->foto_id) : null;
     $qtdFotos = (int) ($it->qtd_fotos ?? 0);
     $urlProjeto = site_url('tecnico/projeto/' . $oid . '#ponto-' . $pid);
     $modeloSerie = trim((string) ($it->modelo ?? '') . ' ' . (string) ($it->serie ?? ''));
+    $ocultos = static fn (array $extra = []) => tecnicoCamposOcultos(['obra_id' => $oid, 'ponto_id' => $pid, 'voltar' => 'fila'] + $extra);
+    $meta = 'inline-flex items-start gap-2 text-body-md text-muted';
     ?>
-    <div class="info-card fila-card" id="item-<?= $pid ?>">
-        <div class="fila-head">
-            <span class="ponto-id"><i class='bx <?= html_escape($tipoIcone) ?>'></i> <?= html_escape((string) $it->identificacao) ?></span>
-            <span class="ui-selo info"><?= html_escape($rotulo) ?></span>
+    <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4" id="item-<?= e($pid) ?>">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-2 text-label-md text-text"><?= icon(tecnicoIconeTipo((string) $it->tipo), ['class' => 'size-5']) ?><?= e((string) $it->identificacao) ?></span>
+            <?= component('pill-status', ['label' => $rotulo, 'variant' => 'info']) ?>
         </div>
-        <div class="ponto-meta"><i class='bx bx-network-chart'></i> <?= html_escape((string) ($it->obra_nome ?? '')) ?><?= !empty($it->cliente) ? ' · ' . html_escape((string) $it->cliente) : '' ?></div>
-        <?php if (!empty($it->local)): ?>
-            <div class="ponto-meta"><i class='bx bx-map-pin'></i> <?= html_escape((string) $it->local) ?></div>
-        <?php endif; ?>
-        <?php if ($modeloSerie !== ''): ?>
-            <div class="ponto-meta"><i class='bx bx-devices'></i> <?= html_escape($modeloSerie) ?></div>
-        <?php endif; ?>
-        <?php if (!empty($it->instrucao)): ?>
-            <div class="ponto-meta" style="color:var(--tec-muted, #55596e);"><i class='bx bx-note'></i> <?= html_escape((string) $it->instrucao) ?></div>
-        <?php endif; ?>
-        <div class="ponto-meta">
-            <?php if ($minha && !empty($it->repassado_por_nome)): ?>
-                Repassado por <?= html_escape((string) $it->repassado_por_nome) ?><?= $ha !== '' ? ' · ' . html_escape($ha) : '' ?>
-            <?php elseif (!$minha): ?>
-                Da equipe<?= $ha !== '' ? ' · ' . html_escape($ha) : '' ?>
-            <?php elseif ($ha !== ''): ?>
-                <?= html_escape($ha) ?>
-            <?php endif; ?>
-        </div>
+        <p class="<?= e($meta) ?>"><?= icon('folder-open', ['class' => 'mt-0.5 size-4']) ?><span><?= e((string) ($it->obra_nome ?? '')) ?><?= ! empty($it->cliente) ? ' · ' . e((string) $it->cliente) : '' ?></span></p>
+        <?php if (! empty($it->local)) { ?>
+            <p class="<?= e($meta) ?>"><?= icon('map-pin', ['class' => 'mt-0.5 size-4']) ?><span><?= e((string) $it->local) ?></span></p>
+        <?php } ?>
+        <?php if ($modeloSerie !== '') { ?>
+            <p class="<?= e($meta) ?>"><?= icon('monitor', ['class' => 'mt-0.5 size-4']) ?><span><?= e($modeloSerie) ?></span></p>
+        <?php } ?>
+        <?php if (! empty($it->instrucao)) { ?>
+            <p class="<?= e($meta) ?>"><?= icon('file-text', ['class' => 'mt-0.5 size-4']) ?><span><?= e((string) $it->instrucao) ?></span></p>
+        <?php } ?>
+        <p class="text-caption text-muted">
+            <?php if ($minha && ! empty($it->repassado_por_nome)) { ?>
+                Repassado por <?= e((string) $it->repassado_por_nome) ?><?= $ha !== '' ? ' · ' . e($ha) : '' ?>
+            <?php } elseif (! $minha) { ?>
+                Da equipe<?= $ha !== '' ? ' · ' . e($ha) : '' ?>
+            <?php } elseif ($ha !== '') { ?>
+                <?= e($ha) ?>
+            <?php } ?>
+        </p>
 
-        <?php if ($urlFoto): ?>
-            <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-                <a href="<?= html_escape($urlFoto) ?>" target="_blank" rel="noopener">
-                    <img src="<?= html_escape($urlFoto) ?>" loading="lazy" alt="Foto do equipamento" style="width:100%;max-width:280px;height:160px;object-fit:cover;border-radius:8px;border:1px solid var(--tec-line, #ccc);">
+        <?php if ($urlFoto) { ?>
+            <div class="flex items-center gap-3">
+                <a href="<?= e($urlFoto) ?>" target="_blank" rel="noopener" class="focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <img src="<?= e($urlFoto) ?>" loading="lazy" alt="Foto do equipamento" class="h-40 w-full max-w-70 rounded-lg border border-border object-cover">
                 </a>
-                <?php if ($qtdFotos > 1): ?><small style="color:var(--tec-muted, #666);">+<?= $qtdFotos - 1 ?> foto(s)</small><?php endif; ?>
+                <?php if ($qtdFotos > 1) { ?><small class="text-caption text-muted">+<?= e($qtdFotos - 1) ?> foto(s)</small><?php } ?>
             </div>
-        <?php endif; ?>
+        <?php } ?>
 
-        <?php if (!$minha): ?>
-            <form action="<?= site_url('tecnico/assumir_ponto') ?>" method="post" style="margin-top:10px;">
-                <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                <input type="hidden" name="voltar" value="fila">
-                <button type="submit" class="btn-tec primary block lg ponto-acao"><i class='bx bx-hand'></i> Assumir</button>
+        <?php if (! $minha) { ?>
+            <form action="<?= e(site_url('tecnico/assumir_ponto')) ?>" method="post">
+                <?= componenteConteudo($ocultos()) ?>
+                <?= componenteConteudo($botaoAcao('Assumir', 'primary', 'check')) ?>
             </form>
-        <?php else: ?>
-            <?php if ($aguardando === 'configurado'): ?>
-                <form action="<?= site_url('tecnico/ponto_status') ?>" method="post" style="margin-top:10px;">
-                    <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                    <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                    <input type="hidden" name="status" value="configurado">
-                    <input type="hidden" name="voltar" value="fila">
-                    <label class="ponto-campo">IP
-                        <input type="text" name="ip" value="<?= html_escape((string) ($it->ip ?? '')) ?>" maxlength="45" class="ponto-input form-control">
-                    </label>
-                    <label class="ponto-campo">Canal (NVR)
-                        <input type="text" name="canal" value="<?= html_escape((string) ($it->canal ?? '')) ?>" maxlength="10" class="ponto-input form-control">
-                    </label>
-                    <label class="ponto-campo">Porta
-                        <input type="text" name="porta" value="<?= html_escape((string) ($it->porta ?? '')) ?>" maxlength="30" class="ponto-input form-control">
-                    </label>
-                    <button type="submit" class="btn-tec primary block lg ponto-acao" style="margin-top:10px;">Configurei ✓</button>
+        <?php } else { ?>
+            <?php if ($aguardando === 'configurado') { ?>
+                <form action="<?= e(site_url('tecnico/ponto_status')) ?>" method="post" class="flex flex-col gap-3">
+                    <?= componenteConteudo($ocultos(['status' => 'configurado'])) ?>
+                    <?= componenteConteudo($texto('ip', 'IP', $it->ip ?? '', 45)) ?>
+                    <?= componenteConteudo($texto('canal', 'Canal (NVR)', $it->canal ?? '', 10)) ?>
+                    <?= componenteConteudo($texto('porta', 'Porta', $it->porta ?? '', 30)) ?>
+                    <?= componenteConteudo($botaoAcao('Configurei', 'primary', 'check')) ?>
                 </form>
-            <?php elseif ($aguardando === 'testado'): ?>
+            <?php } elseif ($aguardando === 'testado') { ?>
                 <?php $camTeste = Obra_pontos_model::exigeTeste('testado', $it->tipo); ?>
-                <form action="<?= site_url('tecnico/ponto_status') ?>" method="post" style="margin-top:10px;"<?= $camTeste ? ' data-exige-foto="Tire ao menos uma foto da imagem da câmera testada"' : '' ?>>
-                    <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                    <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                    <input type="hidden" name="status" value="testado">
-                    <input type="hidden" name="voltar" value="fila">
-                    <?php if ($camTeste): ?>
-                        <?php $blocoFoto('Foto da imagem da câmera (obrigatória)'); ?>
+                <form action="<?= e(site_url('tecnico/ponto_status')) ?>" method="post"<?= $camTeste ? ' data-exige-foto="Tire ao menos uma foto da imagem da câmera testada"' : '' ?>>
+                    <?= componenteConteudo($ocultos(['status' => 'testado'])) ?>
+                    <?php if ($camTeste) { ?>
+                        <?= tecnicoBlocoFoto('Foto da imagem da câmera (obrigatória)') ?>
                         <?php include APPPATH . 'views/tecnico/_teste_camera.php'; ?>
-                    <?php endif; ?>
-                    <button type="submit" class="btn-tec success block lg ponto-acao">Testei ✓</button>
+                    <?php } ?>
+                    <?= componenteConteudo($botaoAcao('Testei', 'primary', 'circle-check')) ?>
                 </form>
-            <?php elseif ($aguardando === 'instalado'): ?>
-                <?php $exigeEtiqueta = Obra_pontos_model::exigeEtiqueta('instalado', $it->tipo) && !isset($com_etiqueta[$pid]); ?>
-                <form action="<?= site_url('tecnico/ponto_status') ?>" method="post" style="margin-top:10px;" data-exige-foto="Tire ao menos uma foto do equipamento instalado"<?= $exigeEtiqueta ? ' data-exige-etiqueta="Tire a foto da etiqueta da câmera (modelo e número de série)."' : '' ?>>
-                    <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                    <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                    <input type="hidden" name="status" value="instalado">
-                    <input type="hidden" name="voltar" value="fila">
-                    <?php $blocoFoto(Obra_pontos_model::exigeEtiqueta('instalado', $it->tipo) ? 'Foto do equipamento instalado (opcional)' : 'Foto do equipamento e etiqueta (obrigatória)'); ?>
-                    <?php $blocoFoto($exigeEtiqueta ? 'Foto da etiqueta (obrigatória, preenche modelo e série)' : 'Foto da etiqueta (preenche modelo e série)', true); ?>
-                    <label class="ponto-campo">Modelo
-                        <input type="text" name="modelo" value="<?= html_escape((string) ($it->modelo ?? '')) ?>" maxlength="80" class="ponto-input form-control">
-                    </label>
-                    <label class="ponto-campo">Série / MAC
-                        <input type="text" name="serie" value="<?= html_escape((string) ($it->serie ?? '')) ?>" maxlength="60" class="ponto-input form-control">
-                    </label>
-                    <label class="ponto-campo">Local
-                        <input type="text" name="local" value="<?= html_escape((string) ($it->local ?? '')) ?>" maxlength="150" class="ponto-input form-control">
-                    </label>
-                    <label class="ponto-campo">Quem vai configurar?
-                        <select name="repassar_para" class="ponto-input form-select">
-                            <option value="">Eu mesmo</option>
-                            <option value="equipe">Equipe (qualquer técnico)</option>
-                            <?php foreach ($destinos as $ex): ?>
-                                <option value="<?= (int) $ex['idUsuarios'] ?>"><?= html_escape((string) $ex['nome']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-                    <label class="ponto-campo">Instrução para quem configura
-                        <textarea name="instrucao" rows="2" maxlength="255" placeholder="Ex.: canal 7, lente 2.8 mm. Não escreva senhas aqui." class="ponto-input form-control"></textarea>
-                    </label>
-                    <button type="submit" class="btn-tec primary block lg ponto-acao" style="margin-top:10px;">Instalei ✓</button>
+            <?php } elseif ($aguardando === 'instalado') { ?>
+                <?php $exigeEtiqueta = Obra_pontos_model::exigeEtiqueta('instalado', $it->tipo) && ! isset($com_etiqueta[$pid]); ?>
+                <form action="<?= e(site_url('tecnico/ponto_status')) ?>" method="post" class="flex flex-col gap-3" data-exige-foto="Tire ao menos uma foto do equipamento instalado"<?= $exigeEtiqueta ? ' data-exige-etiqueta="Tire a foto da etiqueta da câmera (modelo e número de série)."' : '' ?>>
+                    <?= componenteConteudo($ocultos(['status' => 'instalado'])) ?>
+                    <div>
+                        <?= tecnicoBlocoFoto(Obra_pontos_model::exigeEtiqueta('instalado', $it->tipo) ? 'Foto do equipamento instalado (opcional)' : 'Foto do equipamento e etiqueta (obrigatória)') ?>
+                        <?= tecnicoBlocoFoto($exigeEtiqueta ? 'Foto da etiqueta (obrigatória, preenche modelo e série)' : 'Foto da etiqueta (preenche modelo e série)', true) ?>
+                    </div>
+                    <?= componenteConteudo($texto('modelo', 'Modelo', $it->modelo ?? '', 80)) ?>
+                    <?= componenteConteudo($texto('serie', 'Série / MAC', $it->serie ?? '', 60)) ?>
+                    <?= componenteConteudo($texto('local', 'Local', $it->local ?? '', 150)) ?>
+                    <?= component('select', ['name' => 'repassar_para', 'label' => 'Quem vai configurar?', 'options' => $opcoesDestino($destinos, 'Eu mesmo'), 'id' => 'repassar-instalado-' . $pid]) ?>
+                    <?= component('textarea', ['name' => 'instrucao', 'label' => 'Instrução para quem configura', 'rows' => 2, 'placeholder' => 'Ex.: canal 7, lente 2.8 mm. Não escreva senhas aqui.', 'id' => 'instrucao-instalado-' . $pid, 'attrs' => ['maxlength' => 255]]) ?>
+                    <?= componenteConteudo($botaoAcao('Instalei', 'primary', 'check')) ?>
                 </form>
-            <?php elseif ($aguardando !== ''): ?>
-                <form action="<?= site_url('tecnico/ponto_status') ?>" method="post" style="margin-top:10px;">
-                    <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                    <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                    <input type="hidden" name="status" value="<?= html_escape($aguardando) ?>">
-                    <input type="hidden" name="voltar" value="fila">
-                    <?php if (Obra_pontos_model::fotoOpcional($aguardando)): ?>
-                        <?php $blocoFoto('Foto da infraestrutura (opcional)'); ?>
-                    <?php endif; ?>
-                    <button type="submit" class="btn-tec primary block lg ponto-acao"><?= html_escape($status_lista[$aguardando]['acao'] ?? $rotulo) ?> ✓</button>
+            <?php } elseif ($aguardando !== '') { ?>
+                <form action="<?= e(site_url('tecnico/ponto_status')) ?>" method="post">
+                    <?= componenteConteudo($ocultos(['status' => $aguardando])) ?>
+                    <?php if (Obra_pontos_model::fotoOpcional($aguardando)) { ?>
+                        <?= tecnicoBlocoFoto('Foto da infraestrutura (opcional)') ?>
+                    <?php } ?>
+                    <?= componenteConteudo($botaoAcao((string) ($status_lista[$aguardando]['acao'] ?? $rotulo), 'primary', 'check')) ?>
                 </form>
-            <?php endif; ?>
+            <?php } ?>
 
-            <?php if ($aguardando !== 'instalado'): ?>
-                <details class="ponto-mais" style="margin-top:8px;">
-                    <summary>Repassar</summary>
-                    <form action="<?= site_url('tecnico/repassar_ponto') ?>" method="post" style="margin-top:8px;">
-                        <input type="hidden" name="obra_id" value="<?= $oid ?>">
-                        <input type="hidden" name="ponto_id" value="<?= $pid ?>">
-                        <input type="hidden" name="voltar" value="fila">
-                        <label class="ponto-campo">Para quem
-                            <select name="repassar_para" class="ponto-input form-select" required>
-                                <option value="">Escolha...</option>
-                                <option value="equipe">Equipe (qualquer técnico)</option>
-                                <?php foreach ($destinos as $ex): ?>
-                                    <option value="<?= (int) $ex['idUsuarios'] ?>"><?= html_escape((string) $ex['nome']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </label>
-                        <label class="ponto-campo">Instrução
-                            <textarea name="instrucao" rows="2" maxlength="255" placeholder="Ex.: canal 7, lente 2.8 mm. Não escreva senhas aqui." class="ponto-input form-control"></textarea>
-                        </label>
-                        <button type="submit" class="btn-tec ghost block lg ponto-acao" style="margin-top:10px;"><i class='bx bx-transfer-alt'></i> Repassar</button>
+            <?php if ($aguardando !== 'instalado') { ?>
+                <details class="rounded-lg border border-border px-3 py-1">
+                    <summary class="min-h-11 cursor-pointer py-2 text-label-md text-muted">Repassar</summary>
+                    <form action="<?= e(site_url('tecnico/repassar_ponto')) ?>" method="post" class="flex flex-col gap-3 pb-3">
+                        <?= componenteConteudo($ocultos()) ?>
+                        <?= component('select', ['name' => 'repassar_para', 'label' => 'Para quem', 'required' => true, 'options' => $opcoesDestino($destinos, 'Escolha...'), 'id' => 'repassar-para-' . $pid]) ?>
+                        <?= component('textarea', ['name' => 'instrucao', 'label' => 'Instrução', 'rows' => 2, 'placeholder' => 'Ex.: canal 7, lente 2.8 mm. Não escreva senhas aqui.', 'id' => 'instrucao-repassar-' . $pid, 'attrs' => ['maxlength' => 255]]) ?>
+                        <?= component('button', ['label' => 'Repassar', 'icon' => 'upload', 'variant' => 'outline', 'type' => 'submit', 'class' => 'min-h-12 w-full']) ?>
                     </form>
                 </details>
-            <?php endif; ?>
-        <?php endif; ?>
+            <?php } ?>
+        <?php } ?>
 
-        <a href="<?= html_escape($urlProjeto) ?>" class="btn-tec ghost block" style="margin-top:8px;text-decoration:none;">Abrir no projeto <i class='bx bx-right-arrow-alt'></i></a>
-    </div>
+        <?= component('button', ['label' => 'Abrir no projeto', 'icon' => 'chevron-right', 'variant' => 'ghost', 'href' => $urlProjeto, 'class' => 'min-h-11 w-full']) ?>
+    </li>
     <?php
 };
 ?>
-<style nonce="<?= csp_nonce() ?>">
-    .fila-card { margin: 0 0 12px; }
-    .fila-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .ponto-id { font-size: 1.1em; font-weight: 700; }
-    .ponto-meta { color: var(--tec-muted, #666); font-size: 13px; margin-top: 4px; }
-    .ponto-mais > summary { cursor: pointer; font-weight: 600; color: var(--tec-muted, #55596e); padding: 8px 0; }
-    .ponto-campo { display: block; font-weight: 600; margin: 8px 0 0; }
-    .ponto-input { width: 100%; background: var(--tec-input-bg, #fff); color: var(--tec-input-ink, #000); border: 1px solid var(--tec-input-line, #ccc); border-radius: 8px; padding: 10px; font-size: 15px; margin-top: 4px; font-weight: 400; }
-    .ponto-acao { min-height: 48px; width: 100%; }
-</style>
+<div class="flex flex-col gap-4">
+    <?php if (empty($fila)) { ?>
+        <?= component('empty-state', [
+            'title' => 'Nada na sua fila agora',
+            'message' => 'Quando um técnico repassar um ponto para você, ou para a equipe, ele aparece aqui.',
+            'icon' => 'upload',
+            'action' => component('button', ['label' => 'Ir para meus projetos', 'icon' => 'folder-open', 'variant' => 'outline', 'href' => site_url('tecnico/projetos'), 'class' => 'min-h-12']),
+        ]) ?>
+    <?php } ?>
 
-<div class="tec-container">
+    <?php if (! empty($minhas)) { ?>
+        <h2 class="inline-flex items-center gap-2 text-heading-sm text-text">Comigo <?= component('badge', ['label' => (string) count($minhas)]) ?></h2>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($minhas as $it) { $cartao($it, true); } ?>
+        </ul>
+    <?php } ?>
 
-    <?php if ($this->session->flashdata('success')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-success, #2ecc71); color:var(--tec-success, #2ecc71);"><i class='bx bx-check-circle'></i> <?= html_escape($this->session->flashdata('success')) ?></div>
-    <?php endif; ?>
-    <?php if ($this->session->flashdata('error')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-danger, #e74c3c); color:var(--tec-danger, #e74c3c);"><i class='bx bx-error-circle'></i> <?= html_escape($this->session->flashdata('error')) ?></div>
-    <?php endif; ?>
-
-    <?php if (empty($fila)): ?>
-        <div class="empty-state">
-            <i class='bx bx-transfer-alt'></i>
-            <p>Nada na sua fila agora. Quando um técnico repassar um ponto para você, ou para a equipe, ele aparece aqui.</p>
-            <a href="<?= site_url('tecnico/projetos') ?>" class="btn-tec primary" style="min-height:48px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;"><i class='bx bx-network-chart'></i> Ir para meus projetos</a>
-        </div>
-    <?php endif; ?>
-
-    <?php if (!empty($minhas)): ?>
-        <h2 class="tec-section-title"><i class='bx bx-user'></i> Comigo <span class="count"><?= count($minhas) ?></span></h2>
-        <?php foreach ($minhas as $it) { $cartao($it, true); } ?>
-    <?php endif; ?>
-
-    <?php if (!empty($equipe)): ?>
-        <h2 class="tec-section-title"><i class='bx bx-group'></i> Da equipe (livre) <span class="count"><?= count($equipe) ?></span></h2>
-        <?php foreach ($equipe as $it) { $cartao($it, false); } ?>
-    <?php endif; ?>
+    <?php if (! empty($equipe)) { ?>
+        <h2 class="inline-flex items-center gap-2 text-heading-sm text-text">Da equipe (livre) <?= component('badge', ['label' => (string) count($equipe)]) ?></h2>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($equipe as $it) { $cartao($it, false); } ?>
+        </ul>
+    <?php } ?>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'fila', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/csrf.js') ?>?v=<?= asset_versao('assets/js/csrf.js', '4') ?>"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/foto-compacta.js') ?>?v=<?= asset_versao('assets/js/foto-compacta.js', '1') ?>"></script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/etiqueta-camera.js') ?>?v=<?= asset_versao('assets/js/etiqueta-camera.js', '1') ?>"></script>
-</body>
-</html>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '1')) ?>"></script>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/etiqueta-camera.js')) ?>?v=<?= e(asset_versao('assets/js/etiqueta-camera.js', '1')) ?>"></script>

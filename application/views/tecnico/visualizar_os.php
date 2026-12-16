@@ -1,8 +1,7 @@
 <?php
 $this->load->view('tecnico/_topo', [
     'titulo'       => 'OS #' . sprintf('%04d', $os->idOs),
-    'header_icone' => 'bx-file',
-    'voltar_url'   => site_url('tecnico/os'),
+        'voltar_url'   => site_url('tecnico/os'),
 ]);
 
 // Telefone do cliente
@@ -39,36 +38,23 @@ $atendimento_encerrado = $os_concluida || (!$checkin_ativo && $assinatura_bloque
 
 // Status em palavras simples
 if ($nr_pendente) {
-    $statusTxt = 'Não deu para fazer'; $statusCls = 'nao';
+    $statusTxt = 'Não deu para fazer'; $statusCls = 'danger';
 } elseif ($atendimento_encerrado) {
-    $statusTxt = $os->status === 'Cancelado' ? 'Cancelada' : 'Concluída'; $statusCls = 'ok';
+    $statusTxt = $os->status === 'Cancelado' ? 'Cancelada' : 'Concluída'; $statusCls = 'success';
 } elseif ($checkin_ativo || $os->status === 'Em Andamento') {
-    $statusTxt = 'Em atendimento'; $statusCls = 'andando';
+    $statusTxt = 'Em atendimento'; $statusCls = 'progress';
 } elseif ($os->status === 'Aguardando Peças') {
-    $statusTxt = 'Aguardando peças'; $statusCls = 'espera';
+    $statusTxt = 'Aguardando peças'; $statusCls = 'warning';
 } elseif ($os_reaberta) {
     // OS que voltou ao tecnico depois de finalizada: e atendimento novo, nao
     // um agendamento qualquer — o rotulo deixa isso explicito na tela.
-    $statusTxt = 'Reaberta pelo escritório'; $statusCls = 'agendada';
+    $statusTxt = 'Reaberta pelo escritório'; $statusCls = 'info';
 } else {
-    $statusTxt = 'Agendada'; $statusCls = 'agendada';
+    $statusTxt = 'Agendada'; $statusCls = 'info';
 }
 
 // Tipo de servico (campo opcional, criado em outra tarefa)
 $tipoServico = isset($os->tipo_servico) && !is_numeric($os->tipo_servico) ? trim((string) $os->tipo_servico) : '';
-$tipoIcone = 'bx-wrench';
-if ($tipoServico !== '') {
-    $t = function_exists('mb_strtolower') ? mb_strtolower($tipoServico, 'UTF-8') : strtolower($tipoServico);
-    $mapaIcones = [
-        'cftv' => 'bx-cctv', 'câmera' => 'bx-cctv', 'camera' => 'bx-cctv',
-        'alarme' => 'bx-bell', 'acesso' => 'bx-lock-alt', 'interfon' => 'bx-phone-call',
-        'cerca' => 'bx-bolt-circle', 'portão' => 'bx-door-open', 'portao' => 'bx-door-open',
-        'rede' => 'bx-network-chart', 'wifi' => 'bx-wifi',
-    ];
-    foreach ($mapaIcones as $chave => $ic) {
-        if (strpos($t, $chave) !== false) { $tipoIcone = $ic; break; }
-    }
-}
 
 // Descricao / defeito em texto simples
 $limpar = function ($txt) {
@@ -88,202 +74,170 @@ $statusSimples = function ($st) {
     return isset($m[$st]) ? $m[$st] : $st;
 };
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/tecnico-atendimento.css') ?>?v=<?= asset_versao('assets/css/tecnico-atendimento.css', '1') ?>">
-
-<div class="tec-container">
-
-    <!-- Banner: OS aberta pelo projeto (somente leitura) -->
-    <?php if (!empty($somente_leitura)): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-grad-1, #667eea);">
-            <h3 style="color:var(--tec-grad-1, #667eea);"><i class='bx bx-show'></i> Visualização pelo projeto</h3>
-            <p style="margin:0;color:var(--tec-muted, #666);">Esta OS está vinculada a um projeto seu. Você pode consultar os detalhes, mas o atendimento é feito pelo técnico responsável pela OS.</p>
-        </div>
-    <?php endif; ?>
-
-    <!-- Cabecalho da visita -->
-    <section class="tec-cab" aria-label="Cliente e endereço">
-        <div class="tec-cab-topo">
-            <span class="tec-status tec-status-<?= $statusCls ?>" role="status"><?= html_escape($statusTxt) ?></span>
-            <?php
-    // rotulo e icone oficiais do tipo de servico (tipo_servico_helper)
-    if ($tipoServico !== '') {
-        $this->load->helper('tipo_servico');
-        if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipoServico)) {
-            $tipoIcone = tipo_servico_icone($tipoServico);
-            $tipoServico = tipo_servico_rotulo($tipoServico);
-        }
+<?php
+if ($tipoServico !== '') {
+    $this->load->helper('tipo_servico');
+    if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipoServico)) {
+        $tipoServico = tipo_servico_rotulo($tipoServico);
     }
+}
+$cartao = 'rounded-xl border border-border bg-surface p-4';
+$h3 = 'text-heading-sm text-text';
+$h4 = 'mt-3 text-label-md text-text';
+$linha = 'flex items-baseline justify-between gap-3 border-b border-border py-2 text-body-md last:border-b-0';
+$podeAtender = empty($somente_leitura);
+
+$assistente_ativo = $podeAtender
+    && ! $nr_pendente
+    && ! $atendimento_encerrado
+    && ($checkin_ativo || AtendimentoRegras::statusPermiteIniciarAtendimento($os->status ?? null))
+    && (! empty($permissao_checkin) || $checkin_ativo);
+$mostrar_nao_realizado = ! empty($permissao_nao_realizado) && empty($nr_pendente) && ! $os_concluida;
+$status_permite_iniciar = AtendimentoRegras::statusPermiteIniciarAtendimento($os->status ?? null);
+$pode_iniciar = $permissao_checkin && $status_permite_iniciar && ! $assinatura_bloqueia_inicio;
+$permissao_fotos = $permissao_fotos ?? false;
+$tem_acao_barra = ($pode_iniciar && ! $checkin_ativo) || ($mostrar_nao_realizado && ! $checkin_ativo) || ($permissao_fotos && $checkin_ativo) || ($permissao_checkout && $checkin_ativo);
+
+$dados = [
+    'osId' => (int) $os->idOs,
+    'atendimento' => $podeAtender,
+    'somenteLeitura' => ! $podeAtender,
+    'assistente' => $assistente_ativo,
+    'nomeCliente' => (string) $cliente->nomeCliente,
+    'documentoCliente' => (string) $documentoCliente,
+    'assistenteCfg' => [
+        'osId' => (int) $os->idOs,
+        'chegou' => (bool) $checkin_ativo,
+        'antes' => count($fotos_etapa['entrada'] ?? []),
+        'depois' => count($fotos_etapa['saida'] ?? []),
+        'permFotos' => ! empty($permissao_fotos),
+        'permCheckin' => ! empty($permissao_checkin),
+        'permCheckout' => ! empty($permissao_checkout),
+        'naoRealizado' => $mostrar_nao_realizado,
+    ],
+];
 ?>
-<?php if ($tipoServico !== ''): ?>
-                <span class="tec-selo-tipo"><i class='bx <?= $tipoIcone ?>' aria-hidden="true"></i> <?= html_escape($tipoServico) ?></span>
-            <?php endif; ?>
-            <?php if (!empty($os->nao_programada)): ?>
-                <span class="tec-selo-tipo"><i class='bx bx-bolt-circle' aria-hidden="true"></i> Não programada</span>
-            <?php endif; ?>
+<div class="flex flex-col gap-4" <?= js_module('tecnico/os') ?>>
+    <?= page_data('tec-os-dados', $dados) ?>
+
+    <?php if (! $podeAtender) { ?>
+        <?= component('alert', ['variant' => 'info', 'title' => 'Visualização pelo projeto', 'message' => 'Esta OS está vinculada a um projeto seu. Você pode consultar os detalhes, mas o atendimento é feito pelo técnico responsável pela OS.']) ?>
+    <?php } ?>
+
+    <section class="<?= e($cartao) ?> flex flex-col gap-2" aria-label="Cliente e endereço">
+        <div class="flex flex-wrap items-center gap-2">
+            <?= component('pill-status', ['label' => $statusTxt, 'variant' => $statusCls]) ?>
+            <?php if ($tipoServico !== '') { ?><?= component('badge', ['label' => $tipoServico]) ?><?php } ?>
+            <?php if (! empty($os->nao_programada)) { ?><?= component('badge', ['label' => 'Não programada']) ?><?php } ?>
         </div>
-        <h2 class="tec-cab-cliente"><i class='bx bx-user' aria-hidden="true"></i> <?= html_escape($cliente->nomeCliente) ?></h2>
-        <p class="tec-cab-end"><i class='bx bx-map' aria-hidden="true"></i> <?= $enderecoStr !== '' ? html_escape($enderecoStr) : 'Endereço não informado' ?></p>
-        <?php if ($fone): ?><p class="tec-cab-end"><i class='bx bx-phone' aria-hidden="true"></i> <?= html_escape($fone) ?></p><?php endif; ?>
-        <div class="tec-cab-botoes">
-            <?php if ($mapUrl): ?>
-                <a href="<?= html_escape($mapUrl) ?>" target="_blank" rel="noopener" class="tec-btn tec-btn-azul"><i class='bx bxs-navigation' aria-hidden="true"></i> Ir até lá (Google Maps)</a>
-                <a href="<?= html_escape($wazeUrl) ?>" target="_blank" rel="noopener" class="tec-btn tec-btn-azul"><i class='bx bx-navigation' aria-hidden="true"></i> Ir até lá (Waze)</a>
-            <?php endif; ?>
-            <?php if ($foneTel): ?>
-                <a href="tel:<?= html_escape($foneTel) ?>" class="tec-btn tec-btn-verde"><i class='bx bx-phone' aria-hidden="true"></i> Ligar</a>
-                <?php if ($wa): ?>
-                    <a href="https://wa.me/<?= html_escape($wa) ?>" target="_blank" rel="noopener" class="tec-btn tec-btn-verde"><i class='bx bxl-whatsapp' aria-hidden="true"></i> WhatsApp</a>
-                <?php endif; ?>
-            <?php endif; ?>
+        <h2 class="font-display text-heading-md text-text"><?= e($cliente->nomeCliente) ?></h2>
+        <p class="flex items-start gap-2 text-body-md text-muted"><?= icon('house', ['class' => 'mt-0.5 size-5']) ?><span><?= e($enderecoStr !== '' ? $enderecoStr : 'Endereço não informado') ?></span></p>
+        <?php if ($fone) { ?><p class="text-body-md text-muted"><?= e($fone) ?></p><?php } ?>
+        <div class="flex flex-wrap gap-2 pt-1">
+            <?php if ($mapUrl) { ?>
+                <?= component('button', ['label' => 'Google Maps', 'icon' => 'external-link', 'variant' => 'outline', 'href' => $mapUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Waze', 'icon' => 'external-link', 'variant' => 'outline', 'href' => $wazeUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?php } ?>
+            <?php if ($foneTel) { ?>
+                <?= component('button', ['label' => 'Ligar', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'tel:' . $foneTel]) ?>
+                <?php if ($wa) { ?><?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'https://wa.me/' . $wa, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?><?php } ?>
+            <?php } ?>
         </div>
     </section>
 
-    <!-- Banner: serviço não realizado (em espera) -->
-    <?php if ($nr_pendente): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-danger, #e74c3c);">
-            <h3 style="color:var(--tec-danger, #e74c3c);"><i class='bx bx-x-circle'></i> Não deu para fazer o serviço</h3>
-            <?php if (!empty($nr_pendente->motivo_texto)): ?>
-                <div class="info-row"><span class="info-label">Motivo</span><span class="info-value"><?= html_escape($nr_pendente->motivo_texto) ?></span></div>
-            <?php endif; ?>
-            <?php if (!empty($nr_pendente->observacao)): ?>
-                <div class="info-row"><span class="info-label">Observação</span><span class="info-value"><?= nl2br(html_escape($nr_pendente->observacao)) ?></span></div>
-            <?php endif; ?>
-            <div class="info-row"><span class="info-label">Registrado</span><span class="info-value"><?= !empty($nr_pendente->data_registro) ? date('d/m/Y H:i', strtotime($nr_pendente->data_registro)) : '--' ?></span></div>
-            <div class="tec-linha-botoes">
-                <button type="button" class="tec-btn tec-btn-laranja" data-chamar="abrirReagendar" data-args="[<?= (int) $nr_pendente->idOcorrencia ?>]"><i class='bx bx-calendar-plus' aria-hidden="true"></i> Reagendar</button>
-                <button type="button" class="tec-btn tec-btn-cinza" data-ocorrencia="<?= (int) $nr_pendente->idOcorrencia ?>" data-chamar="reabrirAtividade" data-args='["@this"]'><i class='bx bx-revision' aria-hidden="true"></i> Reabrir para refazer</button>
+    <?php if ($nr_pendente) { ?>
+        <section class="<?= e($cartao) ?> border-l-4 border-l-danger">
+            <h3 class="<?= e($h3) ?> text-danger-ink">Não deu para fazer o serviço</h3>
+            <dl class="mt-2">
+                <?php if (! empty($nr_pendente->motivo_texto)) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Motivo</dt><dd><?= e($nr_pendente->motivo_texto) ?></dd></div><?php } ?>
+                <?php if (! empty($nr_pendente->observacao)) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Observação</dt><dd class="whitespace-pre-line"><?= e($nr_pendente->observacao) ?></dd></div><?php } ?>
+                <div class="<?= e($linha) ?>"><dt class="text-muted">Registrado</dt><dd><?= e(! empty($nr_pendente->data_registro) ? date('d/m/Y H:i', strtotime($nr_pendente->data_registro)) : '--') ?></dd></div>
+            </dl>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <?= component('button', ['label' => 'Reagendar', 'icon' => 'history', 'attrs' => ['data-reagendar' => (int) $nr_pendente->idOcorrencia]]) ?>
+                <?= component('button', ['label' => 'Reabrir para refazer', 'icon' => 'pencil', 'variant' => 'outline', 'attrs' => ['data-reabrir' => (int) $nr_pendente->idOcorrencia]]) ?>
             </div>
-        </div>
-    <?php endif; ?>
+        </section>
+    <?php } ?>
 
-    <!-- O que fazer nesta visita -->
-    <section class="tec-visita" aria-labelledby="tec-visita-t">
-        <h3 id="tec-visita-t"><i class='bx bx-task' aria-hidden="true"></i> O que fazer nesta visita</h3>
-        <?php if ($defeitoTxt !== ''): ?>
-            <h4>Problema informado</h4>
-            <p><?= nl2br(html_escape($defeitoTxt)) ?></p>
-        <?php endif; ?>
-        <?php if ($descricaoTxt !== ''): ?>
-            <h4>Detalhes do serviço</h4>
-            <p><?= nl2br(html_escape($descricaoTxt)) ?></p>
-        <?php endif; ?>
-        <?php if ($defeitoTxt === '' && $descricaoTxt === ''): ?>
-            <p>Nenhuma descrição informada. Fale com o escritório se precisar.</p>
-        <?php endif; ?>
-        <?php if (!empty($servicos_previstos)): ?>
-            <h4>Serviços previstos</h4>
-            <ul class="tec-lista">
-                <?php foreach ($servicos_previstos as $sv): ?>
-                    <li><i class='bx bx-wrench' aria-hidden="true"></i> <span><?= html_escape($sv['nome']) ?></span> <b>x<?= html_escape($fmtQtd($sv['quantidade'])) ?></b></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-        <?php if (!empty($produtos_previstos)): ?>
-            <h4>Materiais previstos</h4>
-            <ul class="tec-lista">
-                <?php foreach ($produtos_previstos as $pv): ?>
-                    <li><i class='bx bx-package' aria-hidden="true"></i> <span><?= html_escape($pv['nome']) ?></span> <b>x<?= html_escape($fmtQtd($pv['quantidade'])) ?></b></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
+    <section class="<?= e($cartao) ?>" aria-labelledby="tec-visita-t">
+        <h3 id="tec-visita-t" class="<?= e($h3) ?>">O que fazer nesta visita</h3>
+        <?php if ($defeitoTxt !== '') { ?><h4 class="<?= e($h4) ?>">Problema informado</h4><p class="text-body-md whitespace-pre-line"><?= e($defeitoTxt) ?></p><?php } ?>
+        <?php if ($descricaoTxt !== '') { ?><h4 class="<?= e($h4) ?>">Detalhes do serviço</h4><p class="text-body-md whitespace-pre-line"><?= e($descricaoTxt) ?></p><?php } ?>
+        <?php if ($defeitoTxt === '' && $descricaoTxt === '') { ?><p class="mt-2 text-body-md text-muted">Nenhuma descrição informada. Fale com o escritório se precisar.</p><?php } ?>
+        <?php foreach ([['Serviços previstos', $servicos_previstos, 'wrench'], ['Materiais previstos', $produtos_previstos, 'package']] as [$rotulo, $lista, $icone]) { ?>
+            <?php if (! empty($lista)) { ?>
+                <h4 class="<?= e($h4) ?>"><?= e($rotulo) ?></h4>
+                <ul class="mt-1 flex flex-col gap-1">
+                    <?php foreach ($lista as $it) { ?>
+                        <li class="flex items-center gap-2 text-body-md"><?= icon($icone, ['class' => 'size-4 text-muted']) ?><span class="flex-1"><?= e($it['nome']) ?></span><b class="font-semibold">x<?= e($fmtQtd($it['quantidade'])) ?></b></li>
+                    <?php } ?>
+                </ul>
+            <?php } ?>
+        <?php } ?>
     </section>
 
-    <?php
-    // Assistente passo a passo: so quando o tecnico pode atender e a OS esta em andamento
-    $assistente_ativo = empty($somente_leitura)
-        && !$nr_pendente
-        && !$atendimento_encerrado
-        && (($checkin_ativo) || AtendimentoRegras::statusPermiteIniciarAtendimento($os->status ?? null))
-        && (!empty($permissao_checkin) || $checkin_ativo);
-    $assistente_cfg = [
-        'osId'     => (int) $os->idOs,
-        'chegou'   => (bool) $checkin_ativo,
-        'antes'    => count($fotos_etapa['entrada'] ?? []),
-        'depois'   => count($fotos_etapa['saida'] ?? []),
-        'permFotos'  => !empty($permissao_fotos),
-        'permCheckin' => !empty($permissao_checkin),
-        'permCheckout' => !empty($permissao_checkout),
-        'urlACaminho' => site_url('tecnico/a_caminho'),
-        'naoRealizado' => !empty($permissao_nao_realizado) && empty($nr_pendente) && !$os_concluida,
-    ];
-    ?>
-    <?php if ($atendimento_encerrado && empty($somente_leitura)): ?>
-        <div class="tec-concluido" role="status"><i class='bx bx-check-circle' aria-hidden="true"></i> Atendimento concluído. Bom trabalho!</div>
-    <?php endif; ?>
-    <?php if ($assistente_ativo): ?>
-        <section id="tec-assistente" class="tec-assist" aria-label="Passo a passo do atendimento" data-config="<?= html_escape(json_encode($assistente_cfg)) ?>">
+    <?php if ($atendimento_encerrado && $podeAtender) { ?>
+        <?= component('alert', ['variant' => 'success', 'message' => 'Atendimento concluído. Bom trabalho!']) ?>
+    <?php } ?>
+    <?php if ($assistente_ativo) { ?>
+        <section id="tec-assistente" class="<?= e($cartao) ?> flex flex-col gap-3" aria-label="Passo a passo do atendimento">
             <noscript><p>Ative o JavaScript para usar o passo a passo.</p></noscript>
         </section>
-    <?php endif; ?>
+    <?php } ?>
 
-    <!-- Historico deste cliente -->
-    <?php if (!empty($historico_cliente)): ?>
-        <section class="tec-hist" aria-labelledby="tec-hist-t">
-            <h3 id="tec-hist-t"><i class='bx bx-history' aria-hidden="true"></i> Histórico deste cliente</h3>
-            <ul class="tec-lista">
-                <?php foreach ($historico_cliente as $h): ?>
-                    <li class="tec-hist-item">
-                        <div><b>OS #<?= sprintf('%04d', $h->idOs) ?></b> &middot; <?= !empty($h->dataInicial) ? date('d/m/Y', strtotime($h->dataInicial)) : '--' ?> &middot; <?= html_escape($statusSimples($h->status)) ?></div>
-                        <?php $dh = trim(strip_tags((string) $h->defeito)); ?>
-                        <?php if ($dh !== ''): ?><div class="tec-hist-def"><?= html_escape(mb_strlen($dh) > 90 ? mb_substr($dh, 0, 90) . '…' : $dh) ?></div><?php endif; ?>
+    <?php if (! empty($historico_cliente)) { ?>
+        <section class="<?= e($cartao) ?>" aria-labelledby="tec-hist-t">
+            <h3 id="tec-hist-t" class="<?= e($h3) ?>">Histórico deste cliente</h3>
+            <ul class="mt-2 flex flex-col">
+                <?php foreach ($historico_cliente as $h) { $dh = trim(strip_tags((string) $h->defeito)); ?>
+                    <li class="border-b border-border py-2 text-body-md last:border-b-0">
+                        <b>OS #<?= e(sprintf('%04d', $h->idOs)) ?></b> &middot; <?= e(! empty($h->dataInicial) ? date('d/m/Y', strtotime($h->dataInicial)) : '--') ?> &middot; <?= e($statusSimples($h->status)) ?>
+                        <?php if ($dh !== '') { ?><span class="block text-caption text-muted"><?= e(mb_strlen($dh) > 90 ? mb_substr($dh, 0, 90) . '…' : $dh) ?></span><?php } ?>
                     </li>
-                <?php endforeach; ?>
+                <?php } ?>
             </ul>
         </section>
-    <?php endif; ?>
+    <?php } ?>
 
-    <!-- Dados da OS -->
-    <div class="info-card">
-        <h3><i class='bx bx-file'></i> Dados da OS</h3>
-        <div class="info-row"><span class="info-label">Número</span><span class="info-value">#<?= sprintf('%04d', $os->idOs) ?></span></div>
-        <?php if (!empty($os->chamado_id)): ?>
-            <div class="info-row"><span class="info-label">Chamado</span><span class="info-value"><?= html_escape($os->chamado_id) ?></span></div>
-        <?php endif; ?>
-        <div class="info-row"><span class="info-label">Data</span><span class="info-value"><?= date('d/m/Y', strtotime($os->dataInicial)) ?></span></div>
-        <div class="info-row"><span class="info-label">Garantia</span><span class="info-value"><?= html_escape(formatar_garantia($os->garantia, 'N/A')) ?></span></div>
-        <?php if ($checkin_ativo): ?>
-            <div class="info-row"><span class="info-label">Chegada</span><span class="info-value"><?= date('d/m/Y \à\s H:i', strtotime($checkin_ativo->data_entrada)) ?></span></div>
-        <?php endif; ?>
-    </div>
+    <section class="<?= e($cartao) ?>">
+        <h3 class="<?= e($h3) ?>">Dados da OS</h3>
+        <dl class="mt-2">
+            <div class="<?= e($linha) ?>"><dt class="text-muted">Número</dt><dd>#<?= e(sprintf('%04d', $os->idOs)) ?></dd></div>
+            <?php if (! empty($os->chamado_id)) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Chamado</dt><dd><?= e($os->chamado_id) ?></dd></div><?php } ?>
+            <div class="<?= e($linha) ?>"><dt class="text-muted">Data</dt><dd><?= e(date('d/m/Y', strtotime($os->dataInicial))) ?></dd></div>
+            <div class="<?= e($linha) ?>"><dt class="text-muted">Garantia</dt><dd><?= e(formatar_garantia($os->garantia, 'N/A')) ?></dd></div>
+            <?php if ($checkin_ativo) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Chegada</dt><dd><?= e(date('d/m/Y \à\s H:i', strtotime($checkin_ativo->data_entrada))) ?></dd></div><?php } ?>
+        </dl>
+    </section>
 
     <?php $this->load->view('tecnico/_projeto_selo', ['vinculo_projeto' => $vinculo_projeto ?? null, 'pode_ver_projeto' => $pode_ver_projeto ?? false]); ?>
 
-    <!-- Fotos -->
-    <?php if (!empty($fotos)): ?>
-        <div class="info-card">
-            <h3><i class='bx bx-camera'></i> Fotos já enviadas</h3>
-            <?php
-            $etapasLabels = ['entrada' => ['bx-log-in-circle', 'antes'], 'durante' => ['bx-time', 'durante o serviço'], 'saida' => ['bx-log-out-circle', 'depois']];
-            foreach ($etapasLabels as $et => $meta):
-                if (empty($fotos_etapa[$et])) continue; ?>
-                <div class="timeline-title"><i class='bx <?= $meta[0] ?>'></i> Fotos de <?= $meta[1] ?></div>
-                <div class="fotos-grid">
-                    <?php foreach ($fotos_etapa[$et] as $foto):
-                        $imgUrl = !empty($foto->imagem_base64) ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto) : $foto->url; ?>
-                        <div class="foto-item">
-                            <img src="<?= $imgUrl ?>" alt="Foto <?= $meta[1] ?>" data-chamar="abrirFoto" data-args="<?= html_escape(json_encode([$imgUrl])) ?>">
-                            <?php if (!empty($foto->descricao)): ?><div class="cap"><?= html_escape($foto->descricao) ?></div><?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
+    <?php if (! empty($fotos)) { ?>
+        <section class="<?= e($cartao) ?>">
+            <h3 class="<?= e($h3) ?>">Fotos já enviadas</h3>
+            <?php foreach (['entrada' => 'antes', 'durante' => 'durante o serviço', 'saida' => 'depois'] as $et => $rotuloEtapa) { ?>
+                <?php if (empty($fotos_etapa[$et])) { continue; } ?>
+                <h4 class="<?= e($h4) ?>">Fotos de <?= e($rotuloEtapa) ?></h4>
+                <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+                    <?php foreach ($fotos_etapa[$et] as $foto) { $imgUrl = ! empty($foto->imagem_base64) ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto) : $foto->url; ?>
+                        <figure class="overflow-hidden rounded-md border border-border">
+                            <button type="button" class="block w-full focus-visible:outline-3 focus-visible:outline-ring" data-foto-visor="<?= e($imgUrl) ?>" aria-label="Ampliar foto <?= e($rotuloEtapa) ?>"><img src="<?= e($imgUrl) ?>" alt="Foto <?= e($rotuloEtapa) ?>" class="block h-24 w-full object-cover" loading="lazy"></button>
+                            <?php if (! empty($foto->descricao)) { ?><figcaption class="p-1 text-caption text-muted"><?= e($foto->descricao) ?></figcaption><?php } ?>
+                        </figure>
+                    <?php } ?>
                 </div>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
+            <?php } ?>
+        </section>
+    <?php } ?>
 
-    <!-- Assinaturas ja coletadas -->
     <?php
-    // "cliente_aceite" (assinatura pelo link publico de aceite) e "solicitante"
-    // (assinatura coletada no aparelho do tecnico) sao a MESMA assinatura: a
-    // pessoa que solicita/recebe o servico. Exibimos uma unica, rotulada como
-    // "Solicitante". Prefere a linha 'solicitante' quando as duas existirem.
+    // "cliente_aceite" e "solicitante" são a MESMA assinatura (quem solicita o serviço): mostra uma só, "Solicitante".
     $assinaturas_exibicao = [];
     $solicitante_exibido = false;
     foreach ($assinaturas as $a) {
         if (in_array($a->tipo, ['solicitante', 'cliente_aceite'], true)) {
-            if ($solicitante_exibido) {
-                continue;
-            }
-            if ($a->tipo === 'cliente_aceite' && !empty($assinaturas_tipo['solicitante'])) {
+            if ($solicitante_exibido || ($a->tipo === 'cliente_aceite' && ! empty($assinaturas_tipo['solicitante']))) {
                 continue;
             }
             $solicitante_exibido = true;
@@ -291,535 +245,114 @@ $statusSimples = function ($st) {
         $assinaturas_exibicao[] = $a;
     }
     ?>
-    <?php if (!empty($assinaturas_exibicao)): ?>
-        <div class="info-card">
-            <h3><i class='bx bx-pen'></i> Assinaturas</h3>
-            <div style="display:flex; flex-wrap:wrap; gap:14px;">
-                <?php foreach ($assinaturas_exibicao as $assinatura): ?>
-                    <div style="flex:1 1 140px; text-align:center;">
-                        <h5 style="font-size:12px; color:var(--tec-muted, #8a8fa3); margin:0 0 8px;"><?= in_array($assinatura->tipo, ['solicitante', 'cliente_aceite'], true) ? 'Solicitante' : ucfirst(str_replace('_', ' ', $assinatura->tipo)) ?></h5>
-                        <div class="assinatura-box">
-                            <?php if (!empty($assinatura->is_base64)): ?>
-                                <img src="<?= $assinatura->url_visualizacao ?>" alt="Assinatura">
-                            <?php elseif (!empty($assinatura->assinatura) && (file_exists($assinatura->assinatura) || file_exists(FCPATH . $assinatura->assinatura))): ?>
-                                <img src="<?= base_url($assinatura->assinatura) ?>" alt="Assinatura">
-                            <?php else: ?>
-                                <span class="vazia">Indisponível</span>
-                            <?php endif; ?>
+    <?php if (! empty($assinaturas_exibicao)) { ?>
+        <section class="<?= e($cartao) ?>">
+            <h3 class="<?= e($h3) ?>">Assinaturas</h3>
+            <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                <?php foreach ($assinaturas_exibicao as $assinatura) { ?>
+                    <div class="text-center">
+                        <h4 class="text-caption text-muted"><?= e(in_array($assinatura->tipo, ['solicitante', 'cliente_aceite'], true) ? 'Solicitante' : ucfirst(str_replace('_', ' ', $assinatura->tipo))) ?></h4>
+                        <div class="mt-1 rounded-md border border-border bg-white p-1">
+                            <?php if (! empty($assinatura->is_base64)) { ?>
+                                <img src="<?= e($assinatura->url_visualizacao) ?>" alt="Assinatura" class="mx-auto max-h-24">
+                            <?php } elseif (! empty($assinatura->assinatura) && (file_exists($assinatura->assinatura) || file_exists(FCPATH . $assinatura->assinatura))) { ?>
+                                <img src="<?= e(base_url($assinatura->assinatura)) ?>" alt="Assinatura" class="mx-auto max-h-24">
+                            <?php } else { ?>
+                                <span class="text-caption text-muted">Indisponível</span>
+                            <?php } ?>
                         </div>
-                        <small style="color:var(--tec-muted, #8a8fa3);"><?= date('d/m/Y H:i', strtotime($assinatura->data_assinatura)) ?></small>
+                        <small class="text-caption text-muted"><?= e(date('d/m/Y H:i', strtotime($assinatura->data_assinatura))) ?></small>
                     </div>
-                <?php endforeach; ?>
+                <?php } ?>
+            </div>
+        </section>
+    <?php } ?>
+
+    <?php $atendimento_iniciado = ! empty($checkin_ativo) || ! empty($assinaturas) || ! empty($fotos); ?>
+    <?php if ($atendimento_iniciado) { ?>
+        <?php $tem_assinatura_solicitante = ! empty($assinaturas_tipo['solicitante']) || ! empty($assinaturas_tipo['cliente_aceite']); ?>
+        <div class="flex flex-col gap-2">
+            <?php if (! empty($os->nao_programada) && ! $tem_assinatura_solicitante) { ?>
+                <?= component('button', ['label' => 'Assinatura do solicitante', 'icon' => 'pencil', 'href' => site_url('tecnico/assinatura_solicitante/' . $os->idOs), 'class' => 'w-full']) ?>
+            <?php } elseif (! empty($os->nao_programada)) { ?>
+                <p class="flex min-h-11 items-center gap-2 text-body-md text-success-ink"><?= icon('circle-check', ['class' => 'size-5']) ?> Assinatura do solicitante coletada</p>
+            <?php } ?>
+            <?= component('button', ['label' => 'Imprimir OS', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('tecnico/imprimir/' . $os->idOs), 'class' => 'w-full', 'attrs' => ['target' => '_blank']]) ?>
+            <?= component('button', ['label' => 'Relatório do atendimento', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('checkin/imprimir/' . $os->idOs), 'class' => 'w-full', 'attrs' => ['target' => '_blank']]) ?>
+        </div>
+    <?php } ?>
+
+    <?php if ($podeAtender) { ?>
+        <section class="<?= e($cartao) ?> flex flex-col gap-2" id="obs-tec-card"<?= empty($checkin_ativo) ? ' hidden' : '' ?>>
+            <h3 class="<?= e($h3) ?>">Observações do técnico</h3>
+            <?= component('textarea', ['name' => 'obs-tec-texto', 'id' => 'obs-tec-texto', 'label' => 'Observação', 'hide_label' => true, 'placeholder' => 'O que você fez / constatou neste atendimento...', 'attrs' => ['maxlength' => 2000]]) ?>
+            <?= component('button', ['label' => 'Adicionar', 'icon' => 'plus', 'id' => 'obs-tec-add', 'class' => 'w-full']) ?>
+            <p class="text-caption text-danger-ink" id="obs-tec-msg" role="alert"></p>
+            <div id="obs-tec-lista"></div>
+        </section>
+    <?php } ?>
+
+    <?php if ($tem_acao_barra) { ?>
+        <div class="h-16" aria-hidden="true"></div>
+        <div class="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-surface px-4 py-3 lg:bottom-0"<?= $assistente_ativo ? ' hidden' : '' ?>>
+            <div class="mx-auto flex max-w-3xl flex-col gap-2 sm:flex-row lg:max-w-5xl">
+                <?php if ($pode_iniciar) { ?>
+                    <?= component('button', ['label' => 'Cheguei no local', 'icon' => 'check', 'size' => 'lg', 'id' => 'btn-iniciar-atendimento', 'class' => 'flex-1' . ($checkin_ativo ? '' : '')]) ?>
+                <?php } ?>
+                <?php if ($mostrar_nao_realizado) { ?>
+                    <?= component('button', ['label' => 'Não deu para fazer', 'icon' => 'x', 'size' => 'lg', 'variant' => 'outline', 'id' => 'btn-nao-realizado-bar', 'class' => 'flex-1']) ?>
+                <?php } ?>
+                <?php if ($permissao_fotos) { ?>
+                    <?= component('button', ['label' => 'Foto do serviço', 'icon' => 'camera', 'size' => 'lg', 'variant' => 'outline', 'id' => 'btn-foto-servico', 'class' => 'flex-1']) ?>
+                <?php } ?>
+                <?php if ($permissao_checkout) { ?>
+                    <?= component('button', ['label' => 'Concluir atendimento', 'icon' => 'circle-check', 'size' => 'lg', 'id' => 'btn-finalizar-atendimento', 'class' => 'flex-1']) ?>
+                <?php } ?>
             </div>
         </div>
-    <?php endif; ?>
+    <?php } ?>
 
-    <?php
-    // Ações de atendimento (assinatura, impressão e relatório) só fazem sentido
-    // depois que o atendimento começou: há check-in ativo, ou já existem
-    // assinaturas/fotos registradas para esta OS.
-    $atendimento_iniciado = !empty($checkin_ativo) || !empty($assinaturas) || !empty($fotos);
-    ?>
-    <?php if ($atendimento_iniciado): ?>
-        <?php $tem_assinatura_solicitante = !empty($assinaturas_tipo['solicitante']) || !empty($assinaturas_tipo['cliente_aceite']); ?>
-        <?php if (!empty($os->nao_programada) && !$tem_assinatura_solicitante): ?>
-            <a href="<?= site_url('tecnico/assinatura_solicitante/' . $os->idOs) ?>" class="btn-tec success block" style="margin-bottom:8px;">
-                <i class='bx bx-pen'></i> Assinatura do Solicitante
-            </a>
-        <?php elseif (!empty($os->nao_programada) && $tem_assinatura_solicitante): ?>
-            <div class="btn-tec ghost block" style="margin-bottom:8px; cursor:default; opacity:.85;">
-                <i class='bx bx-check-circle'></i> Assinatura do solicitante coletada
+    <dialog id="foto-visor" class="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-black" aria-label="Foto ampliada">
+        <img id="foto-visor-img" src="" alt="Foto" class="mx-auto h-full w-full object-contain">
+        <button type="button" id="foto-visor-ant" class="absolute top-1/2 left-0 inline-flex size-14 -translate-y-1/2 items-center justify-center bg-black/50 text-on-dark" aria-label="Anterior"><?= icon('chevron-left', ['class' => 'size-8']) ?></button>
+        <button type="button" id="foto-visor-prox" class="absolute top-1/2 right-0 inline-flex size-14 -translate-y-1/2 items-center justify-center bg-black/50 text-on-dark" aria-label="Próxima"><?= icon('chevron-right', ['class' => 'size-8']) ?></button>
+        <button type="button" id="foto-visor-fechar" class="absolute top-2 right-2 inline-flex size-12 items-center justify-center rounded-full bg-black/60 text-on-dark" aria-label="Fechar"><?= icon('x', ['class' => 'size-6']) ?></button>
+    </dialog>
+
+    <?php if ($mostrar_nao_realizado) { ?>
+        <dialog id="naoRealizadoModal" <?= js_module('componentes/modal') ?> aria-labelledby="nr-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-overlay backdrop:bg-backdrop">
+            <div class="flex flex-col gap-3 p-4">
+                <h2 id="nr-titulo" class="text-heading-sm">Não deu para fazer o serviço</h2>
+                <p class="text-caption text-muted">Conte o motivo. A OS fica em espera para ser reagendada depois.</p>
+                <?= component('select', ['name' => 'nr-motivo', 'id' => 'nr-motivo', 'label' => 'Motivo', 'placeholder' => '— Selecione um motivo —', 'options' => array_column(array_map(static fn ($m) => ['id' => (string) (int) $m->idMotivo, 'nome' => (string) $m->nome], (array) $motivos_nao_realizado), 'nome', 'id')]) ?>
+                <?= component('textarea', ['name' => 'nr-obs', 'id' => 'nr-obs', 'label' => 'Observação', 'rows' => 3, 'placeholder' => 'Descreva o que aconteceu (opcional se escolheu um motivo)']) ?>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <?= component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) ?>
+                    <?= component('button', ['label' => 'Confirmar', 'variant' => 'danger', 'icon' => 'check', 'id' => 'nr-confirmar']) ?>
+                </div>
             </div>
-        <?php endif; ?>
+        </dialog>
+    <?php } ?>
 
-        <a href="<?= site_url('tecnico/imprimir/' . $os->idOs) ?>" target="_blank" class="btn-tec ghost block" style="margin-bottom:8px;">
-            <i class='bx bx-printer'></i> Imprimir OS
-        </a>
+    <?php if (! empty($nr_pendente)) { ?>
+        <dialog id="reagendarModal" <?= js_module('componentes/modal') ?> aria-labelledby="reag-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-overlay backdrop:bg-backdrop">
+            <div class="flex flex-col gap-3 p-4">
+                <h2 id="reag-titulo" class="text-heading-sm">Reagendar OS</h2>
+                <p class="text-caption text-muted">Escolha a nova data. A OS volta para a sua agenda como "Aberto".</p>
+                <input type="hidden" id="reag-ocorrencia" value="">
+                <?= component('input', ['name' => 'reag-data', 'id' => 'reag-data', 'label' => 'Nova data', 'type' => 'date', 'value' => date('Y-m-d'), 'attrs' => ['min' => date('Y-m-d')]]) ?>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <?= component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) ?>
+                    <?= component('button', ['label' => 'Reagendar', 'icon' => 'check', 'id' => 'reag-confirmar']) ?>
+                </div>
+            </div>
+        </dialog>
+    <?php } ?>
 
-        <a href="<?= site_url('checkin/imprimir/' . $os->idOs) ?>" target="_blank" class="btn-tec neutral block">
-            <i class='bx bx-time'></i> Relatório do atendimento
-        </a>
-    <?php endif; ?>
-
-    <?php
-    // "Não foi possível realizar": disponível quando há permissão, a OS ainda
-    // não está em espera e não está concluída. Fica na barra de ação, junto do
-    // "Iniciar Atendimento" (parte do fluxo de início).
-    $os_concluida = in_array($os->status, ['Finalizado', 'Faturado', 'Cancelado'], true);
-    $mostrar_nao_realizado = !empty($permissao_nao_realizado) && empty($nr_pendente) && !$os_concluida;
-
-    // "Iniciar Atendimento" só aparece enquanto a OS está num status que aceita
-    // atendimento (Aberto, Aprovado ou Em Andamento) E ainda não tem assinatura
-    // do atendimento atual. A assinatura de um atendimento anterior não trava a
-    // OS reaberta pelo administrativo: o botão some depois de assinar, mas volta
-    // quando a OS é reaprovada.
-    $status_permite_iniciar = AtendimentoRegras::statusPermiteIniciarAtendimento($os->status ?? null);
-    $tem_assinatura = !empty($assinaturas);
-    $pode_iniciar = $permissao_checkin && $status_permite_iniciar && !$assinatura_bloqueia_inicio;
-    $permissao_fotos = isset($permissao_fotos) ? $permissao_fotos : false;
-
-    // A barra de ação fixa só deve existir se ao menos um botão for realmente
-    // exibido — evita renderizar uma barra branca vazia numa OS concluída.
-    $tem_acao_barra = ($pode_iniciar && !$checkin_ativo)
-        || ($mostrar_nao_realizado && !$checkin_ativo)
-        || ($permissao_fotos && $checkin_ativo)
-        || ($permissao_checkout && $checkin_ativo);
-    ?>
-
-    <?php if ($tem_acao_barra): ?>
-        <?php if (!$assistente_ativo): ?><div style="height:76px;"></div><!-- espaco para a barra de acao fixa --><?php endif; ?>
-    <?php endif; ?>
+    <?php if ($podeAtender) { ?>
+        <?php $this->load->view('checkin/atendimento_ui', ['os_id' => $os->idOs, 'nao_programada' => ! empty($os->nao_programada)]); ?>
+    <?php } ?>
 </div>
-
-<!-- Barra de acao fixa: iniciar / nao realizado / finalizar -->
-<?php if ($tem_acao_barra): ?>
-<div class="action-bar<?= $assistente_ativo ? ' tec-bar-oculta' : '' ?>">
-    <?php if ($pode_iniciar): ?>
-        <button type="button" id="btn-iniciar-atendimento" class="btn-tec success lg <?= $checkin_ativo ? 'hidden' : '' ?>">
-            <i class='bx bx-log-in'></i> Cheguei no local
-        </button>
-    <?php endif; ?>
-    <?php if ($mostrar_nao_realizado): ?>
-        <button type="button" id="btn-nao-realizado-bar" class="btn-tec lg btn-nr-outline <?= $checkin_ativo ? 'hidden' : '' ?>" data-chamar="abrirNaoRealizado">
-            <i class='bx bx-x-circle'></i> Não deu para fazer
-        </button>
-    <?php endif; ?>
-    <?php if ($permissao_fotos): ?>
-        <button type="button" id="btn-foto-servico" class="btn-tec info lg <?= $checkin_ativo ? '' : 'hidden' ?>">
-            <i class='bx bx-camera'></i> Foto do serviço
-        </button>
-    <?php endif; ?>
-    <?php if ($permissao_checkout): ?>
-        <button type="button" id="btn-finalizar-atendimento" class="btn-tec danger lg <?= $checkin_ativo ? '' : 'hidden' ?>">
-            <i class='bx bx-log-out'></i> Concluir atendimento
-        </button>
-    <?php endif; ?>
-</div>
-<?php endif; ?>
-
-<!-- Modal de foto ampliada -->
-<div id="fotoModal" data-acao="esconder" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; width:100%; height:100vh; height:100dvh; background:rgba(0,0,0,.95); z-index:2000; align-items:center; justify-content:center; overflow:hidden;">
-    <img id="fotoModalImg" src="" alt="Foto" style="max-width:100%; max-height:100vh; max-height:100dvh; object-fit:contain; touch-action:manipulation;">
-    <button type="button" id="fotoPrev" aria-label="Anterior" style="position:absolute; left:0; top:50%; margin-top:-28px; min-width:48px; min-height:56px; font-size:30px; background:rgba(0,0,0,.45); color:#fff; border:0;">&#8249;</button>
-    <button type="button" id="fotoNext" aria-label="Pr&oacute;xima" style="position:absolute; right:0; top:50%; margin-top:-28px; min-width:48px; min-height:56px; font-size:30px; background:rgba(0,0,0,.45); color:#fff; border:0;">&#8250;</button>
-    <button type="button" id="fotoClose" aria-label="Fechar" style="position:absolute; top:8px; right:8px; min-width:48px; min-height:48px; font-size:30px; background:rgba(0,0,0,.6); color:#fff; border:0; border-radius:24px;">&times;</button>
-</div>
-
-<!-- Modal: registrar "não foi possível realizar" -->
-<?php if ($mostrar_nao_realizado): ?>
-<div id="naoRealizadoModal" class="nr-modal" style="display:none;">
-    <div class="nr-modal-box">
-        <h3><i class='bx bx-x-circle'></i> Não deu para fazer o serviço</h3>
-        <p class="nr-modal-sub">Conte o motivo. A OS fica em espera para ser reagendada depois.</p>
-
-        <label class="nr-label">Motivo</label>
-        <select id="nr-motivo" class="atv-input form-select">
-            <option value="">— Selecione um motivo —</option>
-            <?php foreach ($motivos_nao_realizado as $m): ?>
-                <option value="<?= (int) $m->idMotivo ?>"><?= html_escape($m->nome) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <label class="nr-label">Observação</label>
-        <textarea id="nr-obs" class="atv-input form-control" rows="3" placeholder="Descreva o que aconteceu (opcional se escolheu um motivo)"></textarea>
-
-        <div class="nr-modal-actions">
-            <button type="button" class="btn-tec ghost" data-chamar="fecharNaoRealizado">Cancelar</button>
-            <button type="button" id="nr-confirmar" class="btn-tec danger" data-chamar="confirmarNaoRealizado"><i class='bx bx-check'></i> Confirmar</button>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
-
-<!-- Modal: reagendar -->
-<?php if (!empty($nr_pendente)): ?>
-<div id="reagendarModal" class="nr-modal" style="display:none;">
-    <div class="nr-modal-box">
-        <h3><i class='bx bx-calendar-plus'></i> Reagendar OS</h3>
-        <p class="nr-modal-sub">Escolha a nova data. A OS volta para a sua agenda como "Aberto".</p>
-        <input type="hidden" id="reag-ocorrencia" value="">
-        <label class="nr-label">Nova data</label>
-        <input type="date" id="reag-data" class="atv-input form-control" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>">
-        <div class="nr-modal-actions">
-            <button type="button" class="btn-tec ghost" data-chamar="fecharReagendar">Cancelar</button>
-            <button type="button" class="btn-tec warning" data-chamar="confirmarReagendar"><i class='bx bx-check'></i> Reagendar</button>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
-
-<style>
-.nr-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2100;display:flex;align-items:flex-end;justify-content:center;padding:0;}
-.nr-modal-box{background:var(--tec-card,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);}
-.nr-modal-box h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px;}
-.nr-modal-sub{margin:0 0 14px;font-size:13px;color:var(--tec-muted, #8a8fa3);}
-.nr-label{display:block;font-size:12px;font-weight:600;color:var(--tec-muted, #8a8fa3);margin:10px 0 5px;}
-.nr-modal-box .atv-input{width:100%;padding:11px 12px;border:1px solid rgba(0,0,0,.15);border-radius:10px;font-size:15px;background:transparent;color:inherit;box-sizing:border-box;}
-.nr-modal-actions{display:flex;gap:10px;margin-top:18px;}
-.nr-modal-actions .btn-tec{flex:1;justify-content:center;}
-@media (min-width:600px){.nr-modal{align-items:center;}.nr-modal-box{border-radius:16px;}}
-/* Botão "Não realizado" na barra de ação: destaque secundário (contorno). */
-.btn-nr-outline{background:var(--tec-card, #fff);color:var(--tec-danger, #f5576c);border:1.5px solid var(--tec-danger, #f5576c);}
-/* Garante o toggle de visibilidade dos botões da barra (iniciar/finalizar/nao-realizado). */
-.action-bar .hidden{display:none !important;}
-</style>
-
-<?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-
-<!-- UI de atendimento (check-in/out, assinaturas, fotos) -->
-<?php $this->load->view('checkin/atendimento_ui', [
-    'os_id' => $os->idOs,
-    'nome_cliente' => $cliente->nomeCliente,
-    'documento_cliente' => $documentoCliente,
-    'nao_programada' => !empty($os->nao_programada),
-]); ?>
-
-<?php if (empty($somente_leitura)): ?>
-<style>
-.obs-tec-card{margin:12px;padding:14px;border-radius:14px;background:var(--tec-card, #fff);box-shadow:0 1px 4px rgba(0,0,0,.1);}
-.obs-tec-card h3{margin:0 0 10px;font-size:16px;}
-.obs-tec-card textarea{width:100%;box-sizing:border-box;min-height:90px;padding:11px 12px;border:1px solid rgba(0,0,0,.2);border-radius:10px;font-size:16px;}
-.obs-tec-card .obs-tec-btn{display:block;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:12px;background:var(--tec-primary, #667eea);color:var(--tec-on-primary, #fff);font-size:16px;font-weight:700;}
-.obs-tec-card .obs-tec-btn[disabled]{opacity:.6;}
-.obs-tec-card.hidden{display:none;}
-.obs-tec-item{padding:8px 0;border-bottom:1px solid var(--tec-line, #eee);font-size:14px;word-wrap:break-word;}
-.obs-tec-item small{display:block;color:var(--tec-muted, #777);}
-.obs-tec-msg{font-size:13px;margin-top:6px;color:var(--tec-danger, #c0392b);}
-</style>
-<div class="obs-tec-card<?= empty($checkin_ativo) ? ' hidden' : '' ?>" id="obs-tec-card">
-    <h3><i class="bx bx-note"></i> Observações do técnico</h3>
-    <textarea class="form-control" id="obs-tec-texto" maxlength="2000" placeholder="O que você fez / constatou neste atendimento..."></textarea>
-    <button type="button" class="obs-tec-btn" id="obs-tec-add"><i class="bx bx-plus"></i> Adicionar</button>
-    <div class="obs-tec-msg" id="obs-tec-msg" role="alert"></div>
-    <div id="obs-tec-lista"></div>
-</div>
-<script nonce="<?= csp_nonce() ?>">
-(function () {
-    var OSID = <?= (int) $os->idOs ?>, BASE = '<?= site_url('tecnico') ?>';
-    var $card = $('#obs-tec-card'), $txt = $('#obs-tec-texto'), $msg = $('#obs-tec-msg'), $btn = $('#obs-tec-add');
-    function render(itens) {
-        var $l = $('#obs-tec-lista').empty();
-        $.each(itens || [], function (i, o) {
-            var $d = $('<div class="obs-tec-item"></div>');
-            $d.append($('<small></small>').text(o.hora + ' · ' + o.autor));
-            $d.append($('<span></span>').css('white-space', 'pre-wrap').text(o.texto));
-            $l.append($d);
-        });
-    }
-    function listar() {
-        $.getJSON(BASE + '/listar_observacoes/' + OSID).done(function (r) { if (r && r.success) { render(r.itens); } });
-    }
-    $btn.on('click', function () {
-        var t = $.trim($txt.val());
-        if (!t) { $msg.text('Escreva a observação antes de adicionar.'); return; }
-        $msg.text(''); $btn.prop('disabled', true);
-        $.ajax({ url: BASE + '/adicionar_observacao', type: 'POST', dataType: 'json', data: { os_id: OSID, texto: t } })
-            .done(function (r) {
-                if (r && r.success) { $txt.val(''); listar(); } else { $msg.text((r && r.message) || 'Não foi possível salvar. Seu texto foi mantido.'); }
-            })
-            .fail(function () { $msg.text('Sem conexão. Seu texto foi mantido, tente de novo.'); })
-            .always(function () { $btn.prop('disabled', false); });
-    });
-    $(document).on('checkin:iniciado', function () { $card.removeClass('hidden'); listar(); });
-    $(document).on('checkin:finalizado', function () { $card.addClass('hidden'); });
-    $(listar);
-})();
-</script>
-<?php endif; ?>
-
-<script nonce="<?= csp_nonce() ?>">
-    // Aviso na tela (sem alert); usa o aviso do check-in
-    function avisoTec(msg, tipo) {
-        if (window.CheckinManager && CheckinManager.aviso) { CheckinManager.aviso(msg, tipo || 'info'); }
-        else { var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.textContent = msg; document.body.appendChild(d); }
-    }
-    var fotoLista = [], fotoIdx = 0, fotoZoom = false, fotoSx = 0, fotoSy = 0, fotoTap = 0;
-    function mostrarFoto(i) {
-        if (i < 0 || i >= fotoLista.length) { return; }
-        fotoIdx = i; fotoZoom = false;
-        var im = document.getElementById('fotoModalImg');
-        im.src = fotoLista[i]; im.style.transform = '';
-        document.getElementById('fotoPrev').style.display = i > 0 ? '' : 'none';
-        document.getElementById('fotoNext').style.display = i < fotoLista.length - 1 ? '' : 'none';
-    }
-    function abrirFoto(url) {
-        fotoLista = [];
-        document.querySelectorAll('img[data-chamar="abrirFoto"]').forEach(function (el) { fotoLista.push(el.src); });
-        var i = fotoLista.indexOf(url); if (i < 0) { fotoLista = [url]; i = 0; }
-        mostrarFoto(i);
-        document.getElementById('fotoModal').style.display = 'flex';
-    }
-    (function () {
-        var m = document.getElementById('fotoModal'), im = document.getElementById('fotoModalImg');
-        document.getElementById('fotoPrev').addEventListener('click', function (e) { e.stopPropagation(); mostrarFoto(fotoIdx - 1); });
-        document.getElementById('fotoNext').addEventListener('click', function (e) { e.stopPropagation(); mostrarFoto(fotoIdx + 1); });
-        document.getElementById('fotoClose').addEventListener('click', function (e) { e.stopPropagation(); m.style.display = 'none'; });
-        im.addEventListener('click', function (e) { e.stopPropagation(); });
-        m.addEventListener('touchstart', function (e) { fotoSx = e.touches[0].clientX; fotoSy = e.touches[0].clientY; }, { passive: true });
-        m.addEventListener('touchend', function (e) {
-            var t = e.changedTouches[0], dx = t.clientX - fotoSx, dy = t.clientY - fotoSy, now = Date.now();
-            if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && e.target === im) {
-                if (now - fotoTap < 300) { fotoZoom = !fotoZoom; im.style.transform = fotoZoom ? 'scale(2.5)' : ''; fotoTap = 0; } else { fotoTap = now; }
-                return;
-            }
-            if (!fotoZoom && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { mostrarFoto(fotoIdx + (dx < 0 ? 1 : -1)); }
-        });
-        document.addEventListener('keydown', function (e) {
-            if (m.style.display !== 'flex') { return; }
-            if (e.key === 'ArrowLeft') { mostrarFoto(fotoIdx - 1); } else if (e.key === 'ArrowRight') { mostrarFoto(fotoIdx + 1); } else if (e.key === 'Escape') { m.style.display = 'none'; }
-        });
-    })();
-
-    // ---- Serviço não realizado -------------------------------------
-    var NR_OS_ID = <?= (int) $os->idOs ?>;
-    var NR_BASE = '<?= site_url('tecnico') ?>';
-
-    function abrirNaoRealizado() {
-        var m = document.getElementById('naoRealizadoModal');
-        if (m) { m.style.display = 'flex'; }
-    }
-    function fecharNaoRealizado() {
-        var m = document.getElementById('naoRealizadoModal');
-        if (m) { m.style.display = 'none'; }
-    }
-    function confirmarNaoRealizado() {
-        var motivo = document.getElementById('nr-motivo').value;
-        var obs = document.getElementById('nr-obs').value.trim();
-        if (!motivo && obs === '') {
-            avisoTec('Escolha um motivo ou escreva o que aconteceu.', 'warning');
-            return;
-        }
-        var btn = document.getElementById('nr-confirmar');
-        btn.disabled = true;
-        $.ajax({
-            url: NR_BASE + '/nao_realizado',
-            type: 'POST',
-            dataType: 'json',
-            data: { os_id: NR_OS_ID, motivo_id: motivo, observacao: obs }
-        }).done(function (r) {
-            if (r && r.success) {
-                avisoTec(r.message || 'Registrado.', 'success');
-                setTimeout(function () { window.location.href = NR_BASE + '/nao_realizadas'; }, 1200);
-            } else {
-                avisoTec((r && r.message) || 'Não consegui registrar. Tente de novo.', 'error');
-                btn.disabled = false;
-            }
-        }).fail(function () {
-            avisoTec('Sem conexão com a internet. Tente de novo.', 'error');
-            btn.disabled = false;
-        });
-    }
-
-    // ---- Reagendar / reabrir (OS já em espera) ---------------------
-    function abrirReagendar(ocorrenciaId) {
-        var inp = document.getElementById('reag-ocorrencia');
-        if (inp) { inp.value = ocorrenciaId; }
-        var m = document.getElementById('reagendarModal');
-        if (m) { m.style.display = 'flex'; }
-    }
-    function fecharReagendar() {
-        var m = document.getElementById('reagendarModal');
-        if (m) { m.style.display = 'none'; }
-    }
-    function confirmarReagendar() {
-        var oc = document.getElementById('reag-ocorrencia').value;
-        var data = document.getElementById('reag-data').value;
-        if (!data) { avisoTec('Escolha uma data.', 'warning'); return; }
-        $.ajax({
-            url: NR_BASE + '/reagendar_atividade',
-            type: 'POST',
-            dataType: 'json',
-            data: { ocorrencia_id: oc, nova_data: data }
-        }).done(function (r) {
-            avisoTec((r && r.message) || (r && r.success ? 'Reagendado.' : 'Não consegui reagendar.'), r && r.success ? 'success' : 'error');
-            if (r && r.success) { setTimeout(function () { window.location.reload(); }, 1200); }
-        }).fail(function () { avisoTec('Sem conexão com a internet. Tente de novo.', 'error'); });
-    }
-    function reabrirAtividade(btn) {
-        if (!confirm('Reabrir esta OS para refazer o serviço?')) { return; }
-        var oc = btn.getAttribute('data-ocorrencia');
-        btn.disabled = true;
-        $.ajax({
-            url: NR_BASE + '/reabrir_atividade',
-            type: 'POST',
-            dataType: 'json',
-            data: { ocorrencia_id: oc }
-        }).done(function (r) {
-            avisoTec((r && r.message) || (r && r.success ? 'Reaberta.' : 'Não consegui reabrir.'), r && r.success ? 'success' : 'error');
-            if (r && r.success) { setTimeout(function () { window.location.reload(); }, 1200); } else { btn.disabled = false; }
-        }).fail(function () { avisoTec('Sem conexão com a internet. Tente de novo.', 'error'); btn.disabled = false; });
-    }
-</script>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/tecnico-a-caminho.js') ?>?v=<?= asset_versao('assets/js/tecnico-a-caminho.js', '1') ?>" data-url="<?= site_url('tecnico/a_caminho') ?>"></script>
-<script nonce="<?= csp_nonce() ?>">
-// ---- Assistente de atendimento (camada de interface sobre check-in / fotos / checklist / check-out) ----
-(function () {
-    'use strict';
-    var root = document.getElementById('tec-assistente');
-    if (!root) { return; }
-    var cfg = {};
-    try { cfg = JSON.parse(root.getAttribute('data-config') || '{}'); } catch (e) { cfg = {}; }
-
-    var KEY = 'tecAss:' + cfg.osId;
-    var loc = {};
-    try { loc = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { loc = {}; }
-    if (!loc.pulou) { loc.pulou = {}; }
-    function gravar() { try { localStorage.setItem(KEY, JSON.stringify(loc)); } catch (e) { /* sem espaco/privado */ } }
-
-    var st = {
-        chegou: !!cfg.chegou,
-        nAntes: cfg.antes || 0,
-        nDepois: cfg.depois || 0,
-        checklist: !!loc.checklist,
-        semChecklist: false,
-        encerrado: false
-    };
-
-    var PASSOS = [
-        { id: 'chegou',    nome: 'Cheguei',          icone: 'bx-log-in',      botao: 'Cheguei no local',      dica: 'Registre sua chegada e assine no quadro.' },
-        { id: 'antes',     nome: 'Fotos de antes',   icone: 'bx-camera',      botao: 'Tirar foto do antes',   dica: 'Fotografe o local e os equipamentos antes de mexer em qualquer coisa.', pulavel: true },
-        { id: 'checklist', nome: 'Checklist',        icone: 'bx-list-check',  botao: 'Preencher checklist',   dica: 'Responda as perguntas do serviço.', pulavel: true },
-        { id: 'depois',    nome: 'Fotos de depois',  icone: 'bx-camera',      botao: 'Tirar foto do depois',  dica: 'Fotografe como ficou o serviço pronto.', pulavel: true },
-        { id: 'concluir',  nome: 'Assinatura e conclusão', icone: 'bx-check-double', botao: 'Concluir atendimento', dica: 'Peça a assinatura do cliente e conclua.' }
-    ];
-
-    function feito(id) {
-        switch (id) {
-            case 'chegou': return st.chegou;
-            case 'antes': return st.nAntes > 0 || !!loc.pulou.antes || !cfg.permFotos;
-            case 'checklist': return st.checklist || st.semChecklist || !!loc.pulou.checklist;
-            case 'depois': return st.nDepois > 0 || !!loc.pulou.depois || !cfg.permFotos;
-            case 'concluir': return st.encerrado;
-        }
-        return false;
-    }
-    function textoFeito(id) {
-        if (id === 'antes' && st.nAntes > 0) { return st.nAntes + (st.nAntes > 1 ? ' fotos enviadas' : ' foto enviada'); }
-        if (id === 'depois' && st.nDepois > 0) { return st.nDepois + (st.nDepois > 1 ? ' fotos enviadas' : ' foto enviada'); }
-        if (id === 'checklist' && st.semChecklist && !st.checklist) { return 'Sem checklist neste serviço'; }
-        if (loc.pulou[id]) { return 'Pulado'; }
-        if (id === 'antes' || id === 'depois') { return cfg.permFotos ? 'Feito' : 'Sem permissão de fotos'; }
-        return 'Feito';
-    }
-
-    function atual() {
-        for (var i = 0; i < PASSOS.length; i++) { if (!feito(PASSOS[i].id)) { return i; } }
-        return PASSOS.length;
-    }
-
-    function render() {
-        var cur = atual();
-        var qtdFeitos = 0;
-        PASSOS.forEach(function (p) { if (feito(p.id)) { qtdFeitos++; } });
-        var pct = Math.round(qtdFeitos * 100 / PASSOS.length);
-        var h = '<div class="tec-prog" role="progressbar" aria-valuemin="0" aria-valuemax="' + PASSOS.length + '" aria-valuenow="' + qtdFeitos + '" aria-label="Progresso do atendimento">'
-            + '<div class="tec-prog-txt">' + (cur < PASSOS.length ? 'Passo ' + (cur + 1) + ' de ' + PASSOS.length : 'Tudo pronto') + '</div>'
-            + '<div class="tec-prog-barra"><span></span></div></div>';
-
-        h += '<ol class="tec-passos">';
-        PASSOS.forEach(function (p, i) {
-            var ok = feito(p.id);
-            var cls = ok ? 'feito' : (i === cur ? 'atual' : 'espera');
-            h += '<li class="tec-passo tec-passo-' + cls + '"' + (i === cur ? ' aria-current="step"' : '') + '>'
-                + '<span class="tec-passo-num" aria-hidden="true">' + (ok ? '&#10003;' : (i + 1)) + '</span>'
-                + '<span class="tec-passo-nome">' + p.nome + '</span>'
-                + '<span class="tec-passo-sit">' + (ok ? textoFeito(p.id) : (i === cur ? 'Agora' : 'Falta')) + '</span></li>';
-        });
-        h += '</ol>';
-
-        // "Estou a caminho": antes do passo "Cheguei", enquanto nao houver chegada
-        if (!st.chegou && cfg.permCheckin) {
-            var av = window.TecACaminho ? window.TecACaminho.lerAviso(cfg.osId) : null;
-            h += '<div class="tec-acao-caminho">'
-                + (av ? '<span class="tec-a-caminho-ok" role="status"><i class="bx bx-check-circle" aria-hidden="true"></i> Cliente avisado às ' + av.hora + '</span>'
-                      : '<button type="button" class="tec-btn tec-btn-cinza" data-a-caminho="' + cfg.osId + '"><i class="bx bx-car" aria-hidden="true"></i> Estou a caminho</button>')
-                + '</div>';
-        }
-
-        if (cur < PASSOS.length) {
-            var p = PASSOS[cur];
-            var bloqueado = (p.id === 'chegou' && !cfg.permCheckin) || (p.id === 'concluir' && !cfg.permCheckout);
-            h += '<div class="tec-acao">'
-                + '<p class="tec-acao-dica">' + p.dica + '</p>'
-                + '<button type="button" class="tec-btn tec-btn-principal" data-passo="' + p.id + '"' + (bloqueado ? ' disabled' : '') + '><i class="bx ' + p.icone + '" aria-hidden="true"></i> ' + p.botao + '</button>';
-            if (bloqueado) { h += '<p class="tec-acao-dica">Você não tem permissão para este passo. Fale com o escritório.</p>'; }
-            if (p.pulavel) { h += '<button type="button" class="tec-btn tec-btn-link" data-pular="' + p.id + '">Pular este passo</button>'; }
-            h += '</div>';
-        }
-
-        // Atalhos sempre visiveis
-        h += '<div class="tec-extras">';
-        if (st.chegou && cfg.permFotos) {
-            h += '<button type="button" class="tec-btn tec-btn-cinza" data-passo="extra"><i class="bx bx-image-add" aria-hidden="true"></i> Enviar foto extra</button>';
-        }
-        if (cfg.naoRealizado) {
-            h += '<button type="button" class="tec-btn tec-btn-vermelho" data-passo="nao"><i class="bx bx-x-circle" aria-hidden="true"></i> Não deu para fazer o serviço</button>';
-        }
-        h += '</div>';
-
-        root.innerHTML = h;
-        var barra = root.querySelector('.tec-prog-barra span');
-        if (barra) { barra.style.width = pct + '%'; }
-        document.body.classList.add('tec-assist-ativo');
-    }
-
-    function acao(id) {
-        var CM = window.CheckinManager;
-        if (!CM && id !== 'nao') { return; }
-        switch (id) {
-            case 'chegou': CM.abrirModalCheckin(); break;
-            case 'antes': CM.abrirCamera('entrada'); break;
-            case 'checklist': $('#modal-checklist').modal('show'); break;
-            case 'depois': CM.abrirCamera('saida'); break;
-            case 'concluir': CM.abrirModalCheckout(); break;
-            case 'extra': $('#btn-foto-servico').trigger('click'); break;
-            case 'nao': if (typeof window.abrirNaoRealizado === 'function') { window.abrirNaoRealizado(); } break;
-        }
-    }
-
-    $(root).on('click', '[data-passo]', function () { acao(this.getAttribute('data-passo')); });
-    $(root).on('click', '[data-pular]', function () {
-        loc.pulou[this.getAttribute('data-pular')] = true;
-        gravar();
-        render();
-    });
-
-    // Eventos do fluxo existente (checkin.js / atendimento_ui.php)
-    $(document).on('checkin:iniciado', function () { st.chegou = true; render(); });
-    document.addEventListener('tec:aCaminho', function () { render(); });
-    $(document).on('checkin:fotoEnviada', function (e, d) {
-        d = d || {};
-        if (d.etapa === 'entrada') { st.nAntes++; }
-        if (d.etapa === 'saida') { st.nDepois++; }
-        render();
-    });
-    $(document).on('tec:checklistSalvo', function () { st.checklist = true; loc.checklist = true; gravar(); render(); });
-    $(document).on('checkin:finalizado', function () {
-        st.encerrado = true;
-        try { localStorage.removeItem(KEY); } catch (e) { /* ignora */ }
-        render();
-        setTimeout(function () { window.location.reload(); }, 2500);
-    });
-
-    $(function () {
-        // Mantem o passo 1 em dia se o status do servidor (ou outro aparelho) disser que ja ha atendimento
-        if (window.CheckinManager) {
-            var orig = CheckinManager.atualizarUI;
-            CheckinManager.atualizarUI = function () {
-                orig.apply(this, arguments);
-                if (this.estado.emAtendimento && !st.chegou) { st.chegou = true; render(); }
-            };
-        }
-        // Descobre se existe checklist para este servico (se nao houver, o passo some sozinho)
-        if (window.CheckinFormularios && $('#formularios-checklist').length) {
-            CheckinFormularios.carregar('durante', '#formularios-checklist', cfg.osId, function (erro) {
-                if (!erro && !$('#formularios-checklist .form-atendimento').length) { st.semChecklist = true; render(); }
-            });
-        }
-    });
-
-    render();
-})();
-</script>
-</body>
-</html>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/assinatura-canvas.js')) ?>?v=<?= e(asset_versao('assets/js/assinatura-canvas.js', '4')) ?>"></script>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(base_url('assets/js/foto-compacta.js')) ?>?v=<?= e(asset_versao('assets/js/foto-compacta.js', '2')) ?>"></script>
+<?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => $pode_ver_sistema ?? false]); ?>

@@ -1487,6 +1487,24 @@ class Os extends MY_Controller
         $dados['aprovacaoSuportada'] = $this->db->field_exists('aprovacao_token', 'os');
         $dados['aceiteSuportado'] = $this->db->field_exists('aceite_token', 'os');
         $dados['acompanhamentoSuportado'] = $this->db->field_exists('acompanhar_token', 'os');
+
+        // Código de verificação do link de aprovação. getById() traz os.* e
+        // clientes.*, e as duas tabelas têm aprovacao_exige_token: os valores
+        // são lidos com alias para o do cliente não sobrescrever o da OS.
+        $dados['aprovacaoVerificacao'] = ['suportada' => false, 'os' => 0, 'cliente' => 0, 'numeros' => '', 'tem_numeros' => false];
+        if ($dados['aprovacaoSuportada'] && $this->db->field_exists('aprovacao_exige_token', 'os')) {
+            $temNumeros = $this->db->field_exists('aprovacao_token_numeros', 'os');
+            $this->db->select('os.aprovacao_exige_token AS os_flag, clientes.aprovacao_exige_token AS cli_flag' . ($temNumeros ? ', os.aprovacao_token_numeros AS os_numeros' : ''), false);
+            $linha = $this->db->from('os')->join('clientes', 'clientes.idClientes = os.clientes_id')->where('os.idOs', $idOs)->get()->row();
+            $dados['aprovacaoVerificacao'] = [
+                'suportada' => true,
+                'os' => (int) ($linha->os_flag ?? 0),
+                'cliente' => (int) ($linha->cli_flag ?? 0),
+                'numeros' => (string) ($linha->os_numeros ?? ''),
+                'tem_numeros' => $temNumeros,
+            ];
+        }
+
         $automacaoSuportada = $this->db->field_exists('automacao_override', 'os');
         $dados['automacao'] = null;
         if ($automacaoSuportada && ($this->permite('cAutomacao') || $this->permite('cSistema'))) {
@@ -2231,6 +2249,9 @@ class Os extends MY_Controller
 
         // Ativar menu
         $this->data['menuAtribuir'] = 'Atribuir';
+        if ($this->permission->checkPermission($this->session->userdata('permissao'), 'aOs')) {
+            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
+        }
         $this->data['view'] = 'os/atribuir_tecnico';
 
         return $this->layout();

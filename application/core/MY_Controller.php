@@ -506,12 +506,9 @@ class MY_Controller extends CI_Controller
 
         $this->load->view('tema/topo', $this->data);
 
-        // Verifica se eh tecnico e carrega menu apropriado
-        if ($this->isTecnico() && is_file(APPPATH . 'views/tema/menu_tecnico.php')) {
-            $this->load->view('tema/menu_tecnico');
-        } else {
-            $this->load->view('tema/menu');
-        }
+        // O menu já mostra só o que o mapa de permissões libera; o técnico tem a
+        // própria área (tecnico/*), fora do layout().
+        $this->load->view('tema/menu');
 
         $this->load->view('tema/conteudo');
         $this->load->view('tema/rodape');
