@@ -49,7 +49,7 @@ if (! function_exists('usuarioApiPlanoEdicao')) {
      *   edita usuários de grupos, e só atribui grupos, com permissões que ele
      *   próprio tem ($podeDelegarGrupo).
      *
-     * @param  object  $usuarios  Usuarios_model (emailEmUso, senhaConfere e getById)
+     * @param  object  $usuarios  Usuarios_model (emailEmUso, senhaConfere, camposSenha e getById)
      * @param  array<string, mixed>  $entrada  corpo da requisição
      * @param  callable(int): bool  $podeDelegarGrupo  o operador alcança o grupo (id)? Ver usuarioApiPodeDelegarGrupo()
      * @return array{ok: bool, status: int, message: string, dados: array<string, mixed>}
@@ -143,7 +143,8 @@ if (! function_exists('usuarioApiPlanoEdicao')) {
                     return $erro(403, 'Informe a senha atual para trocar a senha.');
                 }
             }
-            $dados['senha'] = password_hash($senha, PASSWORD_DEFAULT);
+            // Hash, e também senha_forca/senha_temporaria quando as colunas existem (mesma regra do painel).
+            $dados = array_merge($dados, $usuarios->camposSenha($senha));
         }
 
         return ['ok' => true, 'status' => 200, 'message' => '', 'dados' => $dados];

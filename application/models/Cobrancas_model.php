@@ -113,7 +113,7 @@ class Cobrancas_model extends CI_Model
         $parcial = $porItem ? "$ativa AND cb.itens_ref <> ''" : '0';
 
         $osTotal = '(COALESCE((SELECT SUM(po.subTotal) FROM produtos_os po WHERE po.os_id = os.idOs),0)'
-            . ' + COALESCE((SELECT SUM(so.preco * so.quantidade) FROM servicos_os so WHERE so.os_id = os.idOs),0))';
+            . ' + COALESCE((SELECT SUM(' . $this->valorServicoSql('so') . ') FROM servicos_os so WHERE so.os_id = os.idOs),0))';
         $sqlOs = "SELECT 'os' AS tipo, os.idOs AS ref_id, c.nomeCliente, os.dataFinal AS data_ref,
                 CASE WHEN os.desconto <> 0 AND os.valor_desconto <> 0 THEN os.valor_desconto ELSE $osTotal END AS valor,
                 $osTotal AS bruto,
@@ -146,13 +146,28 @@ class Cobrancas_model extends CI_Model
         }));
     }
 
+    /**
+     * Valor de um serviço da OS em SQL: o subTotal gravado quando o serviço tem
+     * desconto individual (#2880), senão preço x quantidade. Sem as colunas do
+     * desconto por item (migration não rodada), só preço x quantidade.
+     */
+    private function valorServicoSql(string $alias): string
+    {
+        $bruto = "{$alias}.preco * {$alias}.quantidade";
+        if (! $this->db->field_exists('desconto', 'servicos_os')) {
+            return $bruto;
+        }
+
+        return "CASE WHEN {$alias}.desconto > 0 THEN {$alias}.subTotal ELSE {$bruto} END";
+    }
+
     /** Valor (com desconto proporcional) dos itens ainda não cobrados de um documento. */
     private function valorRestante($r)
     {
         $cobrados = array_flip(array_filter(explode(',', (string) $r->cobrados)));
         $itens = $r->tipo === 'os'
             ? $this->db->query("SELECT CONCAT('p:', idProdutos_os) AS chave, subTotal AS valor FROM produtos_os WHERE os_id = ?
-                UNION ALL SELECT CONCAT('s:', idServicos_os), preco * quantidade FROM servicos_os WHERE os_id = ?", [$r->ref_id, $r->ref_id])->result()
+                UNION ALL SELECT CONCAT('s:', idServicos_os), " . $this->valorServicoSql('servicos_os') . ' FROM servicos_os WHERE os_id = ?', [$r->ref_id, $r->ref_id])->result()
             : $this->db->query("SELECT CONCAT('p:', idItens) AS chave, subTotal AS valor FROM itens_de_vendas WHERE vendas_id = ?", [$r->ref_id])->result();
 
         $resta = 0.0;

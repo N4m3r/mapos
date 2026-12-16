@@ -133,6 +133,22 @@ final class ApiSegurancaTest extends MaposTestCase
         $this->assertTrue(password_verify('nova-senha-456', $ok['dados']['senha']));
     }
 
+    public function testTrocaDeSenhaPelaApiAtualizaForcaETiraSenhaTemporaria(): void
+    {
+        $this->db->query('ALTER TABLE usuarios ADD COLUMN senha_forca TEXT');
+        $this->db->query('ALTER TABLE usuarios ADD COLUMN senha_temporaria INTEGER DEFAULT 1');
+        $this->db->query('ALTER TABLE usuarios ADD COLUMN senha_temporaria_expira TEXT');
+        $this->db->query("UPDATE usuarios SET senha_temporaria = 1, senha_temporaria_expira = '2099-01-01' WHERE idUsuarios = 2");
+
+        $plano = usuarioApiPlanoEdicao($this->usuarios(), 2, 2, false, $this->corpo(['senha' => 'Nova-Senha-456!', 'senha_atual' => self::SENHA]), fn () => true);
+
+        $this->assertTrue($plano['ok']);
+        $this->assertTrue(password_verify('Nova-Senha-456!', $plano['dados']['senha']));
+        $this->assertSame(senha_forca('Nova-Senha-456!'), $plano['dados']['senha_forca']);
+        $this->assertSame(0, $plano['dados']['senha_temporaria']);
+        $this->assertNull($plano['dados']['senha_temporaria_expira']);
+    }
+
     public function testSenhaDeOutroUsuarioComCUsuarioTambemVaiComHash(): void
     {
         $plano = usuarioApiPlanoEdicao($this->usuarios(), 1, 3, true, $this->corpo(['email' => 'outro@x.com', 'permissoes_id' => '2', 'situacao' => '1', 'senha' => 'definida-pelo-admin']), fn () => true);
