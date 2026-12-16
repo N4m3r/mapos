@@ -2,6 +2,8 @@
 
 Este guia leva uma instalação da série 4 (4.55.x, a última) para a v5. Se você está numa versão mais antiga, atualize antes para a 4.55.x.
 
+> **Está no fork N4m3r (base 4.52.0)?** Leia primeiro a [seção 7](#7-fork-n4m3r-452-para-533): no fork o PHP mínimo é o 8.2, as migrations têm outra numeração e há passos próprios (2FA, app móvel, atualizador).
+
 > A v5 ainda não tem release estável. Faça a migração primeiro numa **cópia** do servidor e do banco, confira o resultado e só então repita em produção.
 
 Resumo do que muda:
@@ -288,5 +290,37 @@ Depois do rollback do banco, volte também os arquivos da 4.x, o `.env` anterior
 | O app móvel pede login a toda hora, ou `reGenToken` dá `404` | Esperado na v5: renove pelo refresh token (`POST /api/v1/refresh`). |
 | `curl -I .../application/.env` responde `200` | O servidor ignora os `.htaccess`. Aplique as regras de [servidor-web.md](servidor-web.md) agora. |
 | O 2FA de um usuário deixou de abrir | A `APP_ENCRYPTION_KEY` foi trocada. Redefina o 2FA do usuário em Usuários → editar. |
+
+## 7. Fork N4m3r (4.52.0 para 5.3.3)
+
+O fork N4m3r traz a base do Map-OS 5.3.3 mantendo as funcionalidades próprias (histórico em `docs/migracao-5x/PLANO.md`, pendências em `docs/migracao-5x/PENDENCIAS.md`). Onde esta seção diverge do guia acima, vale esta seção.
+
+**Diferenças em relação ao guia**
+
+- **PHP:** o fork exige **8.2 ou mais novo** (`composer.json`: `>=8.2`), não 8.5. O PHPUnit é o 11.5.
+- **Numeração das migrations:** as da v5 foram renomeadas para `20261207000100` a `20261207001400` (idempotentes), mais `20261207001500_migra_2fa_fork_para_v5`. Onde o guia cita `20261014020000` (`move_uploads_to_storage`), use `20261207001000`. O ponto de rollback da 4.x continua `20240503170400`.
+- **2FA:** os esquemas do fork (`totp_segredo`/`totp_ativo`) e da v5 (`totp_secreto`/`totp_ativado_em`) coexistem até a migration `20261207001500` copiar os dados para o da v5.
+- **Login:** `login_tentativas` (fork) e `login_attempts` (v5) coexistem. `Limite_login` atende a página pública de aprovação (escopo `aprovacao`).
+- **Atualizador do painel:** aponta para `N4m3r/mapos`. O botão "Atualizar" só funciona depois de publicar uma release nesse repositório.
+- **Instalação nova:** `banco.sql` **não** foi regerado. Rode `banco.sql` e depois `php index.php tools migrate` (117 tabelas). Mudança de esquema só por migration.
+
+**Passo a passo no servidor de produção**
+
+1. Backup do banco e de `assets/anexos` e `assets/arquivos`.
+2. Crie `application/storage` com escrita para o usuário do PHP (ou defina `STORAGE_PATH` fora da pasta pública).
+3. `php index.php tools migrate`.
+4. Links de recuperação de senha pendentes deixam de valer uma vez: quem pediu precisa pedir de novo.
+
+**O que muda para quem usa o app móvel**
+
+- O access token da API não é mais renovado sozinho. O app renova com `POST /api/v1/refresh` (refresh token de uso único) antes de vencer. Essa mudança no `mobile/` **não passou por type-check nem teste**: rode `npm ci && npm run build` em `mobile/` antes de publicar.
+
+**Mudanças do fechamento da Onda 3 e da Onda 4**
+
+- Ações que alteram dados só aceitam POST com CSRF: exclusão e duplicação de formulário de atendimento, motivos do técnico, entradas (`excluir` e `toggleCredita`), inventários, notificações e modelos de WhatsApp. Links salvos que apontavam para essas ações por GET passam a mostrar "Ação inválida: use o botão da tela".
+- Os scripts `acoes`, `foto-compacta`, `etiqueta-camera`, `assinatura`, `grafico-svg` e `jsqr` são módulos ES em `assets/js/lib/`. O jsQR de terceiros fica em `assets/js/terceiros/` (a pasta `vendor/` é ignorada pelo git). Personalizações que carregavam os caminhos antigos (`assets/js/acoes.js` etc.) precisam usar `js_lib('acoes')` nas views.
+- O cache do service worker da Área do Técnico (`sw-tecnico.js`) está na versão `v11`; o navegador apaga o cache antigo sozinho.
+- `composer analyse` passa limpo: os 197 erros herdados de código estão no `phpstan-baseline.neon`. Não aumente o baseline para esconder erro novo.
+
 
 Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discussions) ou contato@mapos.com.br. Falhas de segurança **não** vão em issue pública: veja o [SECURITY.md](../SECURITY.md).

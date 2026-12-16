@@ -59,7 +59,7 @@
 ## Área do técnico (Onda 3, concluída)
 - `tecnico/*` (dashboard, minhas_os, projetos, projeto, fila, meu_relatorio, perfil, nao_realizadas, motivos, nova_atividade, assinatura_solicitante, parciais de câmera) e `os/atribuir_tecnico` (Central de Atendimento) migrados para componentes v5; JS em `assets/js/modules/tecnico/*` e `os/central.js`.
 - `tema/menu_tecnico.php` removido: `MY_Controller::layout()` usa sempre `tema/menu` (filtrado por permissão). O técnico tem a própria moldura em `tecnico/_topo`/`_nav`.
-- Ainda carregados como scripts clássicos (sem jQuery): `foto-compacta.js`, `etiqueta-camera.js`, `assinatura-canvas.js`, `jsQR.js`, `acoes.js` (`data-confirmar` usa `window.confirm`). Migrar para módulos na Onda 4.
+- Ainda carregados como scripts clássicos (sem jQuery): `foto-compacta.js`, `etiqueta-camera.js`, `assinatura-canvas.js`, `jsQR.js`, `acoes.js` (`data-confirmar` usa `window.confirm`). Migrar para módulos na Onda 4. **Feito na Onda 4** (ver abaixo), menos `fila-offline`, `pwa-tecnico`, `menu-tecnico`, `checkin*` e `assinatura-fullscreen`.
 - Remoção de motivo (`tecnico/remover_motivo_nao_realizado`) e reativação continuam GET; endurecer para POST na Onda 4.
 
 ## Onda 3: restante concluído
@@ -76,4 +76,23 @@
 - `banco.sql` NÃO regerado de propósito: instalação nova = `banco.sql` + `php index.php tools migrate` (verificado: 117 tabelas, sem erro). Mudança de esquema só por migration.
 - docker: `default.conf` do nginx agora tem gzip e charset (cabeçalhos de segurança vêm do PHP).
 - App mobile: renova o access token com `/api/v1/refresh` (uso único) antes de vencer; **sem type-check nem teste** (`mobile/` não tem node_modules aqui). Rodar `npm ci && npm run build` em `mobile/` antes de publicar.
-- Ainda abertos: scripts clássicos (`foto-compacta`, `etiqueta-camera`, `assinatura-canvas`, `jsQR`, `acoes.js`, `grafico-svg`) para módulos ES; `Entradas::toggleCredita` e outras ações por GET; campos fiscais no cadastro rápido de cliente; publicar releases em N4m3r/mapos para o botão Atualizar.
+- Abertos na época: scripts clássicos para módulos ES, `Entradas::toggleCredita` por GET, campos fiscais no cadastro rápido e releases em N4m3r/mapos. Os dois primeiros foram resolvidos na Onda 4; o restante segue abaixo.
+
+## Onda 4 (concluído)
+- `acoes`, `foto-compacta`, `etiqueta-camera`, `assinatura` (antes `assinatura-canvas`), `grafico-svg` e `jsqr` são módulos ES em `assets/js/lib/`, carregados por `js_lib()` (`js_helper.php`) ou importados pelos módulos de página. O jsQR de terceiros está em `assets/js/terceiros/` (`assets/js/vendor/` é ignorado pelo `.gitignore`: não mover para lá).
+- `sw-tecnico.js` (cache `v11`): caminhos novos e sem arquivos que não existem mais (`assets/css/*`, `bootstrap`, `boxicons`, `csrf.js`).
+- `Entradas::toggleCredita` só aceita POST (botão virou formulário com CSRF), com `EntradasAcoesPostTest`.
+- Dois erros fatais corrigidos na API: `TecnicoProjetoController` (`Obra_pontos_model->precisaTeste`) e `RelatorioPdfController` (`HTTP_INTERNAL_ERROR`, que não existe). Sem teste próprio.
+- PHPStan: stubs com caminhos reais do repositório, stubs de `CI_Loader`, `CI_DB_query_builder` e `CI_Email`, `NfceTools` em `NfeService::tools()`. `composer analyse` passa limpo; os 197 erros de código restantes estão em `phpstan-baseline.neon` e não devem crescer.
+- `composer format` aplicado; PHPUnit (2980 testes) e testes de JS (246) verdes.
+
+## Ainda aberto
+- **Scripts clássicos:** `fila-offline`, `pwa-tecnico`, `menu-tecnico`, `checkin`, `checkin-fotos`, `assinatura-fullscreen`, o `provisionar-camera.js` antigo (o módulo novo está em `modules/tecnico/`) e `jquery`/`bootstrap` ainda em `assets/js`. Conferir o que ainda os carrega e remover o que sobrou.
+- **Ações por GET:** conferir outros controllers que alteram dados sem exigir POST (a lista de Onda 3 foi tratada; não houve varredura geral).
+- **Testes:** os dois bugs de API corrigidos não têm teste; `LayoutTest::testNaoExisteMaisOModoLegado` deve ser reavaliado (`assets/css/` já foi removido; `login_cftv_domo.php` ainda cita `login-cftv.css`).
+- **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; alias `vendas/visualizarVenda/ID`; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.
+- **Telas não migradas:** `conecte/emails/clientenovasenha.php` e os PDFs do RH (`rh/*_pdf.php`).
+- **Código morto do PHPStan** a revisar: `Relatorios::receitasBrutasRapid` (checagem de formato redundante), `Localizacao`, `Rh` e `mpdf_helper.php` (condições sempre verdadeiras ou falsas).
+- **Mobile:** `npm ci && npm run build` em `mobile/` (renovação por refresh token sem type-check nem teste).
+- **Release:** publicar em `N4m3r/mapos` para o botão "Atualizar" do painel.
+- **Páginas de impressão** não foram abertas no navegador (chamam `print()` ao carregar).
