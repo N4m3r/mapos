@@ -243,10 +243,13 @@ class Naorealizada_model extends CI_Model
             return false;
         }
 
-        $data = date('Y-m-d', strtotime($nova_data));
-        if (! $data) {
+        // strtotime() devolve false para data inválida, e date() de false dá
+        // 1970-01-01: confere antes de formatar.
+        $timestamp = strtotime((string) $nova_data);
+        if ($timestamp === false) {
             return false;
         }
+        $data = date('Y-m-d', $timestamp);
 
         $this->db->where('idOcorrencia', (int) $idOcorrencia);
         $this->db->update('os_nao_realizada', [

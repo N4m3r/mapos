@@ -649,12 +649,6 @@ parameters:
 			path: application/libraries/REST_Controller.php
 
 		-
-			message: '#^Method Rh_calculo\:\:gerarLancamentoFaltas\(\) should return int but returns false\.$#'
-			identifier: return.type
-			count: 3
-			path: application/libraries/Rh_calculo.php
-
-		-
 			message: '#^Method Rh_calculo\:\:totaisSemana\(\) should return array\{inicio\: string, fim\: string, minutos_trabalhados\: int, minutos_previstos\: int, minutos_faltas\: int, saldo_banco_min\: int, minutos_extras_50\: int, minutos_extras_100\: int\} but returns null\.$#'
 			identifier: return.type
 			count: 1
@@ -737,12 +731,6 @@ parameters:
 			identifier: class.notFound
 			count: 1
 			path: application/models/Conecte_model.php
-
-		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 1
-			path: application/models/Naorealizada_model.php
 
 		-
 			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'

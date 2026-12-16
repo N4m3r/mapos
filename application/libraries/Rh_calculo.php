@@ -357,7 +357,7 @@ class Rh_calculo
      * Só roda se `rh_falta_desconto_automatico` = 1.
      * Se desligado, remove lançamento automático anterior (se houver).
      *
-     * @return int 1 criado | 2 atualizado | -1 removido | 0 sem alteração | false erro/desligado
+     * @return int|false 1 criado | 2 atualizado | -1 removido | 0 sem alteração | false erro/desligado
      */
     public function gerarLancamentoFaltas($colaboradorId, $competencia)
     {
