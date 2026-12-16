@@ -30,6 +30,18 @@
                                 </div>
                             </div>
                             <div class="mb-3">
+                                <label for="cod_fabricante" class="form-label">Código do fabricante</label>
+                                <div class="">
+                                    <input class="form-control" id="cod_fabricante" type="text" name="cod_fabricante" maxlength="60" value="<?php echo set_value('cod_fabricante'); ?>" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="ean" class="form-label">EAN <small>(GTIN)</small></label>
+                                <div class="">
+                                    <input class="form-control" id="ean" type="text" name="ean" maxlength="14" value="<?php echo set_value('ean'); ?>" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
                                 <label for="ncm" class="form-label">NCM <small>(fiscal)</small></label>
                                 <div class="">
                                     <input class="form-control" id="ncm" type="text" name="ncm" maxlength="8" value="<?php echo set_value('ncm'); ?>" placeholder="8 dígitos - obrigatório p/ NF-e" />

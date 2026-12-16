@@ -841,7 +841,7 @@ $permissao_eOs = isset($permissao_eOs) ? $permissao_eOs : false;
                                 <tbody>
                                     <?php foreach ($produtos as $p) {
                                         echo '<tr>';
-                                        echo '<td>' . $p->descricao . '</td>';
+                                        $info = array_filter([!empty($p->cod_fabricante) ? 'Cód. fab.: ' . html_escape($p->cod_fabricante) : null, !empty($p->ncm) ? 'NCM: ' . html_escape($p->ncm) : null, !empty($p->ean) ? 'EAN: ' . html_escape($p->ean) : null]); echo '<td>' . $p->descricao . ($info ? '<br><small class="text-muted">' . implode(' | ', $info) . '</small>' : '') . '</td>';
                                         echo '<td>' . $p->quantidade . '</td>';
                                         if ($permissao_eOs) {
                                             echo '<td>R$ ' . $p->preco ?: $p->precoVenda . '</td>';

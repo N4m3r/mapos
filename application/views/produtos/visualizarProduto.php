@@ -22,6 +22,18 @@
                             </td>
                         </tr>
                         <tr>
+                            <td style="text-align: right; width: 30%"><strong>Código do fabricante</strong></td>
+                            <td><?php echo html_escape($result->cod_fabricante ?? ''); ?></td>
+                        </tr>
+                        <tr>
+                            <td style="text-align: right"><strong>NCM</strong></td>
+                            <td><?php echo html_escape($result->ncm ?? ''); ?></td>
+                        </tr>
+                        <tr>
+                            <td style="text-align: right"><strong>EAN</strong></td>
+                            <td><?php echo html_escape($result->ean ?? ''); ?></td>
+                        </tr>
+                        <tr>
                             <td style="text-align: right; width: 30%"><strong>Descrição</strong></td>
                             <td>
                                 <?php echo html_escape($result->descricao); ?>
