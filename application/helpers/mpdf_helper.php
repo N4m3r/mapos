@@ -33,6 +33,30 @@ if (! function_exists('mpdfCriar')) {
     }
 }
 
+if (! function_exists('mpdf_css_local')) {
+    /**
+     * Troca <link rel="stylesheet" href=".../assets/dist/NOME.css"> pelo caminho do
+     * arquivo no disco. O mPDF sem rede (MpdfClienteSemRede) responde 403 a
+     * qualquer URL, inclusive a do próprio site, e o PDF sairia sem estilo. Só os
+     * CSS compilados de assets/dist que existem em FCPATH são trocados: nenhuma
+     * outra URL ou caminho do HTML passa a ser lido do disco.
+     */
+    function mpdf_css_local(string $html): string
+    {
+        $dist = str_replace('\\', '/', rtrim((string) FCPATH, '/\\')) . '/assets/dist/';
+
+        return (string) preg_replace_callback(
+            '#(<link\b[^>]*\bhref=["\'])[^"\']*assets/dist/([a-z0-9._-]+\.css)(["\'][^>]*>)#i',
+            static function (array $m) use ($dist): string {
+                $arquivo = $dist . $m[2];
+
+                return is_file($arquivo) ? $m[1] . $arquivo . $m[3] : $m[0];
+            },
+            $html
+        );
+    }
+}
+
 /**
  * Gera PDF via mPDF.
  *
@@ -49,6 +73,7 @@ function pdf_create($html, $filename, $stream = true, $landscape = false)
 
     $tempFiles = [];
     $html = mpdf_materialize_data_uri_images((string) $html, $tempDir, $tempFiles);
+    $html = mpdf_css_local($html);
 
     // Segurança: se o HTML ainda for grande, sobe o backtrack_limit só nesta request.
     $htmlLen = strlen($html);

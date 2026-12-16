@@ -103,7 +103,10 @@ try {
     return `${propriedade}-${lados[0]}:${inicio};${propriedade}-${lados[1]}:${fim}`;
   });
 
-  writeFileSync(join(raiz, 'assets/dist/pdf.css'), fisico);
+  // O mPDF só reconhece font-weight normal/bold: o 700 do Tailwind sai sem negrito.
+  const pesos = fisico.replace(/font-weight:(\d+)/g, (_, peso) => `font-weight:${Number(peso) >= 600 ? 'bold' : 'normal'}`);
+
+  writeFileSync(join(raiz, 'assets/dist/pdf.css'), pesos);
 } finally {
   rmSync(pasta, { recursive: true, force: true });
 }
