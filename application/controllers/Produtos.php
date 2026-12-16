@@ -103,6 +103,11 @@ class Produtos extends MY_Controller
                 }
             }
 
+            $ean = (string) preg_replace('/\D/', '', (string) $this->input->post('ean'));
+            if (! isset($erros['ean']) && $ean !== '' && ! produtoEanValido($ean)) {
+                $erros['ean'] = 'EAN/GTIN inválido: informe 8, 12, 13 ou 14 dígitos com o dígito verificador correto, ou deixe em branco.';
+            }
+
             if ($erros === []) {
                 $dados = produtoDadosDoFormulario($this->input->post(), $precos['precoCompra'], $precos['precoVenda']);
                 $estoqueNovo = $dados['estoque'];
@@ -134,7 +139,7 @@ class Produtos extends MY_Controller
 
         $post = $this->input->method() === 'post' ? $this->input->post() : null;
         $valores = [];
-        foreach (['codDeBarra', 'descricao', 'unidade', 'ncm', 'cest', 'cfop', 'precoCompra', 'precoVenda', 'estoque', 'estoqueMinimo'] as $campo) {
+        foreach (['codDeBarra', 'descricao', 'unidade', 'cod_fabricante', 'ean', 'ncm', 'cest', 'cfop', 'precoCompra', 'precoVenda', 'estoque', 'estoqueMinimo'] as $campo) {
             $valores[$campo] = is_array($post) ? (is_string($post[$campo] ?? null) ? $post[$campo] : '') : (string) ($produto->{$campo} ?? '');
         }
         // Novo produto: entra e sai do estoque, como na v4.

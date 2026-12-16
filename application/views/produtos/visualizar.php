@@ -23,6 +23,8 @@ $secoes = [
     'Produto' => array_filter([
         'Código' => (string) $id,
         'Código de barras' => (string) $produto->codDeBarra,
+        'Código do fabricante' => (string) ($produto->cod_fabricante ?? ''),
+        'EAN / GTIN' => (string) ($produto->ean ?? ''),
         'Unidade' => unidadesDeMedida()[$unidade] ?? $unidade,
         'Movimenta o estoque' => $movimento === [] ? 'Não' : implode(' e ', $movimento),
     ], static fn ($valor) => $valor !== ''),

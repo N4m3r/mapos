@@ -110,6 +110,9 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         <tr class="bg-surface-subtle">
                             <th class="text-left">Qtd</th>
                             <th class="text-left">Produto</th>
+                            <th class="text-left">Cód. fab.</th>
+                            <th class="text-left">NCM</th>
+                            <th class="text-left">EAN</th>
                             <th class="text-left">Unitário</th>
                             <th class="text-left">Subtotal</th>
                         </tr>
@@ -121,12 +124,15 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 echo '<tr>';
                 echo '<td>' . e($p->quantidade) . '</td>';
                 echo '<td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
+                echo '<td>' . e($p->ncm ?? '') . '</td>';
+                echo '<td>' . e($p->ean ?? '') . '</td>';
                 echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
                 echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                 echo '</tr>';
             } ?>
                         <tr>
-                            <td colspan="3" class="text-right"><strong>Total:</strong></td>
+                            <td colspan="6" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                         </tr>
                     </tbody>
@@ -302,6 +308,9 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         <tr class="bg-surface-subtle">
                             <th class="text-left">Qtd</th>
                             <th class="text-left">Produto</th>
+                            <th class="text-left">Cód. fab.</th>
+                            <th class="text-left">NCM</th>
+                            <th class="text-left">EAN</th>
                             <th class="text-left">Unitário</th>
                             <th class="text-left">Subtotal</th>
                         </tr>
@@ -313,12 +322,15 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 echo '<tr>';
                 echo '<td>' . e($p->quantidade) . '</td>';
                 echo '<td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
+                echo '<td>' . e($p->ncm ?? '') . '</td>';
+                echo '<td>' . e($p->ean ?? '') . '</td>';
                 echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
                 echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                 echo '</tr>';
             } ?>
                         <tr>
-                            <td colspan="3" class="text-right"><strong>Total:</strong></td>
+                            <td colspan="6" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                         </tr>
                     </tbody>

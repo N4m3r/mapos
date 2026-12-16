@@ -10,6 +10,9 @@
 $verValores = $pode['valores'] ?? true;
 $colunas = [
     ['label' => 'Produto', 'class' => 'min-w-48 [overflow-wrap:anywhere]', 'render' => fn ($p) => (string) $p->descricao],
+    ['label' => 'Cód. fab.', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($p) => (string) ($p->cod_fabricante ?? '')],
+    ['label' => 'NCM', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($p) => (string) ($p->ncm ?? '')],
+    ['label' => 'EAN', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($p) => (string) ($p->ean ?? '')],
     ['label' => 'Qtd.', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (0 + $p->quantidade)],
     ['label' => 'Preço', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => dinheiro($p->preco)],
 ];

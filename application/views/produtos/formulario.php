@@ -96,6 +96,16 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
                     'help' => 'Vazio usa o padrão da configuração fiscal.',
                     'attrs' => ['maxlength' => 5, 'inputmode' => 'numeric', 'autocomplete' => 'off'],
                 ])) ?>
+                <?= component('input', $campo('cod_fabricante', [
+                    'label' => 'Código do fabricante',
+                    'help' => 'Modelo ou part number. Aparece na OS.',
+                    'attrs' => ['maxlength' => 60, 'autocomplete' => 'off'],
+                ])) ?>
+                <?= component('input', $campo('ean', [
+                    'label' => 'EAN / GTIN',
+                    'help' => '8, 12, 13 ou 14 dígitos. Só preencha se tiver o código confirmado.',
+                    'attrs' => ['maxlength' => 14, 'inputmode' => 'numeric', 'autocomplete' => 'off'],
+                ])) ?>
             </div>
         </section>
 

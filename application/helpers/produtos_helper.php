@@ -50,6 +50,9 @@ if (! function_exists('produtoDadosDoFormulario')) {
             'codDeBarra' => $texto('codDeBarra'),
             'descricao' => $texto('descricao'),
             'unidade' => $texto('unidade'),
+            // Identificação do item (a cliente exige na OS): código do fabricante e EAN/GTIN.
+            'cod_fabricante' => mb_substr($texto('cod_fabricante'), 0, 60),
+            'ean' => $digitos('ean'),
             // Dados fiscais do fork: só dígitos (NCM 8, CEST 7, CFOP 4).
             'ncm' => $digitos('ncm'),
             'cest' => $digitos('cest'),
@@ -61,6 +64,29 @@ if (! function_exists('produtoDadosDoFormulario')) {
             'entrada' => empty($post['entrada']) ? 0 : 1,
             'saida' => empty($post['saida']) ? 0 : 1,
         ];
+    }
+}
+
+if (! function_exists('produtoEanValido')) {
+    /**
+     * EAN/GTIN válido: 8, 12, 13 ou 14 dígitos e o dígito verificador GS1
+     * correto. Vazio não passa por aqui (o campo é opcional).
+     */
+    function produtoEanValido(string $ean): bool
+    {
+        if (! preg_match('/^\d+$/', $ean) || ! in_array(strlen($ean), [8, 12, 13, 14], true)) {
+            return false;
+        }
+
+        $digitos = array_map('intval', str_split($ean));
+        $verificador = array_pop($digitos);
+        $soma = 0;
+        // Pesos 3,1,3,1... da direita para a esquerda, sem contar o verificador.
+        foreach (array_reverse($digitos) as $i => $d) {
+            $soma += $d * ($i % 2 === 0 ? 3 : 1);
+        }
+
+        return (10 - $soma % 10) % 10 === $verificador;
     }
 }
 

@@ -97,6 +97,11 @@ $config = [
             'rules' => 'required|trim|max_length[10]',
         ],
         [
+            'field' => 'cod_fabricante',
+            'label' => 'Código do fabricante',
+            'rules' => 'trim|max_length[60]',
+        ],
+        [
             'field' => 'precoCompra',
             'label' => 'Preço de compra',
             'rules' => 'required|trim',

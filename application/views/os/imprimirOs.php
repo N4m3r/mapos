@@ -120,6 +120,9 @@ $totalProdutos = 0;
                             <thead>
                                 <tr>
                                     <th>PRODUTO(S)</th>
+                                    <th class="w-[12%] text-center">CÓD. FAB.</th>
+                                    <th class="w-[10%] text-center">NCM</th>
+                                    <th class="w-[12%] text-center">EAN</th>
                                     <th class="w-[10%] text-center">QTD</th>
                                     <th class="w-[10%] text-center">UNT</th>
                                     <th class="w-[15%] text-right">SUBTOTAL</th>
@@ -130,13 +133,16 @@ $totalProdutos = 0;
                                     $totalProdutos = $totalProdutos + $p->subTotal;
                                     echo '<tr>';
                                     echo '  <td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                                    echo '  <td class="text-center">' . e($p->cod_fabricante ?? '') . '</td>';
+                                    echo '  <td class="text-center">' . e($p->ncm ?? '') . '</td>';
+                                    echo '  <td class="text-center">' . e($p->ean ?? '') . '</td>';
                                     echo '  <td class="text-center">' . e($p->quantidade) . '</td>';
                                     echo '  <td class="text-center">' . number_format($p->preco ?: $p->precoVenda, 2, ',', '.') . '</td>';
                                     echo '  <td class="text-right">R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                                     echo '</tr>';
                                 endforeach; ?>
                                 <tr>
-                                    <td colspan="3" class="text-right"><b>TOTAL PRODUTOS:</b></td>
+                                    <td colspan="6" class="text-right"><b>TOTAL PRODUTOS:</b></td>
                                     <td class="text-right"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                 </tr>
                             </tbody>
@@ -352,7 +358,10 @@ $totalProdutos = 0;
                                 <thead>
                                     <tr>
                                         <th>PRODUTO(S)</th>
-                                        <th class="w-[10%] text-center">QTD</th>
+                                        <th class="w-[12%] text-center">CÓD. FAB.</th>
+                                    <th class="w-[10%] text-center">NCM</th>
+                                    <th class="w-[12%] text-center">EAN</th>
+                                    <th class="w-[10%] text-center">QTD</th>
                                         <th class="w-[10%] text-center">UNT</th>
                                         <th class="w-[15%] text-right">SUBTOTAL</th>
                                     </tr>
@@ -362,13 +371,16 @@ $totalProdutos = 0;
                                         $totalProdutos = $totalProdutos + $p->subTotal;
                                         echo '<tr>';
                                         echo '  <td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                                        echo '  <td class="text-center">' . e($p->cod_fabricante ?? '') . '</td>';
+                                        echo '  <td class="text-center">' . e($p->ncm ?? '') . '</td>';
+                                        echo '  <td class="text-center">' . e($p->ean ?? '') . '</td>';
                                         echo '  <td class="text-center">' . e($p->quantidade) . '</td>';
                                         echo '  <td class="text-center">' . number_format($p->preco ?: $p->precoVenda, 2, ',', '.') . '</td>';
                                         echo '  <td class="text-right">R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                                         echo '</tr>';
                                     endforeach; ?>
                                     <tr>
-                                        <td colspan="3" class="text-right"><b>TOTAL PRODUTOS:</b></td>
+                                        <td colspan="6" class="text-right"><b>TOTAL PRODUTOS:</b></td>
                                         <td class="text-right"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                     </tr>
                                 </tbody>
