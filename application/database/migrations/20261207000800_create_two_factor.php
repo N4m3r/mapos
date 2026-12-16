@@ -16,15 +16,23 @@ class Migration_create_two_factor extends CI_Migration
 {
     public function up()
     {
-        $this->dbforge->add_column('usuarios', [
+        // Idempotente: o fork já criava totp_ultimo_passo (e o banco.sql o traz).
+        $colunas = [
             'totp_secreto' => ['type' => 'TEXT', 'null' => true],
             'totp_ativado_em' => ['type' => 'DATETIME', 'null' => true],
             'totp_ultimo_passo' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
-        ]);
+        ];
+        foreach ($colunas as $nome => $definicao) {
+            if (! $this->db->field_exists($nome, 'usuarios')) {
+                $this->dbforge->add_column('usuarios', [$nome => $definicao]);
+            }
+        }
 
-        $this->dbforge->add_column('permissoes', [
-            'exigir_2fa' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0, 'null' => false],
-        ]);
+        if (! $this->db->field_exists('exigir_2fa', 'permissoes')) {
+            $this->dbforge->add_column('permissoes', [
+                'exigir_2fa' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0, 'null' => false],
+            ]);
+        }
 
         $this->dbforge->add_field([
             'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],

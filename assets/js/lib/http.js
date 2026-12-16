@@ -89,8 +89,17 @@ export async function requisicao(url, { metodo = 'GET', dados = null, headers = 
     const resposta = await fetch(url, opcoes);
     atualizarCamposCsrf();
 
-    const ehJson = (resposta.headers.get('Content-Type') ?? '').includes('application/json');
-    const corpo = ehJson ? await resposta.json() : await resposta.text();
+    let ehJson = (resposta.headers.get('Content-Type') ?? '').includes('application/json');
+    let corpo = ehJson ? await resposta.json() : await resposta.text();
+    // Endpoints antigos respondem JSON sem o Content-Type: se o texto é JSON válido, devolve o objeto.
+    if (!ehJson && typeof corpo === 'string' && /^\s*[[{]/.test(corpo)) {
+        try {
+            corpo = JSON.parse(corpo);
+            ehJson = true;
+        } catch {
+            // Era HTML ou texto que só começa com { ou [.
+        }
+    }
 
     if (!resposta.ok) {
         const mensagem = (ehJson && corpo?.message) || `Erro ${resposta.status}`;

@@ -14,6 +14,7 @@ class Rh extends MY_Controller
     {
         parent::__construct();
         $this->load->helper('form');
+        $this->load->helper('rh_ui');
         $this->load->library('rh_admin');
         $this->load->model('rh_colaboradores_model');
         $this->load->model('rh_ponto_model');
