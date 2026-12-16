@@ -96,4 +96,12 @@ final class EmitenteCabecalhoViewTest extends TestCase
         $this->assertStringContainsString("load->view('comum/_emitente_cabecalho'", $fonte);
         $this->assertStringNotContainsString('Você precisa configurar os dados do emitente', $fonte);
     }
+
+    public function testPortalDoClienteMostraALogoDoEmitenteComMarcaDeReserva(): void
+    {
+        $fonte = (string) file_get_contents(APPPATH . 'views/conecte/template.php');
+
+        $this->assertStringContainsString('emitente_logo_url()', $fonte);
+        $this->assertMatchesRegularExpression('/\$logoEmitente !== null.*?<img src="<\?= e\(\$logoEmitente\) \?>".*?\} else \{.*?icon\(\'wrench\'/s', $fonte);
+    }
 }
