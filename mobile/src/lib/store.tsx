@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import * as api from './api';
 import { ApiError } from './http';
 import { clearBrand, clearServerUrl, getAreaPreferida, getBrand, setAreaPreferida, getServerUrl, resolveServerUrl, setBrand, setServerUrl, type Brand } from './config';
-import { can as canPermission, clearSession, flattenPermissions, getSession, saveSession, type Session } from './session';
+import { can as canPermission, clearSession, flattenPermissions, getSession, renovacaoDe, saveSession, venceEm, type Session } from './session';
 import { areasDisponiveis, detectArea, homePathFor, type Area } from './area';
 import { navigate } from './router';
 
@@ -107,7 +107,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!conta.permissions) return;
       const novas = flattenPermissions({ permissions: conta.permissions } as Parameters<typeof flattenPermissions>[0]);
       if (JSON.stringify(novas) === JSON.stringify(atual.permissions)) return;
-      setSessionState(saveSession(atual.token, atual.user, novas));
+      setSessionState(saveSession(atual.token, atual.user, novas, { refreshToken: atual.refreshToken, expiraEm: atual.expiraEm }));
     } catch {
       /* sem rede ou token vencido: as telas tratam; mantém as permissões guardadas */
     }
@@ -142,6 +142,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, [brand?.emitente?.url_logo]);
 
+  // Renova o access token com o refresh token (uso único) um minuto antes de vencer,
+  // ao voltar ao primeiro plano e quando o app abre. Falha de rede mantém a sessão;
+  // refresh recusado (401/403) encerra a sessão.
+  const renovarSessao = useCallback(async () => {
+    const atual = getSession();
+    if (!serverUrl || !atual?.refreshToken || !venceEm(atual)) return;
+    try {
+      const result = await api.refresh(serverUrl, atual.refreshToken);
+      setSessionState(saveSession(result.access_token, atual.user, atual.permissions, renovacaoDe(result)));
+    } catch (err) {
+      if (err instanceof ApiError && err.isAuthFailure) {
+        clearSession();
+        setSessionState(null);
+        setStatus('logged-out');
+      }
+    }
+  }, [serverUrl]);
+
+  useEffect(() => {
+    if (!session?.refreshToken) return undefined;
+    void renovarSessao();
+    const intervalo = window.setInterval(() => void renovarSessao(), 30_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void renovarSessao(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [session?.refreshToken, renovarSessao]);
+
   const signIn = useCallback(
     async (email: string, password: string, codigo?: string) => {
       if (!serverUrl) throw new Error('Configure a URL do servidor.');
@@ -150,7 +180,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const result = await api.login(serverUrl, { email, password, codigo });
         const permissions = flattenPermissions(result);
         const conta = await api.conta(serverUrl, result.access_token);
-        const next = saveSession(result.access_token, conta.usuario, permissions);
+        const next = saveSession(result.access_token, conta.usuario, permissions, renovacaoDe(result));
         setSessionState(next);
         setTwoFactor(false);
         setStatus('ready');

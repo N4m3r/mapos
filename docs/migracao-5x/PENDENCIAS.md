@@ -68,3 +68,12 @@
 - Edições de formulário que antes eram GET (excluir/duplicar formulário de atendimento, remover motivo do técnico) agora usam POST com CSRF nas telas; os controllers ainda respondem a GET (endurecer na Onda 4).
 - `assets/css/` (legado: tecnico.css, obras.css, rh.css...) já não é carregado pelas views migradas; `LayoutTest::testNaoExisteMaisOModoLegado` continua falhando até a pasta ser removida (`login_cftv_domo.php` ainda cita `login-cftv.css`).
 - Ainda não migrados: `conecte/emails/clientenovasenha.php` (e-mail HTML) e as telas de PDF do RH (`rh/*_pdf.php`).
+
+## Fechamento da Onda 3
+- Testado no navegador (admin, técnico e colaborador) contra um MySQL isolado; bugs achados foram corrigidos. Páginas de impressão não foram abertas no navegador (chamam `print()` ao carregar).
+- Suíte PHP e JS verdes (no Windows o teste Cftv precisa de `OPENSSL_CONF=C:/xampp/php/extras/ssl/openssl.cnf`).
+- Ações destrutivas só por POST: formulários de atendimento, motivos do técnico, entradas, inventários, notificações e modelos de WhatsApp.
+- `banco.sql` NÃO regerado de propósito: instalação nova = `banco.sql` + `php index.php tools migrate` (verificado: 117 tabelas, sem erro). Mudança de esquema só por migration.
+- docker: `default.conf` do nginx agora tem gzip e charset (cabeçalhos de segurança vêm do PHP).
+- App mobile: renova o access token com `/api/v1/refresh` (uso único) antes de vencer; **sem type-check nem teste** (`mobile/` não tem node_modules aqui). Rodar `npm ci && npm run build` em `mobile/` antes de publicar.
+- Ainda abertos: scripts clássicos (`foto-compacta`, `etiqueta-camera`, `assinatura-canvas`, `jsQR`, `acoes.js`, `grafico-svg`) para módulos ES; `Entradas::toggleCredita` e outras ações por GET; campos fiscais no cadastro rápido de cliente; publicar releases em N4m3r/mapos para o botão Atualizar.

@@ -86,6 +86,11 @@ export async function login(baseUrl: string, payload: LoginPayload): Promise<Log
   return unwrap<LoginResult>(baseUrl, '/api/v1/login', { method: 'POST', body });
 }
 
+/** /api/v1/refresh: troca o refresh token (uso único) por um novo par de tokens. */
+export async function refresh(baseUrl: string, refreshToken: string): Promise<LoginResult> {
+  return unwrap<LoginResult>(baseUrl, '/api/v1/refresh', { method: 'POST', body: { refresh_token: refreshToken } });
+}
+
 /** /api/v1/reGenToken — renova o token com um token válido. */
 export async function regenToken(baseUrl: string, token: string): Promise<LoginResult> {
   return unwrap<LoginResult>(baseUrl, '/api/v1/reGenToken', { token });
