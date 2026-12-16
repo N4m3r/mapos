@@ -104,5 +104,5 @@
 - **Push:** a branch `atualizacao-5.3.3` tem os commits locais; falta enviar.
 - **Páginas de impressão e telas** não foram abertas no navegador (sem MySQL aqui); os PDFs foram conferidos de verdade, as impressões HTML só por testes de renderização.
 - **Scripts em `assets/js` (opcional):** `fila-offline`, `pwa-tecnico`, `tecnico-posicao`, `app`, `tema`, `imprimir`, `rh-facial`, `forca-senha` seguem como estão (sem jQuery); converter para módulos ES é opcional. A linha `APP_JQUERY3` do seu `application/.env` pode ser apagada.
-- **PHPStan:** os 190 avisos restantes estão no `phpstan-baseline.neon` (defesas redundantes e falsos positivos revisados); não deixe o baseline crescer.
+- **PHPStan:** os 192 avisos restantes estão no `phpstan-baseline.neon` (defesas redundantes e falsos positivos revisados); não deixe o baseline crescer.
 - **Ações por GET:** a varredura foi estática (heurística); não cobre ação escondida atrás de helper.
