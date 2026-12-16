@@ -37,6 +37,11 @@ parameters:
     # correspondência depois de uma correção.
     reportUnmatchedIgnoredErrors: false
 
+    ignoreErrors:
+        # PhpSpreadsheet é dependência opcional (importação de planilha de obra),
+        # fora do composer.json: a classe só existe se o admin instalar.
+        - '#unknown class PhpOffice\\PhpSpreadsheet\\IOFactory#'
+
     # O CI3 popula model e biblioteca por assignação dinâmica
     # ($this->os_model = $this->load->model('os_model')), sem declarar a
     # propriedade. As classes abaixo entram como "universal object crates":

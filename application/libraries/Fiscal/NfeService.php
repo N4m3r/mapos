@@ -9,7 +9,6 @@ use NFePHP\DA\NFe\Danfe;
 use NFePHP\NFe\Common\Standardize;
 use NFePHP\NFe\Complements;
 use NFePHP\NFe\Make;
-use NFePHP\NFe\Tools;
 use stdClass;
 
 require_once APPPATH . 'helpers/tributacao_helper.php';
@@ -27,7 +26,7 @@ class NfeService
     private object $config;      // linha de configuracoes_nfe
     private object $emitente;    // linha da tabela emitente
     private ?Certificate $certificado = null;
-    private ?Tools $tools = null; // carregado sob demanda (assinar/transmitir)
+    private ?NfceTools $tools = null; // carregado sob demanda (assinar/transmitir)
     private int $modelo = 55;
 
     /** Formas de pagamento do PDV -> tPag da NF-e/NFC-e. */
@@ -66,7 +65,7 @@ class NfeService
      * Inicializa (uma vez) o Tools da NFePHP com o certificado.
      * Só é necessário para assinar/transmitir — a montagem do XML (rascunho) não usa.
      */
-    private function tools(): Tools
+    private function tools(): NfceTools
     {
         if ($this->tools === null) {
             $this->certificado = CertificadoHelper::carregar($this->config->certificado_path, $this->config->senha_certificado);

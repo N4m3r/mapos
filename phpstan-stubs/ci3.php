@@ -185,9 +185,11 @@ class CI_Model
 
 // Constantes definidas pelo index.php do CI3 e pelo core, antes de qualquer
 // controller carregar.
-const BASEPATH = '/var/www/html/';
-const APPPATH = '/var/www/html/application/';
-const FCPATH = '/var/www/html/';
+// Caminhos reais do repositório (e não /var/www/html), para o PHPStan achar os
+// arquivos dos require_once feitos com APPPATH/FCPATH.
+const BASEPATH = __DIR__ . '/../application/vendor/codeigniter/framework/system/';
+const APPPATH = __DIR__ . '/../application/';
+const FCPATH = __DIR__ . '/../';
 const SELF = 'index.php';
 const VIEWPATH = APPPATH . 'views/';
 const WRITEPATH = FCPATH;
@@ -221,6 +223,31 @@ function config_item($item)
 {
 }
 
+// Pais de MY_Loader e CI_DB_com_cache, só com o que as sobrescritas chamam.
+class CI_Loader
+{
+    public function database($params = '', $return = false, $query_builder = null)
+    {
+        return null;
+    }
+}
+
+class CI_DB_query_builder
+{
+    /** @var array */
+    public $data_cache = [];
+
+    public function list_fields($table)
+    {
+        return [];
+    }
+
+    public function query($sql, $binds = false, $return_object = null)
+    {
+        return null;
+    }
+}
+
 // CI_Email é a classe que MY_Email estende. Vazia porque o PHPStan só precisa
 // que o nome exista paraMY_Email resolver.
 class CI_Email
@@ -238,6 +265,21 @@ class CI_Email
     public function send($auto_clear = true)
     {
         return $this;
+    }
+
+    /** Anexa um arquivo (usado por MY_Email::enviarFila). */
+    public function attach($file, $disposition = '', $newname = null, $mime = '')
+    {
+        return $this;
+    }
+
+    protected function _get_message_id()
+    {
+        return '';
+    }
+
+    protected function _build_headers()
+    {
     }
 
     /** @var string */

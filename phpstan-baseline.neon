@@ -1,52 +1,34 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Binary operation "\+" between \(array\<string\>\|string\) and float results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/Financeiro.php
-
-		-
-			message: '#^Call to function is_numeric\(\) with float will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: application/controllers/Financeiro.php
-
-		-
-			message: '#^Function date_format invoked with 1 parameter, 2 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: application/controllers/Financeiro.php
-
-		-
-			message: '#^Loose comparison using \!\= between non\-falsy\-string and null will always evaluate to true\.$#'
-			identifier: notEqual.alwaysTrue
-			count: 1
-			path: application/controllers/Financeiro.php
-
-		-
-			message: '#^Parameter \#1 \$object of function date_format expects DateTimeInterface, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: application/controllers/Financeiro.php
+			message: '#^Result of closure \(void\) is used\.$#'
+			identifier: callable.void
+			count: 4
+			path: application/controllers/Agenda.php
 
 		-
 			message: '#^Unreachable statement \- code above always terminates\.$#'
 			identifier: deadCode.unreachable
+			count: 4
+			path: application/controllers/Chamadoscobranca.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: application/controllers/Checkin.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
 			count: 2
-			path: application/controllers/Financeiro.php
+			path: application/controllers/Localizacao.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 5\> results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/Mine.php
-
-		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 6\> results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/Mine.php
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 2
+			path: application/controllers/Localizacao.php
 
 		-
 			message: '#^Binary operation "\*" between string and int\<2, 10\> results in an error\.$#'
@@ -61,22 +43,34 @@ parameters:
 			path: application/controllers/Mine.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
+			message: '#^Binary operation "\*" between string and int\<2, max\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
+			path: application/controllers/Mine.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
 			count: 1
 			path: application/controllers/Mine.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 5\> results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Method Nfe\:\:barcodeChave\(\) is unused\.$#'
+			identifier: method.unused
 			count: 1
-			path: application/controllers/Os.php
+			path: application/controllers/Nfe.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 6\> results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Comparison operation "\>" between \*NEVER\* and 10 results in an error\.$#'
+			identifier: greater.invalid
 			count: 1
-			path: application/controllers/Os.php
+			path: application/controllers/Obras.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: application/controllers/Obras.php
 
 		-
 			message: '#^Binary operation "\*" between string and int\<2, 10\> results in an error\.$#'
@@ -91,8 +85,14 @@ parameters:
 			path: application/controllers/Os.php
 
 		-
-			message: '#^Loose comparison using \=\= between true and '''' will always evaluate to false\.$#'
-			identifier: equal.alwaysFalse
+			message: '#^Binary operation "\*" between string and int\<2, max\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
+			path: application/controllers/Os.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
 			count: 1
 			path: application/controllers/Os.php
 
@@ -103,10 +103,16 @@ parameters:
 			path: application/controllers/Os.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
 			count: 1
-			path: application/controllers/Os.php
+			path: application/controllers/Relatorios.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between ''pdf'' and ''pdf'' will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: application/controllers/Relatorios.php
 
 		-
 			message: '#^Unreachable statement \- code above always terminates\.$#'
@@ -115,16 +121,46 @@ parameters:
 			path: application/controllers/Relatorios.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 5\> results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/Vendas.php
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 2
+			path: application/controllers/Rh.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 6\> results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
 			count: 1
-			path: application/controllers/Vendas.php
+			path: application/controllers/Rh.php
+
+		-
+			message: '#^Offset ''rh_clt_vt_percentual'' on array\{rh_clt_calcular_inss\: ''0''\|''1'', rh_clt_calcular_irrf\: ''0''\|''1'', rh_clt_mostrar_fgts\: ''0''\|''1'', rh_clt_fgts_aliquota\: string, rh_clt_vt_ativo\: ''0''\|''1'', rh_clt_vt_percentual\: string, rh_clt_vt_valor_fixo\: string, rh_clt_outras_deducoes\: string, \.\.\.\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: application/controllers/Rh.php
+
+		-
+			message: '#^Result of && is always true\.$#'
+			identifier: booleanAnd.alwaysTrue
+			count: 1
+			path: application/controllers/Rh.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: application/controllers/Rh.php
+
+		-
+			message: '#^Offset ''IMPRIMIR_ANEXOS'' on non\-empty\-array\<mixed\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: application/controllers/Tecnico.php
+
+		-
+			message: '#^Result of closure \(void\) is used\.$#'
+			identifier: callable.void
+			count: 9
+			path: application/controllers/Tecnico.php
 
 		-
 			message: '#^Binary operation "\*" between string and int\<2, 10\> results in an error\.$#'
@@ -139,9 +175,9 @@ parameters:
 			path: application/controllers/Vendas.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
+			message: '#^Binary operation "\*" between string and int\<2, max\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
 			path: application/controllers/Vendas.php
 
 		-
@@ -149,24 +185,6 @@ parameters:
 			identifier: binaryOp.invalid
 			count: 1
 			path: application/controllers/api/v1/ApiController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/ApiController.php
-
-		-
-			message: '#^Binary operation "\*" between 20\|non\-empty\-array\|non\-falsy\-string and non\-empty\-array\|non\-falsy\-string results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/api/v1/ClientesController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/ClientesController.php
 
 		-
 			message: '#^Binary operation "\*" between non\-empty\-array\|non\-falsy\-string and 20\|non\-empty\-array\|non\-falsy\-string results in an error\.$#'
@@ -181,44 +199,8 @@ parameters:
 			path: application/controllers/api/v1/OsController.php
 
 		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/OsController.php
-
-		-
-			message: '#^Variable \$new_file_name might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: application/controllers/api/v1/OsController.php
-
-		-
-			message: '#^Variable \$totalProdutos might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: application/controllers/api/v1/OsController.php
-
-		-
-			message: '#^Variable \$totalServico might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: application/controllers/api/v1/OsController.php
-
-		-
-			message: '#^Variable \$url might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: application/controllers/api/v1/OsController.php
-
-		-
 			message: '#^Binary operation "\*" between 20\|non\-empty\-array\|non\-falsy\-string and non\-empty\-array\|non\-falsy\-string results in an error\.$#'
 			identifier: binaryOp.invalid
-			count: 1
-			path: application/controllers/api/v1/ProdutosController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
 			count: 1
 			path: application/controllers/api/v1/ProdutosController.php
 
@@ -229,64 +211,16 @@ parameters:
 			path: application/controllers/api/v1/ServicosController.php
 
 		-
-			message: '#^Path in require\(\) "/var/www/html/application/libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/ServicosController.php
-
-		-
 			message: '#^Binary operation "\*" between 20\|non\-empty\-array\|non\-falsy\-string and non\-empty\-array\|non\-falsy\-string results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
 			path: application/controllers/api/v1/UsuariosController.php
 
 		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
+			message: '#^Strict comparison using \!\=\= between string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
 			count: 1
-			path: application/controllers/api/v1/UsuariosController.php
-
-		-
-			message: '#^Variable \$user in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: application/controllers/api/v1/UsuariosController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/client/ClientCobrancasController.php
-
-		-
-			message: '#^Deprecated in PHP 8\.4\: Parameter \#1 \$idVendas \(int\) is implicitly nullable via default value null\.$#'
-			identifier: parameter.implicitlyNullable
-			count: 1
-			path: application/controllers/api/v1/client/ClientComprasController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/client/ClientComprasController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/client/ClientLoginController.php
-
-		-
-			message: '#^Deprecated in PHP 8\.4\: Parameter \#1 \$id \(int\) is implicitly nullable via default value null\.$#'
-			identifier: parameter.implicitlyNullable
-			count: 1
-			path: application/controllers/api/v1/client/ClientOsController.php
-
-		-
-			message: '#^Path in require\(\) "/var/www/html/application//libraries/REST_Controller\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/controllers/api/v1/client/ClientOsController.php
+			path: application/helpers/avisos_atendimento_helper.php
 
 		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
@@ -373,7 +307,55 @@ parameters:
 			path: application/helpers/codegen_helper.php
 
 		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: application/helpers/danfe_helper.php
+
+		-
+			message: '#^Binary operation "\*" between non\-empty\-string and int results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: application/helpers/general_helper.php
+
+		-
+			message: '#^Binary operation "\*" between non\-empty\-string and int\<1, 11\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: application/helpers/general_helper.php
+
+		-
+			message: '#^Call to function password_verify\(\) on a separate line has no effect\.$#'
+			identifier: function.resultUnused
+			count: 1
+			path: application/helpers/general_helper.php
+
+		-
+			message: '#^Offset ''icone'' on array\{titulo\: string, itens\: non\-empty\-array\<int, array\>\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: application/helpers/menu_navegacao_helper.php
+
+		-
+			message: '#^Comparison operation "\<" between int\<1, max\> and 1 is always false\.$#'
+			identifier: smaller.alwaysFalse
+			count: 2
+			path: application/helpers/mpdf_helper.php
+
+		-
+			message: '#^Result of \|\| is always false\.$#'
+			identifier: booleanOr.alwaysFalse
+			count: 1
+			path: application/helpers/mpdf_helper.php
+
+		-
 			message: '#^PHPDoc tag @param has invalid value \(bool	whether or not the content is an image file\)\: Unexpected token "whether", expected variable at offset 56 on line 5$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: application/helpers/security_helper.php
+
+		-
+			message: '#^PHPDoc tag @param has invalid value \(string\)\: Unexpected token "\\n \* ", expected variable at offset 267 on line 7$#'
 			identifier: phpDoc.parseError
 			count: 1
 			path: application/helpers/security_helper.php
@@ -383,6 +365,12 @@ parameters:
 			identifier: phpDoc.parseError
 			count: 1
 			path: application/helpers/security_helper.php
+
+		-
+			message: '#^Function permissoesExtras\(\) should return array\<string, array\{titulo\: string, descricao\: string, chaves\: list\<array\{chave\: string, rotulo\: string, descricao\: string, padrao\: bool\}\>\}\> but returns list\<array\{titulo\: string, descricao\: string, chaves\: non\-empty\-list\<array\{chave\: string, rotulo\: string, descricao\: string, padrao\?\: bool, perfis\?\: array\<int, string\>\}\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: application/helpers/usuarios_helper.php
 
 		-
 			message: '#^Binary operation "\*" between string and int\<1, 11\> results in an error\.$#'
@@ -397,14 +385,8 @@ parameters:
 			path: application/libraries/Authorization_Token.php
 
 		-
-			message: '#^Call to static method decode\(\) on an unknown class Firebase\\JWT\\JWT\.$#'
-			identifier: class.notFound
-			count: 1
-			path: application/libraries/Authorization_Token.php
-
-		-
-			message: '#^Call to static method encode\(\) on an unknown class Firebase\\JWT\\JWT\.$#'
-			identifier: class.notFound
+			message: '#^Method Authorization_Token\:\:janelaRenovacao\(\) is unused\.$#'
+			identifier: method.unused
 			count: 1
 			path: application/libraries/Authorization_Token.php
 
@@ -415,40 +397,34 @@ parameters:
 			path: application/libraries/Authorization_Token.php
 
 		-
-			message: '#^Path in require_once\(\) "/var/www/html/application/third_party/php\-jwt/BeforeValidException\.php" is not a file or it does not exist\.$#'
-			identifier: requireOnce.fileNotFound
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
 			count: 1
-			path: application/libraries/Authorization_Token.php
+			path: application/libraries/Cftv/CftvRegras.php
 
 		-
-			message: '#^Path in require_once\(\) "/var/www/html/application/third_party/php\-jwt/ExpiredException\.php" is not a file or it does not exist\.$#'
-			identifier: requireOnce.fileNotFound
+			message: '#^Call to function method_exists\(\) with NFePHP\\Common\\Certificate and ''getCompanyName'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
 			count: 1
-			path: application/libraries/Authorization_Token.php
+			path: application/libraries/Fiscal/NfeService.php
 
 		-
-			message: '#^Path in require_once\(\) "/var/www/html/application/third_party/php\-jwt/JWT\.php" is not a file or it does not exist\.$#'
-			identifier: requireOnce.fileNotFound
+			message: '#^Call to function method_exists\(\) with NFePHP\\NFe\\Make and ''monta'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
 			count: 1
-			path: application/libraries/Authorization_Token.php
+			path: application/libraries/Fiscal/NfeService.php
 
 		-
-			message: '#^Path in require_once\(\) "/var/www/html/application/third_party/php\-jwt/SignatureInvalidException\.php" is not a file or it does not exist\.$#'
-			identifier: requireOnce.fileNotFound
+			message: '#^Parameter \#1 \$model of method NFePHP\\NFe\\Common\\Tools\:\:model\(\) expects int\|null, string given\.$#'
+			identifier: argument.type
 			count: 1
-			path: application/libraries/Authorization_Token.php
+			path: application/libraries/Fiscal/NfeService.php
 
 		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 5\> results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
 			count: 1
-			path: application/libraries/Format.php
-
-		-
-			message: '#^Binary operation "\*" between string and 8\|9\|int\<2, 6\> results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: application/libraries/Format.php
+			path: application/libraries/Fiscal/NfeService.php
 
 		-
 			message: '#^Binary operation "\*" between string and int\<2, 10\> results in an error\.$#'
@@ -460,6 +436,12 @@ parameters:
 			message: '#^Binary operation "\*" between string and int\<2, 11\> results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
+			path: application/libraries/Format.php
+
+		-
+			message: '#^Binary operation "\*" between string and int\<2, max\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
 			path: application/libraries/Format.php
 
 		-
@@ -541,52 +523,16 @@ parameters:
 			path: application/libraries/Gateways/GerencianetSdk.php
 
 		-
-			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: application/libraries/Gateways/MercadoPago.php
-
-		-
-			message: '#^Call to function is_object\(\) with array will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: application/libraries/Gateways/MercadoPago.php
-
-		-
 			message: '#^Call to method getMessage\(\) on an unknown class MercadoPago\\Exceptions\\MPException\.$#'
 			identifier: class.notFound
-			count: 2
+			count: 1
 			path: application/libraries/Gateways/MercadoPago.php
 
 		-
 			message: '#^Caught class MercadoPago\\Exceptions\\MPException not found\.$#'
 			identifier: class.notFound
-			count: 3
+			count: 2
 			path: application/libraries/Gateways/MercadoPago.php
-
-		-
-			message: '#^Parameter \#1 \$message of class Exception constructor expects string, array given\.$#'
-			identifier: argument.type
-			count: 1
-			path: application/libraries/Gateways/MercadoPago.php
-
-		-
-			message: '#^Ternary operator condition is always true\.$#'
-			identifier: ternary.alwaysTrue
-			count: 1
-			path: application/libraries/Gateways/MercadoPago.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: application/libraries/Gateways/MercadoPago.php
-
-		-
-			message: '#^Method Github_updater\:\:get_update_comments\(\) should return array but returns false\.$#'
-			identifier: return.type
-			count: 1
-			path: application/libraries/Github_updater.php
 
 		-
 			message: '#^Access to an undefined property MY_Email\:\:\$_bcc_array\.$#'
@@ -643,6 +589,12 @@ parameters:
 			path: application/libraries/MY_Email.php
 
 		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: application/libraries/Pontos_importacao.php
+
+		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -679,12 +631,6 @@ parameters:
 			path: application/libraries/REST_Controller.php
 
 		-
-			message: '#^Path in require\(\) "/var/www/html/application/libraries/Format\.php" is not a file or it does not exist\.$#'
-			identifier: require.fileNotFound
-			count: 1
-			path: application/libraries/REST_Controller.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between true and true will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 1
@@ -701,6 +647,24 @@ parameters:
 			identifier: isset.variable
 			count: 1
 			path: application/libraries/REST_Controller.php
+
+		-
+			message: '#^Method Rh_calculo\:\:gerarLancamentoFaltas\(\) should return int but returns false\.$#'
+			identifier: return.type
+			count: 3
+			path: application/libraries/Rh_calculo.php
+
+		-
+			message: '#^Method Rh_calculo\:\:totaisSemana\(\) should return array\{inicio\: string, fim\: string, minutos_trabalhados\: int, minutos_previstos\: int, minutos_faltas\: int, saldo_banco_min\: int, minutos_extras_50\: int, minutos_extras_100\: int\} but returns null\.$#'
+			identifier: return.type
+			count: 1
+			path: application/libraries/Rh_calculo.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-falsy\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: application/libraries/Rh_calculo.php
 
 		-
 			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
@@ -751,6 +715,12 @@ parameters:
 			path: application/models/Api_model.php
 
 		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: application/models/Camera_nvr_model.php
+
+		-
 			message: '#^Call to an undefined method Conecte_model\:\:valorTotalOS\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -769,16 +739,58 @@ parameters:
 			path: application/models/Conecte_model.php
 
 		-
-			message: '#^Variable \$row_set might not be defined\.$#'
-			identifier: variable.undefined
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: application/models/Naorealizada_model.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: application/models/Nfe_model.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
 			count: 2
-			path: application/models/Financeiro_model.php
+			path: application/models/Notification_triggers_model.php
 
 		-
-			message: '#^Variable \$row_set might not be defined\.$#'
-			identifier: variable.undefined
-			count: 3
-			path: application/models/Garantias_model.php
+			message: '#^Method Obra_material_model\:\:registrarEntrega\(\) should return int but returns false\.$#'
+			identifier: return.type
+			count: 1
+			path: application/models/Obra_material_model.php
+
+		-
+			message: '#^Method Obra_material_model\:\:registrarRecebimento\(\) should return int but returns false\.$#'
+			identifier: return.type
+			count: 1
+			path: application/models/Obra_material_model.php
+
+		-
+			message: '#^Anonymous function has an unused use \$resumo\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: application/models/Obra_planejamento_model.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: application/models/Obra_planejamento_model.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''data_hora''\|''foco_enquadramento''\|''gravando_nvr''\|''imagem_ok''\|''visao_noturna'', array\{''imagem_ok'', ''gravando_nvr'', ''visao_noturna'', ''foco_enquadramento'', ''data_hora''\} and true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: application/models/Obra_pontos_model.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-falsy\-string and ''0'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: application/models/Obra_pontos_model.php
 
 		-
 			message: '#^Method Piggly\\Pix\\StaticPayload\:\:setDescription\(\) invoked with 2 parameters, 1 required\.$#'
@@ -787,31 +799,49 @@ parameters:
 			path: application/models/Os_model.php
 
 		-
-			message: '#^Variable \$row_set might not be defined\.$#'
-			identifier: variable.undefined
-			count: 6
-			path: application/models/Os_model.php
+			message: '#^Constant Projeto_acompanhamento_model\:\:KPIS_CHAVES is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: application/models/Projeto_acompanhamento_model.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: application/models/Projeto_acompanhamento_model.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 2
+			path: application/models/Projeto_acompanhamento_model.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
+			count: 1
+			path: application/models/Relatorio_cobranca_model.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{usuario_id\: int, nome\: string, atendimentos\: int\<1, max\>, horas\: float\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: application/models/Relatorio_os_model.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 2
+			path: application/models/Relatorio_os_model.php
 
 		-
 			message: '#^Method Piggly\\Pix\\StaticPayload\:\:setDescription\(\) invoked with 2 parameters, 1 required\.$#'
 			identifier: arguments.count
 			count: 1
-			path: application/models/Vendas_model.php
-
-		-
-			message: '#^Variable \$row_set might not be defined\.$#'
-			identifier: variable.undefined
-			count: 3
 			path: application/models/Vendas_model.php
 
 		-
 			message: '#^Variable \$dashboard_url might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/finished.php
-
-		-
-			message: '#^Variable \$installed might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
 			path: install/view/finished.php
@@ -825,13 +855,7 @@ parameters:
 		-
 			message: '#^Variable \$dashboard_url might not be defined\.$#'
 			identifier: variable.undefined
-			count: 9
-			path: install/view/index.php
-
-		-
-			message: '#^Variable \$installed might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
+			count: 4
 			path: install/view/index.php
 
 		-
@@ -839,36 +863,6 @@ parameters:
 			identifier: variable.undefined
 			count: 3
 			path: install/view/index.php
-
-		-
-			message: '#^Variable \$all_requirement_success might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
-
-		-
-			message: '#^Variable \$allow_url_fopen_success might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
-
-		-
-			message: '#^Variable \$current_php_version might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
-
-		-
-			message: '#^Variable \$php_version_required might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
-
-		-
-			message: '#^Variable \$php_version_success might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
 
 		-
 			message: '#^Variable \$settings might not be defined\.$#'
