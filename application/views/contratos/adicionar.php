@@ -1,1 +1,1 @@
-<?php $this->load->view('contratos/_form'); ?>
+<?php $this->load->view('contratos/_form');

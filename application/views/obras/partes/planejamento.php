@@ -68,7 +68,8 @@ $colsPlan = 4 + (! empty($plan_ativo) ? 2 : 0) + 2 + ($podeCrono ? 1 : 0);
                             </td>
                             <td class="px-2 py-2">
                                 <div class="flex flex-wrap items-center gap-1">
-                                    <?php foreach ($osEt as $oe) { $oe = (object) $oe; ?>
+                                    <?php foreach ($osEt as $oe) {
+                                        $oe = (object) $oe; ?>
                                         <a href="<?= e(site_url('os/visualizar/' . (int) $oe->idOs)) ?>" title="<?= e(($oe->status ?? '') . (! empty($oe->tecnico_nome) ? ' - ' . $oe->tecnico_nome : '')) ?>" class="focus-visible:outline-3 focus-visible:outline-ring"><?= component('pill-status', ['label' => '#' . (int) $oe->idOs . ' ' . ($oe->status ?? ''), 'variant' => $coresOs[$oe->status ?? ''] ?? 'neutral', 'dot' => false]) ?></a>
                                     <?php } ?>
                                     <?php if ($planOk) { ?>
@@ -85,9 +86,9 @@ $colsPlan = 4 + (! empty($plan_ativo) ? 2 : 0) + 2 + ($podeCrono ? 1 : 0);
                         <?php if ($podeCrono) { ?>
                             <td class="px-2 py-2 whitespace-nowrap">
                                 <?= component('button', ['label' => 'Editar etapa ' . $e->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'attrs' => [
-                                    'data-modal-abrir' => 'modal-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-codigo' => (string) $e->codigo_eap, 'data-valor-nome' => (string) $e->nome,
-                                    'data-valor-peso' => (string) $e->peso_percentual, 'data-valor-valor' => (string) $e->valor_previsto, 'data-valor-pct' => (string) $e->percentual_concluido,
-                                    'data-valor-inicio' => (string) $e->data_inicio_prevista, 'data-valor-fim' => (string) $e->data_fim_prevista,
+                                        'data-modal-abrir' => 'modal-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-codigo' => (string) $e->codigo_eap, 'data-valor-nome' => (string) $e->nome,
+                                        'data-valor-peso' => (string) $e->peso_percentual, 'data-valor-valor' => (string) $e->valor_previsto, 'data-valor-pct' => (string) $e->percentual_concluido,
+                                        'data-valor-inicio' => (string) $e->data_inicio_prevista, 'data-valor-fim' => (string) $e->data_fim_prevista,
                                 ]]) ?>
                                 <?= component('button', ['label' => 'Excluir etapa ' . $e->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-nome' => (string) $e->nome]]) ?>
                             </td>
@@ -120,7 +121,8 @@ $colsPlan = 4 + (! empty($plan_ativo) ? 2 : 0) + 2 + ($podeCrono ? 1 : 0);
                                     <thead class="text-caption text-muted"><tr><th class="py-1 pr-2">Tipo</th><th class="py-1 pr-2">Descrição</th><th class="py-1 pr-2">Qtd</th><th class="py-1 pr-2">Preço</th><th class="py-1 pr-2">Subtotal</th><?php if ($planOk) { ?><th class="py-1"><span class="sr-only">Ações</span></th><?php } ?></tr></thead>
                                     <tbody>
                                         <?php if (! $itEt) { ?><tr><td colspan="6" class="py-2 text-caption text-muted">Nenhum item previsto. Adicione abaixo o que será usado nesta etapa.</td></tr><?php } ?>
-                                        <?php foreach ($itEt as $it) { $it = (object) $it; ?>
+                                        <?php foreach ($itEt as $it) {
+                                            $it = (object) $it; ?>
                                             <tr class="border-t border-border">
                                                 <td class="py-1.5 pr-2"><?= $it->tipo === 'servico' ? 'Serviço' : 'Produto' ?></td>
                                                 <td class="py-1.5 pr-2"><?= e($it->descricao) ?></td>

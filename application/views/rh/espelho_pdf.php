@@ -1,6 +1,8 @@
 <?php
 $diasSemana = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
 $emp = $emitente ?? null;
 ?>
 <style>
@@ -43,7 +45,7 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
     <?php foreach ($linhas as $l):
         $cls = ! $l['eh_util'] ? 'folga' : ($l['calc']['falta'] > 0 ? 'falta' : ''); ?>
         <tr class="<?= e($cls) ?>">
-            <td><?= (int) substr($l['data'],8,2) ?></td>
+            <td><?= (int) substr($l['data'], 8, 2) ?></td>
             <td><?= e($diasSemana[$l['dia_semana']]) ?></td>
             <td style="text-align:left;font-size:9px"><?php
                 if (empty($l['batidas'])) {
@@ -60,7 +62,7 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
                     }
                     echo htmlspecialchars(implode(' · ', $parts));
                 }
-            ?></td>
+        ?></td>
             <td><?= e($fmt($l['calc']['trabalhado'])) ?></td>
             <td><?= e($fmt($l['calc']['extra50'] + $l['calc']['extra100'])) ?></td>
             <td><?= e($fmt($l['calc']['falta'])) ?></td>

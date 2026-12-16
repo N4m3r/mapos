@@ -32,7 +32,9 @@ $atalhos = [
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <?php foreach ($kpis as $k) { ?>
-            <?php if (! $k['mostrar']) { continue; } ?>
+            <?php if (! $k['mostrar']) {
+                continue;
+            } ?>
             <?= component('kpi-card', [
                 'label' => $k['rotulo'],
                 'value' => $k['valor'],
@@ -100,7 +102,9 @@ $atalhos = [
                 <h2 id="rh-atalhos" class="text-heading-sm text-text">Atalhos</h2>
                 <div class="mt-3 flex flex-col gap-2">
                     <?php foreach ($atalhos as [$url, $rotulo, $icone, $qtd, $mostrar]) { ?>
-                        <?php if (! $mostrar) { continue; } ?>
+                        <?php if (! $mostrar) {
+                            continue;
+                        } ?>
                         <a href="<?= e(site_url($url)) ?>" class="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2 text-label-md text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
                             <?= icon($icone, ['class' => 'size-5 text-muted']) ?>
                             <span class="min-w-0 flex-1"><?= e($rotulo) ?></span>

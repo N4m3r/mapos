@@ -671,22 +671,22 @@ class Migration_consolidado_completo extends CI_Migration
     private function m20240503170400_30_up()
     {
         // Adiciona o campo garantia
-        $this->dbforge->add_column('vendas', array(
-            'garantia' => array(
+        $this->dbforge->add_column('vendas', [
+            'garantia' => [
                 'type' => 'VARCHAR',
                 'constraint' => '45',
                 'null' => true,
-            ),
-        ));
+            ],
+        ]);
 
         // Adiciona o campo status
-        $this->dbforge->add_column('vendas', array(
-            'status' => array(
+        $this->dbforge->add_column('vendas', [
+            'status' => [
                 'type' => 'VARCHAR',
                 'constraint' => '45',
                 'null' => true,
-            ),
-        ));
+            ],
+        ]);
     }
 
     private function m20240503170400_30_down()

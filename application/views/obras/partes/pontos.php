@@ -126,7 +126,8 @@ $colunasPt = ($ptEdita ? 1 : 0) + 8 + ($ptMuda ? 1 : 0);
                             <td class="px-2 py-2"><input type="checkbox" name="ponto_ids[]" value="<?= (int) $pt->idPonto ?>" form="form-repasse-lote" data-sem-os="<?= isset($pontosSemOs[(int) $pt->idPonto]) ? 1 : 0 ?>" class="size-5" aria-label="Selecionar <?= e($pt->identificacao) ?>"></td>
                         <?php } ?>
                         <td class="px-2 py-2">
-                            <?php if ($nFotosPt) { $urlF = site_url('obras/fotoPonto/' . (int) $fotosPt[0]->idFoto); ?>
+                            <?php if ($nFotosPt) {
+                                $urlF = site_url('obras/fotoPonto/' . (int) $fotosPt[0]->idFoto); ?>
                                 <a href="<?= e($urlF) ?>" target="_blank" rel="noopener" title="Abrir foto de <?= e($pt->identificacao) ?> em nova aba" class="relative inline-block focus-visible:outline-3 focus-visible:outline-ring"><img src="<?= e($urlF) ?>" alt="Foto de <?= e($pt->identificacao) ?>" width="48" height="48" loading="lazy" class="size-12 rounded-md border border-border object-cover"><?php if ($nFotosPt > 1) { ?><span class="absolute -top-1 -right-1 rounded-full bg-primary px-1 text-micro-cap text-on-primary" title="<?= (int) $nFotosPt ?> fotos">+<?= (int) ($nFotosPt - 1) ?></span><?php } ?></a>
                             <?php } else { ?><span class="text-muted">—</span><?php } ?>
                         </td>

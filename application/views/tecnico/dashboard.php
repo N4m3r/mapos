@@ -33,16 +33,21 @@ $pillDe = static function ($os, $hoje) {
 
     <?php if ($prox) {
         $os = $prox['os'];
-            $continuar = !empty($prox['continuar']);
-            $hr = TecnicoInicio::horaVisita($os);
-            $dEf = (string) TecnicoInicio::dataEfetiva($os);
-            $ehHoje = substr($dEf, 0, 10) === $hoje;
-            $quando = $ehHoje ? 'hoje' : date('d/m/Y', strtotime($dEf));
-            $quando = $hr ? ($quando === 'hoje' ? 'Hoje às ' . $hr : $quando . ' às ' . $hr) : ($ehHoje ? 'Hoje' : $quando);
-            $end = TecnicoInicio::enderecoCurto($os);
-            $rota = TecnicoInicio::urlRota($os);
-            $tipo = trim((string) ($os->tipo_servico ?? ''));
-            if ($tipo !== '') { $this->load->helper('tipo_servico'); if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) { $tipo = tipo_servico_rotulo($tipo); } }
+        $continuar = !empty($prox['continuar']);
+        $hr = TecnicoInicio::horaVisita($os);
+        $dEf = (string) TecnicoInicio::dataEfetiva($os);
+        $ehHoje = substr($dEf, 0, 10) === $hoje;
+        $quando = $ehHoje ? 'hoje' : date('d/m/Y', strtotime($dEf));
+        $quando = $hr ? ($quando === 'hoje' ? 'Hoje às ' . $hr : $quando . ' às ' . $hr) : ($ehHoje ? 'Hoje' : $quando);
+        $end = TecnicoInicio::enderecoCurto($os);
+        $rota = TecnicoInicio::urlRota($os);
+        $tipo = trim((string) ($os->tipo_servico ?? ''));
+        if ($tipo !== '') {
+            $this->load->helper('tipo_servico');
+            if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) {
+                $tipo = tipo_servico_rotulo($tipo);
+            }
+        }
         ?>
         <section class="flex flex-col gap-2 rounded-xl border bg-surface p-4 <?= $continuar ? 'border-progress' : 'border-border' ?>" aria-label="Próxima visita">
             <p class="inline-flex items-center gap-2 text-label-md text-muted"><?= icon($continuar ? 'play' : 'navigation', ['class' => 'size-4']) ?><?= $continuar ? 'Atendimento em andamento' : 'Próxima visita' ?></p>

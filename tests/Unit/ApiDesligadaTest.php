@@ -79,7 +79,7 @@ final class ApiDesligadaTest extends MaposTestCase
         foreach (['controllers', 'models', 'views', 'helpers'] as $pasta) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(APPPATH . $pasta, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $arquivo) {
-                if ($arquivo->getExtension() !== 'php' || str_contains(str_replace('\\', '/',$arquivo->getPathname()), '/controllers/api/')) {
+                if ($arquivo->getExtension() !== 'php' || str_contains(str_replace('\\', '/', $arquivo->getPathname()), '/controllers/api/')) {
                     continue;
                 }
                 if (preg_match('/ApiController|UsuariosController|ClientesController|ClientLoginController|REST_Controller/', (string) file_get_contents($arquivo->getPathname()))) {

@@ -93,8 +93,8 @@ $colunas = [
     <?php
     // Clientes cadastrados primeiro; lançamentos sem cliente no fim.
     $blocos = $resumo['clientes'];
-    usort($blocos, fn ($a, $b) => (empty($a['clientes_id']) <=> empty($b['clientes_id'])) ?: strcasecmp($a['cliente'], $b['cliente']));
-    foreach ($blocos as $cli) { ?>
+usort($blocos, fn ($a, $b) => (empty($a['clientes_id']) <=> empty($b['clientes_id'])) ?: strcasecmp($a['cliente'], $b['cliente']));
+foreach ($blocos as $cli) { ?>
         <section class="flex flex-col gap-2 print:break-inside-avoid" aria-label="<?= e($cli['cliente']) ?>">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 class="text-heading-sm text-text"><?= e($cli['cliente']) ?></h2>

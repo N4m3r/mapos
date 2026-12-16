@@ -160,9 +160,9 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
 
                 <?php
                 $ib = $d['ibscbs'] ?? [];
-                $aliq = fn ($v) => $v !== '' ? preg_replace('/(,\d\d)0+$/', '$1', number_format((float) $v, 4, ',', '.')) . '%' : '-';
-                $valor = fn ($v) => $v !== '' ? $fmt($v) : '-';
-                ?>
+$aliq = fn ($v) => $v !== '' ? preg_replace('/(,\d\d)0+$/', '$1', number_format((float) $v, 4, ',', '.')) . '%' : '-';
+$valor = fn ($v) => $v !== '' ? $fmt($v) : '-';
+?>
                 <?php if (!empty($ib)) : ?>
                     <div class="subtitle">TRIBUTAÇÃO IBS/CBS (REFORMA TRIBUTÁRIA)</div>
                     <div class="tabela">

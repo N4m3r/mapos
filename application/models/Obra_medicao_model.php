@@ -367,7 +367,9 @@ class Obra_medicao_model extends CI_Model
         }
 
         $os = $this->getOsDaMedicao($medicaoId);
-        $ids = array_map(function ($o) { return '#' . $o->idOs; }, $os);
+        $ids = array_map(function ($o) {
+            return '#' . $o->idOs;
+        }, $os);
 
         // mesmos campos de Os::faturar (sem desconto: valor_desconto = valor cheio)
         $lanc = [

@@ -4,7 +4,9 @@
  * colaborador, situação do holerite e totais. O filtro "só não liberados" e a
  * competência navegam pela URL (módulo rh/navegacao).
  */
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
 $compLabel = date('m/Y', strtotime($competencia . '-01'));
 $holerites = $holerites ?? [];
 $soNaoLiberados = $this->input->get('holerite') === 'nao';

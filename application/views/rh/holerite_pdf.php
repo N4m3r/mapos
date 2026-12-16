@@ -1,12 +1,20 @@
 <?php
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
-$brl = function ($v) { return number_format($v, 2, ',', '.'); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
+$brl = function ($v) {
+    return number_format($v, 2, ',', '.');
+};
 $emp = $emitente ?? null;
 $compLabel = date('m/Y', strtotime($competencia . '-01'));
 $lblTipo = ['hora_extra'=>'Horas extras','adicional'=>'Adicional','comissao'=>'Comissão','bonus'=>'Bônus','adiantamento'=>'Adiantamento','desconto'=>'Desconto','falta'=>'Falta','vale'=>'Vale','inss'=>'INSS','irrf'=>'IRRF','vale_transporte'=>'Vale-transporte'];
 $itens = $dados['resumo']['itens'];
-$proventosItens = array_filter($itens, function ($i) { return $i->natureza !== 'desconto'; });
-$descontosItens = array_filter($itens, function ($i) { return $i->natureza === 'desconto'; });
+$proventosItens = array_filter($itens, function ($i) {
+    return $i->natureza !== 'desconto';
+});
+$descontosItens = array_filter($itens, function ($i) {
+    return $i->natureza === 'desconto';
+});
 $h = $dados['horas'];
 $fgts = $dados['fgts'] ?? ($dados['resumo']['fgts'] ?? 0);
 ?>

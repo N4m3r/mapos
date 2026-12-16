@@ -1,4 +1,5 @@
-<?php if (! empty($vinculo_projeto)) { $v = $vinculo_projeto; ?>
+<?php if (! empty($vinculo_projeto)) {
+    $v = $vinculo_projeto; ?>
     <section class="rounded-xl border border-border bg-surface p-4" aria-labelledby="selo-projeto-titulo">
         <h2 id="selo-projeto-titulo" class="mb-2 inline-flex items-center gap-2 text-label-md text-text"><?= icon('folder-open', ['class' => 'size-4']) ?> Projeto</h2>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md">

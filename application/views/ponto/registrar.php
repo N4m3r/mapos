@@ -92,7 +92,8 @@ $campoSelect = 'h-11 w-full rounded-md border border-input bg-field px-3 text-bo
         <div id="lista-batidas" class="flex flex-col gap-2">
             <?php if (empty($batidas_hoje)) { ?>
                 <p class="text-body-md text-muted" id="sem-batidas">Nenhuma batida hoje.</p>
-            <?php } else { foreach ($batidas_hoje as $b) { ?>
+            <?php } else {
+                foreach ($batidas_hoje as $b) { ?>
                 <div class="flex items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-2.5 text-body-md <?= $b->dentro_geofence === '0' ? 'border-warning' : 'border-border' ?>">
                     <span class="text-text"><?= e($labelsTipo[$b->tipo] ?? $b->tipo) ?>
                         <?php if (! empty($b->os_id)) { ?><small class="ml-2 text-caption text-muted">OS #<?= e(sprintf('%04d', $b->os_id)) ?></small>
@@ -103,7 +104,8 @@ $campoSelect = 'h-11 w-full rounded-md border border-input bg-field px-3 text-bo
                     </span>
                     <strong class="text-label-md text-text"><?= e(date('H:i', strtotime($b->data_hora))) ?></strong>
                 </div>
-            <?php } } ?>
+            <?php }
+                } ?>
         </div>
     </section>
 </div>

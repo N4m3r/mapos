@@ -4,7 +4,9 @@
  * banco, extras), dados cadastrais, últimas batidas, ausências, lançamentos e
  * ocorrências. Batida manual e registro de ausência abrem modais.
  */
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
 $lblTipo = rhTiposBatidaCurtos();
 $lblAus = rhTiposAusencia();
 $lblLan = rhTiposLancamento();

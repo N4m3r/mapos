@@ -51,7 +51,8 @@ $linhas[] = ['Última atualização', $dt($ponto->atualizado_em ?? null) . ($atu
     <h5 class="<?= e($secao) ?>">Fotos</h5>
     <?php if (! $fotos_por_etapa) { ?>
         <p class="text-muted">Nenhuma foto ainda.</p>
-    <?php } else { foreach ($fotos_por_etapa as $etapa => $fotos) { ?>
+    <?php } else {
+        foreach ($fotos_por_etapa as $etapa => $fotos) { ?>
         <p class="mt-2 font-medium text-text"><?= e($status_lista[$etapa]['rotulo'] ?? ($etapa !== '' ? $etapa : 'Sem etapa')) ?></p>
         <ul class="flex flex-wrap gap-3">
             <?php foreach ($fotos as $f) {
@@ -67,7 +68,8 @@ $linhas[] = ['Última atualização', $dt($ponto->atualizado_em ?? null) . ($atu
                 </li>
             <?php } ?>
         </ul>
-    <?php } } ?>
+    <?php }
+        } ?>
 
     <?php if ($ponto->tipo === 'camera') { ?>
         <h5 class="<?= e($secao) ?>">Teste de imagem</h5>
@@ -75,7 +77,8 @@ $linhas[] = ['Última atualização', $dt($ponto->atualizado_em ?? null) . ($atu
             <p class="text-muted">Ainda não testada.</p>
         <?php } else { ?>
             <ul class="flex flex-col gap-0.5">
-                <?php foreach (Obra_pontos_model::TESTE_ITENS as $k => $rot) { $ok = ! empty($teste->itens[$k]); ?>
+                <?php foreach (Obra_pontos_model::TESTE_ITENS as $k => $rot) {
+                    $ok = ! empty($teste->itens[$k]); ?>
                     <li class="inline-flex items-center gap-2 <?= $ok ? 'text-success-ink' : 'text-danger-ink' ?>"><?= icon($ok ? 'circle-check' : 'circle-alert', ['class' => 'size-4']) ?><?= e($rot) ?><span class="sr-only"><?= $ok ? ' (ok)' : ' (não)' ?></span></li>
                 <?php } ?>
             </ul>

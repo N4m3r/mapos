@@ -6,7 +6,9 @@
  */
 $ativo = isset($ativo) ? $ativo : (isset($rh_ativo) ? $rh_ativo : '');
 $perm = $this->session->userdata('permissao');
-$pode = function ($p) use ($perm) { return $this->permission->checkPermission($perm, $p); };
+$pode = function ($p) use ($perm) {
+    return $this->permission->checkPermission($perm, $p);
+};
 $contagem = ['ocorrencias' => 0, 'ausencias' => 0];
 if (isset($this->rh_extras_model) && method_exists($this->rh_extras_model, 'contarPendenciasPorTipo')) {
     $porTipo = $this->rh_extras_model->contarPendenciasPorTipo();

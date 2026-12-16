@@ -62,7 +62,8 @@ $csrf = new HtmlSeguro('<input type="hidden" name="' . e($this->security->get_cs
                         <caption class="sr-only">Gravadores do projeto</caption>
                         <thead class="bg-surface-subtle text-caption text-muted"><tr><th class="px-2 py-2">Gravador</th><th class="px-2 py-2">IP</th><th class="px-2 py-2">Usuário</th><th class="px-2 py-2">Senha</th><th class="px-2 py-2">Porta</th><th class="px-2 py-2">HTTPS</th><th class="px-2 py-2"><span class="sr-only">Ações</span></th></tr></thead>
                         <tbody>
-                            <?php foreach ($nvrs as $n) { $f = 'nvr-form-' . (int) $n->idPonto; ?>
+                            <?php foreach ($nvrs as $n) {
+                                $f = 'nvr-form-' . (int) $n->idPonto; ?>
                                 <tr class="border-t border-border align-middle">
                                     <td class="px-2 py-2"><strong class="font-medium text-text"><?= e($n->identificacao) ?></strong><?php if ($n->modelo_lido) { ?><br><small class="text-muted"><?= e($n->modelo_lido) ?></small><?php } ?></td>
                                     <td class="px-2 py-2"><?php if ($n->ip) { ?><?= e($n->ip) ?><?php } else { ?><span class="text-danger-ink">sem IP no ponto</span><?php } ?></td>
@@ -103,7 +104,8 @@ $csrf = new HtmlSeguro('<input type="hidden" name="' . e($this->security->get_cs
                     <caption class="sr-only">Câmeras configuradas pelo QR</caption>
                     <thead class="bg-surface-subtle text-caption text-muted"><tr><th class="px-2 py-2">Quando</th><th class="px-2 py-2">Câmera</th><th class="px-2 py-2">Serial</th><th class="px-2 py-2">Gravador</th><th class="px-2 py-2">IP</th><th class="px-2 py-2">Canal</th><th class="px-2 py-2">Situação</th><th class="px-2 py-2">Quem</th></tr></thead>
                     <tbody>
-                        <?php foreach ($hist as $h) { $s = $situ[$h->situacao] ?? [$h->situacao, 'neutral']; ?>
+                        <?php foreach ($hist as $h) {
+                            $s = $situ[$h->situacao] ?? [$h->situacao, 'neutral']; ?>
                             <tr class="border-t border-border align-top" title="<?= e($h->mensagem) ?>">
                                 <td class="px-2 py-2 whitespace-nowrap"><?= e(date('d/m H:i', strtotime($h->criado_em))) ?></td>
                                 <td class="px-2 py-2"><?= e($h->ponto) ?></td>

@@ -182,106 +182,106 @@ $tabela = fn (array $colunas, $linhas, string $vazioTitulo, string $legenda) => 
         }],
         ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => component('button', ['label' => 'Relatório de ' . ($p['nome'] ?? ''), 'icon' => 'file-text', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('relatorioprojetos') . '?tipo=semanal&obra_id=' . (int) $p['idObra']])],
     ];
-    echo componenteConteudo($bloco('Situação de cada projeto', $partesNiveis ? implode(', ', $partesNiveis) : 'nenhum projeto ativo', $tabela($colSituacao, $acomp['projetos'] ?? [], 'Nenhum projeto em planejamento ou execução', 'Situação de cada projeto')));
+echo componenteConteudo($bloco('Situação de cada projeto', $partesNiveis ? implode(', ', $partesNiveis) : 'nenhum projeto ativo', $tabela($colSituacao, $acomp['projetos'] ?? [], 'Nenhum projeto em planejamento ou execução', 'Situação de cada projeto')));
 
-    // Atividade dos últimos 7 dias
-    $barras = '';
-    if ($ativ && $totA) {
-        $barras = '<ul class="flex items-end gap-2 p-4" aria-label="Registros por dia">';
-        foreach ($ativ as $a) {
-            $n = (int) $a['registros'];
-            $dia = $diasSemana[(int) date('N', strtotime($a['data']))] ?? '';
-            // A altura vai por classe de uma escala fixa (h-4 .. h-32), sem style=.
-            $nivel = $maxA > 0 ? (int) ceil($n / $maxA * 8) : 0;
-            $alturas = [0 => 'h-1', 1 => 'h-4', 2 => 'h-8', 3 => 'h-12', 4 => 'h-16', 5 => 'h-20', 6 => 'h-24', 7 => 'h-28', 8 => 'h-32'];
-            $barras .= '<li class="flex flex-1 flex-col items-center gap-1" title="' . e(obraDataBr($a['data']) . ': ' . $n . ($n === 1 ? ' registro' : ' registros')) . '">'
-                . '<span class="text-caption text-muted tabular-nums">' . e($n) . '</span>'
-                . '<span class="flex h-32 w-full items-end"><span class="block w-full rounded-t-sm bg-primary ' . $alturas[$nivel] . '"></span></span>'
-                . '<span class="text-caption text-muted">' . e($dia) . '</span></li>';
-        }
-        $barras .= '</ul>';
+// Atividade dos últimos 7 dias
+$barras = '';
+if ($ativ && $totA) {
+    $barras = '<ul class="flex items-end gap-2 p-4" aria-label="Registros por dia">';
+    foreach ($ativ as $a) {
+        $n = (int) $a['registros'];
+        $dia = $diasSemana[(int) date('N', strtotime($a['data']))] ?? '';
+        // A altura vai por classe de uma escala fixa (h-4 .. h-32), sem style=.
+        $nivel = $maxA > 0 ? (int) ceil($n / $maxA * 8) : 0;
+        $alturas = [0 => 'h-1', 1 => 'h-4', 2 => 'h-8', 3 => 'h-12', 4 => 'h-16', 5 => 'h-20', 6 => 'h-24', 7 => 'h-28', 8 => 'h-32'];
+        $barras .= '<li class="flex flex-1 flex-col items-center gap-1" title="' . e(obraDataBr($a['data']) . ': ' . $n . ($n === 1 ? ' registro' : ' registros')) . '">'
+            . '<span class="text-caption text-muted tabular-nums">' . e($n) . '</span>'
+            . '<span class="flex h-32 w-full items-end"><span class="block w-full rounded-t-sm bg-primary ' . $alturas[$nivel] . '"></span></span>'
+            . '<span class="text-caption text-muted">' . e($dia) . '</span></li>';
     }
-    echo componenteConteudo($bloco('Atividade dos últimos 7 dias', $totA ? $plural($totA, 'registro', 'registros') : 'sem registros', $barras !== '' ? new HtmlSeguro($barras) : component('empty-state', ['title' => 'Nenhum registro nos últimos 7 dias', 'message' => 'Os técnicos registram o dia dentro de cada projeto.', 'class' => 'border-0'])));
+    $barras .= '</ul>';
+}
+echo componenteConteudo($bloco('Atividade dos últimos 7 dias', $totA ? $plural($totA, 'registro', 'registros') : 'sem registros', $barras !== '' ? new HtmlSeguro($barras) : component('empty-state', ['title' => 'Nenhum registro nos últimos 7 dias', 'message' => 'Os técnicos registram o dia dentro de cada projeto.', 'class' => 'border-0'])));
 
-    // Técnicos hoje
-    $colTec = [
-        ['label' => 'Técnico', 'render' => fn ($t) => $texto($t['nome'] ?? '')],
-        ['label' => 'Hoje', 'nowrap' => true, 'render' => fn ($t) => component('pill-status', ! empty($t['registrou_hoje']) ? ['label' => 'Registrou hoje', 'variant' => 'success'] : ['label' => 'Sem registro hoje', 'variant' => 'warning'])],
-        ['label' => 'Último', 'nowrap' => true, 'render' => fn ($t) => ! empty($t['ultimo']) ? obraDataBr($t['ultimo']) : 'nunca'],
-        ['label' => 'Projetos', 'nowrap' => true, 'render' => fn ($t) => (string) (int) ($t['projetos'] ?? 0)],
-    ];
-    echo componenteConteudo($bloco('Técnicos hoje', $tecnicos ? $tecSem . ' sem registro hoje' : 'nenhum técnico vinculado', $tabela($colTec, $tecnicos, 'Nenhum técnico vinculado aos projetos', 'Técnicos hoje')));
+// Técnicos hoje
+$colTec = [
+    ['label' => 'Técnico', 'render' => fn ($t) => $texto($t['nome'] ?? '')],
+    ['label' => 'Hoje', 'nowrap' => true, 'render' => fn ($t) => component('pill-status', ! empty($t['registrou_hoje']) ? ['label' => 'Registrou hoje', 'variant' => 'success'] : ['label' => 'Sem registro hoje', 'variant' => 'warning'])],
+    ['label' => 'Último', 'nowrap' => true, 'render' => fn ($t) => ! empty($t['ultimo']) ? obraDataBr($t['ultimo']) : 'nunca'],
+    ['label' => 'Projetos', 'nowrap' => true, 'render' => fn ($t) => (string) (int) ($t['projetos'] ?? 0)],
+];
+echo componenteConteudo($bloco('Técnicos hoje', $tecnicos ? $tecSem . ' sem registro hoje' : 'nenhum técnico vinculado', $tabela($colTec, $tecnicos, 'Nenhum técnico vinculado aos projetos', 'Técnicos hoje')));
 
-    // Fila de repasse
-    $colFila = [
-        ['label' => 'Técnico', 'render' => function ($f) {
-            $alerta = isset($f['horas_mais_antigo']) && (float) $f['horas_mais_antigo'] > 24;
+// Fila de repasse
+$colFila = [
+    ['label' => 'Técnico', 'render' => function ($f) {
+        $alerta = isset($f['horas_mais_antigo']) && (float) $f['horas_mais_antigo'] > 24;
 
-            return [$alerta ? component('pill-status', ['label' => 'Parado há mais de 24 h', 'variant' => 'danger', 'dot' => false, 'class' => 'mr-2']) : '', new HtmlSeguro('<strong>' . e($f['nome'] ?? '') . '</strong>')];
-        }],
-        ['label' => 'Aguardando configuração', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['configurado'] ?? 0)],
-        ['label' => 'Aguardando teste', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['testado'] ?? 0)],
-        ['label' => 'Outros', 'nowrap' => true, 'render' => fn ($f) => (string) max(0, (int) ($f['total'] ?? 0) - (int) ($f['aguardando']['configurado'] ?? 0) - (int) ($f['aguardando']['testado'] ?? 0))],
-        ['label' => 'Mais antigo', 'nowrap' => true, 'render' => fn ($f) => $filaAtraso($f['horas_mais_antigo'] ?? null) . (! empty($f['mais_antigo']) ? ' (' . date('d/m/Y H:i', strtotime($f['mais_antigo'])) . ')' : '')],
-    ];
-    echo componenteConteudo($bloco('Pontos passando para outro técnico', $fila ? $plural(count($fila), 'técnico na fila', 'técnicos na fila') : 'fila vazia', $tabela($colFila, $fila, 'Nenhum ponto aguardando outro técnico', 'Fila de repasse de pontos')));
+        return [$alerta ? component('pill-status', ['label' => 'Parado há mais de 24 h', 'variant' => 'danger', 'dot' => false, 'class' => 'mr-2']) : '', new HtmlSeguro('<strong>' . e($f['nome'] ?? '') . '</strong>')];
+    }],
+    ['label' => 'Aguardando configuração', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['configurado'] ?? 0)],
+    ['label' => 'Aguardando teste', 'nowrap' => true, 'render' => fn ($f) => (string) (int) ($f['aguardando']['testado'] ?? 0)],
+    ['label' => 'Outros', 'nowrap' => true, 'render' => fn ($f) => (string) max(0, (int) ($f['total'] ?? 0) - (int) ($f['aguardando']['configurado'] ?? 0) - (int) ($f['aguardando']['testado'] ?? 0))],
+    ['label' => 'Mais antigo', 'nowrap' => true, 'render' => fn ($f) => $filaAtraso($f['horas_mais_antigo'] ?? null) . (! empty($f['mais_antigo']) ? ' (' . date('d/m/Y H:i', strtotime($f['mais_antigo'])) . ')' : '')],
+];
+echo componenteConteudo($bloco('Pontos passando para outro técnico', $fila ? $plural(count($fila), 'técnico na fila', 'técnicos na fila') : 'fila vazia', $tabela($colFila, $fila, 'Nenhum ponto aguardando outro técnico', 'Fila de repasse de pontos')));
 
-    // Pontos por tipo
-    $tiposHtml = '';
-    if ($pontosTipo) {
-        $tiposHtml = '<div class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">';
-        foreach ($pontosTipo as $pt) {
-            $ptT = (int) ($pt['total'] ?? 0);
-            $ptS = (int) ($pt['testados'] ?? 0);
-            $tiposHtml .= '<div class="flex flex-col gap-1"><div class="flex justify-between text-label-md text-text"><strong>' . e($pt['rotulo'] ?? '') . '</strong><span class="tabular-nums">' . e($ptS . '/' . $ptT) . '</span></div>'
-                . componenteConteudo(obraBarra($ptT > 0 ? $ptS / $ptT * 100 : 0, 'Testados: ' . ($pt['rotulo'] ?? ''))) . '</div>';
-        }
-        $tiposHtml .= '</div>';
+// Pontos por tipo
+$tiposHtml = '';
+if ($pontosTipo) {
+    $tiposHtml = '<div class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">';
+    foreach ($pontosTipo as $pt) {
+        $ptT = (int) ($pt['total'] ?? 0);
+        $ptS = (int) ($pt['testados'] ?? 0);
+        $tiposHtml .= '<div class="flex flex-col gap-1"><div class="flex justify-between text-label-md text-text"><strong>' . e($pt['rotulo'] ?? '') . '</strong><span class="tabular-nums">' . e($ptS . '/' . $ptT) . '</span></div>'
+            . componenteConteudo(obraBarra($ptT > 0 ? $ptS / $ptT * 100 : 0, 'Testados: ' . ($pt['rotulo'] ?? ''))) . '</div>';
     }
-    echo componenteConteudo($bloco('Pontos por tipo', $pontosTipo ? $pS . ' de ' . $pT . ' testados' : 'nenhum ponto', $tiposHtml !== '' ? new HtmlSeguro($tiposHtml) : component('empty-state', ['title' => 'Nenhum ponto nos projetos ativos', 'message' => 'Adicione os pontos dentro de cada projeto.', 'class' => 'border-0'])));
+    $tiposHtml .= '</div>';
+}
+echo componenteConteudo($bloco('Pontos por tipo', $pontosTipo ? $pS . ' de ' . $pT . ' testados' : 'nenhum ponto', $tiposHtml !== '' ? new HtmlSeguro($tiposHtml) : component('empty-state', ['title' => 'Nenhum ponto nos projetos ativos', 'message' => 'Adicione os pontos dentro de cada projeto.', 'class' => 'border-0'])));
 
-    // Ocorrências recentes
-    $colOc = [
-        ['label' => 'Data', 'nowrap' => true, 'render' => fn ($oc) => obraDataBr($oc['data'] ?? null)],
-        ['label' => 'Projeto', 'render' => fn ($oc) => component('link', ['label' => (string) ($oc['obra_nome'] ?? ''), 'href' => site_url('obras/visualizar/' . (int) $oc['obra_id']) . '#rdo'])],
-        ['label' => 'Responsável', 'hide_until' => 'md', 'render' => fn ($oc) => $texto($oc['responsavel'] ?? '')],
-        ['label' => 'Ocorrência', 'class' => 'min-w-48', 'render' => fn ($oc) => mb_strimwidth(trim((string) ($oc['ocorrencias'] ?? '')), 0, 160, '...', 'UTF-8')],
-    ];
-    echo componenteConteudo($bloco('Ocorrências recentes', $ocorrencias ? $plural(count($ocorrencias), 'ocorrência', 'ocorrências') . ' em 7 dias' : 'nenhuma em 7 dias', $tabela($colOc, $ocorrencias, 'Nenhuma ocorrência nos últimos 7 dias', 'Ocorrências recentes')));
+// Ocorrências recentes
+$colOc = [
+    ['label' => 'Data', 'nowrap' => true, 'render' => fn ($oc) => obraDataBr($oc['data'] ?? null)],
+    ['label' => 'Projeto', 'render' => fn ($oc) => component('link', ['label' => (string) ($oc['obra_nome'] ?? ''), 'href' => site_url('obras/visualizar/' . (int) $oc['obra_id']) . '#rdo'])],
+    ['label' => 'Responsável', 'hide_until' => 'md', 'render' => fn ($oc) => $texto($oc['responsavel'] ?? '')],
+    ['label' => 'Ocorrência', 'class' => 'min-w-48', 'render' => fn ($oc) => mb_strimwidth(trim((string) ($oc['ocorrencias'] ?? '')), 0, 160, '...', 'UTF-8')],
+];
+echo componenteConteudo($bloco('Ocorrências recentes', $ocorrencias ? $plural(count($ocorrencias), 'ocorrência', 'ocorrências') . ' em 7 dias' : 'nenhuma em 7 dias', $tabela($colOc, $ocorrencias, 'Nenhuma ocorrência nos últimos 7 dias', 'Ocorrências recentes')));
 
-    // Projetos em execução
-    $colExec = [
-        ['label' => 'Projeto', 'render' => fn ($o) => component('link', ['label' => $o->nome, 'href' => site_url('obras/visualizar/' . $o->idObra), 'class' => 'font-medium'])],
-        ['label' => 'Cliente', 'hide_until' => 'md', 'render' => fn ($o) => $o->nomeCliente ?: '—'],
-        ['label' => 'Progresso', 'class' => 'min-w-32', 'render' => fn ($o) => new HtmlSeguro(componenteConteudo(obraBarra($o->percentual_concluido, 'Progresso de ' . $o->nome)) . '<small class="text-muted">' . e(obraNumero($o->percentual_concluido, 1)) . '%</small>')],
-    ];
-    echo componenteConteudo($bloco('Projetos em execução', $obras_execucao ? $plural(count($obras_execucao), 'projeto', 'projetos') : 'nenhum', $tabela($colExec, $obras_execucao, 'Nenhum projeto em execução', 'Projetos em execução')));
+// Projetos em execução
+$colExec = [
+    ['label' => 'Projeto', 'render' => fn ($o) => component('link', ['label' => $o->nome, 'href' => site_url('obras/visualizar/' . $o->idObra), 'class' => 'font-medium'])],
+    ['label' => 'Cliente', 'hide_until' => 'md', 'render' => fn ($o) => $o->nomeCliente ?: '—'],
+    ['label' => 'Progresso', 'class' => 'min-w-32', 'render' => fn ($o) => new HtmlSeguro(componenteConteudo(obraBarra($o->percentual_concluido, 'Progresso de ' . $o->nome)) . '<small class="text-muted">' . e(obraNumero($o->percentual_concluido, 1)) . '%</small>')],
+];
+echo componenteConteudo($bloco('Projetos em execução', $obras_execucao ? $plural(count($obras_execucao), 'projeto', 'projetos') : 'nenhum', $tabela($colExec, $obras_execucao, 'Nenhum projeto em execução', 'Projetos em execução')));
 
-    // Medições aguardando aprovação
-    $colMed = [
-        ['label' => 'Projeto', 'render' => fn ($m) => $m->obra_nome],
-        ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($m) => (string) (int) $m->numero],
-        ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($m) => 'R$ ' . obraNumero($m->valor_medido)],
-        ['label' => 'Ver', 'align' => 'right', 'nowrap' => true, 'render' => fn ($m) => component('button', ['label' => 'Ver medição de ' . $m->obra_nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $m->obra_id) . '#medicao'])],
-    ];
-    echo componenteConteudo($bloco('Medições aguardando aprovação', $medicoes_abertas ? $plural(count($medicoes_abertas), 'medição', 'medições') : 'nenhuma pendente', $tabela($colMed, $medicoes_abertas, 'Nenhuma medição pendente', 'Medições aguardando aprovação (medição é a cobrança parcial do que foi executado)')));
+// Medições aguardando aprovação
+$colMed = [
+    ['label' => 'Projeto', 'render' => fn ($m) => $m->obra_nome],
+    ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($m) => (string) (int) $m->numero],
+    ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($m) => 'R$ ' . obraNumero($m->valor_medido)],
+    ['label' => 'Ver', 'align' => 'right', 'nowrap' => true, 'render' => fn ($m) => component('button', ['label' => 'Ver medição de ' . $m->obra_nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $m->obra_id) . '#medicao'])],
+];
+echo componenteConteudo($bloco('Medições aguardando aprovação', $medicoes_abertas ? $plural(count($medicoes_abertas), 'medição', 'medições') : 'nenhuma pendente', $tabela($colMed, $medicoes_abertas, 'Nenhuma medição pendente', 'Medições aguardando aprovação (medição é a cobrança parcial do que foi executado)')));
 
-    // Registros do dia recentes
-    $colRdo = [
-        ['label' => 'Data', 'nowrap' => true, 'render' => fn ($r) => obraDataBr($r->data)],
-        ['label' => 'Projeto', 'render' => fn ($r) => component('link', ['label' => $r->obra_nome, 'href' => site_url('obras/visualizar/' . $r->obra_id) . '#rdo'])],
-        ['label' => 'Nº', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => (string) (int) $r->numero],
-        ['label' => 'Condição', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => $condicoes[$r->condicao] ?? (string) $r->condicao],
-        ['label' => 'Responsável', 'hide_until' => 'lg', 'render' => fn ($r) => $r->responsavel],
-    ];
-    echo componenteConteudo($bloco('Registros do dia recentes', $rdos_recentes ? $plural(count($rdos_recentes), 'registro', 'registros') : 'nenhum', $tabela($colRdo, $rdos_recentes, 'Nenhum registro do dia ainda', 'Registros do dia recentes')));
+// Registros do dia recentes
+$colRdo = [
+    ['label' => 'Data', 'nowrap' => true, 'render' => fn ($r) => obraDataBr($r->data)],
+    ['label' => 'Projeto', 'render' => fn ($r) => component('link', ['label' => $r->obra_nome, 'href' => site_url('obras/visualizar/' . $r->obra_id) . '#rdo'])],
+    ['label' => 'Nº', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => (string) (int) $r->numero],
+    ['label' => 'Condição', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($r) => $condicoes[$r->condicao] ?? (string) $r->condicao],
+    ['label' => 'Responsável', 'hide_until' => 'lg', 'render' => fn ($r) => $r->responsavel],
+];
+echo componenteConteudo($bloco('Registros do dia recentes', $rdos_recentes ? $plural(count($rdos_recentes), 'registro', 'registros') : 'nenhum', $tabela($colRdo, $rdos_recentes, 'Nenhum registro do dia ainda', 'Registros do dia recentes')));
 
-    // Outros números
-    $outros = new HtmlSeguro('<div class="grid gap-4 p-4 sm:grid-cols-3">'
-        . component('kpi-card', ['label' => 'Projetos cadastrados', 'value' => (string) (int) $kpis['total'], 'icon' => 'folder-open', 'accent' => 'progress'])
-        . component('kpi-card', ['label' => 'Concluídos', 'value' => (string) (int) $kpis['concluidas'], 'icon' => 'circle-check', 'accent' => 'info'])
-        . component('kpi-card', ['label' => 'Material do cliente (custódia)', 'value' => obraNumero($kpis['custodia_cliente'], 0), 'icon' => 'package', 'accent' => 'neutral'])
-        . '</div>');
-    echo componenteConteudo($bloco('Outros números', (int) $kpis['total'] . ' projetos, ' . (int) $kpis['concluidas'] . ' concluídos', $outros));
-    ?>
+// Outros números
+$outros = new HtmlSeguro('<div class="grid gap-4 p-4 sm:grid-cols-3">'
+    . component('kpi-card', ['label' => 'Projetos cadastrados', 'value' => (string) (int) $kpis['total'], 'icon' => 'folder-open', 'accent' => 'progress'])
+    . component('kpi-card', ['label' => 'Concluídos', 'value' => (string) (int) $kpis['concluidas'], 'icon' => 'circle-check', 'accent' => 'info'])
+    . component('kpi-card', ['label' => 'Material do cliente (custódia)', 'value' => obraNumero($kpis['custodia_cliente'], 0), 'icon' => 'package', 'accent' => 'neutral'])
+    . '</div>');
+echo componenteConteudo($bloco('Outros números', (int) $kpis['total'] . ' projetos, ' . (int) $kpis['concluidas'] . ' concluídos', $outros));
+?>
 </div>

@@ -116,7 +116,7 @@ $textos = [
                             'data-valor-liquido' => number_format($valores['liquido'], 2, '.', ''),
                         ]]) ?>
                     <?php }
-                }
+                    }
             } ?>
             <?php if (! empty($aprovacaoSuportada) && $pode['ver_os']) { ?>
                 <?= component('button', ['label' => 'Link de aprovação', 'icon' => 'shield-check', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'link-aprovacao']]) ?>

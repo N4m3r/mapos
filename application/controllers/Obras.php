@@ -1559,7 +1559,9 @@ class Obras extends MY_Controller
      */
     private function osIdsDaMedicao($obra_id, array $pedidas, $selecao)
     {
-        $aguardando = array_map(function ($o) { return (int) $o->idOs; }, $this->obra_medicao_model->osAguardandoMedicao($obra_id));
+        $aguardando = array_map(function ($o) {
+            return (int) $o->idOs;
+        }, $this->obra_medicao_model->osAguardandoMedicao($obra_id));
         $pedidas = array_values(array_unique(array_filter(array_map('intval', $pedidas))));
         if (! $pedidas && ! $selecao) {
             return $aguardando;

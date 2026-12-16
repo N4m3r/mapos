@@ -87,7 +87,7 @@ $resumo = ($total === 1 ? '1 venda' : number_format($total, 0, ',', '.') . ' ven
             <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
         </div>
         <?php if ($pode['adicionar']) { ?>
-            <?php // PDV e caixa do fork: atalhos da frente de caixa (exigem aVenda, como no fork). ?>
+            <?php // PDV e caixa do fork: atalhos da frente de caixa (exigem aVenda, como no fork).?>
             <div class="flex flex-wrap gap-2">
                 <?= component('button', ['label' => 'PDV', 'icon' => 'shopping-cart', 'variant' => 'outline', 'href' => site_url('pdv')]) ?>
                 <?= component('button', ['label' => 'Caixa', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('caixa')]) ?>

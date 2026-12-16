@@ -1,6 +1,10 @@
 <?php
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
-$brl = function ($v) { return number_format($v, 2, ',', '.'); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
+$brl = function ($v) {
+    return number_format($v, 2, ',', '.');
+};
 $emp = $emitente ?? null;
 $compLabel = date('m/Y', strtotime($competencia . '-01'));
 ?>

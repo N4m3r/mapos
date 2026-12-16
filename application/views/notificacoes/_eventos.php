@@ -44,34 +44,34 @@ $tokenHash = $this->security->get_csrf_hash();
     <form method="get" action="<?= e(site_url('notificacoes/novo')) ?>" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <?php
         $opcoesNovo = [];
-foreach ($ordem as $grupoSel) {
-    if (empty($grupos[$grupoSel])) {
-        continue;
+    foreach ($ordem as $grupoSel) {
+        if (empty($grupos[$grupoSel])) {
+            continue;
+        }
+        foreach ($grupos[$grupoSel] as $slugSel => $itemSel) {
+            $opcoesNovo[] = [
+                'value' => (string) $slugSel,
+                'label' => $grupoSel . ': ' . $itemSel['evento']['nome'] . (empty($itemSel['gatilhos']) ? ' (não configurado)' : ''),
+            ];
+        }
     }
-    foreach ($grupos[$grupoSel] as $slugSel => $itemSel) {
-        $opcoesNovo[] = [
-            'value' => (string) $slugSel,
-            'label' => $grupoSel . ': ' . $itemSel['evento']['nome'] . (empty($itemSel['gatilhos']) ? ' (não configurado)' : ''),
-        ];
-    }
-}
-?>
+    ?>
         <?= component('select', [
-            'name' => 'evento',
-            'id' => 'nt-novo-evento',
-            'label' => 'Criar evento de notificação',
-            'placeholder' => 'Escolha quando o aviso deve sair…',
-            'options' => $opcoesNovo,
-            'required' => true,
-        ]) ?>
+                'name' => 'evento',
+                'id' => 'nt-novo-evento',
+                'label' => 'Criar evento de notificação',
+                'placeholder' => 'Escolha quando o aviso deve sair…',
+                'options' => $opcoesNovo,
+                'required' => true,
+            ]) ?>
         <?= component('button', ['label' => 'Criar evento', 'icon' => 'plus', 'variant' => 'outline', 'type' => 'submit']) ?>
     </form>
 <?php } ?>
 
 <?= component('alert', [
-    'variant' => 'info',
-    'message' => new HtmlSeguro('Cada evento abaixo é um aviso automático do sistema. Use <strong>Configurar</strong> para escolher por onde ele sai (e-mail, WhatsApp), para quem e com qual texto. Evento sem gatilho ainda não avisa ninguém.'),
-]) ?>
+        'variant' => 'info',
+        'message' => new HtmlSeguro('Cada evento abaixo é um aviso automático do sistema. Use <strong>Configurar</strong> para escolher por onde ele sai (e-mail, WhatsApp), para quem e com qual texto. Evento sem gatilho ainda não avisa ninguém.'),
+    ]) ?>
 
 <?php foreach ($ordem as $grupo) { ?>
     <?php if (empty($grupos[$grupo])) {

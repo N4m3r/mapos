@@ -6,10 +6,18 @@ $this->load->view('tecnico/_topo', [
 
 $projetos = isset($relatorio['projetos']) ? $relatorio['projetos'] : [];
 $totais   = isset($relatorio['totais']) ? $relatorio['totais'] : [];
-$tot = function ($k) use ($totais) { return (int) ($totais[$k] ?? 0); };
-$dd = function ($d) { return $d ? date('d/m', strtotime($d)) : ''; };
-$qtd = function ($v) { return rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ','); };
-$url = function ($tipo, $data) { return site_url('tecnico/meu_relatorio?tipo=' . $tipo . '&data=' . $data); };
+$tot = function ($k) use ($totais) {
+    return (int) ($totais[$k] ?? 0);
+};
+$dd = function ($d) {
+    return $d ? date('d/m', strtotime($d)) : '';
+};
+$qtd = function ($v) {
+    return rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
+};
+$url = function ($tipo, $data) {
+    return site_url('tecnico/meu_relatorio?tipo=' . $tipo . '&data=' . $data);
+};
 $hoje = date('Y-m-d');
 $ref = $periodo['inicio'];
 // Uma linha por avanço de ponto: "29/10 14:05 · CAM-07 (Corredor B) → Cabo passado · 35 m".
@@ -82,7 +90,9 @@ foreach ($projetos as $pj) {
             'action' => component('button', ['label' => 'Ir para meus projetos', 'icon' => 'folder-open', 'variant' => 'outline', 'href' => site_url('tecnico/projetos'), 'class' => 'min-h-12']),
         ]) ?>
     <?php } else { ?>
-        <?php foreach ($projetos as $pj) { $o = $pj['obra']; $pct = max(0, min(100, (float) $o['percentual_concluido'])); ?>
+        <?php foreach ($projetos as $pj) {
+            $o = $pj['obra'];
+            $pct = max(0, min(100, (float) $o['percentual_concluido'])); ?>
             <article class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
                 <header class="flex flex-col gap-1">
                     <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('folder-open', ['class' => 'size-4']) ?><?= e($o['nome']) ?></h2>
@@ -109,7 +119,10 @@ foreach ($projetos as $pj) {
                         <?php } ?>
                         <?php foreach (['materiais' => 'Material', 'servicos' => 'Serviço'] as $ch => $rot) { ?>
                             <?php if (! empty($r[$ch])) { ?>
-                                <?php $partes = []; foreach ($r[$ch] as $it) { $partes[] = ($it['descricao'] ?: '—') . ' (' . $qtd($it['quantidade']) . ')'; } ?>
+                                <?php $partes = [];
+                                foreach ($r[$ch] as $it) {
+                                    $partes[] = ($it['descricao'] ?: '—') . ' (' . $qtd($it['quantidade']) . ')';
+                                } ?>
                                 <p class="text-body-md text-muted"><strong class="font-semibold text-text"><?= e($rot) ?>:</strong> <?= e(implode(', ', $partes)) ?></p>
                             <?php } ?>
                         <?php } ?>

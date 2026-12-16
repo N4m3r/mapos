@@ -3,7 +3,9 @@
  * Espelho de ponto do colaborador: resumo (semana, banco, extras), dia a dia
  * com as batidas e o local, e ações de ajuste, recálculo e PDF.
  */
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
 $dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 $podeFin = $this->permission->checkPermission($this->session->userdata('permissao'), 'vRhFinanceiro');
 $podeEditar = $this->permission->checkPermission($this->session->userdata('permissao'), 'eRh');
