@@ -18,7 +18,7 @@
 </head>
 <body>
 <div class="barra">
-    <button type="button" id="btn-imprimir">Imprimir</button>
+    <button type="button" id="btn-imprimir" data-acao="imprimir">Imprimir</button>
     <?= count($itens) ?> etiqueta(s) - <?= html_escape($obra->nome) ?>
 </div>
 <div class="grade">
@@ -35,8 +35,6 @@
     </div>
 <?php endforeach; ?>
 </div>
-<script nonce="<?= csp_nonce() ?>">
-    document.getElementById('btn-imprimir').addEventListener('click', function () { window.print(); });
-</script>
+<script src="<?= e(base_url('assets/js/acoes.js')) ?>" nonce="<?= e(csp_nonce()) ?>"></script>
 </body>
 </html>

@@ -1,285 +1,103 @@
-<style>
-    .pdv { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
-    .pdv-esq { flex:2 1 520px; min-width:300px; }
-    .pdv-dir { flex:1 1 300px; min-width:280px; background:#fff; border:1px solid #e2e6f0; border-radius:10px; padding:14px; position:sticky; top:10px; }
-    .pdv-busca { position:relative; }
-    .pdv-busca input { width:100%; font-size:20px; padding:10px 12px; height:auto; box-sizing:border-box; margin:0; }
-    .pdv-resultados { position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid #ccd; border-radius:0 0 8px 8px; max-height:320px; overflow:auto; display:none; box-shadow:0 8px 20px rgba(0,0,0,.12); }
-    .pdv-resultados div { padding:8px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; }
-    .pdv-resultados div:hover, .pdv-resultados div.ativo { background:#eef2ff; }
-    .pdv-carrinho { width:100%; margin-top:12px; background:#fff; }
-    .pdv-carrinho td, .pdv-carrinho th { vertical-align:middle !important; }
-    .pdv-carrinho input { width:60px; margin:0; text-align:center; }
-    .pdv-total { font-size:34px; font-weight:700; text-align:right; color:#2d3436; }
-    .pdv-linha { display:flex; justify-content:space-between; align-items:center; margin:6px 0; }
-    .pdv-formas { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-    .pdv-formas button { flex:1 1 45%; }
-    .pdv-pagamentos div { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px dashed #ddd; }
-    .pdv-atalhos { color:#888; font-size:11px; margin-top:8px; }
-    #pdvFinal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:3000; align-items:center; justify-content:center; }
-    #pdvFinal .caixa { background:#fff; border-radius:12px; padding:22px; width:min(92vw, 420px); text-align:center; }
-</style>
-
-<div class="ui-cabecalho">
-    <div>
-        <h1><i class="bx bx-store"></i> PDV - caixa #<?= (int) $caixa->id ?></h1>
-        <p>Leia o código de barras ou busque o produto, escolha a forma de pagamento e finalize a venda.</p>
-    </div>
-</div>
-<div class="widget-box">
-    <div class="widget-content">
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; color:#666; font-size:13px">
-            <span>Aberto em <?= date('d/m/Y H:i', strtotime($caixa->aberto_em)) ?></span>
-            <span>· Vendido: <strong>R$ <?= number_format($totais['vendas'], 2, ',', '.') ?></strong></span>
-            <span>· Dinheiro na gaveta: <strong>R$ <?= number_format($totais['esperado_dinheiro'], 2, ',', '.') ?></strong></span>
-            <a href="<?= site_url('caixa/ver/' . (int) $caixa->id) ?>" class="btn btn-sm btn-outline-secondary" style="margin-left:auto"><i class="bx bx-wallet"></i> Caixa (sangria, suprimento, fechar)</a>
+<?php
+/**
+ * PDV: caixa aberto, busca/leitura de produto, carrinho, pagamentos e finalização.
+ * O módulo pdv/pdv liga tudo (ids pdv*); os endpoints são pdv/produtos,
+ * pdv/clientes e pdv/finalizar.
+ *
+ * @var object $caixa
+ * @var array  $totais
+ * @var array  $formas
+ * @var bool   $nfceDisponivel
+ */
+$resultados = 'absolute inset-x-0 top-full z-30 mt-1 max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface shadow-overlay';
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('pdv/pdv') ?> data-url-base="<?= e(site_url()) ?>" data-formas="<?= e(json_encode($formas, JSON_UNESCAPED_UNICODE)) ?>">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">PDV: caixa #<?= (int) $caixa->id ?></h1>
+            <p class="text-caption text-muted">Leia o código de barras ou busque o produto, escolha a forma de pagamento e finalize a venda.</p>
         </div>
+        <?= component('button', ['label' => 'Caixa (sangria, suprimento, fechar)', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('caixa/ver/' . (int) $caixa->id)]) ?>
+    </header>
 
-        <div class="pdv">
-            <div class="pdv-esq">
-                <div class="pdv-busca">
-                    <input class="form-control" type="text" id="pdvBusca" placeholder="Código de barras ou nome do produto (F2)" autocomplete="off" autofocus>
-                    <div class="pdv-resultados" id="pdvResultados"></div>
-                </div>
-                <table class="table table-bordered table-sm pdv-carrinho">
-                    <thead><tr><th>Produto</th><th style="width:80px; text-align:center">Qtd</th><th style="width:100px; text-align:right">Unitário</th><th style="width:110px; text-align:right">Subtotal</th><th style="width:36px"></th></tr></thead>
-                    <tbody id="pdvItens"><tr class="vazio"><td colspan="5" style="color:#999; text-align:center; padding:30px">Nenhum item. Leia o código de barras ou busque pelo nome.</td></tr></tbody>
+    <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md text-muted">
+        <span>Aberto em <?= e(date('d/m/Y H:i', strtotime($caixa->aberto_em))) ?></span>
+        <span>Vendido: <strong class="text-text">R$ <?= e(number_format($totais['vendas'], 2, ',', '.')) ?></strong></span>
+        <span>Dinheiro na gaveta: <strong class="text-text">R$ <?= e(number_format($totais['esperado_dinheiro'], 2, ',', '.')) ?></strong></span>
+    </p>
+
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <section class="flex flex-col gap-3" aria-label="Carrinho">
+            <div class="relative">
+                <?= component('input', ['name' => 'pdvBusca', 'id' => 'pdvBusca', 'label' => 'Produto (F2)', 'type' => 'search', 'placeholder' => 'Código de barras ou nome do produto (F2)', 'attrs' => ['autocomplete' => 'off', 'autofocus' => true, 'class' => 'text-lg']]) ?>
+                <div id="pdvResultados" hidden class="<?= e($resultados) ?>"></div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-border bg-surface">
+                <table class="w-full text-left text-body-md">
+                    <caption class="sr-only">Itens da venda</caption>
+                    <thead class="bg-surface-subtle text-caption text-muted"><tr><th scope="col" class="px-3 py-2">Produto</th><th scope="col" class="w-24 px-2 py-2 text-center">Qtd</th><th scope="col" class="w-28 px-3 py-2 text-right">Unitário</th><th scope="col" class="w-28 px-3 py-2 text-right">Subtotal</th><th scope="col" class="w-12 px-2 py-2"><span class="sr-only">Remover</span></th></tr></thead>
+                    <tbody id="pdvItens"></tbody>
                 </table>
             </div>
+        </section>
 
-            <div class="pdv-dir">
-                <div class="pdv-linha"><span>Itens</span><strong id="pdvQtdItens">0</strong></div>
-                <div class="pdv-linha"><span>Subtotal</span><strong id="pdvSubtotal">R$ 0,00</strong></div>
-                <div class="pdv-linha"><span>Desconto (R$)</span><input class="form-control" type="text" id="pdvDesconto" inputmode="decimal" value="0,00" style="width:100px; text-align:right; margin:0"></div>
-                <div class="pdv-total" id="pdvTotal">R$ 0,00</div>
+        <aside class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 xl:sticky xl:top-4" aria-label="Pagamento">
+            <p class="flex items-center justify-between text-body-md"><span class="text-muted">Itens</span><strong id="pdvQtdItens" class="text-text">0</strong></p>
+            <p class="flex items-center justify-between text-body-md"><span class="text-muted">Subtotal</span><strong id="pdvSubtotal" class="text-text">R$ 0,00</strong></p>
+            <?= component('input', ['name' => 'pdvDesconto', 'id' => 'pdvDesconto', 'label' => 'Desconto (R$)', 'value' => '0,00', 'attrs' => ['inputmode' => 'decimal', 'class' => 'text-right']]) ?>
+            <p id="pdvTotal" class="text-right font-display text-heading-xl text-text" aria-live="polite">R$ 0,00</p>
 
-                <hr style="margin:10px 0">
-                <label style="margin:0">Cliente (opcional)</label>
-                <div style="position:relative">
-                    <input class="form-control" type="text" id="pdvCliente" placeholder="Buscar cliente..." autocomplete="off" style="width:100%; box-sizing:border-box; margin:0">
-                    <div class="pdv-resultados" id="pdvClientes"></div>
-                </div>
-                <label style="margin:6px 0 0">CPF/CNPJ na nota (opcional)</label>
-                <input class="form-control" type="text" id="pdvCpf" inputmode="numeric" maxlength="18" style="width:100%; box-sizing:border-box; margin:0">
-
-                <hr style="margin:10px 0">
-                <strong>Pagamento</strong>
-                <div class="pdv-formas">
-                    <?php foreach ($formas as $chave => $nome) { ?>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-forma="<?= $chave ?>"><?= $nome ?></button>
-                    <?php } ?>
-                </div>
-                <div class="pdv-pagamentos" id="pdvPagamentos"></div>
-                <div class="pdv-linha"><span>Falta</span><strong id="pdvFalta">R$ 0,00</strong></div>
-                <div class="pdv-linha"><span>Troco</span><strong id="pdvTroco" style="color:#27ae60">R$ 0,00</strong></div>
-
-                <button type="button" id="pdvFinalizar" class="button btn btn-success" style="width:100%; margin-top:8px" disabled>
-                    <span class="button__icon"><i class="bx bx-check"></i></span><span class="button__text2">Finalizar venda (F4)</span></button>
-                <button type="button" id="pdvCancelar" class="btn btn-sm btn-outline-secondary btn-danger" style="width:100%; margin-top:6px">Cancelar venda</button>
-                <div class="pdv-atalhos">F2 busca · Enter adiciona · F4 finaliza · Esc limpa a busca</div>
+            <hr class="border-border">
+            <div class="relative">
+                <?= component('input', ['name' => 'pdvCliente', 'id' => 'pdvCliente', 'label' => 'Cliente (opcional)', 'placeholder' => 'Buscar cliente...', 'attrs' => ['autocomplete' => 'off']]) ?>
+                <div id="pdvClientes" hidden class="<?= e($resultados) ?>"></div>
             </div>
-        </div>
+            <?= component('input', ['name' => 'pdvCpf', 'id' => 'pdvCpf', 'label' => 'CPF/CNPJ na nota (opcional)', 'attrs' => ['inputmode' => 'numeric', 'maxlength' => 18, 'data-mascara' => 'documento']]) ?>
+
+            <hr class="border-border">
+            <strong class="text-label-md text-text">Pagamento</strong>
+            <div class="grid grid-cols-2 gap-2">
+                <?php foreach ($formas as $chave => $nome) { ?>
+                    <?= component('button', ['label' => (string) $nome, 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['data-forma' => (string) $chave]]) ?>
+                <?php } ?>
+            </div>
+            <div id="pdvPagamentos"></div>
+            <p class="flex items-center justify-between text-body-md"><span class="text-muted">Falta</span><strong id="pdvFalta" class="text-text">R$ 0,00</strong></p>
+            <p class="flex items-center justify-between text-body-md"><span class="text-muted">Troco</span><strong id="pdvTroco" class="text-success-ink">R$ 0,00</strong></p>
+
+            <p id="pdvErro" role="alert" hidden class="rounded-lg bg-danger-soft p-3 text-label-md text-danger-ink"></p>
+            <?= component('button', ['label' => 'Finalizar venda (F4)', 'icon' => 'check', 'type' => 'button', 'class' => 'min-h-12 w-full', 'attrs' => ['id' => 'pdvFinalizar', 'disabled' => true]]) ?>
+            <?= component('button', ['label' => 'Cancelar venda', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'class' => 'min-h-11 w-full', 'attrs' => ['id' => 'pdvCancelar']]) ?>
+            <p class="text-caption text-muted">F2 busca · Enter adiciona · F4 finaliza · Esc limpa a busca</p>
+        </aside>
     </div>
 </div>
 
-<div id="pdvFinal">
-    <div class="caixa">
-        <h3 style="margin-top:0">Venda <span id="pdvFinalNumero"></span> registrada</h3>
-        <p style="font-size:18px">Total: <strong id="pdvFinalTotal"></strong></p>
-        <p style="font-size:24px; color:#27ae60" id="pdvFinalTroco"></p>
-        <p id="pdvFinalNfce" style="font-size:13px"></p>
-        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap">
-            <a href="#" target="_blank" id="pdvFinalCupom" class="button btn btn-info"><span class="button__icon"><i class="bx bx-printer"></i></span><span class="button__text2">Comprovante</span></a>
-            <?php if ($nfceDisponivel) { ?>
-                <button type="button" id="pdvEmitirNfce" class="button btn btn-warning"><span class="button__icon"><i class="bx bx-receipt"></i></span><span class="button__text2">Emitir NFC-e</span></button>
-            <?php } ?>
-            <button type="button" id="pdvNovaVenda" class="button btn btn-success"><span class="button__icon"><i class="bx bx-plus"></i></span><span class="button__text2">Nova venda (Enter)</span></button>
-        </div>
-    </div>
-</div>
+<?= component('modal', [
+    'id' => 'pdv-pagamento',
+    'title' => 'Valor do pagamento',
+    'size' => 'sm',
+    'body' => [
+        new HtmlSeguro('<form id="pdv-pag-form" novalidate class="flex flex-col gap-3"><p class="text-body-md text-text">Forma: <strong id="pdv-pag-forma"></strong></p>'),
+        component('input', ['name' => 'pdv-pag-valor', 'id' => 'pdv-pag-valor', 'label' => 'Valor (R$)', 'attrs' => ['inputmode' => 'decimal', 'class' => 'text-right text-lg']]),
+        new HtmlSeguro('</form>'),
+    ],
+    'footer' => [
+        component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'type' => 'button', 'attrs' => ['data-modal-fechar' => '']]),
+        component('button', ['label' => 'Adicionar pagamento', 'icon' => 'plus', 'type' => 'submit', 'attrs' => ['form' => 'pdv-pag-form']]),
+    ],
+]) ?>
 
-<script nonce="<?= csp_nonce() ?>">
-(function () {
-    var URL_BASE = '<?= site_url() ?>/';
-    var FORMAS = <?= json_encode($formas) ?>;
-    var itens = [];        // {id, descricao, preco, quantidade}
-    var pagamentos = [];   // {forma, valor}
-    var cliente = null;
-    var ultimaVenda = null;
-    var $ = window.jQuery;
-    // Atalhos globais do painel (F2 = Produtos, F4 = OS) conflitam com os do PDV
-    if (window.shortcut && shortcut.remove) { shortcut.remove('F2'); shortcut.remove('F4'); }
+<?= component('modal-confirm', ['id' => 'pdv-cancelar', 'title' => 'Cancelar a venda?', 'message' => 'Os itens e pagamentos lançados serão descartados.', 'confirm_label' => 'Cancelar venda', 'confirm_attrs' => ['type' => 'button', 'id' => 'pdv-cancelar-ok']]) ?>
 
-    var dinheiro = function (v) { return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-    var numero = function (t) { t = String(t || '').trim(); if (t.indexOf(',') !== -1) { t = t.replace(/\./g, '').replace(',', '.'); } var n = parseFloat(t); return isNaN(n) ? 0 : n; };
-    var escapar = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
-    var arred = function (v) { return Math.round(v * 100) / 100; };
-
-    function totais() {
-        var subtotal = arred(itens.reduce(function (s, i) { return s + i.preco * i.quantidade; }, 0));
-        var desconto = Math.min(arred(numero($('#pdvDesconto').val())), subtotal);
-        var total = arred(subtotal - desconto);
-        var pago = arred(pagamentos.reduce(function (s, p) { return s + p.valor; }, 0));
-        return { subtotal: subtotal, desconto: desconto, total: total, pago: pago, falta: Math.max(0, arred(total - pago)), troco: Math.max(0, arred(pago - total)) };
-    }
-
-    function render() {
-        var corpo = $('#pdvItens').empty();
-        if (!itens.length) {
-            corpo.append('<tr class="vazio"><td colspan="5" style="color:#999; text-align:center; padding:30px">Nenhum item. Leia o código de barras ou busque pelo nome.</td></tr>');
-        }
-        itens.forEach(function (i, n) {
-            corpo.append('<tr><td>' + escapar(i.descricao) + '</td>' +
-                '<td style="text-align:center"><input type="number" min="1" step="1" value="' + i.quantidade + '" data-n="' + n + '" class="pdv-qtd"></td>' +
-                '<td style="text-align:right">' + dinheiro(i.preco) + '</td>' +
-                '<td style="text-align:right">' + dinheiro(arred(i.preco * i.quantidade)) + '</td>' +
-                '<td><button type="button" class="btn btn-sm btn-outline-secondary btn-danger pdv-remover" data-n="' + n + '" title="Remover">&times;</button></td></tr>');
-        });
-        var t = totais();
-        $('#pdvQtdItens').text(itens.reduce(function (s, i) { return s + i.quantidade; }, 0));
-        $('#pdvSubtotal').text(dinheiro(t.subtotal));
-        $('#pdvTotal').text(dinheiro(t.total));
-        $('#pdvFalta').text(dinheiro(t.falta));
-        $('#pdvTroco').text(dinheiro(t.troco));
-        var pag = $('#pdvPagamentos').empty();
-        pagamentos.forEach(function (p, n) {
-            pag.append('<div><span>' + escapar(FORMAS[p.forma]) + '</span><span>' + dinheiro(p.valor) +
-                ' <button type="button" class="btn btn-sm btn-outline-danger pdv-rem-pag" data-n="' + n + '">&times;</button></span></div>');
-        });
-        var temDinheiro = pagamentos.some(function (p) { return p.forma === 'dinheiro'; });
-        var trocoInvalido = t.troco > 0 && !temDinheiro;
-        $('#pdvFinalizar').prop('disabled', !itens.length || t.falta > 0 || trocoInvalido);
-    }
-
-    function adicionar(produto) {
-        var existente = itens.filter(function (i) { return i.id === produto.id; })[0];
-        if (existente) { existente.quantidade++; } else { itens.push({ id: produto.id, descricao: produto.descricao, preco: produto.preco, quantidade: 1 }); }
-        $('#pdvResultados').hide().empty();
-        $('#pdvBusca').val('').focus();
-        render();
-    }
-
-    var ultimaBusca = null;
-    function buscar(adicionarSeExato) {
-        var termo = $('#pdvBusca').val().trim();
-        if (!termo) { $('#pdvResultados').hide(); return; }
-        ultimaBusca = termo;
-        $.getJSON(URL_BASE + 'pdv/produtos', { termo: termo }).done(function (lista) {
-            if (termo !== ultimaBusca) { return; }
-            if (adicionarSeExato && lista.length === 1 && (lista[0].exato || lista.length === 1)) { adicionar(lista[0]); return; }
-            var box = $('#pdvResultados').empty();
-            if (!lista.length) { box.append('<div style="color:#999">Nenhum produto encontrado</div>').show(); return; }
-            lista.forEach(function (p, n) {
-                $('<div' + (n === 0 ? ' class="ativo"' : '') + '><span>' + escapar(p.descricao) + ' <small style="color:#999">' + escapar(p.codigo || '') + ' · estoque ' + p.estoque + '</small></span><strong>' + dinheiro(p.preco) + '</strong></div>')
-                    .data('produto', p).appendTo(box);
-            });
-            box.show();
-        });
-    }
-
-    var espera = null;
-    $('#pdvBusca').on('input', function () { clearTimeout(espera); espera = setTimeout(function () { buscar(false); }, 250); })
-        .on('keydown', function (e) {
-            var box = $('#pdvResultados');
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                var ativo = box.is(':visible') ? box.children('.ativo').data('produto') : null;
-                if (ativo) { adicionar(ativo); } else { buscar(true); }
-            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                var filhos = box.children(); var i = filhos.index(filhos.filter('.ativo'));
-                i = e.key === 'ArrowDown' ? Math.min(filhos.length - 1, i + 1) : Math.max(0, i - 1);
-                filhos.removeClass('ativo').eq(i).addClass('ativo');
-            } else if (e.key === 'Escape') { $(this).val(''); box.hide(); }
-        });
-    $('#pdvResultados').on('click', 'div', function () { if ($(this).data('produto')) { adicionar($(this).data('produto')); } });
-
-    $('#pdvItens').on('change', '.pdv-qtd', function () {
-        var n = $(this).data('n'); var q = parseInt(this.value, 10);
-        itens[n].quantidade = q > 0 ? q : 1; render();
-    }).on('click', '.pdv-remover', function () { itens.splice($(this).data('n'), 1); render(); $('#pdvBusca').focus(); });
-    $('#pdvDesconto').on('input', render);
-
-    $('.pdv-formas').on('click', 'button', function () {
-        var t = totais();
-        var sugestao = t.falta > 0 ? t.falta : 0;
-        var valor = numero(window.prompt('Valor em ' + FORMAS[$(this).data('forma')] + ' (R$):', sugestao.toFixed(2).replace('.', ',')));
-        if (valor > 0) { pagamentos.push({ forma: $(this).data('forma'), valor: arred(valor) }); render(); }
-    });
-    $('#pdvPagamentos').on('click', '.pdv-rem-pag', function () { pagamentos.splice($(this).data('n'), 1); render(); });
-
-    var esperaCli = null;
-    $('#pdvCliente').on('input', function () {
-        cliente = null; var termo = this.value.trim(); clearTimeout(esperaCli);
-        if (termo.length < 2) { $('#pdvClientes').hide(); return; }
-        esperaCli = setTimeout(function () {
-            $.getJSON(URL_BASE + 'pdv/clientes', { termo: termo }).done(function (lista) {
-                var box = $('#pdvClientes').empty();
-                lista.forEach(function (c) { $('<div><span>' + escapar(c.nome) + '</span><small>' + escapar(c.documento || '') + '</small></div>').data('cliente', c).appendTo(box); });
-                box.toggle(lista.length > 0);
-            });
-        }, 250);
-    });
-    $('#pdvClientes').on('click', 'div', function () {
-        cliente = $(this).data('cliente'); $('#pdvCliente').val(cliente.nome); $('#pdvClientes').hide();
-        if (cliente.documento && !$('#pdvCpf').val()) { $('#pdvCpf').val(cliente.documento); }
-    });
-
-    function limpar() {
-        itens = []; pagamentos = []; cliente = null;
-        $('#pdvDesconto').val('0,00'); $('#pdvCliente').val(''); $('#pdvCpf').val('');
-        $('#pdvFinal').hide(); render(); $('#pdvBusca').focus();
-    }
-    $('#pdvCancelar').on('click', function () { if (!itens.length || confirm('Cancelar esta venda?')) { limpar(); } });
-
-    function finalizar() {
-        if ($('#pdvFinalizar').prop('disabled')) { return; }
-        var t = totais();
-        $('#pdvFinalizar').prop('disabled', true);
-        $.ajax({
-            url: URL_BASE + 'pdv/finalizar', type: 'POST', dataType: 'json',
-            data: { venda: JSON.stringify({
-                itens: itens.map(function (i) { return { produto: i.id, quantidade: i.quantidade }; }),
-                desconto: t.desconto, pagamentos: pagamentos, cliente: cliente ? cliente.id : null, cpf: $('#pdvCpf').val()
-            }) }
-        }).done(function (r) {
-            ultimaVenda = r;
-            $('#pdvFinalNumero').text('#' + r.venda);
-            $('#pdvFinalTotal').text(dinheiro(r.liquido));
-            $('#pdvFinalTroco').text(r.troco > 0 ? 'Troco: ' + dinheiro(r.troco) : '');
-            $('#pdvFinalCupom').attr('href', r.cupom);
-            $('#pdvFinalNfce').html('');
-            $('#pdvEmitirNfce').prop('disabled', false).show();
-            $('#pdvFinal').css('display', 'flex');
-            $('#pdvNovaVenda').focus();
-        }).fail(function (xhr) {
-            var r = xhr.responseJSON || {};
-            alert(r.mensagem || 'Erro ao finalizar a venda.');
-            render();
-        });
-    }
-    $('#pdvFinalizar').on('click', finalizar);
-    $('#pdvNovaVenda').on('click', limpar);
-
-    $('#pdvEmitirNfce').on('click', function () {
-        var botao = $(this).prop('disabled', true);
-        $('#pdvFinalNfce').text('Transmitindo para a SEFAZ...');
-        $.ajax({ url: ultimaVenda.nfce, type: 'POST', dataType: 'json', data: {} }).done(function (r) {
-            if (r.success || r.result) {
-                $('#pdvFinalNfce').html('<span style="color:#27ae60">' + escapar(r.message || 'NFC-e autorizada') + '</span>' + (r.urlDanfe ? ' <a href="' + r.urlDanfe + '" target="_blank">Imprimir DANFCE</a>' : ''));
-                botao.hide();
-            } else {
-                $('#pdvFinalNfce').html('<span style="color:#c0392b">' + escapar(r.message || 'Falha ao emitir') + '</span>');
-                botao.prop('disabled', false);
-            }
-        }).fail(function () { $('#pdvFinalNfce').html('<span style="color:#c0392b">Erro de comunicação ao emitir a NFC-e. A venda está registrada; tente pela tela da venda.</span>'); botao.prop('disabled', false); });
-    });
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'F2') { e.preventDefault(); $('#pdvBusca').focus().select(); }
-        if (e.key === 'F4') { e.preventDefault(); finalizar(); }
-        if (e.key === 'Enter' && $('#pdvFinal').is(':visible') && document.activeElement.id !== 'pdvEmitirNfce') { e.preventDefault(); limpar(); }
-    });
-    render();
-})();
-</script>
+<?= component('modal', [
+    'id' => 'pdvFinal',
+    'title' => 'Venda registrada',
+    'size' => 'sm',
+    'body' => new HtmlSeguro('<div class="flex flex-col items-center gap-2 text-center"><p class="text-body-md text-text">Venda <strong id="pdvFinalNumero"></strong></p><p class="text-heading-sm text-text">Total: <strong id="pdvFinalTotal"></strong></p><p id="pdvFinalTroco" class="text-heading-md text-success-ink"></p><p id="pdvFinalNfce" class="text-caption text-muted" role="status"></p></div>'),
+    'footer' => [
+        component('button', ['label' => 'Comprovante', 'icon' => 'printer', 'variant' => 'outline', 'href' => '#', 'attrs' => ['id' => 'pdvFinalCupom', 'target' => '_blank', 'rel' => 'noopener']]),
+        $nfceDisponivel ? component('button', ['label' => 'Emitir NFC-e', 'icon' => 'receipt', 'variant' => 'outline', 'type' => 'button', 'attrs' => ['id' => 'pdvEmitirNfce']]) : '',
+        component('button', ['label' => 'Nova venda (Enter)', 'icon' => 'plus', 'type' => 'button', 'attrs' => ['id' => 'pdvNovaVenda']]),
+    ],
+]) ?>

@@ -43,10 +43,10 @@ $campoTexto = fn (string $nome, string $rotulo, array $extra = []) => component(
             <h2 id="secao-projeto" class="text-heading-sm text-text">Projeto e cliente</h2>
             <div class="<?= e($grade) ?>">
                 <div class="sm:col-span-2">
-                    <?= $campoTexto('nome', 'Nome do projeto', ['required' => true, 'attrs' => ['maxlength' => 150, 'data-msg-vazio' => 'Informe o nome do projeto.']]) ?>
+                    <?= componenteConteudo($campoTexto('nome', 'Nome do projeto', ['required' => true, 'attrs' => ['maxlength' => 150, 'data-msg-vazio' => 'Informe o nome do projeto.']])) ?>
                 </div>
                 <div>
-                    <?= $campoTexto('tipo_obra', 'Tipo', ['placeholder' => 'Rede estruturada, CFTV IP...', 'attrs' => ['list' => 'tipos-projeto', 'maxlength' => 80]]) ?>
+                    <?= componenteConteudo($campoTexto('tipo_obra', 'Tipo', ['placeholder' => 'Rede estruturada, CFTV IP...', 'attrs' => ['list' => 'tipos-projeto', 'maxlength' => 80]])) ?>
                     <datalist id="tipos-projeto">
                         <?php foreach ($tiposSugeridos as $t) { ?><option value="<?= e($t) ?>"></option><?php } ?>
                     </datalist>
@@ -74,21 +74,21 @@ $campoTexto = fn (string $nome, string $rotulo, array $extra = []) => component(
                 Mais detalhes
             </summary>
             <div class="<?= e($grade) ?>">
-                <?= $campoTexto('codigo', 'Código', ['attrs' => ['maxlength' => 30]]) ?>
+                <?= componenteConteudo($campoTexto('codigo', 'Código', ['attrs' => ['maxlength' => 30]])) ?>
                 <?= component('select', ['name' => 'responsavel_id', 'label' => 'Responsável técnico', 'placeholder' => 'Selecione', 'options' => $opcoesUsuarios, 'selected' => $valor('responsavel_id') ?: null]) ?>
-                <?= $campoTexto('contrato_numero', 'Nº do contrato', ['attrs' => ['maxlength' => 60]]) ?>
+                <?= componenteConteudo($campoTexto('contrato_numero', 'Nº do contrato', ['attrs' => ['maxlength' => 60]])) ?>
                 <?= component('input', ['name' => 'valor_contrato', 'label' => 'Valor do contrato (R$)', 'type' => 'number', 'value' => $valor('valor_contrato', '0'), 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
                 <?= component('input', ['name' => 'bdi_percentual', 'label' => 'BDI (%)', 'type' => 'number', 'value' => $valor('bdi_percentual', '0'), 'help' => 'Margem aplicada sobre o custo.', 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
             </div>
             <h3 class="mt-6 text-label-md text-text">Endereço do projeto</h3>
             <div class="mt-3 grid gap-4 sm:grid-cols-6">
-                <div class="sm:col-span-2"><?= $campoTexto('cep', 'CEP', ['attrs' => ['maxlength' => 10, 'data-mascara' => 'cep', 'autocomplete' => 'postal-code']]) ?></div>
-                <div class="sm:col-span-4"><?= $campoTexto('logradouro', 'Logradouro') ?></div>
-                <div class="sm:col-span-2"><?= $campoTexto('numero', 'Número', ['attrs' => ['maxlength' => 20]]) ?></div>
-                <div class="sm:col-span-4"><?= $campoTexto('complemento', 'Complemento') ?></div>
-                <div class="sm:col-span-2"><?= $campoTexto('bairro', 'Bairro') ?></div>
-                <div class="sm:col-span-3"><?= $campoTexto('cidade', 'Cidade') ?></div>
-                <div class="sm:col-span-1"><?= $campoTexto('uf', 'UF', ['attrs' => ['maxlength' => 2]]) ?></div>
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('cep', 'CEP', ['attrs' => ['maxlength' => 10, 'data-mascara' => 'cep', 'autocomplete' => 'postal-code']])) ?></div>
+                <div class="sm:col-span-4"><?= componenteConteudo($campoTexto('logradouro', 'Logradouro')) ?></div>
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('numero', 'Número', ['attrs' => ['maxlength' => 20]])) ?></div>
+                <div class="sm:col-span-4"><?= componenteConteudo($campoTexto('complemento', 'Complemento')) ?></div>
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('bairro', 'Bairro')) ?></div>
+                <div class="sm:col-span-3"><?= componenteConteudo($campoTexto('cidade', 'Cidade')) ?></div>
+                <div class="sm:col-span-1"><?= componenteConteudo($campoTexto('uf', 'UF', ['attrs' => ['maxlength' => 2]])) ?></div>
             </div>
             <div class="mt-4">
                 <?= component('textarea', ['name' => 'observacoes', 'label' => 'Observações', 'rows' => 3, 'value' => $valor('observacoes') !== '' ? $valor('observacoes') : null]) ?>

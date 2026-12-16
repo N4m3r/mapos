@@ -1,83 +1,56 @@
-<div class="widget-box">
-    <div class="ui-cabecalho">
+<?php
+/**
+ * Formulários de atendimento: lista, duplicar (POST) e excluir (modal-confirm,
+ * POST com CSRF; o módulo formularios/gerenciar aponta a URL pelo id da linha).
+ *
+ * @var list<object> $results
+ * @var array        $etapas
+ * @var array        $camposCount
+ */
+$colunas = [
+    ['label' => 'Formulário', 'render' => fn ($r) => [
+        new HtmlSeguro('<strong class="font-medium text-text">' . e($r->nome) . '</strong>'),
+        ! empty($r->descricao) ? new HtmlSeguro('<small class="block text-caption text-muted">' . e($r->descricao) . '</small>') : '',
+        (int) $r->obrigatorio === 1 ? component('pill-status', ['label' => 'Obrigatório', 'variant' => 'danger', 'dot' => false]) : '',
+    ]],
+    ['label' => 'Etapa', 'nowrap' => true, 'render' => fn ($r) => $etapas[$r->etapa] ?? $r->etapa],
+    ['label' => 'Tipo de serviço', 'nowrap' => true, 'render' => fn ($r) => ! empty($r->tipo_servico) ? tipo_servico_rotulo($r->tipo_servico) : 'Todos'],
+    ['label' => 'Campos', 'align' => 'right', 'render' => fn ($r) => (string) (int) ($camposCount[$r->idFormulario] ?? 0)],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($r) => component('pill-status', (int) $r->ativo === 1 ? ['label' => 'Ativo', 'variant' => 'success'] : ['label' => 'Desativado', 'variant' => 'warning'])],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($r) => [
+        component('button', ['label' => 'Editar ' . $r->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('formularios/editar/' . (int) $r->idFormulario)]),
+        new HtmlSeguro('<form action="' . e(site_url('formularios/duplicar/' . (int) $r->idFormulario)) . '" method="post" class="inline"><input type="hidden" name="' . e($this->security->get_csrf_token_name()) . '" value="' . e($this->security->get_csrf_hash()) . '">'
+            . component('button', ['label' => 'Duplicar ' . $r->nome, 'icon' => 'copy', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit']) . '</form>'),
+        component('button', ['label' => 'Excluir ' . $r->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-formulario', 'data-valor-id' => (string) (int) $r->idFormulario, 'data-valor-nome' => (string) $r->nome]]),
+    ]],
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('formularios/gerenciar') ?>>
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h1 class="ui-titulo"><i class="bx bx-clipboard"></i> Formulários de Atendimento</h1>
-            <p class="ui-subtitulo">Perguntas que o técnico responde ao iniciar, durante e finalizar um atendimento.</p>
+            <h1 class="font-display text-heading-xl text-text">Formulários de Atendimento</h1>
+            <p class="text-caption text-muted">Perguntas que o técnico responde ao iniciar, durante e finalizar um atendimento.</p>
         </div>
-    </div>
-    <div class="widget-content nopadding ui-tabela-rolagem">
-        <p style="padding: 14px 16px 0; color:#6b7191; margin:0;">
-            Monte formulários personalizados (texto, área de texto, seleção suspensa e mais) para o
-            técnico preencher em cada etapa do atendimento: <strong>ao iniciar</strong>,
-            <strong>durante</strong> e <strong>ao finalizar</strong> a atividade.
-        </p>
-        <div style="padding: 12px 16px 0;">
-            <a href="<?= site_url('formularios/adicionar') ?>" class="btn btn-success">
-                <i class="bx bx-plus"></i> Novo formulário
-            </a>
-        </div>
-        <table class="table table-bordered" style="margin-top: 10px">
-            <thead>
-                <tr>
-                    <th>Formulário</th>
-                    <th style="width:200px">Etapa</th>
-                    <th style="width:170px">Tipo de serviço</th>
-                    <th style="width:90px; text-align:center">Campos</th>
-                    <th style="width:110px; text-align:center">Status</th>
-                    <th style="width:220px; text-align:center">Ações</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($results)) { ?>
-                    <tr>
-                        <td colspan="6">Nenhum formulário cadastrado ainda. Clique em <strong>Novo formulário</strong> para começar.</td>
-                    </tr>
-                <?php } ?>
-                <?php foreach ($results as $r) { ?>
-                    <tr>
-                        <td>
-                            <strong><?= html_escape($r->nome) ?></strong>
-                            <?php if (! empty($r->descricao)) { ?>
-                                <br><small class="text-muted"><?= html_escape($r->descricao) ?></small>
-                            <?php } ?>
-                            <?php if ((int) $r->obrigatorio === 1) { ?>
-                                <br><span class="badge text-bg-danger">Obrigatório</span>
-                            <?php } ?>
-                        </td>
-                        <td><?= html_escape($etapas[$r->etapa] ?? $r->etapa) ?></td>
-                        <td><?= ! empty($r->tipo_servico) ? '<i class="bx ' . tipo_servico_icone($r->tipo_servico) . '"></i> ' . html_escape(tipo_servico_rotulo($r->tipo_servico)) : '<span class="text-muted">Todos</span>' ?></td>
-                        <td style="text-align:center"><?= (int) ($camposCount[$r->idFormulario] ?? 0) ?></td>
-                        <td style="text-align:center">
-                            <?php if ((int) $r->ativo === 1) { ?>
-                                <span class="badge text-bg-success">Ativo</span>
-                            <?php } else { ?>
-                                <span class="badge text-bg-warning">Desativado</span>
-                            <?php } ?>
-                        </td>
-                        <td style="text-align:center">
-                            <a href="<?= site_url('formularios/editar/' . $r->idFormulario) ?>" class="btn btn-primary btn-sm" title="Editar">
-                                <i class="bx bx-edit"></i> Editar
-                            </a>
-                            <a href="<?= site_url('formularios/duplicar/' . $r->idFormulario) ?>" class="btn btn-sm btn-outline-secondary" title="Duplicar">
-                                <i class="bx bx-copy"></i>
-                            </a>
-                            <a href="<?= site_url('formularios/excluir/' . $r->idFormulario) ?>" class="btn btn-danger btn-sm btn-excluir-formulario" title="Excluir">
-                                <i class="bx bx-trash"></i>
-                            </a>
-                        </td>
-                    </tr>
-                <?php } ?>
-            </tbody>
-        </table>
-    </div>
+        <?= component('button', ['label' => 'Novo formulário', 'icon' => 'plus', 'href' => site_url('formularios/adicionar')]) ?>
+    </header>
+
+    <p class="text-body-md text-muted">Monte formulários personalizados (texto, área de texto, seleção suspensa e mais) para o técnico preencher em cada etapa do atendimento: <strong class="font-semibold text-text">ao iniciar</strong>, <strong class="font-semibold text-text">durante</strong> e <strong class="font-semibold text-text">ao finalizar</strong> a atividade.</p>
+
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Formulários de atendimento',
+        'empty' => component('empty-state', ['title' => 'Nenhum formulário cadastrado ainda', 'message' => 'Clique em Novo formulário para começar.', 'icon' => 'file-text', 'class' => 'border-0']),
+    ]) ?>
 </div>
 
-<script nonce="<?= csp_nonce() ?>">
-    $(function () {
-        $('.btn-excluir-formulario').on('click', function (e) {
-            if (!confirm('Excluir este formulário? As respostas já coletadas não são apagadas, mas o formulário deixará de aparecer no atendimento.')) {
-                e.preventDefault();
-            }
-        });
-    });
-</script>
+<form id="form-excluir-formulario" method="post" action="<?= e(site_url('formularios/excluir')) ?>" data-url-base="<?= e(site_url('formularios/excluir')) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-formulario',
+    'title' => 'Excluir formulário?',
+    'message' => [new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'), ' deixará de aparecer no atendimento. As respostas já coletadas não são apagadas.'],
+    'confirm_label' => 'Excluir',
+    'confirm_attrs' => ['form' => 'form-excluir-formulario'],
+]) ?>

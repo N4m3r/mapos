@@ -109,7 +109,7 @@ foreach ($pontos as $pt) {
                         <td><?= html_escape($pt->porta ?: '—') ?></td>
                         <td><?= html_escape($pt->modelo ?: '—') ?></td>
                         <td><?= html_escape($pt->serie ?: '—') ?></td>
-                        <td class="num"><?= $fmtM($pt->metragem_cabo) ?></td>
+                        <td class="num"><?= e($fmtM($pt->metragem_cabo)) ?></td>
                         <td><?= html_escape($status_lista[$pt->status]['rotulo'] ?? $pt->status) ?></td>
                         <?php if ($tk === 'camera'): $tst = $testes_pontos[(int) $pt->idPonto] ?? null; ?>
                             <td><?php if ($tst): ?><?= ! empty($tst->aprovado) ? '✓' : '✗' ?> <?= (int) $tst->retencao_dias ?> d · <?= date('d/m/Y', strtotime($tst->data)) ?><?php else: ?>—<?php endif; ?></td>

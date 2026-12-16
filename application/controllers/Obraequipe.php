@@ -21,6 +21,8 @@ class Obraequipe extends MY_Controller
     {
         $this->precisa('vObras', 'Você não tem permissão para visualizar Projetos.');
         $this->data['equipes'] = $this->obra_equipe_model->getEquipes();
+        $this->data['usuarios'] = $this->db->select('idUsuarios, nome')
+            ->where('situacao', 1)->order_by('nome', 'ASC')->get('usuarios')->result();
         $this->data['obra_menu'] = 'equipes';
         $this->data['view'] = 'obras/equipes';
         return $this->layout();
