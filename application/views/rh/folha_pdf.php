@@ -5,62 +5,55 @@ $fmt = function ($min) {
 $brl = function ($v) {
     return number_format($v, 2, ',', '.');
 };
-$emp = $emitente ?? null;
 $compLabel = date('m/Y', strtotime($competencia . '-01'));
+$this->load->view('rh/partes/pdf-inicio');
+$this->load->view('rh/partes/pdf-cabecalho', ['emitente' => $emitente ?? null, 'titulo' => 'FOLHA DE PAGAMENTO', 'linha2' => 'Competência: ' . $compLabel]);
 ?>
-<style>
-    body { font-family: sans-serif; font-size: 10px; color: #222; }
-    .cab { border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 10px; }
-    h2 { margin: 0; font-size: 15px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #999; padding: 3px 5px; }
-    th { background: #eee; }
-    td.num, th.num { text-align: right; }
-    tfoot td { background: #f0f0f0; font-weight: bold; }
-</style>
-
-<div class="cab">
-    <table style="border:none"><tr>
-        <td style="border:none;text-align:left"><h2><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></h2>
-            <?php if (! empty($emp->cnpj)): ?><div>CNPJ: <?= htmlspecialchars($emp->cnpj) ?></div><?php endif; ?></td>
-        <td style="border:none;text-align:right"><strong>FOLHA DE PAGAMENTO</strong><br>Competência: <?= e($compLabel) ?></td>
-    </tr></table>
-</div>
-
-<table>
-    <thead><tr>
-        <th>Colaborador</th><th>Cargo</th><th class="num">Trab.</th><th class="num">Extras</th>
-        <th class="num">Faltas</th><th class="num">Salário base</th><th class="num">Proventos</th>
-        <th class="num">Descontos</th><th class="num">Líquido</th>
-    </tr></thead>
-    <tbody>
-    <?php foreach ($linhas as $l): $c = $l['colaborador']; ?>
+<table class="w-full">
+    <thead>
         <tr>
-            <td><?= htmlspecialchars($c->nome) ?></td>
-            <td><?= htmlspecialchars($c->cargo ?: '-') ?></td>
-            <td class="num"><?= e($fmt($l['horas']['minutos_trabalhados'] ?? 0)) ?></td>
-            <td class="num"><?= e($fmt(($l['horas']['minutos_extras_50'] ?? 0) + ($l['horas']['minutos_extras_100'] ?? 0))) ?></td>
-            <td class="num"><?= e($fmt($l['horas']['minutos_faltas'] ?? 0)) ?></td>
-            <td class="num"><?= e($brl($l['salario_base'])) ?></td>
-            <td class="num"><?= e($brl($l['proventos'])) ?></td>
-            <td class="num"><?= e($brl($l['descontos'])) ?></td>
-            <td class="num"><?= e($brl($l['liquido'])) ?></td>
+            <th class="rel-th">Colaborador</th>
+            <th class="rel-th">Cargo</th>
+            <th class="rel-th">Trab.</th>
+            <th class="rel-th">Extras</th>
+            <th class="rel-th">Faltas</th>
+            <th class="rel-th">Salário base</th>
+            <th class="rel-th">Proventos</th>
+            <th class="rel-th">Descontos</th>
+            <th class="rel-th">Líquido</th>
         </tr>
-    <?php endforeach; ?>
+    </thead>
+    <tbody>
+    <?php foreach ($linhas as $l) {
+        $c = $l['colaborador']; ?>
+        <tr>
+            <td class="rel-td"><?= e($c->nome) ?></td>
+            <td class="rel-td"><?= e($c->cargo ?: '-') ?></td>
+            <td class="rel-td text-right"><?= e($fmt($l['horas']['minutos_trabalhados'] ?? 0)) ?></td>
+            <td class="rel-td text-right"><?= e($fmt(($l['horas']['minutos_extras_50'] ?? 0) + ($l['horas']['minutos_extras_100'] ?? 0))) ?></td>
+            <td class="rel-td text-right"><?= e($fmt($l['horas']['minutos_faltas'] ?? 0)) ?></td>
+            <td class="rel-td text-right"><?= e($brl($l['salario_base'])) ?></td>
+            <td class="rel-td text-right"><?= e($brl($l['proventos'])) ?></td>
+            <td class="rel-td text-right"><?= e($brl($l['descontos'])) ?></td>
+            <td class="rel-td text-right"><?= e($brl($l['liquido'])) ?></td>
+        </tr>
+    <?php } ?>
     </tbody>
-    <tfoot><tr>
-        <td colspan="2">TOTAIS (<?= count($linhas) ?> colaboradores)</td>
-        <td class="num"><?= e($fmt($tot['trab'])) ?></td>
-        <td class="num"><?= e($fmt($tot['extras'])) ?></td>
-        <td class="num"><?= e($fmt($tot['faltas'])) ?></td>
-        <td class="num"><?= e($brl($tot['salario'])) ?></td>
-        <td class="num"><?= e($brl($tot['proventos'])) ?></td>
-        <td class="num"><?= e($brl($tot['descontos'])) ?></td>
-        <td class="num"><?= e($brl($tot['liquido'])) ?></td>
-    </tr></tfoot>
+    <tfoot>
+        <tr>
+            <td class="rel-total" colspan="2">TOTAIS (<?= count($linhas) ?> colaboradores)</td>
+            <td class="rel-total text-right"><?= e($fmt($tot['trab'])) ?></td>
+            <td class="rel-total text-right"><?= e($fmt($tot['extras'])) ?></td>
+            <td class="rel-total text-right"><?= e($fmt($tot['faltas'])) ?></td>
+            <td class="rel-total text-right"><?= e($brl($tot['salario'])) ?></td>
+            <td class="rel-total text-right"><?= e($brl($tot['proventos'])) ?></td>
+            <td class="rel-total text-right"><?= e($brl($tot['descontos'])) ?></td>
+            <td class="rel-total text-right"><?= e($brl($tot['liquido'])) ?></td>
+        </tr>
+    </tfoot>
 </table>
-
-<div style="margin-top:8px;font-size:9px;color:#666">
+<div class="mt-2 text-xs text-muted">
     Relatório gerencial — proventos = salário base + lançamentos aprovados. Não inclui encargos fiscais (INSS/IRRF/FGTS).
     Emitido em <?= date('d/m/Y H:i') ?>.
 </div>
+<?php $this->load->view('rh/partes/pdf-fim'); ?>

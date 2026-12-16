@@ -1,53 +1,38 @@
 <?php
-$diasSemana = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+$diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 $fmt = function ($min) {
     return $this->rh_calculo->minParaHoras($min);
 };
-$emp = $emitente ?? null;
+$lblBat = ['entrada' => 'E', 'saida' => 'S', 'inicio_intervalo' => 'II', 'fim_intervalo' => 'FI'];
+$this->load->view('rh/partes/pdf-inicio');
+$this->load->view('rh/partes/pdf-cabecalho', ['emitente' => $emitente ?? null, 'titulo' => 'ESPELHO DE PONTO', 'linha2' => 'Competência: ' . date('m/Y', strtotime($competencia . '-01'))]);
 ?>
-<style>
-    body { font-family: sans-serif; font-size: 11px; color:#222; }
-    h2 { margin:0; font-size:16px; }
-    .cab { border-bottom:2px solid #333; padding-bottom:6px; margin-bottom:10px; }
-    table { width:100%; border-collapse:collapse; }
-    th, td { border:1px solid #999; padding:3px 5px; text-align:center; }
-    th { background:#eee; }
-    tr.folga td { background:#f6f6f6; color:#888; }
-    tr.falta td { background:#fdecec; }
-    .tot { margin:10px 0; }
-    .tot td { border:none; text-align:left; padding:2px 8px; }
-    .assinaturas { margin-top:40px; width:100%; }
-    .assinaturas td { border:none; border-top:1px solid #333; text-align:center; padding-top:4px; width:45%; }
-</style>
-
-<div class="cab">
-    <table style="border:none"><tr>
-        <td style="border:none;text-align:left"><h2><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></h2>
-            <?php if (! empty($emp->cnpj)): ?><div>CNPJ: <?= htmlspecialchars($emp->cnpj) ?></div><?php endif; ?></td>
-        <td style="border:none;text-align:right">
-            <strong>ESPELHO DE PONTO</strong><br>
-            Competência: <?= date('m/Y', strtotime($competencia.'-01')) ?>
-        </td>
-    </tr></table>
+<div class="text-xs">
+    <b>Colaborador:</b> <?= e($colaborador->nome) ?>
+    &nbsp; <b>Cargo:</b> <?= e($colaborador->cargo ?: '-') ?>
+    <?php if (! empty($jornada)) { ?>&nbsp; <b>Jornada:</b> <?= e($jornada->nome) ?><?php } ?>
 </div>
 
-<div><strong>Colaborador:</strong> <?= htmlspecialchars($colaborador->nome) ?>
-    &nbsp; <strong>Cargo:</strong> <?= htmlspecialchars($colaborador->cargo ?: '-') ?>
-    <?php if (! empty($jornada)): ?>&nbsp; <strong>Jornada:</strong> <?= htmlspecialchars($jornada->nome) ?><?php endif; ?>
-</div>
-
-<?php
-$lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=>'FI'];
-?>
-<table style="margin-top:8px">
-    <thead><tr><th>Dia</th><th>Sem.</th><th>Batidas (tipo/hora/local)</th><th>Trab.</th><th>Extra</th><th>Falta</th><th>Saldo</th></tr></thead>
+<table class="mt-2 w-full">
+    <thead>
+        <tr>
+            <th class="rel-th">Dia</th>
+            <th class="rel-th">Sem.</th>
+            <th class="rel-th">Batidas (tipo/hora/local)</th>
+            <th class="rel-th">Trab.</th>
+            <th class="rel-th">Extra</th>
+            <th class="rel-th">Falta</th>
+            <th class="rel-th">Saldo</th>
+        </tr>
+    </thead>
     <tbody>
-    <?php foreach ($linhas as $l):
-        $cls = ! $l['eh_util'] ? 'folga' : ($l['calc']['falta'] > 0 ? 'falta' : ''); ?>
+    <?php foreach ($linhas as $l) {
+        // Folga: fundo neutro; dia útil com falta: fundo de erro (e a coluna Falta mostra o tempo).
+        $cls = ! $l['eh_util'] ? 'bg-surface-subtle text-muted' : ($l['calc']['falta'] > 0 ? 'bg-danger-soft' : ''); ?>
         <tr class="<?= e($cls) ?>">
-            <td><?= (int) substr($l['data'], 8, 2) ?></td>
-            <td><?= e($diasSemana[$l['dia_semana']]) ?></td>
-            <td style="text-align:left;font-size:9px"><?php
+            <td class="rel-td text-center"><?= (int) substr($l['data'], 8, 2) ?></td>
+            <td class="rel-td text-center"><?= e($diasSemana[$l['dia_semana']]) ?></td>
+            <td class="rel-td text-left"><?php
                 if (empty($l['batidas'])) {
                     echo '—';
                 } else {
@@ -56,38 +41,43 @@ $lblBat = ['entrada'=>'E','saida'=>'S','inicio_intervalo'=>'II','fim_intervalo'=
                         $t = $lblBat[$b->tipo] ?? $b->tipo;
                         $p = $t . ' ' . date('H:i', strtotime($b->data_hora));
                         if (! empty($b->latitude) && ! empty($b->longitude)) {
-                            $p .= ' [' . round((float)$b->latitude, 4) . ',' . round((float)$b->longitude, 4) . ']';
+                            $p .= ' [' . round((float) $b->latitude, 4) . ',' . round((float) $b->longitude, 4) . ']';
                         }
                         $parts[] = $p;
                     }
-                    echo htmlspecialchars(implode(' · ', $parts));
+                    echo e(implode(' · ', $parts));
                 }
         ?></td>
-            <td><?= e($fmt($l['calc']['trabalhado'])) ?></td>
-            <td><?= e($fmt($l['calc']['extra50'] + $l['calc']['extra100'])) ?></td>
-            <td><?= e($fmt($l['calc']['falta'])) ?></td>
-            <td><?= e($fmt($l['calc']['saldo'])) ?></td>
+            <td class="rel-td text-center"><?= e($fmt($l['calc']['trabalhado'])) ?></td>
+            <td class="rel-td text-center"><?= e($fmt($l['calc']['extra50'] + $l['calc']['extra100'])) ?></td>
+            <td class="rel-td text-center"><?= e($fmt($l['calc']['falta'])) ?></td>
+            <td class="rel-td text-center"><?= e($fmt($l['calc']['saldo'])) ?></td>
         </tr>
-    <?php endforeach; ?>
+    <?php } ?>
     </tbody>
 </table>
-<div style="font-size:9px;color:#666;margin-top:4px">Legenda: E=Entrada · II=Início intervalo · FI=Fim intervalo · S=Saída · [lat,lng]=local GPS</div>
+<div class="mt-1 text-xs text-muted">Legenda: E=Entrada · II=Início intervalo · FI=Fim intervalo · S=Saída · [lat,lng]=local GPS</div>
 
-<table class="tot">
+<table class="my-2 w-full">
     <tr>
-        <td><strong>Trabalhadas:</strong> <?= e($fmt($totais['minutos_trabalhados'] ?? 0)) ?></td>
-        <td><strong>Previstas:</strong> <?= e($fmt($totais['minutos_previstos'] ?? 0)) ?></td>
-        <td><strong>Extra 50%:</strong> <?= e($fmt($totais['minutos_extras_50'] ?? 0)) ?></td>
-        <td><strong>Extra 100%:</strong> <?= e($fmt($totais['minutos_extras_100'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Trabalhadas:</b> <?= e($fmt($totais['minutos_trabalhados'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Previstas:</b> <?= e($fmt($totais['minutos_previstos'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Extra 50%:</b> <?= e($fmt($totais['minutos_extras_50'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Extra 100%:</b> <?= e($fmt($totais['minutos_extras_100'] ?? 0)) ?></td>
     </tr>
     <tr>
-        <td><strong>Faltas:</strong> <?= e($fmt($totais['minutos_faltas'] ?? 0)) ?></td>
-        <td><strong>Dias trab.:</strong> <?= (int) ($totais['dias_trabalhados'] ?? 0) ?></td>
-        <td colspan="2"><strong>Saldo banco:</strong> <?= e($fmt($totais['saldo_banco_min'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Faltas:</b> <?= e($fmt($totais['minutos_faltas'] ?? 0)) ?></td>
+        <td class="px-2 py-1"><b>Dias trab.:</b> <?= (int) ($totais['dias_trabalhados'] ?? 0) ?></td>
+        <td class="px-2 py-1" colspan="2"><b>Saldo banco:</b> <?= e($fmt($totais['saldo_banco_min'] ?? 0)) ?></td>
     </tr>
 </table>
 
-<table class="assinaturas">
-    <tr><td>Colaborador</td><td>Responsável / RH</td></tr>
+<table class="mt-10 w-full">
+    <tr>
+        <td class="w-72 border-t border-ink pt-1 text-center">Colaborador</td>
+        <td class="w-12"></td>
+        <td class="w-72 border-t border-ink pt-1 text-center">Responsável / RH</td>
+    </tr>
 </table>
-<div style="text-align:right;margin-top:10px;font-size:9px;color:#888">Emitido em <?= date('d/m/Y H:i') ?></div>
+<div class="rel-rodape">Emitido em <?= date('d/m/Y H:i') ?></div>
+<?php $this->load->view('rh/partes/pdf-fim'); ?>
