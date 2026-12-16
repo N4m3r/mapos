@@ -92,3 +92,5 @@ Cada grupo do catálogo vira uma categoria que abre e fecha.
 ## Links
 - **Estende**: ADR-023 (menu unificado), cujo custo registrado era justamente a lista longa
 - **Related**: ADR-002 (paleta de comandos), ADR-003 (estado de interface em localStorage)
+
+> **Nota (migração 5.3.3):** o helper `menu_navegacao_helper.php` e o `MenuNavegacaoTest` citados aqui foram removidos. O menu agora vem de `layoutMenu()` (`application/helpers/layout_helper.php`), filtrado por rota no `permissions_map.php` e testado em `LayoutTest`.

@@ -93,3 +93,5 @@ O menu do técnico (`views/tema/menu_tecnico.php`) é outro layout, com outro p�
 ## Links
 - **Substitui**: menu superior de atalhos (commit "Move atalhos de uso menos frequente para o menu superior")
 - **Related**: ADR-020 (relatório de OS realizadas), ADR-002 (paleta de comandos), ADR-024 (central de notificações)
+
+> **Nota (migração 5.3.3):** o helper `menu_navegacao_helper.php` e o `MenuNavegacaoTest` citados aqui foram removidos. O menu agora vem de `layoutMenu()` (`application/helpers/layout_helper.php`), filtrado por rota no `permissions_map.php` e testado em `LayoutTest`.

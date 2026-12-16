@@ -331,12 +331,6 @@ parameters:
 			path: application/helpers/general_helper.php
 
 		-
-			message: '#^Offset ''icone'' on array\{titulo\: string, itens\: non\-empty\-array\<int, array\>\} on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: application/helpers/menu_navegacao_helper.php
-
-		-
 			message: '#^Comparison operation "\<" between int\<1, max\> and 1 is always false\.$#'
 			identifier: smaller.alwaysFalse
 			count: 2
