@@ -37,8 +37,6 @@ class Nfe extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->library('pagination');
-
         $statusValidos = ['autorizada', 'rejeitada', 'cancelada', 'substituida', 'erro', 'pendente'];
         $tiposValidos = ['nfe', 'nfse', 'nfce'];
         $dataValida = function ($v) {
@@ -57,24 +55,22 @@ class Nfe extends MY_Controller
             'de' => $dataValida($this->input->get('de', true)),
             'ate' => $dataValida($this->input->get('ate', true)),
         ];
-        $porPagina = 20;
-
-        $config = [
-            'base_url' => site_url('nfe/gerenciar'),
-            'total_rows' => $this->nfe_model->countNotas($filtros),
-            'per_page' => $porPagina,
-            'uri_segment' => 3,
-            'reuse_query_string' => true,
-        ];
-        $this->pagination->initialize($config);
-
+        $porPagina = (int) $this->data['configuration']['per_page'] ?: 20;
         $inicio = (int) $this->uri->segment(3);
+        $total = $this->nfe_model->countNotas($filtros);
 
         $this->data['menuNfe'] = 'Notas Fiscais';
         $this->data['filtros'] = $filtros;
+        $this->data['total'] = $total;
+        $this->data['paginacao'] = $this->paginacao(site_url('nfe/gerenciar'), $total, $inicio, null, array_filter($filtros, static fn ($v) => (string) $v !== ''));
         $this->data['contagemTipos'] = $this->nfe_model->contarNotasPorTipo($filtros);
         $this->data['results'] = $this->nfe_model->getNotas($porPagina, $inicio, $filtros);
         $this->data['configNfe'] = $this->nfe_model->getConfig();
+        $this->data['pode'] = [
+            'configurar' => $this->permite('cNfe'),
+            'emitir' => $this->permite('eNfe'),
+            'cancelar' => $this->permite('dNfe'),
+        ];
         $this->data['view'] = 'nfe/gerenciar';
 
         return $this->layout();
@@ -222,10 +218,10 @@ class Nfe extends MY_Controller
 
                     redirect('nfe/configuracoes');
                 } catch (Exception $e) {
-                    $this->data['custom_error'] = '<div class="alert alert-danger">' . html_escape($e->getMessage()) . '</div>';
+                    $this->data['custom_error'] = $e->getMessage();
                 }
             } else {
-                $this->data['custom_error'] = (validation_errors() ? '<div class="alert alert-danger">' . validation_errors() . '</div>' : '');
+                $this->data['custom_error'] = implode(' ', $this->form_validation->error_array());
             }
         }
 

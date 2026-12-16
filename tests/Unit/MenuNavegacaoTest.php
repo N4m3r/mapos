@@ -122,8 +122,8 @@ class MenuNavegacaoTest extends TestCase
     }
 
     /**
-     * isTecnico() troca o layout inteiro: quem tem vTecnicoDashboard recebe
-     * tema/menu_tecnico e nunca ve o menu administrativo. Um item do catalogo
+     * isTecnico() separa o tecnico do painel: quem tem vTecnicoDashboard usa a
+     * area tecnico/* e nao o menu administrativo. Um item do catalogo
      * que exija essa permissao seria codigo morto (o item "tecnico" era).
      */
     public function testNenhumItemExigePermissaoQueTrocaOLayout(): void

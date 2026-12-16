@@ -20,6 +20,8 @@
 $saudacao = layoutSaudacao((int) date('H'));
 $versao = (string) $this->config->item('app_version');
 $subtitulo = (string) $this->config->item('app_subname');
+// Logo do emitente (fork): null quando não há logo utilizável, e a marca do Map-OS fica na top nav.
+$logoEmitente = function_exists('emitente_logo_url') ? emitente_logo_url() : null;
 
 $entrada = [
     'titulo' => 'Entrar',
@@ -43,6 +45,9 @@ include APPPATH . 'views/entrada/inicio.php';
         </section>
 
         <section class="superficie-entrada w-full rounded-xxl border border-hairline-violet bg-night p-6 text-text sm:p-8" aria-labelledby="titulo-login">
+            <?php if ($logoEmitente !== null) { ?>
+                <img src="<?= e($logoEmitente) ?>" alt="" class="mb-4 h-14 w-auto max-w-48 rounded-md bg-surface p-1.5">
+            <?php } ?>
             <h2 id="titulo-login" class="mb-6 font-display text-heading-md text-text"><?= e($saudacao . '! Entre na sua conta') ?></h2>
 
             <form id="formLogin" method="post" action="<?= e(site_url('login/verificarLogin?ajax=true')) ?>" novalidate class="flex flex-col gap-4" <?= js_module('login/formulario') ?> data-destino="<?= e(site_url('mapos')) ?>">
@@ -63,15 +68,18 @@ include APPPATH . 'views/entrada/inicio.php';
                     'attrs' => ['autofocus' => true, 'inputmode' => 'email', 'data-msg-vazio' => 'Informe o e-mail.', 'data-msg-invalido' => 'Informe um e-mail válido.'],
                 ]) ?>
 
-                <?= component('input', [
-                    'name' => 'senha',
-                    'id' => 'senha',
-                    'label' => 'Senha',
-                    'type' => 'password',
-                    'required' => true,
-                    'autocomplete' => 'current-password',
-                    'attrs' => ['data-msg-vazio' => 'Informe a senha.'],
-                ]) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <?= component('input', [
+                        'name' => 'senha',
+                        'id' => 'senha',
+                        'label' => 'Senha',
+                        'type' => 'password',
+                        'required' => true,
+                        'autocomplete' => 'current-password',
+                        'attrs' => ['data-msg-vazio' => 'Informe a senha.'],
+                    ]) ?>
+                    <?= component('button', ['label' => 'Mostrar senha', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'class' => 'mt-7', 'attrs' => ['data-mostrar-senha' => 'senha', 'aria-controls' => 'senha', 'aria-pressed' => 'false']]) ?>
+                </div>
 
                 <?= component('button', [
                     'label' => 'Entrar',

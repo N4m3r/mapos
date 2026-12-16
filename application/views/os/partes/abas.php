@@ -20,7 +20,9 @@ $url = static fn (string $nome) => site_url('os/visualizar/' . $idOs) . ($nome =
         ['label' => 'Produtos', 'url' => $url('produtos'), 'active' => $aba === 'produtos', 'icon' => 'package', 'count' => count($produtos)],
         ['label' => 'Serviços', 'url' => $url('servicos'), 'active' => $aba === 'servicos', 'icon' => 'wrench', 'count' => count($servicos)],
         ['label' => 'Anexos', 'url' => $url('anexos'), 'active' => $aba === 'anexos', 'icon' => 'paperclip', 'count' => count($anexos)],
-        ['label' => 'Anotações', 'short' => 'Notas', 'url' => $url('anotacoes'), 'active' => $aba === 'anotacoes', 'icon' => 'pencil', 'count' => count($anotacoes)],
+        ['label' => 'Anotações', 'short' => 'Anot.', 'url' => $url('anotacoes'), 'active' => $aba === 'anotacoes', 'icon' => 'pencil', 'count' => count($anotacoes)],
+        ...(! empty($pode['atendimento']) ? [['label' => 'Atendimento', 'short' => 'Atend.', 'url' => $url('atendimento'), 'active' => $aba === 'atendimento', 'icon' => 'wrench']] : []),
+        ...(! empty($pode['ver_nfe']) ? [['label' => 'Notas fiscais', 'short' => 'Notas', 'url' => $url('notas'), 'active' => $aba === 'notas', 'icon' => 'receipt']] : []),
         ['label' => 'Histórico', 'url' => $url('historico'), 'active' => $aba === 'historico', 'icon' => 'history'],
     ],
 ]) ?>

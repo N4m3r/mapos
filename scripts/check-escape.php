@@ -54,6 +54,11 @@ const ESCAPE_FUNCOES_SEGURAS = [
     // os_helper.php: devolve a marcação fixa "<br><small>Desconto: ...</small>"
     // com o texto escapado por e() (desconto individual do item, #2880).
     'osdescontoitemnota',
+    // tecnico_ui_helper.php: campo oculto do CSRF, bloco de foto e campos ocultos
+    // de formulário da área do técnico; tudo que vem de fora passa por e().
+    'tecnicocsrf',
+    'tecnicocamposocultos',
+    'tecnicoblocofoto',
 ];
 
 /**
@@ -209,7 +214,7 @@ function escapeVarrerViews(string $raiz, string $pastaViews = 'application/views
 
         $ocorrencias = escapeOcorrencias((string) file_get_contents($arquivo->getPathname()));
         if ($ocorrencias !== []) {
-            $relativo = substr($arquivo->getPathname(), strlen(rtrim($raiz, '/')) + 1);
+            $relativo = str_replace('\\', '/', substr($arquivo->getPathname(), strlen(rtrim($raiz, '/')) + 1));
             $resultado[$relativo] = $ocorrencias;
         }
     }

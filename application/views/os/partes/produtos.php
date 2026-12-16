@@ -7,6 +7,7 @@
  * @var array        $totais
  * @var array<string, bool> $pode
  */
+$verValores = $pode['valores'] ?? true;
 $colunas = [
     ['label' => 'Produto', 'class' => 'min-w-48 [overflow-wrap:anywhere]', 'render' => fn ($p) => (string) $p->descricao],
     ['label' => 'Qtd.', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (0 + $p->quantidade)],
@@ -21,6 +22,14 @@ $colunas[] = ['label' => 'Subtotal', 'align' => 'right', 'nowrap' => true, 'rend
 
 if ($pode['editar']) {
     $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => [
+        component('button', [
+            'label' => 'Editar ' . $p->descricao,
+            'icon' => 'pencil',
+            'icon_only' => true,
+            'variant' => 'ghost',
+            'size' => 'sm',
+            'attrs' => ['data-modal-abrir' => 'editar-produto', 'data-valor-id' => (string) $p->idProdutos_os, 'data-valor-nome' => (string) $p->descricao, 'data-valor-quantidade' => str_replace('.', ',', (string) (0 + $p->quantidade)), 'data-valor-preco' => number_format((float) ($p->preco ?: $p->precoVenda), 2, ',', '')],
+        ]),
         osBotaoDescontoDoItem($p, 'produto', (int) $p->idProdutos_os, (string) $p->descricao),
         component('button', [
             'label' => 'Excluir ' . $p->descricao,
@@ -31,6 +40,10 @@ if ($pode['editar']) {
             'attrs' => ['data-modal-abrir' => 'excluir-produto', 'data-valor-id' => (string) $p->idProdutos_os, 'data-valor-nome' => (string) $p->descricao],
         ]),
     ]];
+}
+// Quem não vê valores (técnico do painel) só vê o item e a quantidade.
+if (! $verValores) {
+    $colunas = array_values(array_filter($colunas, static fn ($c) => ! in_array($c['label'], ['Preço', 'Desconto', 'Subtotal'], true)));
 }
 ?>
 <div class="flex flex-col gap-2">
@@ -45,7 +58,7 @@ if ($pode['editar']) {
             'class' => 'border-0',
         ]),
     ]) ?>
-    <?php if ($produtos !== []) { ?>
+    <?php if ($produtos !== [] && $verValores) { ?>
         <p class="text-right text-body-md text-text">Total de produtos: <span class="font-medium tabular-nums"><?= e(dinheiro($totais['produtos'])) ?></span></p>
     <?php } ?>
 </div>

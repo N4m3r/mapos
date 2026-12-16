@@ -20,25 +20,25 @@
         e.preventDefault();
         promptInstalar = e;
         var btn = botaoInstalar();
-        if (btn) { btn.style.display = 'inline-block'; }
+        if (btn) { btn.hidden = false; }
     });
 
     window.addEventListener('appinstalled', function () {
         promptInstalar = null;
         var btn = botaoInstalar();
-        if (btn) { btn.style.display = 'none'; }
+        if (btn) { btn.hidden = true; }
     });
 
     document.addEventListener('DOMContentLoaded', function () {
         var btn = botaoInstalar();
         if (!btn) { return; }
-        if (promptInstalar) { btn.style.display = 'inline-block'; }
+        if (promptInstalar) { btn.hidden = false; }
         btn.addEventListener('click', function () {
             if (!promptInstalar) { return; }
             promptInstalar.prompt();
             promptInstalar.userChoice.then(function () {
                 promptInstalar = null;
-                btn.style.display = 'none';
+                btn.hidden = true;
             });
         });
     });

@@ -121,12 +121,18 @@ final class PaginacaoTest extends MaposTestCase
 
     private static function linksLegados(array $parametrosDoConstrutor, array $initialize, ?string $segmento): string
     {
-        $GLOBALS['__maposCiFalso'] = self::instanciaFalsa($segmento);
+        // get_instance() do bootstrap devolve $GLOBALS['CI']: isola a instância falsa só nesta chamada.
+        $ciAntes = $GLOBALS['CI'] ?? null;
+        $GLOBALS['CI'] = $GLOBALS['__maposCiFalso'] = self::instanciaFalsa($segmento);
 
-        $paginacao = new CI_Pagination($parametrosDoConstrutor);
-        $paginacao->initialize($initialize);
+        try {
+            $paginacao = new CI_Pagination($parametrosDoConstrutor);
+            $paginacao->initialize($initialize);
 
-        return $paginacao->create_links();
+            return $paginacao->create_links();
+        } finally {
+            $GLOBALS['CI'] = $ciAntes;
+        }
     }
 
     public static function offsets(): array

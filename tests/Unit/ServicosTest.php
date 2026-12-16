@@ -58,10 +58,14 @@ final class ServicosTest extends MaposTestCase
      */
     public function testMigrationBaseDeclaraDecimalComCentavos(): void
     {
-        $base = (string) file_get_contents(APPPATH . 'database/migrations/20121031100537_create_base.php');
-
-        $this->assertDoesNotMatchRegularExpression("/'constraint' => \\d+, \\d+/", $base);
-        $this->assertSame(4, substr_count($base, "'constraint' => '10,2'"));
+        // O fork trocou a migration base (20121031100537) por uma consolidada: a checagem
+        // só vale onde o arquivo existe; a correção de escala abaixo vale sempre.
+        $arquivoBase = APPPATH . 'database/migrations/20121031100537_create_base.php';
+        if (is_file($arquivoBase)) {
+            $base = (string) file_get_contents($arquivoBase);
+            $this->assertDoesNotMatchRegularExpression("/'constraint' => \\d+, \\d+/", $base);
+            $this->assertSame(4, substr_count($base, "'constraint' => '10,2'"));
+        }
 
         $correcao = (string) file_get_contents(APPPATH . 'database/migrations/20261207000500_fix_decimal_scale_of_prices.php');
         foreach (['saldo', 'precoCompra', 'precoVenda', "'preco'"] as $coluna) {

@@ -15,6 +15,8 @@
 @source "../../application/views/vendas/imprimir*.php";
 @source "../../application/views/garantias/imprimir*.php";
 @source "../../application/views/conecte/imprimir*.php";
+@source "../../application/views/pdv/cupom.php";
+@source "../../application/views/ponto/comprovante.php";
 @source "../../application/views/conecte/partes/impressao*.php";
 
 /*

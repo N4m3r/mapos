@@ -1,142 +1,58 @@
 <?php
 /**
- * View: Componente de Assinatura Digital
+ * Quadro de assinatura (v5). O módulo checkin/assinatura liga os botões e a
+ * tela cheia; o canvas é desenhado por assets/js/assinatura-canvas.js
+ * (AssinaturaManager), criado quando o quadro fica visível (checkin/atendimento).
+ *
  * Uso: $this->load->view('checkin/assinatura_canvas', [
  *     'id' => 'assinatura-tecnico',
  *     'titulo' => 'Assinatura do Técnico',
  *     'mostrar_campos' => false,
- *     'campos' => ['nome' => true, 'documento' => false]
+ *     'campos' => ['nome' => true, 'documento' => false],
  * ]);
+ *
+ * @var string $id
+ * @var string $titulo
+ * @var bool   $mostrar_campos
+ * @var array  $campos
  */
-
-// Define valores padrão
-$id = isset($id) ? $id : 'assinatura-canvas';
-$titulo = isset($titulo) ? $titulo : 'Assinatura Digital';
-$mostrar_campos = isset($mostrar_campos) ? $mostrar_campos : true;
-$campos = isset($campos) ? $campos : ['nome' => true, 'documento' => true];
-$canvas_id = $id . '-canvas';
-$btn_limpar_id = $id . '-limpar';
-$container_preview_id = $id . '-preview';
+$id = isset($id) ? (string) $id : 'assinatura-canvas';
+$titulo = isset($titulo) ? (string) $titulo : 'Assinatura Digital';
+$mostrar_campos = isset($mostrar_campos) ? (bool) $mostrar_campos : true;
+$campos = isset($campos) ? (array) $campos : ['nome' => true, 'documento' => true];
+$canvasId = $id . '-canvas';
+$previewId = $id . '-preview';
 ?>
+<div class="assinatura-container group flex flex-col gap-3" id="<?= e($id) ?>" <?= js_module('checkin/assinatura') ?>>
+    <h3 class="text-label-md text-text"><?= e($titulo) ?></h3>
 
-<div class="assinatura-container" id="<?php echo $id; ?>">
-    <h5><?php echo $titulo; ?></h5>
+    <div class="relative overflow-hidden rounded-md border-2 border-input bg-white touch-none">
+        <canvas id="<?= e($canvasId) ?>" width="400" height="150" class="block h-auto w-full cursor-crosshair touch-none select-none" aria-label="<?= e($titulo) ?>"></canvas>
+        <button type="button" data-assinatura-acao="ampliar" data-titulo="<?= e($titulo) ?>" class="assinatura-tap-hint absolute inset-0 hidden items-center justify-center gap-2 bg-white/80 p-2 text-center text-label-md text-info-ink max-lg:flex group-data-[assinado]:bg-white/30">
+            <?= icon('pencil', ['class' => 'size-5']) ?><span data-assinatura-dica>Toque para assinar em tela cheia</span>
+        </button>
+    </div>
 
-    <!-- Canvas -->
-    <div class="assinatura-canvas-wrapper" style="position: relative; border: 2px solid var(--tec-input-line,#8a90a8); border-radius: 4px; margin-bottom: 10px; background: #fff; touch-action: none;">
-        <canvas id="<?php echo $canvas_id; ?>" width="400" height="150" style="width: 100%; height: auto; cursor: crosshair; touch-action: none; -webkit-touch-callout: none; user-select: none;"></canvas>
-        <!-- Tarja de toque (visivel apenas no mobile via CSS) -->
-        <div class="assinatura-tap-hint" data-titulo="<?php echo htmlspecialchars($titulo, ENT_QUOTES); ?>">
-            <i class="bx bx-edit"></i> Toque para assinar em tela cheia
+    <div class="flex flex-wrap gap-2">
+        <?= component('button', ['label' => 'Assinar em tela cheia', 'icon' => 'pencil', 'variant' => 'outline', 'attrs' => ['data-assinatura-acao' => 'ampliar', 'data-titulo' => $titulo]]) ?>
+        <?= component('button', ['label' => 'Desfazer', 'icon' => 'chevron-left', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'desfazer']]) ?>
+        <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'limpar']]) ?>
+        <?= component('button', ['label' => 'Pré-visualizar', 'icon' => 'eye', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'preview']]) ?>
+    </div>
+
+    <div id="<?= e($previewId) ?>" hidden data-assinatura-preview>
+        <p class="text-caption text-muted">Pré-visualização</p>
+        <img src="" alt="Assinatura" class="max-w-full rounded-md border border-input bg-white">
+    </div>
+
+    <?php if ($mostrar_campos) { ?>
+        <div class="grid gap-3 sm:grid-cols-2">
+            <?php if (! empty($campos['nome'])) { ?>
+                <?= component('input', ['name' => $id . '-nome', 'id' => $id . '-nome', 'label' => 'Nome', 'placeholder' => 'Digite o nome', 'class' => 'assinatura-nome']) ?>
+            <?php } ?>
+            <?php if (! empty($campos['documento'])) { ?>
+                <?= component('input', ['name' => $id . '-documento', 'id' => $id . '-documento', 'label' => 'Documento', 'placeholder' => 'CPF/RG', 'class' => 'assinatura-documento']) ?>
+            <?php } ?>
         </div>
-    </div>
-
-    <!-- Botões -->
-    <style nonce="<?= csp_nonce() ?>">
-        @media (max-width: 768px) { .assinatura-botoes .btn { min-height: 44px; font-size: 15px; padding: 8px 14px; margin-bottom: 6px; } }
-    </style>
-    <div class="assinatura-botoes" style="margin-bottom: 15px;">
-        <button type="button" class="btn btn-sm btn-outline-secondary btn-primary btn-assinatura-ampliar" data-target="<?php echo $id; ?>" data-titulo="<?php echo htmlspecialchars($titulo, ENT_QUOTES); ?>">
-            <i class="bx bx-fullscreen"></i> Assinar em tela cheia
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="<?php echo $id; ?>-desfazer">
-            <i class="bx bx-undo"></i> Desfazer
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="<?php echo $btn_limpar_id; ?>">
-            <i class="bx bx-eraser"></i> Limpar
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary btn-info btn-assinatura-preview" data-target="<?php echo $id; ?>">
-            <i class="bx bx-show"></i> Pré-visualizar
-        </button>
-    </div>
-
-    <!-- Preview da assinatura -->
-    <div id="<?php echo $container_preview_id; ?>" style="display: none; margin-bottom: 15px;">
-        <label>Preview:</label>
-        <img src="" alt="Assinatura" style="background:#fff; border: 1px solid var(--tec-input-line,#8a90a8); max-width: 100%; height: auto;">
-    </div>
-
-    <!-- Campos adicionais -->
-    <?php if ($mostrar_campos): ?>
-    <div class="assinatura-campos row">
-        <?php if (isset($campos['nome']) && $campos['nome']): ?>
-        <div class="col-md-6">
-            <label for="<?php echo $id; ?>-nome">Nome:</label>
-            <input type="text" class="assinatura-nome w-100 form-control" id="<?php echo $id; ?>-nome" placeholder="Digite o nome">
-        </div>
-        <?php endif; ?>
-
-        <?php if (isset($campos['documento']) && $campos['documento']): ?>
-        <div class="col-md-6">
-            <label for="<?php echo $id; ?>-documento">Documento:</label>
-            <input type="text" class="assinatura-documento w-100 form-control" id="<?php echo $id; ?>-documento" placeholder="CPF/RG">
-        </div>
-        <?php endif; ?>
-    </div>
-    <?php endif; ?>
+    <?php } ?>
 </div>
-
-<script nonce="<?= csp_nonce() ?>">
-(function() {
-    // Inicializa o canvas de assinatura
-    var canvasId = '<?php echo $canvas_id; ?>';
-    var containerId = '<?php echo $id; ?>';
-
-    // Aguarda o DOM estar pronto e dispara evento de inicialização
-    $(document).ready(function() {
-        // Pequeno delay para garantir que o elemento canvas esteja renderizado
-        setTimeout(function() {
-            $(document).trigger('assinatura-canvas-pronto', [containerId, canvasId]);
-        }, 10);
-    });
-
-    // Botão limpar - usa event delegation para garantir que funcione
-    $(document).on('click', '#<?php echo $btn_limpar_id; ?>', function(e) {
-        e.preventDefault();
-        if (typeof AssinaturaManager === 'undefined') {
-            alert('Sistema de assinaturas não carregado. Recarregue a página.');
-            return;
-        }
-        var assinatura = AssinaturaManager.obter(containerId);
-        if (assinatura) {
-            assinatura.limpar();
-            $('#<?php echo $container_preview_id; ?>').hide().find('img').attr('src', '');
-            // Reseta o estado visual da tarja de "assinar em tela cheia"
-            $('#' + containerId).removeClass('assinado')
-                .find('.assinatura-tap-hint')
-                .html('<i class="bx bx-edit"></i> Toque para assinar em tela cheia');
-        }
-    });
-
-    // Botão desfazer (remove o último traço)
-    $(document).on('click', '#<?php echo $id; ?>-desfazer', function(e) {
-        e.preventDefault();
-        var assinatura = (typeof AssinaturaManager !== 'undefined') ? AssinaturaManager.obter(containerId) : null;
-        if (assinatura && assinatura.desfazer) {
-            assinatura.desfazer();
-            $('#<?php echo $container_preview_id; ?>').hide().find('img').attr('src', '');
-        }
-    });
-
-    // Botão preview - usa event delegation
-    $(document).on('click', '.btn-assinatura-preview[data-target="<?php echo $id; ?>"]', function(e) {
-        e.preventDefault();
-        if (typeof AssinaturaManager === 'undefined') {
-            alert('Sistema de assinaturas não carregado. Recarregue a página.');
-            return;
-        }
-        var assinatura = AssinaturaManager.obter(containerId);
-        if (assinatura) {
-            var valid = assinatura.validar();
-            if (!valid.ok) {
-                alert(valid.motivo || 'Nenhuma assinatura foi feita ainda.');
-                return;
-            }
-            var imagem = assinatura.obterImagem();
-            $('#<?php echo $container_preview_id; ?>').show().find('img').attr('src', imagem);
-        } else {
-            alert('Assinatura não inicializada. Feche e reabra o modal.');
-        }
-    });
-})();
-</script>

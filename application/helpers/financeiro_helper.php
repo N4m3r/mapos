@@ -476,9 +476,9 @@ if (! function_exists('cobrancaStatusPill')) {
     {
         $grupos = [
             ['Paga', 'success', ['paid', 'approved', 'settled', 'received', 'confirmed', 'received_in_cash', 'dunning_received']],
-            ['Gerada', 'info', ['new', 'link', 'active', 'up_to_date', 'finished']],
-            ['Aguardando', 'warning', ['waiting', 'pending', 'identified', 'in_process', 'authorized', 'awaiting_risk_analysis', 'dunning_requested']],
-            ['Vencida', 'danger', ['overdue', 'expired', 'unpaid', 'rejected']],
+            ['Gerada', 'info', ['draft', 'new', 'link', 'active', 'up_to_date', 'finished']],
+            ['Aguardando', 'warning', ['open', 'in_payment', 'waiting', 'pending', 'identified', 'in_process', 'authorized', 'awaiting_risk_analysis', 'dunning_requested']],
+            ['Vencida', 'danger', ['late', 'overdue', 'expired', 'unpaid', 'rejected']],
             ['Cancelada', 'neutral', ['canceled', 'cancelled', 'deleted']],
             ['Estornada', 'neutral', ['refunded', 'refund_requested']],
             ['Em disputa', 'danger', ['contested', 'in_mediation', 'charged_back', 'chargeback_requested', 'chargeback_dispute', 'awaiting_chargeback_reversal']],

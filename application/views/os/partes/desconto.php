@@ -11,7 +11,7 @@
  * @var array  $totais
  * @var array<string, bool> $pode
  */
-if (! $pode['editar']) {
+if (! $pode['editar'] || ! ($pode['valores'] ?? true)) {
     return;
 }
 

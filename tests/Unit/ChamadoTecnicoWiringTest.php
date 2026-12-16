@@ -27,8 +27,8 @@ class ChamadoTecnicoWiringTest extends TestCase
     {
         $html = self::fonte('views/tecnico/nova_atividade.php');
 
-        $this->assertStringContainsString('name="chamado_id"', $html, 'o formulario nao envia o chamado');
-        $this->assertStringContainsString('maxlength="60"', $html, 'o limite precisa caber na coluna (60)');
+        $this->assertStringContainsString("'name' => 'chamado_id'", $html, 'o formulario nao envia o chamado');
+        $this->assertStringContainsString("'maxlength' => 60", $html, 'o limite precisa caber na coluna (60)');
     }
 
     public function testControllerWebGravaComGuardDeColuna(): void
@@ -70,8 +70,8 @@ class ChamadoTecnicoWiringTest extends TestCase
     {
         $html = self::fonte('views/tecnico/visualizar_os.php');
 
-        $this->assertStringContainsString('info-label">Chamado</span>', $html);
-        $this->assertStringContainsString('html_escape($os->chamado_id)', $html, 'o valor precisa passar pelo escape');
+        $this->assertStringContainsString('<dt class="text-muted">Chamado</dt>', $html);
+        $this->assertStringContainsString('e($os->chamado_id)', $html, 'o valor precisa passar pelo escape');
     }
 
     public function testAppEnviaMostraEDeclaraOCampo(): void

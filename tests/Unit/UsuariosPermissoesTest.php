@@ -30,7 +30,10 @@ final class UsuariosPermissoesTest extends MaposTestCase
     {
         $codigos = permissoesCodigos();
 
-        $this->assertCount(count(PERMISSOES_MODULOS) * 4 + count(PERMISSOES_RELATORIOS) + count(PERMISSOES_SISTEMA), $codigos);
+        // A matriz da v5 vem primeiro; o fork acrescenta as permissões extras (técnico, RH, obras...) depois dela.
+        $matriz = count(PERMISSOES_MODULOS) * 4 + count(PERMISSOES_RELATORIOS) + count(PERMISSOES_SISTEMA);
+        $this->assertGreaterThanOrEqual($matriz, count($codigos));
+        $this->assertSame($codigos, array_values(array_unique($codigos)), 'Sem código repetido.');
         $this->assertSame(['vCliente', 'aCliente', 'eCliente', 'dCliente'], array_slice($codigos, 0, 4));
         $this->assertContains('cPermissao', $codigos);
         $this->assertContains('rFinanceiro', $codigos);
@@ -418,7 +421,9 @@ final class UsuariosPermissoesTest extends MaposTestCase
         $this->assertStringContainsString('PERMISSAO_ADMIN', $permissoes);
         $login = (string) file_get_contents(APPPATH . 'controllers/Login.php');
         $this->assertStringContainsString('grupoAtivo(', $login, 'Grupo desativado não entra no painel.');
-        $this->assertStringContainsString('password_hash($senha, PASSWORD_DEFAULT)', $usuarios);
+        // A senha é gravada por camposSenha() (hash, força e fim da senha temporária), nunca em texto puro.
+        $this->assertStringContainsString('camposSenha($senha)', $usuarios);
+        $this->assertStringContainsString('password_hash(', (string) file_get_contents(APPPATH . 'models/Usuarios_model.php'));
         $this->assertStringNotContainsString('uri->segment(3);' . "\n" . '        $this->usuarios_model->delete', $usuarios);
     }
 }

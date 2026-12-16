@@ -54,3 +54,17 @@
 
 ## Coordenador — antes do commit do merge
 - Adicionar .gitattributes `* text=auto eol=lf` + renormalizar (CRLF quebra regex dos testes da v5: VendasFormulario, VendasListagem, OsFormulario, FinanceiroTelas, ApiAutenticacao...).
+- Notificações etc.: controllers não exigem POST (GET ainda funciona) — endurecer na Onda 4. Faltam ícones bell/clipboard/play/pause em icones.json.
+
+## Área do técnico (Onda 3, concluída)
+- `tecnico/*` (dashboard, minhas_os, projetos, projeto, fila, meu_relatorio, perfil, nao_realizadas, motivos, nova_atividade, assinatura_solicitante, parciais de câmera) e `os/atribuir_tecnico` (Central de Atendimento) migrados para componentes v5; JS em `assets/js/modules/tecnico/*` e `os/central.js`.
+- `tema/menu_tecnico.php` removido: `MY_Controller::layout()` usa sempre `tema/menu` (filtrado por permissão). O técnico tem a própria moldura em `tecnico/_topo`/`_nav`.
+- Ainda carregados como scripts clássicos (sem jQuery): `foto-compacta.js`, `etiqueta-camera.js`, `assinatura-canvas.js`, `jsQR.js`, `acoes.js` (`data-confirmar` usa `window.confirm`). Migrar para módulos na Onda 4.
+- Remoção de motivo (`tecnico/remover_motivo_nao_realizado`) e reativação continuam GET; endurecer para POST na Onda 4.
+
+## Onda 3: restante concluído
+- Convertidos para a UI v5: Área do Colaborador (`colaborador/*`, `ponto/registrar`, `ponto/comprovante`), `rh/holerite`, `rh/descontos_clt`, `obras/*` (visualizar em `obras/partes/*`, equipes, membros, prévia de importação, rede de CFTV, detalhes do ponto), `obramaterial/*`, `formularios/*`, `localizacao/gestao` (módulo `localizacao/gestao`), `pdv/pdv`, `pdv/abrir_caixa`, `pdv/cupom`, `mapos/backups`, `relatorioprojetos/index`; prints (`obras/imprimir_rdo`, `obras/etiquetas`, `nfe/danfe_print`, `nfe/danfse_print`, `checkin/imprimirCheckin`) sem `<script>` inline. `os/_*.php` antigos e `checkin/assinatura_modal.php` removidos (sem uso).
+- `components/input` aceita `type` `month` e `file`.
+- Edições de formulário que antes eram GET (excluir/duplicar formulário de atendimento, remover motivo do técnico) agora usam POST com CSRF nas telas; os controllers ainda respondem a GET (endurecer na Onda 4).
+- `assets/css/` (legado: tecnico.css, obras.css, rh.css...) já não é carregado pelas views migradas; `LayoutTest::testNaoExisteMaisOModoLegado` continua falhando até a pasta ser removida (`login_cftv_domo.php` ainda cita `login-cftv.css`).
+- Ainda não migrados: `conecte/emails/clientenovasenha.php` (e-mail HTML) e as telas de PDF do RH (`rh/*_pdf.php`).

@@ -176,7 +176,7 @@ class CftvProvisionamentoTest extends TestCase
         $raiz = realpath(__DIR__ . '/../..');
         self::$proc = proc_open(
             [PHP_BINARY, '-S', '0.0.0.0:' . self::$porta, $raiz . '/tests/simuladores/hikvision_sim.php'],
-            [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+            [['pipe', 'r'], ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'], ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w']],
             $pipes,
             $raiz,
             ['SIM_STATE' => self::$estado] + getenv()

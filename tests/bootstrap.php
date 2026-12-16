@@ -160,3 +160,19 @@ require_once APPPATH . 'controllers' . DIRECTORY_SEPARATOR . 'Login.php';
 require_once APPPATH . 'core' . DIRECTORY_SEPARATOR . 'MY_Controller.php';
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'MaposTestCase.php';
+// URLs de teste: um único stub para a suíte inteira (evita conflito entre testes que definiam
+// base_url/site_url com hosts diferentes). Um teste que precisa de outro host muda
+// $GLOBALS['TESTE_HOST'] no setUp e restaura no tearDown.
+$GLOBALS['TESTE_HOST'] = 'mapos.test';
+if (! function_exists('base_url')) {
+    function base_url($uri = '')
+    {
+        return 'http://' . $GLOBALS['TESTE_HOST'] . '/' . ltrim((string) $uri, '/');
+    }
+}
+if (! function_exists('site_url')) {
+    function site_url($uri = '')
+    {
+        return 'http://' . $GLOBALS['TESTE_HOST'] . '/index.php/' . ltrim((string) $uri, '/');
+    }
+}

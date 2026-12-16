@@ -317,7 +317,7 @@ final class CobrancasTest extends MaposTestCase
             'results' => [$this->cobranca()], 'filtros' => ['status' => 'waiting'], 'total' => 1,
             'paginacao' => ['total_pages' => 1, 'current' => 1, 'url' => 'x/{offset}', 'per_page' => 10],
             'status_opcoes' => ['waiting' => 'Aguardando (waiting)'], 'gateways' => $this->gateways(),
-            'pode' => ['editar' => true, 'excluir' => true],
+            'pode' => ['editar' => true, 'excluir' => true, 'cobrar' => true, 'config_cora' => false], 'aba' => 'cobrancas', 'hoje' => '2026-10-01',
         ]);
 
         $this->assertStringNotContainsString('<script', $html);
@@ -335,7 +335,7 @@ final class CobrancasTest extends MaposTestCase
         $sem = $this->renderizar('cobrancas/cobrancas', [
             'results' => [$this->cobranca()], 'filtros' => [], 'total' => 1,
             'paginacao' => ['total_pages' => 1, 'current' => 1, 'url' => 'x/{offset}', 'per_page' => 10],
-            'status_opcoes' => [], 'gateways' => $this->gateways(), 'pode' => ['editar' => false, 'excluir' => false],
+            'status_opcoes' => [], 'gateways' => $this->gateways(), 'pode' => ['editar' => false, 'excluir' => false, 'cobrar' => false, 'config_cora' => false], 'aba' => 'cobrancas', 'hoje' => '2026-10-01',
         ]);
         $this->assertStringNotContainsString('cancelar-cobranca', $sem);
         $this->assertStringNotContainsString('excluir-cobranca', $sem);
@@ -346,7 +346,7 @@ final class CobrancasTest extends MaposTestCase
     {
         $dados = [
             'results' => [], 'total' => 0, 'paginacao' => ['total_pages' => 1, 'current' => 1, 'url' => 'x/{offset}', 'per_page' => 10],
-            'status_opcoes' => [], 'gateways' => [], 'pode' => ['editar' => true, 'excluir' => true],
+            'status_opcoes' => [], 'gateways' => [], 'pode' => ['editar' => true, 'excluir' => true, 'cobrar' => true, 'config_cora' => false], 'aba' => 'cobrancas', 'hoje' => '2026-10-01',
         ];
 
         $this->assertStringContainsString('Nenhuma cobrança gerada', $this->renderizar('cobrancas/cobrancas', ['filtros' => []] + $dados));

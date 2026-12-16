@@ -1,137 +1,116 @@
 <?php
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Pagina publica de acompanhamento da OS + avaliacao NPS (ADR-007).
- * Sem JavaScript: a nota e escolhida por radio estilizado.
+ * Página pública de acompanhamento da OS e avaliação NPS (ADR-007), aberta
+ * pelo cliente no link recebido (sem login). Visual da área do cliente,
+ * mobile-first (publico/inicio.php). Sem JavaScript: a nota é escolhida por
+ * botões de rádio estilizados e o formulário é um POST comum com CSRF.
+ *
+ * @var object      $os
+ * @var string      $token
+ * @var array|null  $timeline  Os_model::getTimeline()
+ * @var object|null $emitente
+ * @var object|null $avaliacao
+ * @var bool        $podeAvaliar
  */
-$appName = $this->config->item('app_name') ?: 'Map-OS';
-$data = fn ($d, $hora = false) => ($d && strpos($d, '0000') !== 0) ? date($hora ? 'd/m/Y H:i' : 'd/m/Y', strtotime($d)) : '';
+$publico = ['titulo' => 'Acompanhamento da OS #' . (int) $os->idOs, 'emitente' => $emitente ?? null, 'largura' => 'max-w-xl'];
+include APPPATH . 'views/publico/inicio.php';
+
+$data = static fn ($d, bool $hora = false) => ($d && strpos((string) $d, '0000') !== 0) ? date($hora ? 'd/m/Y H:i' : 'd/m/Y', strtotime((string) $d)) : '';
+$caixa = 'rounded-xl border border-border bg-surface p-5 sm:p-6';
+$sucesso = $this->session->flashdata('success');
+$erro = $this->session->flashdata('error');
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
+<?php if ($sucesso) { ?>
+    <?= component('alert', ['message' => (string) $sucesso, 'variant' => 'success']) ?>
+<?php } ?>
+<?php if ($erro) { ?>
+    <?= component('alert', ['message' => (string) $erro, 'variant' => 'danger']) ?>
+<?php } ?>
 
-<head>
-    <title>Acompanhamento da OS #<?= (int) $os->idOs ?> - <?= html_escape($appName) ?></title>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/boxicons/css/boxicons.min.css" />
-    <link rel="shortcut icon" type="image/png" href="<?= base_url() ?>assets/img/favicon.png" />
-    <style>
-        body { background: #eef1f6; color: #33373d; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; padding-bottom: 40px; }
-        .ac-wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
-        .ac-card { background: #fff; border-radius: 10px; box-shadow: 0 2px 12px rgba(0, 0, 0, .08); margin-top: 16px; overflow: hidden; }
-        .ac-head { background: #2d335b; color: #fff; padding: 20px 22px; }
-        .ac-head h1 { font-size: 20px; line-height: 1.3; margin: 0; }
-        .ac-head small { opacity: .8; }
-        .ac-body { padding: 20px 22px; }
-        .ac-status { display: inline-block; background: #e8ecfa; color: #2d335b; border-radius: 14px; padding: 3px 12px; font-weight: 600; }
-        .ac-etapas { list-style: none; margin: 18px 0 0; padding: 0; }
-        .ac-etapas li { position: relative; padding: 0 0 18px 38px; color: #9aa0a6; }
-        .ac-etapas li:before { content: ''; position: absolute; left: 13px; top: 24px; bottom: 0; width: 2px; background: #dfe3ea; }
-        .ac-etapas li:last-child:before { display: none; }
-        .ac-etapas i { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: #dfe3ea; color: #fff; font-size: 16px; line-height: 28px; text-align: center; }
-        .ac-etapas .concluida { color: #33373d; }
-        .ac-etapas .concluida i { background: #2e9e5b; }
-        .ac-etapas .atual { color: #2d335b; font-weight: 600; }
-        .ac-etapas .atual i { background: #f0a020; }
-        .ac-etapas small { display: block; font-weight: normal; color: #7b8088; }
-        .ac-nps { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-        .ac-nps input { position: absolute; opacity: 0; }
-        .ac-nps label { margin: 0; width: 40px; height: 40px; line-height: 40px; text-align: center; border-radius: 6px; border: 1px solid #ccd2dc; cursor: pointer; font-weight: 600; }
-        .ac-nps input:checked + label { background: #2d335b; border-color: #2d335b; color: #fff; }
-        .ac-nps input:focus + label { outline: 2px solid #f0a020; }
-        .ac-legenda { display: flex; justify-content: space-between; font-size: 12px; color: #7b8088; }
-        textarea { width: 100%; box-sizing: border-box; }
-        .ac-rodape { text-align: center; color: #7b8088; font-size: 13px; margin-top: 14px; }
-    </style>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= base_url('assets/css/moderno.css') ?>?v=<?= asset_versao('assets/css/moderno.css', '1') ?>" />
-</head>
+<section class="<?= e($caixa) ?>" aria-labelledby="titulo-os">
+    <h1 id="titulo-os" class="font-display text-heading-md text-text">Ordem de serviço #<?= (int) $os->idOs ?></h1>
+    <p class="mt-1 text-caption text-muted"><?= e($os->nomeCliente) ?> · aberta em <?= e($data($os->dataInicial)) ?></p>
 
-<body>
-    <div class="ac-wrap">
-        <?php if ($this->session->flashdata('success')) : ?>
-            <div class="alert alert-success" style="margin-top:16px"><?= html_escape($this->session->flashdata('success')) ?></div>
-        <?php endif; ?>
-        <?php if ($this->session->flashdata('error')) : ?>
-            <div class="alert alert-danger" style="margin-top:16px"><?= html_escape($this->session->flashdata('error')) ?></div>
-        <?php endif; ?>
+    <p class="mt-4 flex flex-wrap items-center gap-2 text-body-md text-text">
+        Situação atual:
+        <?= component('pill-status', osStatusPillOs($os->status)) ?>
+    </p>
+    <?php if ($os->tecnico) { ?>
+        <p class="mt-2 text-body-md text-muted">Responsável: <span class="text-text"><?= e($os->tecnico) ?></span></p>
+    <?php } ?>
 
-        <div class="ac-card">
-            <div class="ac-head">
-                <small><?= html_escape($emitente->nome ?? $appName) ?></small>
-                <h1>Ordem de Serviço #<?= (int) $os->idOs ?></h1>
-                <small><?= html_escape($os->nomeCliente) ?> · aberta em <?= $data($os->dataInicial) ?></small>
-            </div>
-            <div class="ac-body">
-                Situação atual: <span class="ac-status"><?= html_escape($os->status) ?></span>
-                <?php if ($os->tecnico) : ?>
-                    <p style="margin-top:10px">Responsável: <?= html_escape($os->tecnico) ?></p>
-                <?php endif; ?>
-
-                <?php if ($timeline && ($timeline['cancelado'] || $timeline['nao_realizado'])) : ?>
-                    <div class="alert" style="margin-top:16px">Esta OS está como <b><?= html_escape($os->status) ?></b>. Em caso de dúvida, fale conosco.</div>
-                <?php elseif ($timeline) : ?>
-                    <ul class="ac-etapas">
-                        <?php foreach ($timeline['stages'] as $e) : ?>
-                            <li class="<?= $e['estado'] ?>">
-                                <i class="bx <?= $e['estado'] === 'concluida' ? 'bx-check' : html_escape($e['icone']) ?>"></i>
-                                <?= html_escape($e['label']) ?>
-                                <?php if ($e['estado'] === 'concluida' && $data($e['data'], true)) : ?>
-                                    <small><?= $data($e['data'], true) ?></small>
-                                <?php elseif ($e['estado'] === 'atual') : ?>
-                                    <small>próxima etapa</small>
-                                <?php endif; ?>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            </div>
+    <?php if ($timeline && ($timeline['cancelado'] || $timeline['nao_realizado'])) { ?>
+        <div class="mt-4">
+            <?= component('alert', ['variant' => 'warning', 'message' => 'Esta OS está como ' . $os->status . '. Em caso de dúvida, fale conosco.']) ?>
         </div>
+    <?php } elseif ($timeline) { ?>
+        <ol class="mt-5" aria-label="Etapas da OS">
+            <?php $ultima = count($timeline['stages']) - 1; ?>
+            <?php foreach ($timeline['stages'] as $indice => $etapa) { ?>
+                <?php
+                $concluida = $etapa['estado'] === 'concluida';
+                $atual = $etapa['estado'] === 'atual';
+                $quando = $concluida ? $data($etapa['data'], true) : '';
+                ?>
+                <li class="relative flex gap-3 pb-5 last:pb-0"<?= $atual ? ' aria-current="step"' : '' ?>>
+                    <?php if ($indice !== $ultima) { ?>
+                        <span class="absolute top-7 bottom-0 left-3.5 w-0.5 -translate-x-1/2 <?= e($concluida ? 'bg-success' : 'bg-border') ?>" aria-hidden="true"></span>
+                    <?php } ?>
+                    <span class="relative inline-flex size-7 shrink-0 items-center justify-center rounded-full <?= e($concluida ? 'bg-success text-on-dark' : ($atual ? 'bg-primary text-on-primary' : 'bg-surface-subtle text-muted ring-1 ring-border')) ?>" aria-hidden="true">
+                        <?= $concluida ? icon('check', ['class' => 'size-4']) : '<span class="size-2 rounded-full bg-current"></span>' ?>
+                    </span>
+                    <span class="min-w-0 pt-0.5">
+                        <span class="block text-body-md <?= e($atual ? 'font-semibold text-text' : ($concluida ? 'text-text' : 'text-muted')) ?>"><?= e($etapa['label']) ?></span>
+                        <?php if ($quando !== '') { ?>
+                            <span class="block text-caption text-muted"><?= e($quando) ?></span>
+                        <?php } elseif ($atual) { ?>
+                            <span class="block text-caption text-muted">próxima etapa</span>
+                        <?php } ?>
+                        <span class="sr-only"><?= e($concluida ? 'Concluída' : ($atual ? 'Etapa atual' : 'Pendente')) ?></span>
+                    </span>
+                </li>
+            <?php } ?>
+        </ol>
+    <?php } ?>
+</section>
 
-        <?php if ($avaliacao) : ?>
-            <div class="ac-card">
-                <div class="ac-body">
-                    <b>Sua avaliação: <?= (int) $avaliacao->nota ?>/10</b>
-                    <?php if ($avaliacao->comentario) : ?>
-                        <p class="text-muted" style="margin:8px 0 0"><?= nl2br(html_escape($avaliacao->comentario)) ?></p>
-                    <?php endif; ?>
-                    <p style="margin:8px 0 0">Obrigado por nos ajudar a melhorar.</p>
+<?php if ($avaliacao) { ?>
+    <section class="<?= e($caixa) ?>" aria-labelledby="titulo-avaliacao">
+        <h2 id="titulo-avaliacao" class="text-heading-sm text-text">Sua avaliação: <?= (int) $avaliacao->nota ?>/10</h2>
+        <?php if ($avaliacao->comentario) { ?>
+            <p class="mt-2 text-body-md text-muted [overflow-wrap:anywhere]"><?= nl2br(e((string) $avaliacao->comentario)) ?></p>
+        <?php } ?>
+        <p class="mt-2 text-body-md text-text">Obrigado por nos ajudar a melhorar.</p>
+    </section>
+<?php } elseif ($podeAvaliar) { ?>
+    <section class="<?= e($caixa) ?>" aria-labelledby="titulo-nps">
+        <form method="post" action="<?= e(site_url('acompanhar/avaliar')) ?>" class="flex flex-col gap-4">
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <input type="hidden" name="token" value="<?= e($token) ?>">
+
+            <fieldset class="flex flex-col gap-2">
+                <legend id="titulo-nps" class="text-heading-sm text-text">De 0 a 10, quanto você recomendaria nosso serviço a um amigo?</legend>
+                <div class="flex flex-wrap gap-2">
+                    <?php for ($n = 0; $n <= 10; $n++) { ?>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="nota" id="<?= e("nota" . $n) ?>" value="<?= e((string) $n) ?>" required class="peer sr-only">
+                            <span class="inline-flex size-11 items-center justify-center rounded-md border border-input bg-surface text-label-md text-text transition-colors hover:bg-surface-subtle peer-checked:border-primary peer-checked:bg-primary peer-checked:font-bold peer-checked:text-on-primary peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"><?= e((string) $n) ?></span>
+                        </label>
+                    <?php } ?>
                 </div>
-            </div>
-        <?php elseif ($podeAvaliar) : ?>
-            <div class="ac-card">
-                <div class="ac-body">
-                    <form method="post" action="<?= site_url('acompanhar/avaliar') ?>">
-                        <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
-                        <input type="hidden" name="token" value="<?= html_escape($token) ?>">
-                        <b>De 0 a 10, quanto você recomendaria nosso serviço a um amigo?</b>
-                        <div class="ac-nps">
-                            <?php for ($n = 0; $n <= 10; $n++) : ?>
-                                <input class="form-check-input" type="radio" name="nota" id="nota<?= $n ?>" value="<?= $n ?>" required>
-                                <label for="nota<?= $n ?>"><?= $n ?></label>
-                            <?php endfor; ?>
-                        </div>
-                        <div class="ac-legenda"><span>Nada provável</span><span>Muito provável</span></div>
-                        <label for="comentario" style="margin-top:14px">Quer deixar um comentário? (opcional)</label>
-                        <textarea class="form-control" name="comentario" id="comentario" rows="3" maxlength="1000"></textarea>
-                        <button type="submit" class="btn btn-primary" style="margin-top:10px">Enviar avaliação</button>
-                    </form>
-                </div>
-            </div>
-        <?php endif; ?>
+                <div class="flex justify-between text-caption text-muted"><span>Nada provável</span><span>Muito provável</span></div>
+            </fieldset>
 
-        <div class="ac-rodape">
-            <?= html_escape($emitente->nome ?? $appName) ?>
-            <?php if (! empty($emitente->telefone)) : ?> · <?= html_escape($emitente->telefone) ?><?php endif; ?>
-            <?php if (! empty($emitente->email)) : ?> · <?= html_escape($emitente->email) ?><?php endif; ?>
-        </div>
-    </div>
-</body>
+            <?= component('textarea', [
+                'name' => 'comentario',
+                'id' => 'comentario',
+                'label' => 'Quer deixar um comentário? (opcional)',
+                'rows' => 3,
+                'attrs' => ['maxlength' => 1000],
+            ]) ?>
 
-</html>
+            <?= component('button', ['label' => 'Enviar avaliação', 'type' => 'submit', 'size' => 'lg', 'icon' => 'check', 'class' => 'w-full sm:w-auto sm:self-start']) ?>
+        </form>
+    </section>
+<?php } ?>
+<?php include APPPATH . 'views/publico/fim.php'; ?>

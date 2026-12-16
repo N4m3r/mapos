@@ -16,8 +16,8 @@ final class TemaTest extends MaposTestCase
     {
         $pasta = APPPATH . 'database' . DIRECTORY_SEPARATOR . 'migrations' . DIRECTORY_SEPARATOR;
 
-        require_once $pasta . '20261008000000_add_tema_modo_destaque_to_configuracoes.php';
-        require_once $pasta . '20261008120000_remove_tema_destaque_from_configuracoes.php';
+        require_once $pasta . '20261207000100_add_tema_modo_destaque_to_configuracoes.php';
+        require_once $pasta . '20261207000200_remove_tema_destaque_from_configuracoes.php';
     }
 
     /**

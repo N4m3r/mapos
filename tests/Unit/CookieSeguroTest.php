@@ -212,7 +212,10 @@ final class CookieSeguroTest extends MaposTestCase
 
     private function envDoExemplo(): array
     {
-        $env = parse_ini_file(APPPATH . '.env.example', false, INI_SCANNER_RAW);
+        // Dotenv aceita comentários com #; o parser INI do PHP não, então tira-os antes.
+        $linhas = array_filter(file(APPPATH . '.env.example', FILE_IGNORE_NEW_LINES), static fn ($l) => ! str_starts_with(ltrim($l), '#'));
+        $env = parse_ini_string(implode("
+", $linhas), false, INI_SCANNER_RAW);
 
         return array_map(fn ($v) => trim((string) $v, '"'), $env);
     }

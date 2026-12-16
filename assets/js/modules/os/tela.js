@@ -1,3 +1,30 @@
+// Tela da OS (views/os/visualizar.php, #2842).
+//
+// Os formulários marcados com data-os-acao (adicionar, editar e excluir
+// produto, serviço, anexo e anotação, desconto, zerar produtos, faturar) são
+// enviados sem recarregar a página, pelo post() de lib/http.js (token CSRF,
+// X-Requested-With). O servidor responde JSON:
+//
+//     {result, message, erros?: {campo: mensagem}, html?: {parte: html}, redirecionar?}
+//
+// - html: trechos da tela renderizados de novo (views/os/partes/*), que
+//   entram no lugar do conteúdo de [data-os-parte="<parte>"];
+// - erros: mensagens por campo (o name do campo no formulário), mostradas com
+//   a mesma marcação do erro do servidor (lib/formulario.js); _geral vira
+//   toast;
+// - redirecionar: depois de faturar a tela é recarregada (o status muda).
+//
+// Também liga o autocomplete de produto/serviço (o preço sugerido entra no
+// campo de preço, que continua editável), o botão de copiar o PIX copia e
+// cola e o "Já foi recebido" do faturamento.
+
+import { ErroHttp, post as postPadrao } from '../../lib/http.js';
+import { mostrarToast } from '../../lib/toast.js';
+import { marcarCarregando, mensagemDoCampo, mostrarErroDoCampo } from '../../lib/formulario.js';
+import { iniciarAutocompletes } from '../../lib/autocomplete.js';
+import { aplicarMascara } from '../formulario/padrao.js';
+import { iniciarModulos } from '../../app.js';
+
 /** Preço vindo do servidor ("49.9", 49.9) no formato do campo: "49,90". */
 export function formatarPreco(valor) {
     const numero = Number(String(valor ?? '').replace(',', '.'));

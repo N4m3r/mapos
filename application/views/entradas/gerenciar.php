@@ -1,172 +1,128 @@
 <?php
-$fmt = fn ($v) => number_format((float) $v, 2, ',', '.');
+/**
+ * Entradas (notas de compra) e créditos de IBS/CBS. A caixa de importação, a
+ * de lançamento manual e o envio ao mudar a data ficam em
+ * assets/js/modules/entradas/gerenciar.js.
+ *
+ * @var list<object> $results
+ * @var string|null  $competencia  AAAA-MM
+ * @var array|null   $credito
+ * @var array|null   $pendente
+ */
+$fmt = static fn ($v) => number_format((float) $v, 2, ',', '.');
+$token = e($this->security->get_csrf_token_name());
+$hash = e($this->security->get_csrf_hash());
+$urlApuracao = site_url('entradas/apuracao' . ($competencia ? '?competencia=' . urlencode($competencia) : ''));
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+
+$colunas = [
+    ['label' => 'Emissão', 'nowrap' => true, 'render' => static fn ($e) => $e->data_emissao ? date('d/m/Y', strtotime($e->data_emissao)) : '—'],
+    ['label' => 'Fornecedor', 'class' => 'min-w-40', 'render' => static fn ($e) => [(string) ($e->emitente_nome ?: '—'), ' ', component('badge', ['label' => (string) $e->emitente_cnpj, 'size' => 'sm'])]],
+    ['label' => 'Nº / Modelo', 'nowrap' => true, 'render' => static fn ($e) => $e->numero . ' / ' . $e->modelo],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($e) => $fmt($e->valor_total)],
+    ['label' => 'IBS', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'lg', 'render' => static fn ($e) => $fmt($e->v_ibs)],
+    ['label' => 'CBS', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'lg', 'render' => static fn ($e) => $fmt($e->v_cbs)],
+    ['label' => 'ZFM', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => static fn ($e) => $fmt($e->v_cred_pres_zfm)],
+    ['label' => 'Fornecedor do Simples', 'render' => static fn ($e) => in_array((int) $e->emitente_crt, [1, 2, 4], true)
+        ? [component('pill-status', ['label' => 'Sim', 'variant' => 'warning']), new HtmlSeguro('<span class="mt-1 block text-caption text-muted">crédito limitado ao que o fornecedor recolheu</span>')]
+        : ($e->emitente_crt ? 'Não' : '—')],
+    ['label' => 'Pago em', 'nowrap' => true, 'render' => static fn ($e) => [
+        new HtmlSeguro('<form action="' . e(site_url('entradas/pagamento/' . $e->idEntrada)) . '" method="post" data-entradas-pagamento><input type="hidden" name="' . $token . '" value="' . $hash . '">'),
+        component('input', ['name' => 'data_pagamento', 'id' => 'pagamento-' . (int) $e->idEntrada, 'label' => 'Data de pagamento', 'hide_label' => true, 'type' => 'date', 'value' => $e->data_pagamento ?: null]),
+        new HtmlSeguro('</form>'),
+        $e->credita && ! $e->data_pagamento ? new HtmlSeguro('<span class="mt-1 block text-caption text-warning-ink">crédito pendente de pagamento</span>') : '',
+    ]],
+    ['label' => 'Credita?', 'nowrap' => true, 'render' => static fn ($e) => component('pill-status', ['label' => $e->credita ? 'Sim' : 'Não', 'variant' => $e->credita ? 'success' : 'neutral', 'dot' => false])],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($e) => [
+        component('button', ['label' => 'Alternar aproveitamento do crédito da nota ' . $e->numero, 'icon' => 'check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('entradas/toggleCredita/' . $e->idEntrada)]),
+        component('button', ['label' => 'Excluir a entrada da nota ' . $e->numero, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-entrada', 'data-valor-href' => site_url('entradas/excluir/' . $e->idEntrada)]]),
+    ]],
+];
 ?>
-<div class="row" style="margin-top:0">
-    <div class="col-md-12">
-        <div class="widget-box">
-            <div class="widget-content" style="padding: 16px">
-                <div class="ui-cabecalho">
-                    <div>
-                        <h1 class="ui-titulo"><i class="fas fa-file-import"></i> Entradas e créditos de IBS/CBS</h1>
-                        <p class="ui-subtitulo">Notas de compra que geram crédito de imposto. Importe XML ou lance manualmente.</p>
-                    </div>
-                </div>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('entradas/gerenciar') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Entradas e créditos de IBS/CBS</h1>
+        <p class="text-caption text-muted">Notas de compra que geram crédito de imposto. Importe XML ou lance manualmente.</p>
+    </header>
 
-                <?php if ($this->session->flashdata('success')) { ?>
-                    <div class="alert alert-success"><?php echo $this->session->flashdata('success'); ?></div>
-                <?php } ?>
-                <?php if ($this->session->flashdata('error')) { ?>
-                    <div class="alert alert-danger"><?php echo $this->session->flashdata('error'); ?></div>
-                <?php } ?>
+    <?= component('alert', ['variant' => 'info', 'message' => 'Registre aqui as notas de compra dos seus fornecedores. É delas que sai o crédito de IBS/CBS que reduz o imposto a pagar. Veja o resultado em Apuração do período.']) ?>
 
-                <div class="alert alert-info" style="margin-bottom:12px">
-                    Registre aqui as <strong>notas de compra</strong> dos seus fornecedores. É delas que sai o
-                    <strong>crédito de IBS/CBS</strong> que reduz o imposto a pagar. Veja o resultado em
-                    <a href="<?= site_url('entradas/apuracao' . ($competencia ? '?competencia=' . urlencode($competencia) : '')) ?>"><strong>Apuração do período</strong></a>.
-                </div>
-
-                <!-- Barra de ações -->
-                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:14px">
-                    <form action="<?= site_url('entradas') ?>" method="get" style="margin:0">
-                        <label style="font-size:12px;color:#666;display:block">Competência (AAAA-MM)</label>
-                        <input class="form-control" type="month" name="competencia" value="<?= html_escape($competencia) ?>" data-ao-mudar="enviar" />
-                        <?php if ($competencia) { ?><a href="<?= site_url('entradas') ?>" class="hint" style="margin-left:6px">limpar</a><?php } ?>
-                    </form>
-                    <button type="button" class="button btn btn-success" data-chamar="toggleBox" data-args='["boxImportar"]'>
-                        <span class="button__icon"><i class="bx bx-upload"></i></span><span class="button__text2">Importar XML</span>
-                    </button>
-                    <button type="button" class="button btn btn-primary" data-chamar="toggleBox" data-args='["boxManual"]'>
-                        <span class="button__icon"><i class="bx bx-plus"></i></span><span class="button__text2">Lançar manual</span>
-                    </button>
-                    <a href="<?= site_url('entradas/apuracao' . ($competencia ? '?competencia=' . urlencode($competencia) : '')) ?>" class="button btn btn-warning">
-                        <span class="button__icon"><i class="bx bx-calculator"></i></span><span class="button__text2">Apuração do período</span>
-                    </a>
-                </div>
-
-                <!-- Importar XML -->
-                <div id="boxImportar" style="display:none;border:1px solid #eee;padding:12px;border-radius:6px;margin-bottom:14px">
-                    <?= form_open_multipart('entradas/importar') ?>
-                        <h5 style="margin-top:0">Importar NF-e de compra (XML)</h5>
-                        <input class="form-control" type="file" name="xml[]" accept=".xml" multiple required />
-                        <span class="hint">Selecione um ou vários XMLs de NF-e recebidas. A chave duplicada é ignorada automaticamente.</span>
-                        <div style="margin-top:10px">
-                            <button type="submit" class="button btn btn-success">
-                                <span class="button__icon"><i class="bx bx-save"></i></span><span class="button__text2">Importar</span>
-                            </button>
-                        </div>
-                    <?= form_close() ?>
-                </div>
-
-                <!-- Lançamento manual -->
-                <div id="boxManual" style="display:none;border:1px solid #eee;padding:12px;border-radius:6px;margin-bottom:14px">
-                    <?= form_open('entradas/salvarManual') ?>
-                        <h5 style="margin-top:0">Lançar entrada manual (ex.: serviço sem XML)</h5>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
-                            <label>Fornecedor*<input class="form-control" type="text" name="emitente_nome" required /></label>
-                            <label>CNPJ/CPF<input class="form-control" type="text" name="emitente_cnpj" /></label>
-                            <label>Nº<input class="form-control" type="text" name="numero" /></label>
-                            <label>Série<input class="form-control" type="text" name="serie" /></label>
-                            <label>Data emissão*<input class="form-control" type="date" name="data_emissao" value="<?= date('Y-m-d') ?>" required /></label>
-                            <label>Valor total<input class="form-control" type="text" name="valor_total" placeholder="0,00" /></label>
-                            <label>Base IBS/CBS<input class="form-control" type="text" name="v_bc_ibscbs" placeholder="0,00" /></label>
-                            <label>Crédito IBS<input class="form-control" type="text" name="v_ibs" placeholder="0,00" /></label>
-                            <label>Crédito CBS<input class="form-control" type="text" name="v_cbs" placeholder="0,00" /></label>
-                            <label>Créd. presumido ZFM<input class="form-control" type="text" name="v_cred_pres_zfm" placeholder="0,00" /></label>
-                            <label>Data de pagamento<input class="form-control" type="date" name="data_pagamento" /></label>
-                        </div>
-                        <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px">
-                            <input class="form-check-input" type="checkbox" name="credita" value="1" checked /> Aproveitar este crédito
-                        </label>
-                        <div style="margin-top:6px"><label>Observação<input class="form-control" type="text" name="observacao" style="width:100%" /></label></div>
-                        <div style="margin-top:10px">
-                            <button type="submit" class="button btn btn-primary">
-                                <span class="button__icon"><i class="bx bx-save"></i></span><span class="button__text2">Salvar entrada</span>
-                            </button>
-                        </div>
-                    <?= form_close() ?>
-                </div>
-
-                <!-- Resumo de crédito do período -->
-                <?php if ($competencia && $credito) { ?>
-                    <div class="alert" style="background:#f2f8f2;border:1px solid #cde6cd">
-                        Crédito de <strong><?= html_escape($competencia) ?></strong>:
-                        IBS R$ <?= $fmt($credito['v_ibs']) ?> + CBS R$ <?= $fmt($credito['v_cbs']) ?>
-                        <?php if ($credito['v_cred_pres_zfm'] > 0) { ?> + ZFM R$ <?= $fmt($credito['v_cred_pres_zfm']) ?><?php } ?>
-                        = <strong>R$ <?= $fmt($credito['total']) ?></strong>
-                        <?php if (!empty($pendente['qtd'])) { ?>
-                            <br><span style="color:#b36b00">Crédito pendente de pagamento: R$ <?= $fmt($pendente['total']) ?> (<?= (int) $pendente['qtd'] ?> nota(s)). Só entra no crédito depois de informada a data de pagamento.</span>
-                        <?php } ?>
-                    </div>
-                <?php } ?>
-
-                <!-- Tabela -->
-                <div class="ui-tabela-rolagem">
-                <table class="table table-bordered table-striped">
-                    <thead>
-                        <tr>
-                            <th>Emissão</th>
-                            <th>Fornecedor</th>
-                            <th>Nº / Modelo</th>
-                            <th style="text-align:right">Valor</th>
-                            <th style="text-align:right">IBS</th>
-                            <th style="text-align:right">CBS</th>
-                            <th style="text-align:right">ZFM</th>
-                            <th style="text-align:center">Fornecedor do Simples</th>
-                            <th style="text-align:center">Pago em</th>
-                            <th style="text-align:center">Credita?</th>
-                            <th style="text-align:center">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($results)) { ?>
-                            <tr><td colspan="11"><div class="ui-vazio"><i class="bx bx-file-blank"></i><strong>Nenhuma entrada registrada<?= $competencia ? ' nesta competência' : '' ?></strong>Importe o XML de uma nota de compra ou use "Lançar manual".</div></td></tr>
-                        <?php } else { ?>
-                            <?php foreach ($results as $e) { ?>
-                                <tr<?= $e->credita ? '' : ' style="opacity:.5"' ?>>
-                                    <td><?= $e->data_emissao ? date('d/m/Y', strtotime($e->data_emissao)) : '—' ?></td>
-                                    <td><?= html_escape($e->emitente_nome ?: '—') ?><br><small style="color:#999"><?= html_escape($e->emitente_cnpj) ?></small></td>
-                                    <td><?= html_escape($e->numero) ?> <small style="color:#999">/ <?= html_escape($e->modelo) ?></small></td>
-                                    <td style="text-align:right"><?= $fmt($e->valor_total) ?></td>
-                                    <td style="text-align:right"><?= $fmt($e->v_ibs) ?></td>
-                                    <td style="text-align:right"><?= $fmt($e->v_cbs) ?></td>
-                                    <td style="text-align:right"><?= $fmt($e->v_cred_pres_zfm) ?></td>
-                                    <td style="text-align:center">
-                                        <?php if (in_array((int) $e->emitente_crt, [1, 2, 4], true)) { ?>
-                                            <span style="color:#b36b00">Sim</span><br>
-                                            <small style="color:#b36b00">crédito limitado ao que o fornecedor recolheu</small>
-                                        <?php } else { ?>
-                                            <span style="color:#999"><?= $e->emitente_crt ? 'Não' : '—' ?></span>
-                                        <?php } ?>
-                                    </td>
-                                    <td style="text-align:center">
-                                        <?= form_open('entradas/pagamento/' . $e->idEntrada, ['style' => 'margin:0']) ?>
-                                            <input class="form-control" type="date" name="data_pagamento" value="<?= html_escape($e->data_pagamento) ?>" data-ao-mudar="enviar" aria-label="Data de pagamento" style="width:130px;margin:0" />
-                                        <?= form_close() ?>
-                                        <?php if ($e->credita && !$e->data_pagamento) { ?><small style="color:#b36b00">crédito pendente de pagamento</small><?php } ?>
-                                    </td>
-                                    <td style="text-align:center">
-                                        <a href="<?= site_url('entradas/toggleCredita/' . $e->idEntrada) ?>" title="Alternar aproveitamento do crédito" aria-label="Alternar aproveitamento do crédito">
-                                            <?= $e->credita ? '<span style="color:#3a3">Sim</span>' : '<span style="color:#999">Não</span>' ?>
-                                        </a>
-                                    </td>
-                                    <td style="text-align:center">
-                                        <a href="<?= site_url('entradas/excluir/' . $e->idEntrada) ?>" data-confirmar="Excluir esta entrada?" title="Excluir" aria-label="Excluir"><i class="bx bx-trash" style="color:#c33"></i></a>
-                                    </td>
-                                </tr>
-                            <?php } ?>
-                        <?php } ?>
-                    </tbody>
-                </table>
-                </div>
-
-            </div>
-        </div>
+    <div class="flex flex-wrap items-end gap-3">
+        <form action="<?= e(site_url('entradas')) ?>" method="get" class="flex items-end gap-2" <?= js_module('entradas/enviar-ao-mudar') ?>>
+            <?= component('input', ['name' => 'competencia', 'label' => 'Competência (AAAA-MM)', 'type' => 'month', 'value' => $competencia ?: null]) ?>
+            <?php if ($competencia) { ?><?= component('button', ['label' => 'Limpar', 'variant' => 'ghost', 'href' => site_url('entradas')]) ?><?php } ?>
+        </form>
+        <?= component('button', ['label' => 'Importar XML', 'icon' => 'upload', 'variant' => 'outline', 'attrs' => ['data-alternar' => 'boxImportar', 'aria-controls' => 'boxImportar']]) ?>
+        <?= component('button', ['label' => 'Lançar manual', 'icon' => 'plus', 'variant' => 'outline', 'attrs' => ['data-alternar' => 'boxManual', 'aria-controls' => 'boxManual']]) ?>
+        <?= component('button', ['label' => 'Apuração do período', 'icon' => 'percent', 'href' => $urlApuracao]) ?>
     </div>
+
+    <section id="boxImportar" class="hidden <?= e($caixa) ?>" aria-labelledby="titulo-importar">
+        <h2 id="titulo-importar" class="text-heading-sm text-text">Importar NF-e de compra (XML)</h2>
+        <form action="<?= e(site_url('entradas/importar')) ?>" method="post" enctype="multipart/form-data" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-3">
+            <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
+            <div class="flex min-w-0 flex-col gap-1.5">
+                <label for="xml-importar" class="text-label-md text-text">Arquivos XML <span class="text-danger-ink" aria-hidden="true">*</span></label>
+                <input type="file" id="xml-importar" name="xml[]" accept=".xml" multiple required aria-describedby="xml-importar-ajuda" data-msg-vazio="Escolha ao menos um XML."
+                       class="block w-full rounded-sm border border-input bg-field px-3 py-2 text-body-md text-text file:mr-3 file:rounded-sm file:border-0 file:bg-surface-subtle file:px-3 file:py-1 file:text-label-md file:text-text focus:outline-3 focus:outline-offset-0 focus:outline-ring">
+                <p id="xml-importar-ajuda" class="text-caption text-muted">Selecione um ou vários XMLs de NF-e recebidas. A chave duplicada é ignorada automaticamente.</p>
+            </div>
+            <div><?= component('button', ['label' => 'Importar', 'icon' => 'upload', 'type' => 'submit']) ?></div>
+        </form>
+    </section>
+
+    <section id="boxManual" class="hidden <?= e($caixa) ?>" aria-labelledby="titulo-manual">
+        <h2 id="titulo-manual" class="text-heading-sm text-text">Lançar entrada manual (ex.: serviço sem XML)</h2>
+        <form action="<?= e(site_url('entradas/salvarManual')) ?>" method="post" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-4">
+            <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <?= component('input', ['name' => 'emitente_nome', 'label' => 'Fornecedor', 'required' => true, 'attrs' => ['data-msg-vazio' => 'Informe o fornecedor.']]) ?>
+                <?= component('input', ['name' => 'emitente_cnpj', 'label' => 'CNPJ/CPF']) ?>
+                <?= component('input', ['name' => 'numero', 'label' => 'Nº']) ?>
+                <?= component('input', ['name' => 'serie', 'label' => 'Série']) ?>
+                <?= component('input', ['name' => 'data_emissao', 'label' => 'Data emissão', 'type' => 'date', 'value' => date('Y-m-d'), 'required' => true, 'attrs' => ['data-msg-vazio' => 'Informe a data de emissão.']]) ?>
+                <?= component('input', ['name' => 'valor_total', 'label' => 'Valor total', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'v_bc_ibscbs', 'label' => 'Base IBS/CBS', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'v_ibs', 'label' => 'Crédito IBS', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'v_cbs', 'label' => 'Crédito CBS', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'v_cred_pres_zfm', 'label' => 'Créd. presumido ZFM', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'data_pagamento', 'label' => 'Data de pagamento', 'type' => 'date']) ?>
+            </div>
+            <?= component('checkbox', ['name' => 'credita', 'label' => 'Aproveitar este crédito', 'checked' => true]) ?>
+            <?= component('input', ['name' => 'observacao', 'label' => 'Observação']) ?>
+            <div><?= component('button', ['label' => 'Salvar entrada', 'icon' => 'save', 'type' => 'submit']) ?></div>
+        </form>
+    </section>
+
+    <?php if ($competencia && $credito) { ?>
+        <?php
+        $resumo = 'Crédito de ' . $competencia . ': IBS R$ ' . $fmt($credito['v_ibs']) . ' + CBS R$ ' . $fmt($credito['v_cbs'])
+            . ($credito['v_cred_pres_zfm'] > 0 ? ' + ZFM R$ ' . $fmt($credito['v_cred_pres_zfm']) : '')
+            . ' = R$ ' . $fmt($credito['total']) . '.';
+        ?>
+        <?= component('alert', ['variant' => 'success', 'message' => $resumo]) ?>
+        <?php if (! empty($pendente['qtd'])) { ?>
+            <?= component('alert', ['variant' => 'warning', 'message' => 'Crédito pendente de pagamento: R$ ' . $fmt($pendente['total']) . ' (' . (int) $pendente['qtd'] . ' nota(s)). Só entra no crédito depois de informada a data de pagamento.']) ?>
+        <?php } ?>
+    <?php } ?>
+
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $results,
+        'caption' => 'Entradas de notas de compra',
+        'empty' => component('empty-state', [
+            'title' => 'Nenhuma entrada registrada' . ($competencia ? ' nesta competência' : ''),
+            'message' => 'Importe o XML de uma nota de compra ou use "Lançar manual".',
+            'icon' => 'file-text',
+            'class' => 'border-0',
+        ]),
+    ]) ?>
 </div>
 
-<script nonce="<?= csp_nonce() ?>" type="text/javascript">
-    function toggleBox(id) {
-        var el = document.getElementById(id);
-        el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
-    }
-</script>
+<?= component('modal-confirm', [
+    'id' => 'excluir-entrada',
+    'title' => 'Excluir esta entrada?',
+    'message' => 'A nota deixa de gerar crédito de IBS/CBS. Essa ação não pode ser desfeita.',
+    'confirm_label' => 'Excluir',
+    'confirm_attrs' => ['data-excluir-entrada' => true],
+]) ?>

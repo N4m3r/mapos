@@ -88,7 +88,7 @@ function inlineScriptVarrerViews(string $raiz, string $pastaViews = 'application
 
         $ocorrencias = inlineScriptOcorrencias((string) file_get_contents($arquivo->getPathname()));
         if ($ocorrencias !== []) {
-            $relativo = substr($arquivo->getPathname(), strlen(rtrim($raiz, '/')) + 1);
+            $relativo = str_replace('\\', '/', substr($arquivo->getPathname(), strlen(rtrim($raiz, '/')) + 1));
             $resultado[$relativo] = $ocorrencias;
         }
     }

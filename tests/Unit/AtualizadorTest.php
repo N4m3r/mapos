@@ -335,7 +335,9 @@ final class AtualizadorTest extends MaposTestCase
         $this->assertSame("<?php // novo\n", file_get_contents($this->raiz . '/index.php'));
         $this->assertSame("<?php // os novo\n", file_get_contents($this->raiz . '/application/controllers/Os.php'));
         $this->assertFileExists($this->raiz . '/application/controllers/Nova.php');
-        $this->assertSame(0755, fileperms($this->raiz . '/index.php') & 0777, 'Quem já existia mantém o modo.');
+        if (PHP_OS_FAMILY !== 'Windows') { // o Windows não guarda o modo POSIX do arquivo
+            $this->assertSame(0755, fileperms($this->raiz . '/index.php') & 0777, 'Quem já existia mantém o modo.');
+        }
         $this->assertStringContainsString("'4.56.0'", (string) file_get_contents($this->raiz . '/application/config/config.php'));
         // Intocados:
         $this->assertSame("APP_SECRET=nao-mexer\n", file_get_contents($this->raiz . '/application/.env'));

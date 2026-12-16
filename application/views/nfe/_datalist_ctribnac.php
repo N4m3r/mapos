@@ -21,6 +21,6 @@ $sugestoesCtribnac = [
 ?>
 <datalist id="listaCtribnac">
     <?php foreach ($sugestoesCtribnac as $codigo => $descricao) { ?>
-        <option value="<?= $codigo ?>"><?= html_escape($descricao) ?></option>
+        <option value="<?= e((string) $codigo) ?>"><?= e($descricao) ?></option>
     <?php } ?>
 </datalist>

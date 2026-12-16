@@ -25,7 +25,14 @@ final class PaginasDeErroTest extends MaposTestCase
             include $argv[1];
             PHP;
 
-        $saida = shell_exec(sprintf('php -r %s %s %s %s 2>&1', escapeshellarg($codigo), escapeshellarg(APPPATH . 'views/errors/html/' . $template . '.php'), escapeshellarg($ambiente), escapeshellarg((string) json_encode($variaveis))));
+        // Lista de argumentos (sem shell): escapeshellarg não é confiável com JSON/aspas no Windows.
+        $processo = proc_open([PHP_BINARY, '-r', $codigo, APPPATH . 'views/errors/html/' . $template . '.php', $ambiente, (string) json_encode($variaveis)], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+        if (! is_resource($processo)) {
+            $this->markTestSkipped('Ambiente sem proc_open: não dá para renderizar o template em processo separado.');
+        }
+        $saida = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($processo);
 
         return (string) $saida;
     }

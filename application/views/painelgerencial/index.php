@@ -1,86 +1,75 @@
 <?php
-// Painel gerencial - ADR-008
-$moeda = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
-$num = fn ($v, $d = 1, $suf = '') => $v === null ? '—' : number_format((float) $v, $d, ',', '.') . $suf;
+/**
+ * Painel gerencial (ADR-008, item 1): indicadores de atendimento e
+ * faturamento das OS no período. As barras são <progress>-like de tokens
+ * (largura em % no atributo data-largura, aplicada por painelgerencial/barras).
+ *
+ * @var array{dataInicial: string, dataFinal: string} $filtro
+ * @var array $ind Painelgerencial_model::indicadores()
+ */
+$moeda = static fn ($v) => dinheiro($v);
+$num = static fn ($v, int $d = 1, string $suf = '') => $v === null ? '—' : number_format((float) $v, $d, ',', '.') . $suf;
 $maxTec = $ind['porTecnico'] ? max(array_column($ind['porTecnico'], 'valor')) : 0;
 $maxSrv = $ind['topServicos'] ? max(array_column($ind['topServicos'], 'valor')) : 0;
 $kpis = [
-    ['OS abertas', (int) $ind['abertas'], 'info'],
-    ['OS concluídas', (int) $ind['concluidas'], 'sucesso'],
-    ['Tempo médio de atendimento', $ind['checkin'] ? $num($ind['tempoAtendimentoH'], 1, ' h') : 'sem check-in', ''],
-    ['Abertura → conclusão', $num($ind['tempoConclusaoDias'], 1, ' dias'), ''],
-    ['Retrabalho (30 dias)', $num($ind['retrabalhoPct'], 1, '%') . ($ind['retrabalhoQtd'] ? ' (' . (int) $ind['retrabalhoQtd'] . ')' : ''), 'alerta'],
-    ['Ticket médio', $ind['ticketMedio'] === null ? '—' : $moeda($ind['ticketMedio']), ''],
+    ['OS abertas', (int) $ind['abertas'], 'info', 'file-text', null],
+    ['OS concluídas', (int) $ind['concluidas'], 'success', 'circle-check', null],
+    ['Tempo médio de atendimento', $ind['checkin'] ? $num($ind['tempoAtendimentoH'], 1, ' h') : 'sem check-in', 'neutral', 'history', null],
+    ['Abertura → conclusão', $num($ind['tempoConclusaoDias'], 1, ' dias'), 'neutral', 'history', null],
+    ['Retrabalho (30 dias)', $num($ind['retrabalhoPct'], 1, '%'), 'warning', 'triangle-alert', $ind['retrabalhoQtd'] ? (int) $ind['retrabalhoQtd'] . ' OS' : null],
+    ['Ticket médio', $ind['ticketMedio'] === null ? '—' : $moeda($ind['ticketMedio']), 'success', 'receipt', null],
 ];
+$pct = static fn (float $valor, float $max): int => $max > 0 ? (int) round($valor * 100 / $max) : 0;
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 ?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('painelgerencial/barras') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Painel gerencial</h1>
+        <p class="text-caption text-muted">Indicadores de atendimento e faturamento das ordens de serviço no período escolhido.</p>
+    </header>
 
-<div class="row" style="margin-top: 0">
-    <div class="col-md-12">
-        <div class="ui-cabecalho">
-            <div>
-                <h1><i class="bx bx-line-chart"></i> Painel gerencial</h1>
-                <p>Indicadores de atendimento e faturamento das ordens de serviço no período escolhido.</p>
-            </div>
-        </div>
+    <form action="<?= e(site_url('painelgerencial')) ?>" method="get" role="search" aria-label="Período" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[repeat(2,minmax(0,12rem))_auto]">
+        <?= component('input', ['name' => 'dataInicial', 'label' => 'De', 'type' => 'date', 'value' => $filtro['dataInicial']]) ?>
+        <?= component('input', ['name' => 'dataFinal', 'label' => 'Até', 'type' => 'date', 'value' => $filtro['dataFinal']]) ?>
+        <div><?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?></div>
+    </form>
 
-        <form action="<?= site_url('painelgerencial') ?>" method="get" class="ui-filtros">
-            <div class="ui-campo">
-                <label for="dataInicial">De</label>
-                <input class="form-control" type="date" id="dataInicial" name="dataInicial" value="<?= html_escape($filtro['dataInicial']) ?>" />
-            </div>
-            <div class="ui-campo">
-                <label for="dataFinal">Até</label>
-                <input class="form-control" type="date" id="dataFinal" name="dataFinal" value="<?= html_escape($filtro['dataFinal']) ?>" />
-            </div>
-            <div class="ui-campo ui-campo-acao">
-                <button class="button btn btn-dark"><span class="button__icon"><i class="bx bx-filter-alt"></i></span><span class="button__text">Filtrar</span></button>
-            </div>
-        </form>
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <?php foreach ($kpis as [$rotulo, $valor, $acento, $icone, $legenda]) { ?>
+            <?= component('kpi-card', ['label' => $rotulo, 'value' => $valor, 'accent' => $acento, 'icon' => $icone, 'caption' => $legenda]) ?>
+        <?php } ?>
+    </div>
 
-        <div class="ui-kpis">
-            <?php foreach ($kpis as $k) : ?>
-                <div class="ui-kpi <?= $k[2] ?>">
-                    <div class="ui-kpi-rotulo"><?= html_escape($k[0]) ?></div>
-                    <div class="ui-kpi-valor"><?= html_escape($k[1]) ?></div>
-                </div>
-            <?php endforeach; ?>
-        </div>
+    <div class="grid gap-4 lg:grid-cols-2">
+        <section class="<?= e($caixa) ?>" aria-labelledby="titulo-tecnicos">
+            <h2 id="titulo-tecnicos" class="text-heading-sm text-text">Faturamento por técnico</h2>
+            <p class="mt-1 text-caption text-muted">Total no período: <strong class="text-text"><?= e($moeda($ind['faturamento'])) ?></strong></p>
+            <?php if (! $ind['porTecnico']) { ?>
+                <?= component('empty-state', ['title' => 'Sem OS concluídas no período', 'icon' => 'users', 'class' => 'mt-3 border-0']) ?>
+            <?php } ?>
+            <ul class="mt-3 flex flex-col gap-3">
+                <?php foreach ($ind['porTecnico'] as $t) { ?>
+                    <li class="text-body-md text-text">
+                        <?= e($t['tecnico']) ?> — <?= e($moeda($t['valor'])) ?> <span class="text-muted">(<?= (int) $t['qtd'] ?> OS)</span>
+                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-press-light" role="presentation"><span class="block h-full rounded-full bg-primary" data-largura="<?= e((string) $pct((float) $t['valor'], (float) $maxTec)) ?>"></span></div>
+                    </li>
+                <?php } ?>
+            </ul>
+        </section>
 
-        <div class="row">
-            <div class="col-md-6">
-                <div class="widget-box">
-                    <div class="widget-title"><span class="icon"><i class="bx bx-user"></i></span><h5>Faturamento por técnico</h5></div>
-                    <div class="widget-content">
-                        <p class="text-muted">Total no período: <strong><?= html_escape($moeda($ind['faturamento'])) ?></strong></p>
-                        <?php if (! $ind['porTecnico']) : ?>
-                            <div class="ui-vazio"><i class="bx bx-user-x"></i><strong>Sem OS concluídas no período</strong></div>
-                        <?php endif; ?>
-                        <?php foreach ($ind['porTecnico'] as $t) : ?>
-                            <div style="margin-bottom:10px">
-                                <?= html_escape($t['tecnico']) ?> — <?= html_escape($moeda($t['valor'])) ?> (<?= (int) $t['qtd'] ?> OS)
-                                <div class="ui-barra"><span style="width:<?= $maxTec > 0 ? round($t['valor'] * 100 / $maxTec) : 0 ?>%"></span></div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="widget-box">
-                    <div class="widget-title"><span class="icon"><i class="bx bx-trophy"></i></span><h5>Top 10 serviços</h5></div>
-                    <div class="widget-content">
-                        <?php if (! $ind['topServicos']) : ?>
-                            <div class="ui-vazio"><i class="bx bx-wrench"></i><strong>Sem serviços no período</strong></div>
-                        <?php endif; ?>
-                        <?php foreach ($ind['topServicos'] as $s) : ?>
-                            <div style="margin-bottom:10px">
-                                <?= html_escape($s['nome'] ?: 'Serviço removido') ?> — <?= html_escape($num($s['qtd'], 0)) ?> un. — <?= html_escape($moeda($s['valor'])) ?>
-                                <div class="ui-barra"><span style="width:<?= $maxSrv > 0 ? round($s['valor'] * 100 / $maxSrv) : 0 ?>%"></span></div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="titulo-servicos">
+            <h2 id="titulo-servicos" class="text-heading-sm text-text">Top 10 serviços</h2>
+            <?php if (! $ind['topServicos']) { ?>
+                <?= component('empty-state', ['title' => 'Sem serviços no período', 'icon' => 'wrench', 'class' => 'mt-3 border-0']) ?>
+            <?php } ?>
+            <ul class="mt-3 flex flex-col gap-3">
+                <?php foreach ($ind['topServicos'] as $s) { ?>
+                    <li class="text-body-md text-text">
+                        <?= e($s['nome'] ?: 'Serviço removido') ?> — <?= e($num($s['qtd'], 0)) ?> un. — <?= e($moeda($s['valor'])) ?>
+                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-press-light" role="presentation"><span class="block h-full rounded-full bg-primary" data-largura="<?= e((string) $pct((float) $s['valor'], (float) $maxSrv)) ?>"></span></div>
+                    </li>
+                <?php } ?>
+            </ul>
+        </section>
     </div>
 </div>

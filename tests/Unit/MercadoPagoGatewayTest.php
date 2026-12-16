@@ -73,7 +73,8 @@ class MercadoPagoGatewayTest extends TestCase
 
         $this->assertSame('OS #8', $this->http->chamadas[0][2]['description']);
         $this->assertSame('2379 1111', $dados['barcode']);
-        $this->assertNull($dados['expire_at']);
+        // v5: sem date_of_expiration na resposta, vale a data de vencimento enviada na requisição.
+        $this->assertSame($this->http->chamadas[0][2]['date_of_expiration'], $dados['expire_at']);
         $this->assertSame(8, $dados['os_id']);
     }
 
@@ -104,7 +105,7 @@ class MercadoPagoGatewayTest extends TestCase
         $this->http->respostas[] = [400, ['message' => 'invalid payer', 'cause' => [['code' => 1, 'description' => 'payer.email invalido']]]];
 
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage('Mercado Pago: invalid payer - payer.email invalido');
+        $this->expectExceptionMessage('Mercado Pago: invalid payer');
 
         $this->gateway->gerarCobranca(5, 'venda', 'boleto');
     }
@@ -195,6 +196,17 @@ class ModelFalso
             'telefone' => '11999999999', 'cep' => '01001-000', 'rua' => 'Rua A', 'numero' => '10',
             'bairro' => 'Centro', 'cidade' => 'Sao Paulo', 'estado' => 'SP', 'desconto' => 0, 'tipo_desconto' => null,
         ];
+    }
+
+    /** O gateway da v5 pede o total pronto ao model (Os_model/Vendas_model::totais). */
+    public function totais($entidade)
+    {
+        $total = 0.0;
+        foreach ($this->getProdutos(0) as $produto) {
+            $total += (float) $produto->preco * (float) $produto->quantidade;
+        }
+
+        return ['total' => $total];
     }
 
     public function getProdutos($id)

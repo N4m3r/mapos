@@ -60,7 +60,8 @@ final class SegundaLevaSegurancaTest extends TestCase
         $fonte = $this->fonte('docker/docker-compose.yml');
 
         $this->assertStringNotContainsString('PMA_ARBITRARY', $fonte);
-        $this->assertStringContainsString('"127.0.0.1:${MYSQL_MAPOS_PORT}:3306"', $fonte);
+        // A porta do MySQL só é publicada no loopback (com ou sem valor padrão na variável).
+        $this->assertMatchesRegularExpression('/"127\.0\.0\.1:\$\{MYSQL_MAPOS_PORT(:-\d+)?\}:3306"/', $fonte);
     }
 
     public function testValorDoEnvEscapaCifrao(): void

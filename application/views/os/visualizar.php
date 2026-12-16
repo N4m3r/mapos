@@ -19,8 +19,20 @@
  * @var array|null  $whatsapp
  * @var string|null $garantia_ate
  * @var bool        $controle_estoque
+ *
+ * Do fork (Os::dadosDoFork, todos opcionais): $timeline, $vinculoProjeto e afins,
+ * $notaFiscal, $notaFiscalNfe, $notasFiscais, $boletosPorNota, $configNfe,
+ * $aprovacaoSuportada, $aceiteSuportado, $acompanhamentoSuportado, $automacao,
+ * $whatsappApiAtivo, $checkins e os dados da aba Atendimento.
  */
 $idOs = (int) $os->idOs;
+$fork = static fn (string $chave) => ! empty($pode[$chave]);
+$statusNota = in_array($os->status, ['Finalizado', 'Faturado', 'Aprovado'], true);
+$notaFiscal = $notaFiscal ?? null;
+$notaFiscalNfe = $notaFiscalNfe ?? null;
+$automacao = $automacao ?? null;
+$whatsappApiAtivo = ! empty($whatsappApiAtivo);
+$checkins = (array) ($checkins ?? []);
 $fechada = (int) $os->faturado === 1 || $os->status === 'Faturado' || $os->status === 'Cancelado';
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $campos = static fn (array $itens) => array_filter($itens, static fn ($valor) => $valor !== null && $valor !== '');
@@ -64,7 +76,9 @@ $textos = [
             <?php if ($os->garantias_id) { ?>
                 <?= component('button', ['label' => 'Termo de garantia', 'icon' => 'file-text', 'variant' => 'ghost', 'href' => site_url('garantias/imprimirGarantiaOs/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
             <?php } ?>
-            <?php if ($whatsapp !== null) { ?>
+            <?php if ($whatsapp !== null && $whatsappApiAtivo) { ?>
+                <?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'ghost', 'attrs' => ['data-os-whatsapp-api' => site_url('whatsapp/enviarOs/' . $idOs), 'data-rotulo-carregando' => 'Enviando…']]) ?>
+            <?php } elseif ($whatsapp !== null) { ?>
                 <?= component('button', [
                     'label' => 'WhatsApp',
                     'icon' => 'message-circle',
@@ -82,6 +96,57 @@ $textos = [
             <?php } elseif ($cobranca !== null && $pode['ver_cobranca']) { ?>
                 <?= component('button', ['label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'ghost', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)]) ?>
             <?php } ?>
+            <?php foreach ([['nfse', 'NFS-e', 'receipt', $notaFiscal], ['nfe', 'NF-e', 'package', $notaFiscalNfe]] as [$tipoNota, $rotuloNota, $iconeNota, $nota]) { ?>
+                <?php if ($nota && $nota->status === 'autorizada') { ?>
+                    <?= component('button', ['label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => 'ghost', 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?php } elseif ($statusNota && $fork('emitir_nfe')) { ?>
+                    <?= component('button', ['label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]]) ?>
+                <?php } ?>
+            <?php } ?>
+            <?php if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'notas'], true)) {
+                foreach (array_filter([$notaFiscal, $notaFiscalNfe], static fn ($n) => $n && $n->status === 'autorizada') as $nota) {
+                    $ativos = array_filter(($boletosPorNota ?? [])[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
+                    if ($ativos === []) {
+                        $valores = boletoValoresNota($nota, $configNfe ?? null); ?>
+                        <?= component('button', ['label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'ghost', 'attrs' => [
+                            'data-modal-abrir' => 'gerar-boleto',
+                            'data-valor-nota' => (string) $nota->idNota,
+                            'data-valor-bruto' => number_format($valores['bruto'], 2, '.', ''),
+                            'data-valor-iss' => number_format($valores['iss'], 2, '.', ''),
+                            'data-valor-liquido' => number_format($valores['liquido'], 2, '.', ''),
+                        ]]) ?>
+                    <?php }
+                }
+            } ?>
+            <?php if (! empty($aprovacaoSuportada) && $pode['ver_os']) { ?>
+                <?= component('button', ['label' => 'Link de aprovação', 'icon' => 'shield-check', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'link-aprovacao']]) ?>
+            <?php } ?>
+            <?php if (! empty($aceiteSuportado) && in_array($os->status, ['Finalizado', 'Faturado'], true) && $pode['ver_os']) { ?>
+                <?= component('button', ['label' => 'Link de aceite', 'icon' => 'circle-check', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'link-aceite']]) ?>
+            <?php } ?>
+            <?php if (! empty($acompanhamentoSuportado) && $pode['ver_os']) { ?>
+                <?= component('button', ['label' => 'Acompanhamento', 'icon' => 'external-link', 'variant' => 'ghost', 'href' => site_url('os/acompanhamento/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?php } ?>
+            <?php if ($automacao !== null) { ?>
+                <?= component('button', [
+                    'label' => 'Automação: ' . ($automacao['ativa'] ? 'ligada' : 'desligada'),
+                    'icon' => 'settings',
+                    'variant' => $automacao['ativa'] ? 'outline' : 'ghost',
+                    'attrs' => [
+                        'data-os-automacao' => site_url('os/toggleAutomacao'),
+                        'data-id' => (string) $idOs,
+                        'data-valor' => $automacao['ativa'] ? '0' : '1',
+                        'title' => $automacao['global'] ? 'Liga ou desliga a automação de aprovação só nesta OS' : 'Automação global desligada (Configurações > Automação)',
+                        'aria-pressed' => $automacao['ativa'] ? 'true' : 'false',
+                    ],
+                ]) ?>
+            <?php } ?>
+            <?php if ($fork('duplicar')) { ?>
+                <?= component('button', ['label' => 'Copiar OS', 'icon' => 'copy', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'duplicar-os', 'data-valor-id' => (string) $idOs, 'data-valor-numero' => '#' . $idOs]]) ?>
+            <?php } ?>
+            <?php if ($checkins !== []) { ?>
+                <?= component('button', ['label' => 'Relatório de atendimento', 'icon' => 'file-text', 'variant' => 'ghost', 'href' => site_url('checkin/imprimir/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?php } ?>
             <?php if ($pode['excluir']) { ?>
                 <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-os']]) ?>
             <?php } ?>
@@ -95,6 +160,8 @@ $textos = [
     <div data-os-parte="abas"><?php $this->load->view('os/partes/abas'); ?></div>
 
     <?php if ($aba === 'resumo') { ?>
+        <?php $this->load->view('os/partes/timeline'); ?>
+        <?php $this->load->view('os/partes/projeto-selo'); ?>
         <div data-os-parte="totais"><?php $this->load->view('os/partes/totais'); ?></div>
 
         <div class="grid gap-4 lg:grid-cols-3">
@@ -127,6 +194,7 @@ $textos = [
             </section>
         </div>
 
+        <?php $this->load->view('os/partes/aprovacao-info'); ?>
         <div data-os-parte="desconto"><?php $this->load->view('os/partes/desconto'); ?></div>
         <div data-os-parte="pix"><?php $this->load->view('os/partes/pix'); ?></div>
     <?php } elseif ($aba === 'produtos' || $aba === 'servicos') { ?>
@@ -195,6 +263,11 @@ $textos = [
                 </form>
             </section>
         <?php } ?>
+        <?php if ($produto && $pode['editar'] && ($pode['valores'] ?? true) && $produtos !== []) { ?>
+            <div>
+                <?= component('button', ['label' => 'Zerar valor dos produtos', 'icon' => 'x', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'zerar-produtos']]) ?>
+            </div>
+        <?php } ?>
         <div data-os-parte="<?= e($aba) ?>"><?php $this->load->view('os/partes/' . $aba); ?></div>
     <?php } elseif ($aba === 'anexos') { ?>
         <?php if ($pode['editar']) { ?>
@@ -241,6 +314,10 @@ $textos = [
             </section>
         <?php } ?>
         <div data-os-parte="anotacoes"><?php $this->load->view('os/partes/anotacoes'); ?></div>
+    <?php } elseif ($aba === 'atendimento' && $fork('atendimento')) { ?>
+        <?php $this->load->view('os/partes/atendimento'); ?>
+    <?php } elseif ($aba === 'notas' && $fork('ver_nfe')) { ?>
+        <?php $this->load->view('os/partes/notas-fiscais'); ?>
     <?php } else { ?>
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-historico">
             <h2 id="secao-historico" class="text-heading-sm text-text">Histórico de status</h2>
@@ -337,3 +414,49 @@ foreach ($exclusoes as $tipo => [$rota, $titulo, $consequencia]) { ?>
 <?php if ($pode['cobrar']) { ?>
     <?php $this->load->view('cobrancas/partes/modal-gerar', ['id' => $idOs, 'tipo' => 'os']); ?>
 <?php } ?>
+
+<?php if ($pode['editar'] && ($aba === 'produtos' || $aba === 'servicos')) {
+    $this->load->view('os/partes/editar-item-modal', ['tipo' => $aba === 'produtos' ? 'produto' : 'servico', 'idRegistro' => $idOs]);
+} ?>
+
+<?php if ($pode['editar'] && $aba === 'produtos' && ($pode['valores'] ?? true)) { ?>
+    <form id="form-zerar-produtos" method="post" action="<?= e(site_url('os/zerarProdutos')) ?>" hidden data-os-acao="zerar-produtos">
+        <input type="hidden" name="idOs" value="<?= e($idOs) ?>">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'zerar-produtos',
+        'title' => 'Zerar o valor dos produtos?',
+        'message' => 'O preço e o subtotal de todos os produtos da OS ficam em R$ 0,00 (a quantidade e o estoque não mudam). O desconto da OS, se houver, é removido.',
+        'confirm_label' => 'Zerar valores',
+        'icon' => 'x',
+        'confirm_attrs' => ['form' => 'form-zerar-produtos'],
+    ]) ?>
+<?php } ?>
+
+<div <?= js_module('os/fork') ?>>
+    <?php $this->load->view('os/partes/modais-link'); ?>
+    <?php if ($fork('duplicar')) { ?>
+        <form id="form-duplicar-os" method="post" action="<?= e(site_url('os/duplicar')) ?>" novalidate hidden>
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <input type="hidden" name="idOs" value="" data-modal-de="duplicar-os" data-modal-valor="id">
+        </form>
+        <?= component('modal', [
+            'id' => 'duplicar-os',
+            'title' => 'Copiar OS para outro cliente ou CNPJ',
+            'body' => [
+                new HtmlSeguro('<p class="text-body-md text-text">A OS <strong class="font-semibold" data-modal-valor="numero"></strong> é copiada com os itens como rascunho, sem estoque. Escolha o cliente de destino.</p>'),
+                new HtmlSeguro('<div class="relative mt-4" data-autocomplete="' . e(site_url('os/autoCompleteCliente')) . '" data-autocomplete-alvo="duplicar-cliente-id">'),
+                component('input', ['name' => 'cliente', 'id' => 'duplicar-cliente', 'label' => 'Cliente de destino', 'required' => true, 'autocomplete' => 'off', 'placeholder' => 'Nome, documento ou telefone', 'attrs' => ['data-msg-vazio' => 'Escolha o cliente.']]),
+                new HtmlSeguro('<input type="hidden" id="duplicar-cliente-id" name="clientes_id" value="" form="form-duplicar-os"></div>'),
+            ],
+            'footer' => [
+                component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+                component('button', ['label' => 'Copiar OS', 'icon' => 'copy', 'type' => 'submit', 'attrs' => ['form' => 'form-duplicar-os']]),
+            ],
+        ]) ?>
+    <?php } ?>
+</div>
+
+<div <?= js_module('os/fiscal') ?>>
+    <?php $this->load->view('os/partes/modais-fiscal'); ?>
+</div>

@@ -12,6 +12,7 @@ class Relatorioos extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('os');
 
         $this->data['menuOs'] = 'OS';
     }

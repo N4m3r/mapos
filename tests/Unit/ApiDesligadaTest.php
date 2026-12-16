@@ -62,7 +62,8 @@ final class ApiDesligadaTest extends MaposTestCase
         foreach ($arquivos as $arquivo) {
             $fonte = (string) file_get_contents($arquivo);
             $this->assertMatchesRegularExpression(
-                '/^class \w+ extends REST_Controller\b/m',
+                // AreaApiController é abstract e já herda de REST_Controller (decisão da migração 5.3.3).
+                '/^(?:abstract )?class \w+ extends (?:REST_Controller|AreaApiController)\b/m',
                 $fonte,
                 basename($arquivo) . ' precisa herdar de REST_Controller para respeitar API_ENABLED'
             );
@@ -78,7 +79,7 @@ final class ApiDesligadaTest extends MaposTestCase
         foreach (['controllers', 'models', 'views', 'helpers'] as $pasta) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(APPPATH . $pasta, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $arquivo) {
-                if ($arquivo->getExtension() !== 'php' || str_contains($arquivo->getPathname(), '/controllers/api/')) {
+                if ($arquivo->getExtension() !== 'php' || str_contains(str_replace('\\', '/',$arquivo->getPathname()), '/controllers/api/')) {
                     continue;
                 }
                 if (preg_match('/ApiController|UsuariosController|ClientesController|ClientLoginController|REST_Controller/', (string) file_get_contents($arquivo->getPathname()))) {

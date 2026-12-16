@@ -75,7 +75,7 @@ final class ArmazenamentoTest extends MaposTestCase
     {
         $pasta = armazenamentoPasta('anexos/10-2026/OS-5/thumbs');
 
-        $this->assertSame($this->raiz . '/anexos/10-2026/OS-5/thumbs', str_replace('\\', '/', $pasta));
+        $this->assertSame(str_replace('\\', '/', $this->raiz) . '/anexos/10-2026/OS-5/thumbs', str_replace('\\', '/', $pasta));
         $this->assertFileExists($this->raiz . '/.htaccess');
         $this->assertStringContainsString('Require all denied', (string) file_get_contents($this->raiz . '/.htaccess'));
         $this->assertFileExists($this->raiz . '/anexos/index.html');
@@ -245,7 +245,7 @@ final class ArmazenamentoTest extends MaposTestCase
         $this->assertStringContainsString('armazenamentoPasta(', $os);
 
         $mine = (string) file_get_contents(APPPATH . 'controllers/Mine.php');
-        $this->assertStringContainsString('$os->idClientes == $idCliente', $mine, 'Anexo só da OS do cliente logado.');
+        $this->assertStringContainsString('in_array((int) $os->idClientes, $this->clientesPermitidos(), true)', $mine, 'Anexo só da OS do cliente logado.');
 
         $arquivos = (string) file_get_contents(APPPATH . 'controllers/Arquivos.php');
         $this->assertStringNotContainsString("'./assets/arquivos/", $arquivos);
@@ -268,7 +268,8 @@ final class ArmazenamentoTest extends MaposTestCase
         $api = (string) file_get_contents(APPPATH . 'controllers/api/v1/OsController.php');
         $this->assertDoesNotMatchRegularExpression('/\bOs::/', $api);
         $this->assertStringContainsString('armazenamentoConfigUpload($directory, armazenamentoExtensoesAnexo())', $api);
-        $this->assertStringNotContainsString('Os::', (string) file_get_contents(APPPATH . 'controllers/Os.php'));
+        // Só chamada estática (Os::metodo()) conta; o fork cita "Os::editar" em mensagens de log.
+        $this->assertDoesNotMatchRegularExpression('/\bOs::\w+\(/', (string) file_get_contents(APPPATH . 'controllers/Os.php'));
 
         foreach (['api/v1/OsController.php', 'Os.php', 'Arquivos.php'] as $controller) {
             $codigo = (string) file_get_contents(APPPATH . 'controllers/' . $controller);

@@ -7,6 +7,10 @@
  * @var list<object> $produtos
  * @var list<object> $servicos
  */
+if (! ($pode['valores'] ?? true)) {
+    return;
+}
+
 $itens = static fn (int $n, string $um, string $varios) => $n === 0 ? 'Nenhum' : $n . ' ' . ($n === 1 ? $um : $varios);
 $descricaoGeral = match (true) {
     $totais['desconto'] <= 0 => null,

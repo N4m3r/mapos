@@ -346,15 +346,15 @@ class Aprovacao extends CI_Controller
         $this->load->model('mapos_model');
 
         $ip = $this->input->ip_address();
-        if ($espera = $this->limite_login->bloqueado('aprovacao', $ip)) {
-            $this->session->set_flashdata('erro', $this->limite_login->mensagem($espera));
+        if ($this->limite_login->bloqueado('aprovacao', $ip, $ip)) {
+            $this->session->set_flashdata('erro', $this->limite_login->mensagem($this->limite_login->segundosRestantes('aprovacao', $ip, $ip)));
             redirect('aprovacao/solicitar');
         }
 
         $chamado = chamado_normalizar($this->input->post('chamado'));
         $documento = trim((string) $this->input->post('documento'));
         if ($chamado === null || chamado_digitos($documento) === '') {
-            $this->limite_login->falhou('aprovacao', $ip);
+            $this->limite_login->registrarFalha('aprovacao', $ip, $ip);
             $this->session->set_flashdata('erro', 'Informe o número do chamado e o CPF/CNPJ do titular.');
             redirect('aprovacao/solicitar');
         }
@@ -388,9 +388,9 @@ class Aprovacao extends CI_Controller
         }
 
         if (! $alvo || $enviados === 0) {
-            $this->limite_login->falhou('aprovacao', $ip);
+            $this->limite_login->registrarFalha('aprovacao', $ip, $ip);
         } else {
-            $this->limite_login->sucesso('aprovacao', $ip);
+            $this->limite_login->registrarSucesso('aprovacao', $ip);
         }
 
         log_info('Pedido de link de aprovacao pelo chamado "' . $chamado . '": ' . count($alvo) . ' OS conferida(s), ' . $enviados . ' envio(s).');

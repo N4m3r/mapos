@@ -291,7 +291,12 @@ final class RelatoriosTest extends MaposTestCase
         $codigo = (string) file_get_contents(APPPATH . 'controllers/Relatorios.php');
 
         $this->assertSame(8, substr_count($codigo, "'relatorios/relatorio'"));
-        $this->assertStringNotContainsString("'relatorios/rel_", $codigo);
-        $this->assertSame([], glob(APPPATH . 'views/relatorios/rel_*.php'));
+        // O fork mantém duas telas próprias (NPS e ciclo da OS); qualquer outra rel_* é a tela antiga.
+        $permitidas = ["'relatorios/rel_nps'", "'relatorios/rel_ciclo_os'"];
+        $this->assertSame(
+            [],
+            array_values(array_diff(array_map(static fn ($m) => $m[0], preg_match_all("/'relatorios\/rel_[a-z_]+'/", $codigo, $achados, PREG_SET_ORDER) ? $achados : []), $permitidas))
+        );
+        $this->assertSame(['rel_ciclo_os.php', 'rel_nps.php'], array_map('basename', glob(APPPATH . 'views/relatorios/rel_*.php')));
     }
 }

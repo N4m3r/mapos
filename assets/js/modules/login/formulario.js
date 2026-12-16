@@ -107,6 +107,19 @@ export default function iniciar(formulario) {
 
     const carregando = (ativo) => marcarCarregando(botao, ativo);
 
+    // Botão com data-mostrar-senha="<id do campo>": alterna a senha visível (fork).
+    formulario.addEventListener('click', (evento) => {
+        const alternar = evento.target.closest?.('[data-mostrar-senha]');
+        const alvo = alternar && formulario.querySelector(`#${CSS.escape(alternar.dataset.mostrarSenha)}`);
+        if (!alvo) {
+            return;
+        }
+
+        const mostrar = alvo.type === 'password';
+        alvo.type = mostrar ? 'text' : 'password';
+        alternar.setAttribute('aria-pressed', String(mostrar));
+    });
+
     [email, senha].forEach((campo) => {
         campo?.addEventListener('input', () => {
             if (campo.getAttribute('aria-invalid') === 'true') {

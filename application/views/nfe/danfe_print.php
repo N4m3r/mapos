@@ -82,7 +82,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
         <tr>
             <td style="width:42%">
                 <?php if (!empty($emitente->url_logo)) : ?>
-                    <img src="<?= $emitente->url_logo ?>" style="max-height:40px;max-width:120px;float:left;margin-right:6px">
+                    <img src="<?= e($emitente->url_logo) ?>" style="max-height:40px;max-width:120px;float:left;margin-right:6px">
                 <?php endif; ?>
                 <span class="lg"><?= html_escape($d['emitNome']) ?></span><br>
                 <?= html_escape(trim($e['lgr'] . ', ' . $e['nro'] . ($e['cpl'] ? ' ' . $e['cpl'] : ''))) ?><br>
@@ -101,7 +101,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
             <td>
                 <span class="rot">Controle do Fisco</span>
                 <?php if (!empty($d['barcodeSvg'])) : ?>
-                    <div style="height:42px;margin:2px 0"><?= $d['barcodeSvg'] ?></div>
+                    <div style="height:42px;margin:2px 0"><?= e($d['barcodeSvg']) ?></div>
                 <?php endif; ?>
                 <span class="rot">Chave de Acesso</span>
                 <div class="chave"><?= html_escape($chaveFmt) ?></div>
@@ -145,18 +145,18 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <div class="sec">Cálculo do Imposto</div>
     <table style="border-top:0">
         <tr>
-            <td class="c"><span class="rot">BC do ICMS</span><?= $fmt($d['vBC']) ?></td>
-            <td class="c"><span class="rot">Valor do ICMS</span><?= $fmt($d['vICMS']) ?></td>
-            <td class="c"><span class="rot">BC ICMS ST</span><?= $fmt($d['vBCST']) ?></td>
-            <td class="c"><span class="rot">Valor ICMS ST</span><?= $fmt($d['vST']) ?></td>
-            <td class="c"><span class="rot">V. Total Produtos</span><b><?= $fmt($d['vProd']) ?></b></td>
+            <td class="c"><span class="rot">BC do ICMS</span><?= e($fmt($d['vBC'])) ?></td>
+            <td class="c"><span class="rot">Valor do ICMS</span><?= e($fmt($d['vICMS'])) ?></td>
+            <td class="c"><span class="rot">BC ICMS ST</span><?= e($fmt($d['vBCST'])) ?></td>
+            <td class="c"><span class="rot">Valor ICMS ST</span><?= e($fmt($d['vST'])) ?></td>
+            <td class="c"><span class="rot">V. Total Produtos</span><b><?= e($fmt($d['vProd'])) ?></b></td>
         </tr>
         <tr>
-            <td class="c"><span class="rot">V. Frete</span><?= $fmt($d['vFrete']) ?></td>
-            <td class="c"><span class="rot">V. Seguro</span><?= $fmt($d['vSeg']) ?></td>
-            <td class="c"><span class="rot">Desconto</span><?= $fmt($d['vDesc']) ?></td>
-            <td class="c"><span class="rot">Outras Desp. / IPI</span><?= $fmt($d['vOutro']) ?> / <?= $fmt($d['vIPI']) ?></td>
-            <td class="c"><span class="rot">V. Total da Nota</span><b><?= $fmt($d['vNF']) ?></b></td>
+            <td class="c"><span class="rot">V. Frete</span><?= e($fmt($d['vFrete'])) ?></td>
+            <td class="c"><span class="rot">V. Seguro</span><?= e($fmt($d['vSeg'])) ?></td>
+            <td class="c"><span class="rot">Desconto</span><?= e($fmt($d['vDesc'])) ?></td>
+            <td class="c"><span class="rot">Outras Desp. / IPI</span><?= e($fmt($d['vOutro'])) ?> / <?= e($fmt($d['vIPI'])) ?></td>
+            <td class="c"><span class="rot">V. Total da Nota</span><b><?= e($fmt($d['vNF'])) ?></b></td>
         </tr>
     </table>
 
@@ -214,12 +214,12 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
                     <td class="c"><?= html_escape($it['cst']) ?></td>
                     <td class="c"><?= html_escape($it['cfop']) ?></td>
                     <td class="c"><?= html_escape($it['unidade']) ?></td>
-                    <td class="r"><?= $fmt($it['quantidade']) ?></td>
-                    <td class="r"><?= $fmt($it['vUnit']) ?></td>
-                    <td class="r"><?= $fmt($it['vTotal']) ?></td>
-                    <td class="r"><?= $fmt($it['vBcIcms'] ?: 0) ?></td>
-                    <td class="r"><?= $fmt($it['vIcms'] ?: 0) ?></td>
-                    <td class="r"><?= $it['pIcms'] !== '' ? $fmt($it['pIcms']) . '%' : '-' ?></td>
+                    <td class="r"><?= e($fmt($it['quantidade'])) ?></td>
+                    <td class="r"><?= e($fmt($it['vUnit'])) ?></td>
+                    <td class="r"><?= e($fmt($it['vTotal'])) ?></td>
+                    <td class="r"><?= e($fmt($it['vBcIcms'] ?: 0)) ?></td>
+                    <td class="r"><?= e($fmt($it['vIcms'] ?: 0)) ?></td>
+                    <td class="r"><?= e($it['pIcms'] !== '' ? $fmt($it['pIcms']) . '%' : '-') ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -230,9 +230,9 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <table style="border-top:0">
         <tr>
             <td style="width:25%"><span class="rot">Inscrição Municipal</span><?= html_escape($d['issInscMun'] ?: (isset($emitente->inscricao_municipal) ? $emitente->inscricao_municipal : (isset($emitente->im) ? $emitente->im : ''))) ?>&nbsp;</td>
-            <td class="r" style="width:25%"><span class="rot">Valor Total dos Serviços</span><?= $fmt($d['issVServ'] ?: 0) ?></td>
-            <td class="r"><span class="rot">Base de Cálculo do ISSQN</span><?= $fmt($d['issVBC'] ?: 0) ?></td>
-            <td class="r"><span class="rot">Valor do ISSQN</span><?= $fmt($d['issVISS'] ?: 0) ?></td>
+            <td class="r" style="width:25%"><span class="rot">Valor Total dos Serviços</span><?= e($fmt($d['issVServ'] ?: 0)) ?></td>
+            <td class="r"><span class="rot">Base de Cálculo do ISSQN</span><?= e($fmt($d['issVBC'] ?: 0)) ?></td>
+            <td class="r"><span class="rot">Valor do ISSQN</span><?= e($fmt($d['issVISS'] ?: 0)) ?></td>
         </tr>
     </table>
 
@@ -250,7 +250,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     </div>
     </div><!-- /folha-a4 -->
 
-    <script nonce="<?= csp_nonce() ?>">window.onload = function () { window.print(); };</script>
+    <script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
 </body>
 
 </html>

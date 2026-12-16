@@ -257,7 +257,7 @@ final class HardeningServidorTest extends MaposTestCase
             $porta = random_int(20000, 60000);
             $this->servidor = proc_open(
                 [PHP_BINARY, '-S', '127.0.0.1:' . $porta, $roteador],
-                [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+                [['pipe', 'r'], ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'], ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w']],
                 $pipes
             );
 

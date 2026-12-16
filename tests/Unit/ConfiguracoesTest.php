@@ -67,7 +67,7 @@ final class ConfiguracoesTest extends MaposTestCase
 
     public function testStatusDaOsEmJson(): void
     {
-        [$config, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'cliente', 'os_status_list' => ['Faturado', 'Aberto', 'Hack']]);
+        [$config, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'cliente', 'os_geofence_modo' => 'soft', 'os_status_list' => ['Faturado', 'Aberto', 'Hack']]);
 
         $this->assertSame([], $erros);
         $this->assertSame('["Aberto","Faturado"]', $config['os_status_list'], 'Na ordem do fluxo e só os status de OS.');

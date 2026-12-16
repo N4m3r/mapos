@@ -316,3 +316,81 @@ html[data-valores="ocultos"] .kpi-oculto-valores {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Gráficos SVG (Grafico_svg + assets/js/grafico-svg.js): destaque ao passar o
+ * mouse ou focar uma marca e a dica flutuante.
+ */
+.gsvg-marca {
+  outline: none;
+}
+
+.gsvg-marca:hover .gsvg-barra,
+.gsvg-marca:focus .gsvg-barra,
+.gsvg-marca.gsvg-ativa .gsvg-barra {
+  filter: brightness(1.12);
+}
+
+.gsvg-marca:focus-visible .gsvg-alvo {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.gsvg-tip {
+  @apply pointer-events-none absolute z-[9999] max-w-65 rounded-md border border-border bg-surface px-2 py-1.5 text-caption text-muted shadow-overlay;
+}
+
+.gsvg-tip-t {
+  @apply font-semibold text-text;
+}
+
+/*
+ * Impressão de telas do painel (ex.: relatório de projetos): some a moldura,
+ * o conteúdo ocupa a folha e a dica dos gráficos não vai ao papel.
+ */
+@media print {
+  .v5-shell,
+  .gsvg-tip {
+    display: none !important;
+  }
+
+  body.v5-layout .v5-conteudo {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
+
+/*
+ * Barras de progresso nativas (<progress>): trilho neutro e preenchimento na
+ * cor de sucesso do tema, sem o verde do navegador. A altura vem das utilities.
+ */
+progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-success);
+}
+
+progress::-webkit-progress-bar {
+  border-radius: 9999px;
+  background-color: var(--color-surface-subtle);
+}
+
+progress::-webkit-progress-value {
+  border-radius: 9999px;
+  background-color: var(--color-success);
+}
+
+progress::-moz-progress-bar {
+  border-radius: 9999px;
+  background-color: var(--color-success);
+}

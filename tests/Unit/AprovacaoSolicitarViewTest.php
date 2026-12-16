@@ -1,7 +1,5 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
-
 if (! defined('BASEPATH')) {
     define('BASEPATH', __DIR__);
 }
@@ -37,7 +35,7 @@ if (! function_exists('site_url')) {
  * `$this->security` e `$this->input` resolvem para este teste, o mesmo contrato
  * que o CodeIgniter oferece.
  */
-class AprovacaoSolicitarViewTest extends TestCase
+class AprovacaoSolicitarViewTest extends MaposTestCase
 {
     public $config;
 
@@ -47,6 +45,7 @@ class AprovacaoSolicitarViewTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
         $this->config = new class {
             public function item($chave)
             {
@@ -130,7 +129,7 @@ class AprovacaoSolicitarViewTest extends TestCase
 
         $this->assertSemErroPhp($html);
         $this->assertStringContainsString('Informe o número do chamado e o CPF/CNPJ do titular.', $html);
-        $this->assertStringNotContainsString('alert-info', $html);
+        $this->assertStringNotContainsString('role="status"', $html);
 
         $html = $this->render([
             'erro' => null,
@@ -140,7 +139,7 @@ class AprovacaoSolicitarViewTest extends TestCase
 
         $this->assertSemErroPhp($html);
         $this->assertStringContainsString('Se houver orçamento aguardando aprovação', $html);
-        $this->assertStringNotContainsString('alert-danger', $html);
+        $this->assertStringNotContainsString('role="alert"', $html);
     }
 
     /** A pagina funciona sem emitente cadastrado e sem logo. */

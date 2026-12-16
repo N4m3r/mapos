@@ -320,7 +320,7 @@ final class InstalacaoCompletaTest extends MaposTestCase
         $pendentes = migracoesPendentes($this->db);
 
         $this->assertNotEmpty($pendentes);
-        $this->assertContains('20261014000000_create_api_tokens', $pendentes);
+        $this->assertContains('20261207000700_create_api_tokens', $pendentes);
 
         $avisos = manutencaoAvisos($this->db, [], false);
         $this->assertCount(1, $avisos);

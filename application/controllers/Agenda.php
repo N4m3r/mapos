@@ -33,6 +33,7 @@ class Agenda extends MY_Controller
         $this->data['disponivel'] = $this->db->field_exists('data_agendamento', 'os');
         $this->data['semData'] = $this->data['disponivel'] ? $this->osSemData() : [];
         $this->data['view'] = 'agenda/agenda';
+        $this->data['topbar_acao'] = ['label' => 'Atribuir / agendar OS', 'icon' => 'plus', 'href' => site_url('os/atribuir')];
 
         return $this->layout();
     }
@@ -88,7 +89,7 @@ class Agenda extends MY_Controller
     {
         $resposta = function ($ok, $mensagem, $status = 200) {
             $this->output->set_status_header($status)->set_content_type('application/json')
-                ->set_output(json_encode(['result' => $ok, 'mensagem' => $mensagem]));
+                ->set_output(json_encode(['result' => $ok, 'mensagem' => $mensagem, 'message' => $mensagem]));
         };
 
         if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {

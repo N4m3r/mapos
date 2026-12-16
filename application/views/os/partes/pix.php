@@ -9,7 +9,7 @@
  * @var array{telefone: string, texto: string}|null $whatsapp
  * @var array $totais
  */
-if ($pix === null) {
+if ($pix === null || ! ($pode['valores'] ?? true)) {
     return;
 }
 ?>

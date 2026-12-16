@@ -11,7 +11,7 @@ $homolog = (int) $config->ambiente === 2;
 <html lang="pt-br">
 <head>
     <meta charset="utf-8">
-    <title>Prévia DANFE - OS <?= $os->idOs ?></title>
+    <title>Prévia DANFE - OS <?= e($os->idOs) ?></title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; background: #f0f0f0; margin: 0; padding: 20px; }
@@ -56,7 +56,7 @@ $homolog = (int) $config->ambiente === 2;
                 <td style="width:55%">
                     <span class="rot">Emitente</span>
                     <?php if (!empty($emitente->url_logo)) { ?>
-                        <img src="<?= $emitente->url_logo ?>" alt="Logo" style="max-height:45px;max-width:150px;float:left;margin:0 8px 4px 0">
+                        <img src="<?= e($emitente->url_logo) ?>" alt="Logo" style="max-height:45px;max-width:150px;float:left;margin:0 8px 4px 0">
                     <?php } ?>
                     <span class="titulo"><?= html_escape($emitente->nome ?? '—') ?></span><br>
                     <?= html_escape(trim(($emitente->rua ?? '') . ', ' . ($emitente->numero ?? '') . ' - ' . ($emitente->bairro ?? ''))) ?><br>
@@ -70,7 +70,7 @@ $homolog = (int) $config->ambiente === 2;
                 </td>
                 <td style="width:25%">
                     <span class="rot">Nº (prévia)</span>
-                    <b><?= str_pad((string) ($config->proximo_numero_nfe ?? 1), 9, '0', STR_PAD_LEFT) ?></b><br>
+                    <b><?= e(str_pad((string) ($config->proximo_numero_nfe ?? 1), 9, '0', STR_PAD_LEFT)) ?></b><br>
                     <span class="rot">Série</span> <?= html_escape($config->serie_nfe ?? '1') ?><br>
                     <span class="rot">Modelo</span> 55
                 </td>
@@ -151,7 +151,7 @@ $homolog = (int) $config->ambiente === 2;
         <table>
             <tr><td style="height:50px">
                 DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL. NÃO GERA DIREITO A CRÉDITO FISCAL DE IPI.
-                Ordem de Serviço nr. <?= $os->idOs ?>.
+                Ordem de Serviço nr. <?= e($os->idOs) ?>.
             </td></tr>
         </table>
     </div>
