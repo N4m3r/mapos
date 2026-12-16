@@ -34,7 +34,9 @@ $colunas = [
     ]],
     ['label' => 'Credita?', 'nowrap' => true, 'render' => static fn ($e) => component('pill-status', ['label' => $e->credita ? 'Sim' : 'Não', 'variant' => $e->credita ? 'success' : 'neutral', 'dot' => false])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($e) => [
-        component('button', ['label' => 'Alternar aproveitamento do crédito da nota ' . $e->numero, 'icon' => 'check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('entradas/toggleCredita/' . $e->idEntrada)]),
+        new HtmlSeguro('<form action="' . e(site_url('entradas/toggleCredita/' . $e->idEntrada)) . '" method="post" class="inline"><input type="hidden" name="' . $token . '" value="' . $hash . '">'),
+        component('button', ['label' => 'Alternar aproveitamento do crédito da nota ' . $e->numero, 'icon' => 'check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit']),
+        new HtmlSeguro('</form>'),
         component('button', ['label' => 'Excluir a entrada da nota ' . $e->numero, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-entrada', 'data-valor-href' => site_url('entradas/excluir/' . $e->idEntrada)]]),
     ]],
 ];

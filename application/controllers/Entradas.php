@@ -161,6 +161,12 @@ class Entradas extends MY_Controller
     /** Alterna se a entrada aproveita o crédito. */
     public function toggleCredita($id = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('entradas');
+        }
+
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cEntrada')) {
             $this->session->set_flashdata('error', 'Sem permissão.');
             redirect(base_url());

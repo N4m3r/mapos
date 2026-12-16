@@ -42,7 +42,7 @@ class TecnicoProjetoController extends AreaApiController
             'statusLista' => $statusLista,
             'proximoStatus' => Obra_pontos_model::proximoStatus($ponto->status),
             'testeItens' => Obra_pontos_model::TESTE_ITENS,
-            'exigeTeste' => Obra_pontos_model->precisaTeste($ponto, 'testado'),
+            'exigeTeste' => $this->obra_pontos_model->precisaTeste($ponto, 'testado'),
             'exigeEtiqueta' => Obra_pontos_model::exigeEtiqueta('instalado', $ponto->tipo),
             'temFotoEtiqueta' => $this->obra_pontos_model->temFotoEtiqueta((int) $ponto->idPonto),
             'historico' => $this->historico($ponto),
