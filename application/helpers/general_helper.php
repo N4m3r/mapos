@@ -342,27 +342,6 @@ if (! function_exists('csp_nonce')) {
     }
 }
 
-if (! function_exists('jquery_tags')) {
-    /**
-     * Tags <script> do jQuery: 3.7.1 + Migrate (padrao) ou 1.12.4 com APP_JQUERY3=false no .env.
-     * Uma regra so para painel, area do tecnico, colaborador, area do cliente e paginas publicas.
-     */
-    function jquery_tags()
-    {
-        $base = base_url('assets/js/');
-        $nonce = csp_nonce();
-        $arquivos = filter_var($_ENV['APP_JQUERY3'] ?? true, FILTER_VALIDATE_BOOLEAN)
-            ? ['jquery-3.7.1.min.js', 'jquery-migrate-3.4.1.min.js']
-            : ['jquery-1.12.4.min.js'];
-        $tags = '';
-        foreach ($arquivos as $arquivo) {
-            $tags .= '<script nonce="' . $nonce . '" src="' . $base . $arquivo . '"></script>' . "\n";
-        }
-
-        return $tags;
-    }
-}
-
 if (! function_exists('dataurl_imagem')) {
     /**
      * Valida uma imagem em data URL (assinatura/foto do canvas) e devolve a string limpa,
@@ -496,7 +475,7 @@ if (! function_exists('senha_forca')) {
     /**
      * Nivel de seguranca de uma senha, de 1 (fraca) a 4 (forte); 0 para vazia.
      *
-     * Mesma pontuacao do medidor de Minha Conta (assets/js/minha-conta.js):
+     * Mesma pontuacao do medidor de Minha Conta (modules/minha-conta):
      * comprimento (6 e 10 caracteres) e variedade (maiusculas com minusculas,
      * numeros, simbolos). Senhas obvias (123456, senha, mapos...) e de um
      * caractere so repetido ficam sempre como fracas.

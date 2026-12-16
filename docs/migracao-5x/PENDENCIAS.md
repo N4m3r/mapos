@@ -59,7 +59,7 @@
 ## Área do técnico (Onda 3, concluída)
 - `tecnico/*` (dashboard, minhas_os, projetos, projeto, fila, meu_relatorio, perfil, nao_realizadas, motivos, nova_atividade, assinatura_solicitante, parciais de câmera) e `os/atribuir_tecnico` (Central de Atendimento) migrados para componentes v5; JS em `assets/js/modules/tecnico/*` e `os/central.js`.
 - `tema/menu_tecnico.php` removido: `MY_Controller::layout()` usa sempre `tema/menu` (filtrado por permissão). O técnico tem a própria moldura em `tecnico/_topo`/`_nav`.
-- Ainda carregados como scripts clássicos (sem jQuery): `foto-compacta.js`, `etiqueta-camera.js`, `assinatura-canvas.js`, `jsQR.js`, `acoes.js` (`data-confirmar` usa `window.confirm`). Migrar para módulos na Onda 4. **Feito na Onda 4** (ver abaixo), menos `fila-offline`, `pwa-tecnico`, `menu-tecnico`, `checkin*` e `assinatura-fullscreen`.
+- Ainda carregados como scripts clássicos (sem jQuery): `foto-compacta.js`, `etiqueta-camera.js`, `assinatura-canvas.js`, `jsQR.js`, `acoes.js` (`data-confirmar` usa `window.confirm`). Migrar para módulos na Onda 4. **Feito na Onda 4** (ver abaixo), e os demais foram removidos ou seguem em uso (ver "Ainda aberto").
 - Remoção de motivo (`tecnico/remover_motivo_nao_realizado`) e reativação continuam GET; endurecer para POST na Onda 4.
 
 ## Onda 3: restante concluído
@@ -87,7 +87,7 @@
 - `composer format` aplicado; PHPUnit (2980 testes) e testes de JS (246) verdes.
 
 ## Ainda aberto
-- **Scripts clássicos:** `fila-offline`, `pwa-tecnico`, `menu-tecnico`, `checkin`, `checkin-fotos`, `assinatura-fullscreen`, o `provisionar-camera.js` antigo (o módulo novo está em `modules/tecnico/`) e `jquery`/`bootstrap` ainda em `assets/js`. Conferir o que ainda os carrega e remover o que sobrou.
+- **Scripts clássicos e jQuery:** removidos de `assets/js` (jQuery, Migrate, Bootstrap, `checkin*`, `anexo-viewer`, `minha-conta`, `menu-lateral`, `modo-tema`, `provisionar-camera` antigo e outros 11 sem uso; o helper `jquery_tags()` e `APP_JQUERY3` também saíram). Restam em `assets/js` só arquivos em uso: `app`, `tema`, `imprimir`, `login-cftv`, `fila-offline`, `pwa-tecnico`, `tecnico-posicao` (sem jQuery), `rh-facial` (carregado por `lib/facial.js`) e `forca-senha` (espelho em JS do teste de força de senha). Converter esses para módulos ES fica opcional. A linha `APP_JQUERY3` do seu `application/.env` local pode ser apagada.
 - **Ações por GET:** varredura feita em todos os controllers (métodos públicos que escrevem sem checar POST). Corrigidos `Mapos::reenviarEmail`, `Notificacoes::alternar` e `Rh::holeritePdf` (`?liberar=1` gravava e liberava o holerite por GET; agora é POST com CSRF, e a pré-visualização do PDF segue por GET). Sem risco por já exigirem POST de fato: `Os::zerarProdutos`/`anexar` (id vem do POST), `Entradas::importar` e `Mapos::uploadUserImage` (dependem de `$_FILES`), `Backup::executar` (só CLI) e os métodos `*_put/_post/_delete` da API (o verbo é a rota). Uma checagem estática por heurística: não cobre ação escondida atrás de helper.
 - **Testes:** os dois bugs de API corrigidos não têm teste; `LayoutTest::testNaoExisteMaisOModoLegado` deve ser reavaliado (`assets/css/` já foi removido; `login_cftv_domo.php` ainda cita `login-cftv.css`).
 - **Decisões da lista "Itens não portados":** campos fiscais no cadastro rápido de cliente; alias `vendas/visualizarVenda/ID`; impressões de venda sem `comum/_emitente_cabecalho`; `usuarioApiPlanoEdicao` com `camposSenha()`; `aCobrar()` ignora desconto por item; portal do cliente sem logo do emitente.

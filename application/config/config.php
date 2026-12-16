@@ -470,7 +470,7 @@ $config['csrf_exclude_uris'] = [
     // Chamada externa da Cora; o webhook reconsulta a API antes de dar baixa
     'webhook/cora',
     // Check-in, fotos e preview de e-mail voltaram a exigir CSRF (ADR-006): os scripts
-    // dessas telas (checkin.js, checkin-fotos.js, fila-offline.js, csrf.js) enviam o token.
+    // dessas telas (fila-offline.js e os módulos que usam lib/http.js) enviam o token.
     // As acoes de cobranca (Cora, gerar/verificar/simular pagamento) voltaram a
     // exigir CSRF: o csrf.js envia o token em todo $.ajax. Mantenha
     // APP_COOKIE_HTTPONLY=false para o csrf.js conseguir ler o cookie do token.
