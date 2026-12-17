@@ -9,8 +9,21 @@
  * @var int          $grupo_logado
  */
 $colunas = [
-    ['label' => 'Grupo', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($g) => component('link', ['label' => (string) $g->nome, 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao), 'class' => 'font-medium'])],
-    ['label' => 'Usuários', 'align' => 'right', 'nowrap' => true, 'render' => fn ($g) => (string) (int) $g->usuarios],
+    ['label' => 'Grupo', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($g) => [
+        component('link', ['label' => (string) $g->nome, 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao), 'class' => 'font-medium']),
+        (int) $g->idPermissao === PERMISSAO_ADMIN ? component('pill-status', ['label' => 'admin', 'variant' => 'roxo', 'dot' => false]) : '',
+    ]],
+    ['label' => 'Permissões liberadas', 'nowrap' => true, 'render' => function ($g) {
+        $liberadas = (int) ($g->liberadas ?? 0);
+        $total = (int) ($g->total_chaves ?? 0);
+        $percentual = $total > 0 ? (int) round($liberadas * 100 / $total) : 0;
+
+        // Só inteiros entram na marcação (nenhum dado de usuário).
+        return new HtmlSeguro('<div><progress class="h-2 w-32" max="100" value="' . $percentual . '" aria-label="' . $liberadas . ' de ' . $total . ' permissões"></progress><div class="text-caption text-muted tabular-nums">' . $liberadas . ' de ' . $total . ' (' . $percentual . '%)</div></div>');
+    }],
+    ['label' => 'Usuários', 'align' => 'right', 'nowrap' => true, 'render' => fn ($g) => (int) $g->usuarios > 0
+        ? component('link', ['label' => (string) (int) $g->usuarios, 'href' => site_url('usuarios') . '?perfil=' . (int) $g->idPermissao])
+        : component('pill-status', ['label' => 'nenhum', 'variant' => 'neutral', 'dot' => false])],
     ['label' => 'Criado em', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($g) => dataBr($g->data)],
     ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($g) => component('pill-status', (int) $g->situacao === 1 ? ['label' => 'Ativo', 'variant' => 'success'] : ['label' => 'Inativo', 'variant' => 'neutral'])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($g) use ($grupo_logado) {
@@ -25,15 +38,25 @@ $colunas = [
             ]]);
         }
 
+        if ((int) $g->situacao !== 1) {
+            $acoes[] = component('button', ['label' => 'Reativar ' . $g->nome, 'icon' => 'circle-check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit', 'attrs' => ['form' => 'form-reativar-grupo-' . (int) $g->idPermissao]]);
+        }
+
         return $acoes;
     }],
 ];
 ?>
 <div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Permissões</h1>
-        <p class="text-caption text-muted">Cada usuário pertence a um grupo, que define o que ele pode ver e fazer.</p>
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Permissões</h1>
+            <p class="text-caption text-muted">Cada usuário pertence a um grupo, que define o que ele pode ver e fazer.</p>
+        </div>
+        <?= component('button', ['label' => 'Ver usuários', 'icon' => 'users', 'variant' => 'outline', 'href' => site_url('usuarios')]) ?>
     </header>
+
+    <?php // O fork avisava aqui como o uso do grupo afeta a desativação.?>
+    <?= component('alert', ['variant' => 'info', 'message' => 'Desativar um grupo tira o acesso de quem está nele. Troque o grupo desses usuários em Usuários antes, ou reative o grupo em Editar.']) ?>
 
     <?= component('data-table', [
         'columns' => $colunas,
@@ -43,6 +66,14 @@ $colunas = [
     ]) ?>
 </div>
 
+<?php foreach ($results as $g) { ?>
+    <?php if ((int) $g->situacao !== 1) { ?>
+        <form id="form-reativar-grupo-<?= (int) $g->idPermissao ?>" method="post" action="<?= e(site_url('permissoes/reativar')) ?>" hidden>
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <input type="hidden" name="id" value="<?= (int) $g->idPermissao ?>">
+        </form>
+    <?php } ?>
+<?php } ?>
 <form id="form-desativar-grupo" method="post" action="<?= e(site_url('permissoes/desativar')) ?>" hidden>
     <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
     <input type="hidden" name="id" value="" data-modal-de="desativar-grupo" data-modal-valor="id">

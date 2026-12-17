@@ -61,6 +61,7 @@ class Usuarios extends MY_Controller
         $this->data['paginacao'] = $this->paginacao(site_url('usuarios/gerenciar'), $total, $offset, null, $filtros);
         $this->data['logado'] = (int) $this->session->userdata('id_admin');
         $this->data['perfis'] = $this->permissoes_model->todos();
+        $this->data['pode_perfis'] = $this->permite('cPermissao');
 
         // Quem errou a senha demais (Limite_login): selo e botão "liberar acesso" na lista.
         $this->data['bloqueios'] = [];
@@ -173,6 +174,11 @@ class Usuarios extends MY_Controller
         $this->data['grupos'] = $this->gruposParaEscolher($usuario);
         $this->data['protegido'] = $usuario !== null && usuarioPodeSerRemovido((int) $usuario->idUsuarios, $logado) !== null;
         $this->data['dois_fatores_ativo'] = $usuario !== null && $this->usuarios_model->doisFatoresAtivo((int) $usuario->idUsuarios);
+        $this->data['codigos_restantes'] = 0;
+        if ($this->data['dois_fatores_ativo']) {
+            $this->load->model('mapos_model');
+            $this->data['codigos_restantes'] = $this->mapos_model->codigosDeRecuperacaoRestantes((int) $usuario->idUsuarios);
+        }
 
         $this->data['bloqueio_segundos'] = 0;
         if ($usuario !== null) {

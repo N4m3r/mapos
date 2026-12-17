@@ -10,6 +10,7 @@
  * @var list<object> $produtos
  * @var string|null $garantia_ate
  * @var array|null  $pix
+ * @var object|null $emitente Dados da assistência (conecte/partes/emitente)
  */
 $idVenda = (int) $venda->idVendas;
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
@@ -20,6 +21,21 @@ $dados = array_filter([
     'Vendedor' => (string) $venda->nome,
     'Garantia' => $garantia === null ? null : (int) $venda->garantia . ' dias, ' . lcfirst($garantia['label']),
 ], static fn ($valor) => $valor !== null && $valor !== '');
+
+$clienteEndereco = trim(implode(', ', array_filter([
+    trim(implode(', ', array_filter([$venda->rua ?? '', $venda->numero ?? '', $venda->complemento ?? '']))),
+    $venda->bairro ?? '',
+    trim(implode(' / ', array_filter([$venda->cidade ?? '', $venda->estado ?? '']))),
+    ! empty($venda->cep) ? 'CEP ' . $venda->cep : '',
+])));
+$cliente = array_filter([
+    'Nome' => (string) ($venda->nomeCliente ?? ''),
+    'CPF ou CNPJ' => (string) ($venda->documento ?? ''),
+    'Endereço' => $clienteEndereco,
+    'E-mail' => (string) ($venda->emailCliente ?? ''),
+    'Contato' => (string) ($venda->contato_cliente ?? ''),
+    'Celular' => (string) ($venda->celular ?? ''),
+], static fn ($valor) => $valor !== '');
 
 $observacoes = trim(strip_tags((string) $venda->observacoes_cliente)) !== '' ? osTextoExibicao($venda->observacoes_cliente) : null;
 ?>
@@ -38,6 +54,8 @@ $observacoes = trim(strip_tags((string) $venda->observacoes_cliente)) !== '' ? o
         </div>
         <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('mine/imprimirCompra/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
     </header>
+
+    <?php $this->load->view('conecte/partes/emitente'); ?>
 
     <?php $this->load->view('vendas/partes/totais'); ?>
 
@@ -62,6 +80,18 @@ $observacoes = trim(strip_tags((string) $venda->observacoes_cliente)) !== '' ? o
             <?php } ?>
         </section>
     </div>
+
+    <section class="<?= e($caixa) ?>" aria-labelledby="secao-cliente">
+        <h2 id="secao-cliente" class="text-heading-sm text-text">Cliente</h2>
+        <dl class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <?php foreach ($cliente as $rotulo => $valor) { ?>
+                <div>
+                    <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
+                    <dd class="text-body-md [overflow-wrap:anywhere] text-text"><?= e($valor) ?></dd>
+                </div>
+            <?php } ?>
+        </dl>
+    </section>
 
     <section class="flex flex-col gap-3" aria-labelledby="secao-produtos">
         <h2 id="secao-produtos" class="text-heading-sm text-text">Produtos</h2>

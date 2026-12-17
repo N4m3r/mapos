@@ -112,6 +112,11 @@ class Mapos extends MY_Controller
             }
         }
 
+        // Resumo do dia que o fork mostrava (paridade): indicadores, OS que pedem
+        // atenção (com técnico responsável), situação das OS, cobrança atrasada,
+        // movimento dos últimos 14 dias e atalhos. Cada bloco só com a permissão dele.
+        $painel += $this->painelResumoDoDia();
+
         $this->data = array_merge($this->data, $painel);
 
         if ($this->permite('aOs')) {
@@ -124,6 +129,85 @@ class Mapos extends MY_Controller
         $this->data['view'] = 'mapos/painel';
 
         return $this->layout();
+    }
+
+    /**
+     * Dados do resumo do dia do painel (saudação, indicadores, OS em aberto com
+     * técnico, situação das OS, cobrança atrasada, movimento e atalhos).
+     * O que a permissão não libera fica null/vazio.
+     *
+     * @return array<string, mixed>
+     */
+    private function painelResumoDoDia(): array
+    {
+        $this->load->helper('painel_inicio');
+        $this->load->model('painel_model');
+
+        $verOs = $this->permite('vOs');
+        $dados = [
+            'pi_nome' => (string) $this->session->userdata('nome_admin'),
+            'pi_os' => [],
+            'pi_status' => [],
+            'pi_status_pontos' => [],
+            'pi_em_aberto' => 0,
+            'pi_agenda' => ['atrasadas' => 0, 'hoje' => 0],
+            'pi_movimento' => ['os' => 0, 'vendas' => 0],
+            'pi_serie' => [],
+            'pi_pendentes' => null,
+            'pi_cobrar' => [],
+            'pi_mes' => null,
+            'pi_estoque' => null,
+            'pi_vendas_mes' => null,
+            'pi_central' => $this->permite('eOs'),
+            'pi_rota_agenda' => $this->permite('eOs') ? 'os/atribuir' : 'os',
+        ];
+        $dados['pi_iniciais'] = Painel_inicio::iniciais($dados['pi_nome']);
+
+        if ($verOs) {
+            $contagens = $this->painel_model->contagemPorStatus();
+            $dados['pi_status'] = Painel_inicio::resumoStatus($contagens);
+            $dados['pi_status_pontos'] = Painel_inicio::pontosStatus($contagens);
+            $dados['pi_em_aberto'] = Painel_inicio::totalEmAberto($contagens);
+            $dados['pi_agenda'] = $this->painel_model->agendaResumo();
+            $dados['pi_movimento'] = $this->painel_model->movimentoDeHoje();
+            $dados['pi_os'] = $this->painel_model->osEmAberto(8);
+            $dados['pi_serie'] = Painel_inicio::serieDias($this->painel_model->movimentoPorDia(14));
+        }
+
+        if ($this->permite('vLancamento')) {
+            $dados['pi_pendentes'] = $this->painel_model->totaisPendentes();
+            $dados['pi_cobrar'] = $this->painel_model->lancamentosPendentes(6, true);
+            if ($this->permite('rFinanceiro')) {
+                $dados['pi_mes'] = $this->painel_model->financeiroDoMes();
+            }
+        }
+        if ($this->permite('vProduto')) {
+            $dados['pi_estoque'] = $this->painel_model->estoqueMinimo(5);
+        }
+        if ($this->permite('vVenda')) {
+            $dados['pi_vendas_mes'] = $this->painel_model->vendasDoMes();
+        }
+
+        $atalhos = [];
+        foreach ([
+            ['aCliente', 'clientes/adicionar', 'user-plus', 'Novo cliente'],
+            ['aOs', 'os/adicionar', 'file', 'Nova OS'],
+            ['aVenda', 'pdv', 'shopping-cart', 'PDV'],
+            ['vLancamento', 'financeiro/lancamentos', 'circle-dollar-sign', 'Lançamentos'],
+            ['vOs', 'agenda', 'calendar', 'Agenda'],
+            ['rOs', 'relatorioos', 'chart-column', 'OS realizadas'],
+            ['rProduto', 'comprasugerida', 'shopping-basket', 'Compra sugerida'],
+        ] as [$permissao, $rota, $icone, $rotulo]) {
+            if ($this->permite($permissao)) {
+                $atalhos[] = ['href' => site_url($rota), 'icon' => $icone, 'label' => $rotulo];
+            }
+        }
+        if ($this->permite('vDashboard') && $this->permite('rOs')) {
+            $atalhos[] = ['href' => site_url('painelgerencial'), 'icon' => 'chart-pie', 'label' => 'Painel gerencial'];
+        }
+        $dados['pi_atalhos'] = $atalhos;
+
+        return $dados;
     }
 
     /**
@@ -243,6 +327,7 @@ class Mapos extends MY_Controller
         $this->data['tem_foto'] = $this->data['avatar'] !== base_url() . 'assets/img/User.png';
         $this->data['pode_foto'] = true; // cada pessoa troca a própria foto
         $this->data['dois_fatores_ativo'] = (bool) ($usuario->totp_ativado_em ?? null);
+        $this->data['codigos_restantes'] = $this->data['dois_fatores_ativo'] ? $this->mapos_model->codigosDeRecuperacaoRestantes((int) $usuario->idUsuarios) : 0;
         $this->data['erros'] = $erros;
 
         // Últimos logins (a auditoria grava pelo nome do usuário; sem migration).
@@ -435,6 +520,10 @@ class Mapos extends MY_Controller
         $this->data['segredo'] = null;
 
         if (! $ativo && $codigos === null) {
+            // "Gerar outra chave" (?novo=1) descarta o segredo pendente e cria um novo.
+            if ($this->input->get('novo') === '1') {
+                $this->session->unset_userdata('totp_pendente');
+            }
             // O segredo só vai para o banco depois que o usuário prova que o aplicativo o leu.
             $segredo = $this->session->userdata('totp_pendente');
             if (! is_string($segredo) || $segredo === '') {

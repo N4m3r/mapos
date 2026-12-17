@@ -14,6 +14,7 @@
  * @var array|null  $timeline        Andamento (partes/andamento)
  * @var array|null  $notasFiscais    Notas e boletos da OS (partes/documentos)
  * @var array|null  $atendimento     Atendimento do técnico (partes/atendimento)
+ * @var object|null $emitente        Dados da assistência (partes/emitente)
  */
 $idOs = (int) $os->idOs;
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
@@ -33,7 +34,10 @@ $textos = $campos([
     'Defeito informado' => trim(strip_tags((string) $os->defeito)) !== '' ? osTextoExibicao($os->defeito) : null,
     'Observações' => trim(strip_tags((string) $os->observacoes)) !== '' ? osTextoExibicao($os->observacoes) : null,
     'Laudo técnico' => trim(strip_tags((string) $os->laudoTecnico)) !== '' ? osTextoExibicao($os->laudoTecnico) : null,
+    'Termo de garantia' => ! empty($os->garantias_id) && trim(strip_tags((string) ($os->textoGarantia ?? ''))) !== '' ? osTextoExibicao($os->textoGarantia) : null,
 ]);
+
+$temAtendimento = ! empty($atendimento['tem']);
 ?>
 <div class="flex flex-col gap-4">
     <div>
@@ -48,8 +52,16 @@ $textos = $campos([
             </div>
             <p class="text-caption text-muted"><?= e('Aberta em ' . dataBr($os->dataInicial)) ?></p>
         </div>
-        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('mine/imprimirOs/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+        <div class="flex flex-wrap gap-2">
+            <?php if ($temAtendimento) { ?>
+                <?= component('button', ['label' => 'Atendimento do técnico', 'icon' => 'user-check', 'variant' => 'ghost', 'href' => '#atendimento-tecnico']) ?>
+                <?= component('button', ['label' => 'Visualizar atendimento', 'icon' => 'eye', 'variant' => 'outline', 'href' => site_url('mine/relatorioAtendimento/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?php } ?>
+            <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('mine/imprimirOs/' . $idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+        </div>
     </header>
+
+    <?php $this->load->view('conecte/partes/emitente'); ?>
 
     <?php $this->load->view('conecte/partes/andamento'); ?>
 

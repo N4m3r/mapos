@@ -39,6 +39,7 @@ $grupos = [
             ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => component('link', ['label' => 'OS #' . (int) $o->idOs, 'href' => site_url('os/visualizar/' . (int) $o->idOs), 'class' => 'font-medium'])],
             ['label' => 'Equipamento', 'class' => 'min-w-32 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto, 60) ?: '—'],
             ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => dataBr($o->dataInicial)],
+            ['label' => 'Defeito', 'class' => 'min-w-32 [overflow-wrap:anywhere]', 'hide_until' => 'xl', 'render' => fn ($o) => osTextoCurto($o->defeito ?? '', 60) ?: '—'],
             ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))],
             ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => array_filter([
                 $acao('Ver OS #' . (int) $o->idOs, 'eye', 'os/visualizar/' . (int) $o->idOs),

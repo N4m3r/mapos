@@ -5,6 +5,7 @@
  * imprimir é secundária.
  *
  * @var object $result  Termo, com nome, telefone e e-mail do responsável
+ * @var object|null $emitente  Dados da empresa (cabeçalho do termo, como na impressão)
  * @var array{editar: bool, excluir: bool} $pode
  */
 $nome = trim((string) $result->refGarantia) !== '' ? $result->refGarantia : 'Termo #' . (int) $result->idGarantias;
@@ -12,6 +13,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $dados = array_filter([
     'Código' => '#' . (int) $result->idGarantias,
     'Data' => dataBr($result->dataGarantia),
+    'Emissão' => dataBr(date('Y-m-d')),
     'Responsável' => (string) $result->nome,
     'Telefone' => (string) $result->telefone,
     'E-mail' => (string) $result->email,
@@ -29,6 +31,25 @@ $dados = array_filter([
         </div>
         <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('garantias/imprimir/' . (int) $result->idGarantias), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
     </header>
+
+    <?php if (empty($emitente)) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => [
+            'Você precisa configurar os dados do emitente. ',
+            component('link', ['label' => 'Configurar', 'href' => site_url('mapos/emitente')]),
+        ]]) ?>
+    <?php } else { ?>
+        <section class="<?= e($caixa) ?> flex flex-wrap items-center gap-4" aria-label="Emitente">
+            <?php if (! empty($emitente->url_logo)) { ?>
+                <img src="<?= e($emitente->url_logo) ?>" alt="" class="max-h-20 max-w-40 object-contain">
+            <?php } ?>
+            <div class="min-w-0 flex-1 text-body-md text-text">
+                <p class="font-display text-heading-sm [overflow-wrap:anywhere]"><?= e($emitente->nome) ?></p>
+                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->cnpj) ?></p>
+                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->rua . ', nº:' . $emitente->numero . ', ' . $emitente->bairro . ' - ' . $emitente->cidade . ' - ' . $emitente->uf) ?></p>
+                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->email . ' - Fone: ' . $emitente->telefone) ?></p>
+            </div>
+        </section>
+    <?php } ?>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-dados">

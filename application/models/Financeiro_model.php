@@ -138,7 +138,8 @@ class Financeiro_model extends CI_Model
      * Visão geral de todos os lançamentos, sem filtro: o realizado (pago), o
      * que falta receber e pagar e os descontos dados.
      *
-     * @return array<string, float>  saldo_realizado, a_receber, a_pagar, descontos
+     * @return array<string, float>  saldo_realizado, a_receber, a_pagar, descontos (e, do fork, receitas_pagas, despesas_pagas,
+     *                               descontos_pagos, descontos_pendentes, receitas_sem_desconto, despesas_sem_desconto)
      */
     public function visaoGeral(): array
     {
@@ -151,7 +152,11 @@ class Financeiro_model extends CI_Model
                 COALESCE(SUM(CASE WHEN lancamentos.baixado = 1 AND lancamentos.tipo = 'despesa' THEN {$liquido} END), 0) AS despesas_pagas,
                 COALESCE(SUM(CASE WHEN {$pendente} AND lancamentos.tipo = 'receita' THEN {$liquido} END), 0) AS a_receber,
                 COALESCE(SUM(CASE WHEN {$pendente} AND lancamentos.tipo = 'despesa' THEN {$liquido} END), 0) AS a_pagar,
-                COALESCE(SUM(lancamentos.valor - ({$liquido})), 0) AS descontos
+                COALESCE(SUM(lancamentos.valor - ({$liquido})), 0) AS descontos,
+                COALESCE(SUM(CASE WHEN lancamentos.baixado = 1 THEN lancamentos.valor - ({$liquido}) END), 0) AS descontos_pagos,
+                COALESCE(SUM(CASE WHEN {$pendente} THEN lancamentos.valor - ({$liquido}) END), 0) AS descontos_pendentes,
+                COALESCE(SUM(CASE WHEN lancamentos.tipo = 'receita' THEN lancamentos.valor END), 0) AS receitas_sem_desconto,
+                COALESCE(SUM(CASE WHEN lancamentos.tipo = 'despesa' THEN lancamentos.valor END), 0) AS despesas_sem_desconto
             FROM lancamentos"
         )->row();
 
@@ -160,6 +165,12 @@ class Financeiro_model extends CI_Model
             'a_receber' => (float) $linha['a_receber'],
             'a_pagar' => (float) $linha['a_pagar'],
             'descontos' => (float) $linha['descontos'],
+            'receitas_pagas' => (float) $linha['receitas_pagas'],
+            'despesas_pagas' => (float) $linha['despesas_pagas'],
+            'descontos_pagos' => (float) $linha['descontos_pagos'],
+            'descontos_pendentes' => (float) $linha['descontos_pendentes'],
+            'receitas_sem_desconto' => (float) $linha['receitas_sem_desconto'],
+            'despesas_sem_desconto' => (float) $linha['despesas_sem_desconto'],
         ];
     }
 

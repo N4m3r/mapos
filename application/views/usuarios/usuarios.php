@@ -25,9 +25,12 @@ $variantesForca = ['perigo' => 'danger', 'alerta' => 'warning', 'info' => 'info'
 $minutosDeBloqueio = static fn ($u) => (int) ceil((int) ($bloqueios[mb_strtolower(trim((string) $u->email))] ?? 0) / 60);
 
 $colunas = [
-    ['label' => 'Nome', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($u) => usuarioPodeSerEditadoPor((int) $u->idUsuarios, $logado) === null
-        ? component('link', ['label' => (string) $u->nome, 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios), 'class' => 'font-medium'])
-        : (string) $u->nome],
+    ['label' => 'Nome', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($u) => [
+        usuarioPodeSerEditadoPor((int) $u->idUsuarios, $logado) === null
+            ? component('link', ['label' => (string) $u->nome, 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios), 'class' => 'font-medium'])
+            : (string) $u->nome,
+        (int) $u->idUsuarios === $logado ? component('pill-status', ['label' => 'você', 'variant' => 'info', 'dot' => false]) : '',
+    ]],
     ['key' => 'email', 'label' => 'E-mail', 'class' => 'min-w-48 [overflow-wrap:anywhere]', 'hide_until' => 'lg'],
     ['key' => 'telefone', 'label' => 'Telefone', 'nowrap' => true, 'hide_until' => 'xl'],
     ['label' => 'Grupo', 'nowrap' => true, 'render' => function ($u) {
@@ -79,9 +82,15 @@ $colunas = [
 $resumo = ($total === 1 ? '1 usuário' : number_format($total, 0, ',', '.') . ' usuários') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Usuários</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Usuários</h1>
+            <p class="text-caption text-muted">Quem acessa o sistema, com o perfil, a situação e a validade de cada conta.</p>
+            <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
+        </div>
+        <?php if (!empty($pode_perfis)) { ?>
+            <?= component('button', ['label' => 'Perfis', 'icon' => 'key-round', 'variant' => 'outline', 'href' => site_url('permissoes')]) ?>
+        <?php } ?>
     </header>
 
     <form method="get" action="<?= e(site_url('usuarios')) ?>" role="search" aria-label="Filtrar usuários" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_12rem_auto]">
@@ -100,13 +109,20 @@ $resumo = ($total === 1 ? '1 usuário' : number_format($total, 0, ',', '.') . ' 
         'columns' => $colunas,
         'rows' => $results,
         'caption' => 'Usuários',
-        'empty' => component('empty-state', [
-            'title' => 'Nenhum usuário encontrado',
-            'message' => 'Nada corresponde aos filtros. Confira a busca ou limpe os filtros.',
-            'icon' => 'search-x',
-            'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => site_url('usuarios')]),
-            'class' => 'border-0',
-        ]),
+        'empty' => $temFiltro
+            ? component('empty-state', [
+                'title' => 'Nenhum usuário para este filtro',
+                'message' => 'Ajuste a busca ou limpe os filtros.',
+                'icon' => 'search-x',
+                'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => site_url('usuarios')]),
+                'class' => 'border-0',
+            ])
+            : component('empty-state', [
+                'title' => 'Nenhum usuário cadastrado',
+                'message' => 'Use o botão "Novo usuário" para criar o primeiro acesso.',
+                'icon' => 'users',
+                'class' => 'border-0',
+            ]),
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>

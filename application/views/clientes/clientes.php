@@ -24,7 +24,10 @@ $temFiltro = $filtros !== [];
 
 $colunas = [
     ['key' => 'idClientes', 'label' => 'Cód.', 'align' => 'right', 'nowrap' => true],
-    ['label' => 'Nome', 'class' => 'min-w-40', 'render' => fn ($c) => component('link', ['label' => $c->nomeCliente, 'href' => site_url('clientes/visualizar/' . $c->idClientes), 'class' => 'font-medium'])],
+    ['label' => 'Nome', 'class' => 'min-w-40', 'render' => fn ($c) => new HtmlSeguro('<div>'
+        . component('link', ['label' => $c->nomeCliente, 'href' => site_url('clientes/visualizar/' . $c->idClientes), 'class' => 'font-medium'])
+        . (trim((string) ($c->contato ?? '')) !== '' ? '<div class="text-caption text-muted [overflow-wrap:anywhere]">' . e('Contato: ' . $c->contato) . '</div>' : '')
+        . '</div>')],
     ['key' => 'documento', 'label' => 'CPF/CNPJ', 'nowrap' => true, 'hide_until' => '2xl'],
     ['label' => 'Telefone', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($c) => $c->celular ?: $c->telefone],
     // E-mail longo trunca com reticências na tabela (o valor completo fica no

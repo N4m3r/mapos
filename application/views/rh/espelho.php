@@ -70,6 +70,8 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
         <?php } ?>
     </dl>
 
+    <p class="text-caption text-muted">Legenda: Entrada, Início int., Fim int. e Saída são as batidas do dia; <em>mapa</em> abre o local da batida e <em>sem GPS</em> indica batida sem localização.</p>
+
     <?= component('data-table', [
         'caption' => 'Dias da competência',
         'dense' => true,
@@ -85,7 +87,7 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
                     $itens[] = rhBloco('inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 text-caption', array_filter([
                         rhBloco('font-medium text-text', [$lblBat[$b->tipo] ?? $b->tipo], 'span'),
                         date('H:i', strtotime($b->data_hora)),
-                        ! empty($b->latitude) && ! empty($b->longitude) ? component('link', ['label' => 'mapa', 'href' => rhMapaUrl($b->latitude, $b->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'title' => 'Lat ' . $b->latitude . ', Lng ' . $b->longitude]]) : null,
+                        ! empty($b->latitude) && ! empty($b->longitude) ? component('link', ['label' => 'mapa', 'href' => rhMapaUrl($b->latitude, $b->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'title' => 'Local da batida: lat ' . $b->latitude . ', lng ' . $b->longitude]]) : rhBloco('text-muted', ['sem GPS'], 'span', ['title' => 'Sem GPS']),
                         ! empty($b->os_id) ? 'OS#' . sprintf('%04d', $b->os_id) : null,
                     ]), 'span');
                 }

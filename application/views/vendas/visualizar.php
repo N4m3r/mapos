@@ -29,13 +29,22 @@ $fechada = (int) $venda->faturado === 1 || $venda->status === 'Faturado' || $can
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $campos = static fn (array $itens) => array_filter($itens, static fn ($valor) => $valor !== null && $valor !== '');
 
+$enderecoCliente = trim(implode(' - ', array_filter([
+    trim(implode(', ', array_filter([$venda->rua ?? null, $venda->numero ?? null, $venda->bairro ?? null]))),
+    trim(implode(' - ', array_filter([$venda->cidade ?? null, $venda->estado ?? null]))),
+    ! empty($venda->cep) ? 'CEP ' . $venda->cep : null,
+])));
 $dados = $campos([
     'Cliente' => $pode['ver_cliente']
         ? component('link', ['label' => $venda->nomeCliente, 'href' => site_url('clientes/visualizar/' . (int) $venda->clientes_id)])
         : $venda->nomeCliente,
     'Contato' => trim(implode(' · ', array_filter([$venda->celular, $venda->telefone]))),
     'E-mail' => $venda->email,
+    'Endereço' => $enderecoCliente,
+    'Contato (pessoa)' => $venda->contato_cliente ?? null,
     'Vendedor' => $venda->nome,
+    'Telefone do vendedor' => $venda->telefone_usuario ?? null,
+    'E-mail do vendedor' => $venda->email_usuario ?? null,
     'Data da venda' => dataBr($venda->dataVenda),
     'Garantia' => (int) $venda->garantia > 0 ? (int) $venda->garantia . ' dias' . ($garantia_ate ? ', até ' . dataBr($garantia_ate) : '') : null,
 ]);

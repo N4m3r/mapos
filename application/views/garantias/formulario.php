@@ -29,6 +29,10 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
         <section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" aria-label="Dados do termo">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <?= component('input', ['name' => 'data_termo', 'label' => 'Data', 'value' => $data_termo ?? date('d/m/Y'), 'disabled' => true]) ?>
+                <?= component('input', ['name' => 'responsavel', 'label' => 'Responsável', 'value' => $responsavel ?? '', 'disabled' => true]) ?>
+            </div>
             <div class="sm:max-w-xs">
                 <?= component('input', [
                     'name' => 'refGarantia',

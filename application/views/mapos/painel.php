@@ -109,10 +109,20 @@ if ($pode['os']) {
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('painel/painel') ?>>
     <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Painel</h1>
-            <p class="text-caption text-muted"><?= e(ucfirst(painelDataPorExtenso($hoje))) ?></p>
+        <?php
+        $piHora = (int) date('H');
+$piSaudacao = $piHora < 12 ? 'Bom dia' : ($piHora < 18 ? 'Boa tarde' : 'Boa noite');
+?>
+        <div class="flex items-center gap-3">
+            <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-tint text-body-md font-semibold text-text" aria-hidden="true"><?= e($pi_iniciais ?? '?') ?></span>
+            <div>
+                <h1 class="font-display text-heading-xl text-text"><?= e($piSaudacao . (($pi_nome ?? '') !== '' ? ', ' . $pi_nome : '')) ?></h1>
+                <p class="text-caption text-muted"><?= e(ucfirst(painelDataPorExtenso($hoje))) ?> · o que precisa da sua atenção hoje, em uma tela só.</p>
+            </div>
         </div>
+        <?php if ($pode['os'] && ! empty($pi_central)) { ?>
+            <?= component('button', ['label' => 'Central de atendimento', 'icon' => 'users', 'variant' => 'outline', 'href' => site_url('os/atribuir')]) ?>
+        <?php } ?>
         <?php if ($pode['lancamentos'] || $pode['balanco']) { ?>
             <?php // Os dois botões se alternam por CSS (html[data-valores]); o módulo só troca o atributo e guarda a escolha no navegador.?>
             <div>
@@ -129,14 +139,16 @@ if ($pode['os']) {
     <?php if (! empty($avisoJanelaIbscbs)) { ?>
         <?php $janela = $avisoJanelaIbscbs; ?>
         <?= component('alert', ['variant' => 'warning', 'message' => [
-            $janela['rotulo'] . ': ' . ($janela['aberta'] ? 'aberta até ' . date('d/m/Y', strtotime($janela['fim'])) : 'abre em ' . date('d/m/Y', strtotime($janela['inicio']))) . '. ',
-            component('link', ['label' => 'Ver em Configurações Fiscais', 'href' => site_url('nfe/configuracoes')]),
-        ]]) ?>
+    $janela['rotulo'] . ': ' . ($janela['aberta'] ? 'aberta até ' . date('d/m/Y', strtotime($janela['fim'])) : 'abre em ' . date('d/m/Y', strtotime($janela['inicio']))) . '. ',
+    component('link', ['label' => 'Ver em Configurações Fiscais', 'href' => site_url('nfe/configuracoes')]),
+]]) ?>
     <?php } ?>
 
     <?php if (! empty($instalador_no_servidor)) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'A pasta install ainda está no servidor. Ela já não funciona, mas apague-a do servidor para não deixar arquivos desnecessários expostos.']) ?>
     <?php } ?>
+
+    <?php $this->load->view('mapos/partes/painel-inicio'); ?>
 
     <?php if ($kpis !== []) { ?>
         <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -156,13 +168,13 @@ if ($pode['os']) {
                     </div>
                     <div class="sm:w-56">
                         <?= component('select', [
-                            'name' => 'status',
-                            'id' => 'agenda-status',
-                            'label' => 'Status',
-                            'placeholder' => 'Todos os status',
-                            'options' => array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
-                            'attrs' => ['data-agenda-status' => true],
-                        ]) ?>
+                    'name' => 'status',
+                    'id' => 'agenda-status',
+                    'label' => 'Status',
+                    'placeholder' => 'Todos os status',
+                    'options' => array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
+                    'attrs' => ['data-agenda-status' => true],
+                ]) ?>
                     </div>
                 </div>
                 <div class="painel-agenda mt-4 min-h-96" data-agenda="<?= e(site_url('mapos/calendario')) ?>" aria-live="polite">
@@ -210,12 +222,12 @@ if ($pode['os']) {
                 <form method="get" action="<?= e(site_url('mapos')) ?>" class="flex items-end gap-2">
                     <div class="w-32">
                         <?= component('select', [
-                            'name' => 'ano',
-                            'id' => 'balanco-ano',
-                            'label' => 'Ano',
-                            'options' => array_combine(array_map('strval', $anos), array_map('strval', $anos)),
-                            'selected' => (string) $ano,
-                        ]) ?>
+                    'name' => 'ano',
+                    'id' => 'balanco-ano',
+                    'label' => 'Ano',
+                    'options' => array_combine(array_map('strval', $anos), array_map('strval', $anos)),
+                    'selected' => (string) $ano,
+                ]) ?>
                     </div>
                     <?= component('button', ['label' => 'Ver', 'variant' => 'outline', 'type' => 'submit']) ?>
                 </form>
@@ -227,15 +239,18 @@ if ($pode['os']) {
                     <canvas data-grafico="balanco" role="img" aria-label="<?= e('Gráfico do balanço de ' . $ano) ?>"></canvas>
                 </div>
                 <p class="painel-valores-aviso mt-4 h-72 items-center justify-center text-caption text-muted">Valores ocultos.</p>
-                <div class="sr-only"><table>
-                    <caption><?= e('Balanço de ' . $ano) ?></caption>
-                    <thead><tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th><th scope="col">Saldo</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($balanco['meses'] as $i => $mesNome) { ?>
-                            <tr><td><?= e($mesNome) ?></td><td><?= e(dinheiro($balanco['receitas'][$i])) ?></td><td><?= e(dinheiro($balanco['despesas'][$i])) ?></td><td><?= e(dinheiro($balanco['saldo'][$i])) ?></td></tr>
-                        <?php } ?>
-                    </tbody>
-                </table></div>
+                <details class="mt-4" data-painel-balanco-tabela>
+                    <summary class="cursor-pointer text-caption text-muted hover:text-text">Ver como tabela</summary>
+                    <div class="mt-2 overflow-x-auto"><table class="w-full text-caption">
+                        <caption class="sr-only"><?= e('Balanço de ' . $ano) ?></caption>
+                        <thead><tr class="text-left text-muted"><th scope="col" class="py-1 pr-2 font-medium">Mês</th><th scope="col" class="px-2 py-1 text-right font-medium">Receitas</th><th scope="col" class="px-2 py-1 text-right font-medium">Despesas</th><th scope="col" class="py-1 pl-2 text-right font-medium">Saldo</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($balanco['meses'] as $i => $mesNome) { ?>
+                                <tr class="border-t border-border"><td class="py-1 pr-2 text-text"><?= e($mesNome) ?></td><td class="px-2 py-1 text-right tabular-nums text-text"><?= component('valor-sensivel', ['value' => dinheiro($balanco['receitas'][$i])]) ?></td><td class="px-2 py-1 text-right tabular-nums text-text"><?= component('valor-sensivel', ['value' => dinheiro($balanco['despesas'][$i])]) ?></td><td class="py-1 pl-2 text-right tabular-nums text-text"><?= component('valor-sensivel', ['value' => dinheiro($balanco['saldo'][$i])]) ?></td></tr>
+                            <?php } ?>
+                        </tbody>
+                    </table></div>
+                </details>
             <?php } ?>
         </section>
     <?php } ?>
@@ -287,19 +302,19 @@ if ($pode['os']) {
                 </div>
                 <div class="mt-3">
                     <?= component('data-table', [
-                        'caption' => 'Lançamentos em aberto, do vencimento mais recente',
-                        'dense' => true,
-                        'rows' => $lancamentos_lista,
-                        'columns' => [
-                            ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => substr((string) $l->data_vencimento, 0, 10) < $hoje
-                                ? component('pill-status', ['label' => 'Vencido · ' . dataBr($l->data_vencimento), 'variant' => 'warning'])
-                                : dataBr($l->data_vencimento)],
-                            ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($l) => trim((string) $l->descricao . ((string) $l->cliente_fornecedor !== '' ? ' · ' . $l->cliente_fornecedor : ''))],
-                            ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($l) => component('pill-status', $l->tipo === 'receita' ? ['label' => 'Receita', 'variant' => 'info'] : ['label' => 'Despesa', 'variant' => 'neutral'])],
-                            ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => component('valor-sensivel', ['value' => dinheiro($l->liquido)])],
-                        ],
-                        'empty' => component('empty-state', ['title' => 'Nenhum lançamento em aberto', 'message' => 'Receitas a receber e despesas a pagar aparecem aqui.', 'icon' => 'circle-dollar-sign', 'class' => 'border-0']),
-                    ]) ?>
+                'caption' => 'Lançamentos em aberto, do vencimento mais recente',
+                'dense' => true,
+                'rows' => $lancamentos_lista,
+                'columns' => [
+                    ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => substr((string) $l->data_vencimento, 0, 10) < $hoje
+                        ? component('pill-status', ['label' => 'Vencido · ' . dataBr($l->data_vencimento), 'variant' => 'warning'])
+                        : dataBr($l->data_vencimento)],
+                    ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($l) => trim((string) $l->descricao . ((string) $l->cliente_fornecedor !== '' ? ' · ' . $l->cliente_fornecedor : ''))],
+                    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($l) => component('pill-status', $l->tipo === 'receita' ? ['label' => 'Receita', 'variant' => 'info'] : ['label' => 'Despesa', 'variant' => 'neutral'])],
+                    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => component('valor-sensivel', ['value' => dinheiro($l->liquido)])],
+                ],
+                'empty' => component('empty-state', ['title' => 'Nenhum lançamento em aberto', 'message' => 'Receitas a receber e despesas a pagar aparecem aqui.', 'icon' => 'circle-dollar-sign', 'class' => 'border-0']),
+            ]) ?>
                 </div>
             </section>
         <?php } ?>
@@ -312,17 +327,17 @@ if ($pode['os']) {
                 </div>
                 <div class="mt-3">
                     <?= component('data-table', [
-                        'caption' => 'Produtos no estoque mínimo ou abaixo',
-                        'dense' => true,
-                        'rows' => $estoque_lista,
-                        'columns' => [
-                            ['label' => 'Produto', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($p) => component('link', ['label' => (string) $p->descricao, 'href' => site_url('produtos/visualizar/' . (int) $p->idProdutos)])],
-                            ['label' => 'Estoque', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoque],
-                            ['label' => 'Mínimo', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoqueMinimo],
-                            ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($p) => component('pill-status', (int) $p->estoque <= 0 ? ['label' => 'Sem estoque', 'variant' => 'warning'] : ['label' => 'Baixo', 'variant' => 'warning'])],
-                        ],
-                        'empty' => component('empty-state', ['title' => 'Nenhum produto com estoque baixo', 'message' => 'Produtos no estoque mínimo ou abaixo aparecem aqui.', 'icon' => 'package', 'class' => 'border-0']),
-                    ]) ?>
+                'caption' => 'Produtos no estoque mínimo ou abaixo',
+                'dense' => true,
+                'rows' => $estoque_lista,
+                'columns' => [
+                    ['label' => 'Produto', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($p) => component('link', ['label' => (string) $p->descricao, 'href' => site_url('produtos/visualizar/' . (int) $p->idProdutos)])],
+                    ['label' => 'Estoque', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoque],
+                    ['label' => 'Mínimo', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoqueMinimo],
+                    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($p) => component('pill-status', (int) $p->estoque <= 0 ? ['label' => 'Sem estoque', 'variant' => 'warning'] : ['label' => 'Baixo', 'variant' => 'warning'])],
+                ],
+                'empty' => component('empty-state', ['title' => 'Nenhum produto com estoque baixo', 'message' => 'Produtos no estoque mínimo ou abaixo aparecem aqui.', 'icon' => 'package', 'class' => 'border-0']),
+            ]) ?>
                 </div>
             </section>
         <?php } ?>
@@ -339,29 +354,29 @@ if ($pode['os']) {
 
 <?php if ($pode['os']) { ?>
     <?= component('modal', [
-        'id' => 'agenda-os',
-        'title' => 'OS',
-        'size' => 'md',
-        // Marcação estática; os dados entram por textContent (módulo
-        // painel/painel). Um pill-status por status, escondidos: o módulo
-        // mostra o da OS clicada.
-        'body' => [
-            new HtmlSeguro('<div class="flex flex-col gap-3"><div>'),
-            array_map(static fn ($status) => component('pill-status', osStatusPill($status) + ['attrs' => ['data-agenda-pill' => $status, 'hidden' => true]]), array_keys(OS_STATUS_VARIANTES)),
-            new HtmlSeguro('</div>'
-            . '<dl class="grid gap-3 sm:grid-cols-2">'
-            . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Cliente</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="cliente"></dd></div>'
-            . '<div><dt class="text-caption text-muted">Entrada</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataInicial"></dd></div>'
-            . '<div><dt class="text-caption text-muted">Entrega</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataFinal"></dd></div>'
-            . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Equipamento</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="equipamento"></dd></div>'
-            . '<div><dt class="text-caption text-muted">Total</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="total"></dd></div>'
-            . '<div><dt class="text-caption text-muted">Faturada</dt><dd class="text-body-md text-text" data-agenda-campo="faturado"></dd></div>'
-            . '</dl></div>'),
-        ],
-        'footer' => [
-            component('button', ['label' => 'Fechar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
-            component('button', ['label' => 'Editar OS', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'urlEditar', 'hidden' => true]]),
-            component('button', ['label' => 'Ver OS', 'icon' => 'eye', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'url']]),
-        ],
+'id' => 'agenda-os',
+'title' => 'OS',
+'size' => 'md',
+// Marcação estática; os dados entram por textContent (módulo
+// painel/painel). Um pill-status por status, escondidos: o módulo
+// mostra o da OS clicada.
+'body' => [
+    new HtmlSeguro('<div class="flex flex-col gap-3"><div>'),
+    array_map(static fn ($status) => component('pill-status', osStatusPill($status) + ['attrs' => ['data-agenda-pill' => $status, 'hidden' => true]]), array_keys(OS_STATUS_VARIANTES)),
+    new HtmlSeguro('</div>'
+    . '<dl class="grid gap-3 sm:grid-cols-2">'
+    . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Cliente</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="cliente"></dd></div>'
+    . '<div><dt class="text-caption text-muted">Entrada</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataInicial"></dd></div>'
+    . '<div><dt class="text-caption text-muted">Entrega</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataFinal"></dd></div>'
+    . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Equipamento</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="equipamento"></dd></div>'
+    . '<div><dt class="text-caption text-muted">Total</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="total"></dd></div>'
+    . '<div><dt class="text-caption text-muted">Faturada</dt><dd class="text-body-md text-text" data-agenda-campo="faturado"></dd></div>'
+    . '</dl></div>'),
+],
+'footer' => [
+    component('button', ['label' => 'Fechar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+    component('button', ['label' => 'Editar OS', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'urlEditar', 'hidden' => true]]),
+    component('button', ['label' => 'Ver OS', 'icon' => 'eye', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'url']]),
+],
     ]) ?>
 <?php } ?>

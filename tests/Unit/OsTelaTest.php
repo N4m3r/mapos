@@ -607,7 +607,8 @@ final class OsTelaTest extends MaposTestCase
             'vendas/imprimirVenda', 'vendas/imprimirVendaTermica', 'vendas/imprimirVendaOrcamento',
         ];
         foreach ($views as $view) {
-            $fonte = (string) file_get_contents(APPPATH . 'views/' . $view . '.php');
+            // A impressão A4 desenha as duas vias pelo partial os/partes/impressao-via.
+            $fonte = (string) file_get_contents(APPPATH . 'views/' . ($view === 'os/imprimirOs' ? 'os/partes/impressao-via' : $view) . '.php');
             $this->assertStringContainsString('osDescontoItemNota($p)', $fonte, $view . ' mostra o desconto do produto.');
             $this->assertStringNotContainsString('$preco * ($s->quantidade ?: 1)', $fonte, $view . ' soma o serviço pelo valor com desconto.');
         }

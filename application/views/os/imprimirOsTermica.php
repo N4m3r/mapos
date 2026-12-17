@@ -1,5 +1,6 @@
 <?php $totalServico = 0;
-$totalProdutos = 0; ?>
+$totalProdutos = 0;
+$valores = ! empty($permissao_eOs); ?>
 <!DOCTYPE html>
 <html lang="pt-br">
 
@@ -113,8 +114,10 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                             <th class="text-left">Cód. fab.</th>
                             <th class="text-left">NCM</th>
                             <th class="text-left">EAN</th>
-                            <th class="text-left">Unitário</th>
-                            <th class="text-left">Subtotal</th>
+                            <?php if ($valores) : ?>
+                                <th class="text-left">Unitário</th>
+                                <th class="text-left">Subtotal</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -127,14 +130,18 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
                 echo '<td>' . e($p->ncm ?? '') . '</td>';
                 echo '<td>' . e($p->ean ?? '') . '</td>';
-                echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
-                echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                if ($valores) {
+                    echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
+                    echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                }
                 echo '</tr>';
             } ?>
+                        <?php if ($valores) : ?>
                         <tr>
                             <td colspan="6" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                         </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             <?php } ?>
@@ -145,8 +152,10 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         <tr class="bg-surface-subtle">
                             <th class="text-left">Qtd</th>
                             <th class="text-left">Serviço</th>
-                            <th class="text-left">Unitário</th>
-                            <th class="text-left">Subtotal</th>
+                            <?php if ($valores) : ?>
+                                <th class="text-left">Unitário</th>
+                                <th class="text-left">Subtotal</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,18 +167,23 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     echo '<tr>';
                     echo '<td>' . e(($s->quantidade ?: 1)) . '</td>';
                     echo '<td>' . e($s->nome) . osDescontoItemNota($s) . '</td>';
-                    echo '<td>R$ ' . e($preco) . '</td>';
-                    echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
+                    if ($valores) {
+                        echo '<td>R$ ' . e($preco) . '</td>';
+                        echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
+                    }
                     echo '</tr>';
                 } ?>
+                        <?php if ($valores) : ?>
                         <tr>
                             <td colspan="3" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalServico, 2, ',', '.'); ?></strong></td>
                         </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             <?php } ?>
 
+            <?php if ($valores) : ?>
             <table class="cupom-tabela cupom-tabela-grade">
                 <tbody>
                     <tr>
@@ -186,7 +200,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         </td>
                     </tr>
                     <?php if ($result->status == 'Finalizado' || $result->status == 'Orçamento') { ?>
-                        <?php if ($qrCode) : ?>
+                        <?php if (! empty($qrCode)) : ?>
                             <tr>
                                 <td colspan="5" class="text-center">
                                     <img class="mx-auto mt-3 w-16" src="<?php echo base_url(); ?>assets/img/logo_pix.png" alt="QR Code de Pagamento"><br>
@@ -198,6 +212,9 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     <?php } ?>
                 </tbody>
             </table>
+            <?php endif; ?>
+
+            <?php $this->load->view('os/partes/aprovacao-info', ['os' => $result, 'termica' => true]); ?>
 
             <div class="cupom-assinatura">Assinatura do Cliente</div>
         </div>
@@ -311,8 +328,10 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                             <th class="text-left">Cód. fab.</th>
                             <th class="text-left">NCM</th>
                             <th class="text-left">EAN</th>
-                            <th class="text-left">Unitário</th>
-                            <th class="text-left">Subtotal</th>
+                            <?php if ($valores) : ?>
+                                <th class="text-left">Unitário</th>
+                                <th class="text-left">Subtotal</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -325,14 +344,18 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
                 echo '<td>' . e($p->ncm ?? '') . '</td>';
                 echo '<td>' . e($p->ean ?? '') . '</td>';
-                echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
-                echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                if ($valores) {
+                    echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
+                    echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                }
                 echo '</tr>';
             } ?>
+                        <?php if ($valores) : ?>
                         <tr>
                             <td colspan="6" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalProdutos, 2, ',', '.'); ?></strong></td>
                         </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             <?php } ?>
@@ -343,8 +366,10 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         <tr class="bg-surface-subtle">
                             <th class="text-left">Qtd</th>
                             <th class="text-left">Serviço</th>
-                            <th class="text-left">Unitário</th>
-                            <th class="text-left">Subtotal</th>
+                            <?php if ($valores) : ?>
+                                <th class="text-left">Unitário</th>
+                                <th class="text-left">Subtotal</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -356,18 +381,23 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     echo '<tr>';
                     echo '<td>' . e(($s->quantidade ?: 1)) . '</td>';
                     echo '<td>' . e($s->nome) . osDescontoItemNota($s) . '</td>';
-                    echo '<td>R$ ' . e($preco) . '</td>';
-                    echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
+                    if ($valores) {
+                        echo '<td>R$ ' . e($preco) . '</td>';
+                        echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
+                    }
                     echo '</tr>';
                 } ?>
+                        <?php if ($valores) : ?>
                         <tr>
                             <td colspan="3" class="text-right"><strong>Total:</strong></td>
                             <td><strong>R$ <?php echo number_format($totalServico, 2, ',', '.'); ?></strong></td>
                         </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             <?php } ?>
 
+            <?php if ($valores) : ?>
             <table class="cupom-tabela cupom-tabela-grade">
                 <tbody>
                     <tr>
@@ -384,7 +414,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                         </td>
                     </tr>
                     <?php if ($result->status == 'Finalizado' || $result->status == 'Orçamento') { ?>
-                        <?php if ($qrCode) : ?>
+                        <?php if (! empty($qrCode)) : ?>
                             <tr>
                                 <td colspan="5" class="text-center">
                                     <img class="mx-auto mt-3 w-16" src="<?php echo base_url(); ?>assets/img/logo_pix.png" alt="QR Code de Pagamento"><br>
@@ -396,6 +426,9 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     <?php } ?>
                 </tbody>
             </table>
+            <?php endif; ?>
+
+            <?php $this->load->view('os/partes/aprovacao-info', ['os' => $result, 'termica' => true]); ?>
 
             <div class="cupom-assinatura">Assinatura do Recebedor</div>
         </div>

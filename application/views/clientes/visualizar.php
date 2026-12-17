@@ -137,6 +137,7 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
                 ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dataBr($o->dataInicial)],
                 ['label' => 'Previsão', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => dataBr($o->dataFinal)],
                 ['label' => 'Descrição', 'class' => 'min-w-48', 'hide_until' => 'xl', 'render' => fn ($o) => $texto($o->descricaoProduto)],
+                ['label' => 'Defeito', 'class' => 'min-w-48', 'hide_until' => 'xl', 'render' => fn ($o) => $texto($o->defeito ?? '')],
                 ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode) {
                     $acoes = [];
                     if ($pode['ver_os']) {

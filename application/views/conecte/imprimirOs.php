@@ -107,6 +107,15 @@ $totalProdutos = 0;
                     </div>
                 <?php endif; ?>
 
+                <?php if (! empty($result->garantias_id) && trim(strip_tags((string) ($result->textoGarantia ?? ''))) !== '') : ?>
+                    <div class="doc-subtitulo">TERMO DE GARANTIA</div>
+                    <div class="doc-dados">
+                        <div class="text-justify">
+                            <?= printSafeHtml($result->textoGarantia) ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($produtos) : ?>
                     <div>
                         <table class="doc-tabela">
@@ -232,3 +241,7 @@ $totalProdutos = 0;
                 </div>
             </footer>
         </div>
+    </div>
+<script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
+</body>
+</html>

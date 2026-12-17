@@ -15,9 +15,16 @@ Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige
 - Migrations de dados `20261216010000` a `20261216040000`: NCM e código do fabricante dos produtos existentes, EANs confirmados, patch panel Furukawa e padronização de nomes (só preenchem campo vazio; o NCM por categoria precisa de conferência do contador).
 - Cabeçalho do emitente comum (nome fantasia, CNPJ, IE e IM) nas impressões de OS, venda, orçamento e do portal; logo do emitente na barra do portal do cliente.
 - Rota `vendas/visualizarVenda/ID` para links antigos da 4.x.
+- **Paridade com a versão anterior (auditoria tela a tela, recriada no design v5):**
+  - OS: impressões A4 e térmica com chamado, observações do técnico, registro de aprovação e imagens das assinaturas; aba Atendimento com distância e geofence, tempo total, observações, remover foto e assinatura e fotos por etapa; dados do cliente e do técnico, termo de garantia e selo de projeto.
+  - Painel inicial completo (indicadores, "Precisa de você", situação das OS, cobrança atrasada, movimento de 14 dias, estoque a repor); Minha conta (celular, 2FA, códigos de recuperação, aparência, força da senha); usuários, permissões, emitente (resumo e Buscar CNPJ), 2FA (gerar outra chave, imprimir códigos), garantias, clientes.
+  - Financeiro: totais com e sem desconto nos lançamentos; lista de vendas com valor total, desconto e faturado; vendedor, contato e endereço na venda.
+  - Portal do cliente: termo de garantia, dados da empresa, cliente na compra, colunas de responsável, previsão, garantia e gateway, Buscar CNPJ no cadastro; impressão da OS do portal (estava cortada e não abria o diálogo de impressão).
+  - Técnico e RH: rótulos "Ir até lá" e ícones, "sem GPS" e legenda no espelho de ponto.
 - Testes: PDFs do RH renderizados de verdade, classes dos PDFs, `pdf.css` aplicado pelo mPDF, lógica de sessão do app móvel, ações só por POST, erros fatais da API.
 
 ### Fixed
+- A impressão da OS pelo técnico voltou a ocultar preços, totais e Pix (sem a permissão `eOs`); formulários respondidos na aba Atendimento da OS voltaram a aparecer (a v5 procurava etapas com nome errado).
 - **PDFs sem estilo:** o mPDF sem rede não lia o `pdf.css` (os relatórios saíam sem formatação, também na v5 original); o link agora vira o arquivo local e o negrito é reconhecido.
 - Erros fatais na API: `Obra_pontos_model->precisaTeste` (tela de ponto do técnico) e `HTTP_INTERNAL_ERROR` inexistente (PDF).
 - Ações que alteravam dados por GET agora exigem POST com CSRF: alternar crédito de entrada, reenviar e-mail, alternar evento de notificação e liberar holerite.

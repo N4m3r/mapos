@@ -14,7 +14,7 @@ final class VendasListagemTest extends MaposTestCase
     {
         $this->db->query('CREATE TABLE clientes (idClientes INTEGER PRIMARY KEY AUTOINCREMENT, nomeCliente TEXT, documento TEXT)');
         $this->db->query('CREATE TABLE usuarios (idUsuarios INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT)');
-        $this->db->query('CREATE TABLE vendas (idVendas INTEGER PRIMARY KEY AUTOINCREMENT, dataVenda TEXT, status TEXT, faturado INTEGER DEFAULT 0, garantia TEXT, desconto REAL, valor_desconto REAL, clientes_id INTEGER, usuarios_id INTEGER, lancamentos_id INTEGER)');
+        $this->db->query('CREATE TABLE vendas (idVendas INTEGER PRIMARY KEY AUTOINCREMENT, dataVenda TEXT, status TEXT, faturado INTEGER DEFAULT 0, garantia TEXT, desconto REAL, valor_desconto REAL, valorTotal REAL, clientes_id INTEGER, usuarios_id INTEGER, lancamentos_id INTEGER)');
         $this->db->query('CREATE TABLE itens_de_vendas (idItens INTEGER PRIMARY KEY AUTOINCREMENT, vendas_id INTEGER, produtos_id INTEGER, quantidade INTEGER, preco REAL, subTotal REAL)');
         $this->db->query('CREATE TABLE lancamentos (idLancamentos INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, vendas_id INTEGER)');
 

@@ -138,16 +138,16 @@ $dados = [
             <?php if ($tipoServico !== '') { ?><?= component('badge', ['label' => $tipoServico]) ?><?php } ?>
             <?php if (! empty($os->nao_programada)) { ?><?= component('badge', ['label' => 'Não programada']) ?><?php } ?>
         </div>
-        <h2 class="font-display text-heading-md text-text"><?= e($cliente->nomeCliente) ?></h2>
-        <p class="flex items-start gap-2 text-body-md text-muted"><?= icon('house', ['class' => 'mt-0.5 size-5']) ?><span><?= e($enderecoStr !== '' ? $enderecoStr : 'Endereço não informado') ?></span></p>
-        <?php if ($fone) { ?><p class="text-body-md text-muted"><?= e($fone) ?></p><?php } ?>
+        <h2 class="inline-flex items-center gap-2 font-display text-heading-md text-text"><?= icon('user', ['class' => 'size-5']) ?><?= e($cliente->nomeCliente) ?></h2>
+        <p class="flex items-start gap-2 text-body-md text-muted"><?= icon('map-pin', ['class' => 'mt-0.5 size-5']) ?><span><?= e($enderecoStr !== '' ? $enderecoStr : 'Endereço não informado') ?></span></p>
+        <?php if ($fone) { ?><p class="flex items-center gap-2 text-body-md text-muted"><?= icon('phone', ['class' => 'size-5']) ?><?= e($fone) ?></p><?php } ?>
         <div class="flex flex-wrap gap-2 pt-1">
             <?php if ($mapUrl) { ?>
-                <?= component('button', ['label' => 'Google Maps', 'icon' => 'external-link', 'variant' => 'outline', 'href' => $mapUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-                <?= component('button', ['label' => 'Waze', 'icon' => 'external-link', 'variant' => 'outline', 'href' => $wazeUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Ir até lá (Google Maps)', 'icon' => 'navigation', 'variant' => 'outline', 'href' => $mapUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Ir até lá (Waze)', 'icon' => 'navigation', 'variant' => 'outline', 'href' => $wazeUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
             <?php } ?>
             <?php if ($foneTel) { ?>
-                <?= component('button', ['label' => 'Ligar', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'tel:' . $foneTel]) ?>
+                <?= component('button', ['label' => 'Ligar', 'icon' => 'phone', 'variant' => 'outline', 'href' => 'tel:' . $foneTel]) ?>
                 <?php if ($wa) { ?><?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'https://wa.me/' . $wa, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?><?php } ?>
             <?php } ?>
         </div>

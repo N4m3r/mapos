@@ -64,6 +64,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
             <h2 id="secao-acesso" class="text-heading-sm text-text">Acesso</h2>
             <div class="<?= e($grade) ?>">
                 <?= component('input', $campo('email', ['label' => 'E-mail', 'type' => 'email', 'required' => true, 'autocomplete' => 'username', 'help' => 'Usado para entrar no painel.', 'attrs' => ['maxlength' => 80, 'data-msg-vazio' => 'Informe o e-mail.']])) ?>
+                <div <?= js_module('usuarios/forca-senha') ?>>
                 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                     <?= component('input', [
                         'name' => 'senha',
@@ -73,9 +74,12 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
                         'autocomplete' => 'new-password',
                         'error' => $errosDeCampo['senha'] ?? null,
                         'help' => $editando ? 'Deixe em branco para manter a senha atual. Mínimo de 8 caracteres.' : 'Mínimo de 8 caracteres.',
-                        'attrs' => ['minlength' => USUARIO_SENHA_MINIMA, 'data-msg-vazio' => 'Informe a senha.', 'data-msg-invalido' => 'A senha tem pelo menos 8 caracteres.'],
+                        'attrs' => ['data-forca-senha' => true, 'minlength' => USUARIO_SENHA_MINIMA, 'data-msg-vazio' => 'Informe a senha.', 'data-msg-invalido' => 'A senha tem pelo menos 8 caracteres.'],
                     ]) ?>
                     <?= component('button', ['label' => 'Mostrar senha', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'class' => 'mt-7', 'attrs' => ['data-mostrar-senha' => 'campo-senha', 'aria-controls' => 'campo-senha', 'aria-pressed' => 'false']]) ?>
+                </div>
+                <progress class="mt-1 h-1.5 w-full" max="4" value="0" data-forca-barra aria-label="Segurança da senha digitada"></progress>
+                <p class="mt-1 text-caption text-muted" data-forca-texto aria-live="polite"><?= e($editando ? 'Só preencha se quiser trocar a senha desta conta.' : 'Mínimo de 8 caracteres. Misture letras, números e símbolos.') ?></p>
                 </div>
                 <?= component('select', [
                     'name' => 'permissoes_id',
@@ -144,7 +148,11 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
         ?>
         <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-acesso">
             <h2 id="secao-acesso" class="text-heading-sm text-text">Acesso e senha</h2>
-            <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+            <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                    <dt class="text-caption text-muted">Cadastrado em</dt>
+                    <dd class="text-body-md text-text"><?= e(dataBr($usuario->dataCadastro ?? null) ?: '—') ?></dd>
+                </div>
                 <div>
                     <dt class="text-caption text-muted">Último acesso</dt>
                     <dd class="text-body-md text-text"><?= e(dataBr($usuario->ultimo_acesso ?? null) ?: 'Nunca entrou') ?></dd>
@@ -175,7 +183,11 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
                 <h2 id="secao-2fa" class="text-heading-sm text-text">Autenticação em dois fatores</h2>
                 <?= component('pill-status', ['label' => 'Ativada', 'variant' => 'success']) ?>
             </div>
-            <p class="mt-1 text-caption text-muted">Se este usuário perdeu o celular e os códigos de recuperação, redefina: ele volta a entrar só com a senha (e, se o grupo exigir o 2FA, ativa de novo).</p>
+            <p class="mt-1 text-caption text-muted">Códigos de recuperação restantes: <strong class="font-medium text-text"><?= e((string) (int) ($codigos_restantes ?? 0)) ?></strong>.</p>
+            <?php if ((int) ($codigos_restantes ?? 0) <= 3) { ?>
+                <div class="mt-3"><?= component('alert', ['variant' => 'warning', 'message' => 'Restam poucos códigos. Peça à pessoa para gerar novos em Minha conta antes de acabar.']) ?></div>
+            <?php } ?>
+            <p class="mt-3 text-caption text-muted">Se este usuário perdeu o celular e os códigos de recuperação, redefina: ele volta a entrar só com a senha (e, se o grupo exigir o 2FA, ativa de novo).</p>
             <div class="mt-4">
                 <?= component('button', ['label' => 'Redefinir o 2FA', 'icon' => 'shield-off', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'redefinir-2fa']]) ?>
             </div>

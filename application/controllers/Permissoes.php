@@ -39,6 +39,12 @@ class Permissoes extends MY_Controller
     public function gerenciar()
     {
         $this->data['results'] = $this->permissoes_model->listarComUsuarios();
+        // Alcance de cada grupo (liberadas de total_chaves), como a lista do fork mostrava.
+        $totalChaves = count(permissoesCodigos());
+        foreach ($this->data['results'] as $grupo) {
+            $grupo->liberadas = count(permissoesMarcadas($grupo->permissoes ?? null));
+            $grupo->total_chaves = $totalChaves;
+        }
         $this->data['grupo_logado'] = (int) $this->session->userdata('permissao');
         $this->data['topbar_acao'] = ['label' => 'Novo grupo', 'icon' => 'plus', 'href' => site_url('permissoes/adicionar')];
         $this->data['view'] = 'permissoes/permissoes';

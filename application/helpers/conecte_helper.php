@@ -51,7 +51,14 @@ if (! function_exists('conecteGarantiaOsPill')) {
      */
     function conecteGarantiaOsPill(object $os, ?string $hoje = null): ?array
     {
-        return vendaGarantiaPill(osVencimentoGarantia($os->dataFinal ?? null, $os->garantia ?? null, $os->status ?? null), $hoje);
+        $pill = vendaGarantiaPill(osVencimentoGarantia($os->dataFinal ?? null, $os->garantia ?? null, $os->status ?? null), $hoje);
+
+        // A v4 mostrava "Sem garantia" quando a OS foi registrada com 0 dias.
+        if ($pill === null && isset($os->garantia) && is_numeric($os->garantia) && (int) $os->garantia === 0) {
+            return ['label' => 'Sem garantia', 'variant' => 'neutral'];
+        }
+
+        return $pill;
     }
 }
 
@@ -164,26 +171,22 @@ if (! function_exists('conecteColunasOs')) {
         $colunas = [
             ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => component('link', ['label' => 'OS #' . (int) $o->idOs, 'href' => site_url('mine/visualizarOs/' . (int) $o->idOs), 'class' => 'font-medium'])],
             ['label' => 'Equipamento', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto) ?: '—'],
+            ['label' => 'Responsável', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => (string) ($o->nome ?? '') ?: '—'],
             ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dataBr($o->dataInicial)],
-        ];
-
-        if ($completa) {
-            $colunas[] = ['label' => 'Previsão', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($o) => dataBr($o->dataFinal)];
-            $colunas[] = ['label' => 'Garantia', 'nowrap' => true, 'hide_until' => 'xl', 'render' => function ($o) {
+            ['label' => 'Previsão', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($o) => dataBr($o->dataFinal)],
+            ['label' => 'Garantia', 'nowrap' => true, 'hide_until' => 'xl', 'render' => function ($o) {
                 $pill = conecteGarantiaOsPill($o);
 
                 return $pill === null ? '—' : component('pill-status', $pill);
-            }];
-        }
+            }],
+        ];
 
         $colunas[] = ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))];
-        $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($completa) {
-            $acoes = [component('button', ['label' => 'Ver OS #' . (int) $o->idOs, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/visualizarOs/' . (int) $o->idOs)])];
-            if ($completa) {
-                $acoes[] = component('button', ['label' => 'Imprimir OS #' . (int) $o->idOs, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/imprimirOs/' . (int) $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
-            }
-
-            return $acoes;
+        $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) {
+            return [
+                component('button', ['label' => 'Ver OS #' . (int) $o->idOs, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/visualizarOs/' . (int) $o->idOs)]),
+                component('button', ['label' => 'Imprimir OS #' . (int) $o->idOs, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/imprimirOs/' . (int) $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+            ];
         }];
 
         return $colunas;
@@ -203,19 +206,21 @@ if (! function_exists('conecteColunasCompras')) {
             $colunas[] = ['label' => 'Vendedor', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($v) => (string) ($v->nome ?? '')];
         }
 
+        $colunas[] = ['label' => 'Faturado', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($v) => (int) ($v->faturado ?? 0) === 1 ? 'Sim' : 'Não'];
         $colunas[] = ['label' => 'Garantia', 'nowrap' => true, 'hide_until' => $completa ? 'md' : 'xl', 'render' => function ($v) {
             $pill = vendaGarantiaPill(vendaGarantiaAte($v->dataVenda, $v->garantia));
+            if ($pill === null && is_numeric($v->garantia ?? null) && (int) $v->garantia === 0) {
+                $pill = ['label' => 'Sem garantia', 'variant' => 'neutral'];
+            }
 
             return $pill === null ? '—' : component('pill-status', $pill);
         }];
         $colunas[] = ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))];
-        $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($completa) {
-            $acoes = [component('button', ['label' => 'Ver venda #' . (int) $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/visualizarCompra/' . (int) $v->idVendas)])];
-            if ($completa) {
-                $acoes[] = component('button', ['label' => 'Imprimir venda #' . (int) $v->idVendas, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/imprimirCompra/' . (int) $v->idVendas), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
-            }
-
-            return $acoes;
+        $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) {
+            return [
+                component('button', ['label' => 'Ver venda #' . (int) $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/visualizarCompra/' . (int) $v->idVendas)]),
+                component('button', ['label' => 'Imprimir venda #' . (int) $v->idVendas, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/imprimirCompra/' . (int) $v->idVendas), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+            ];
         }];
 
         return $colunas;

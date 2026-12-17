@@ -33,11 +33,14 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
                 'attrs' => ['maxlength' => 255, 'autofocus' => $novo, 'data-msg-vazio' => 'Informe o seu nome.'],
             ])) ?>
         </div>
-        <?= component('input', $campo('documento', [
-            'label' => 'CPF ou CNPJ',
-            'help' => 'Com ou sem pontuação.',
-            'attrs' => ['data-mascara' => 'documento', 'maxlength' => 20, 'inputmode' => 'numeric', 'autocomplete' => 'off'],
-        ])) ?>
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+            <?= component('input', $campo('documento', [
+                'label' => 'CPF ou CNPJ',
+                'help' => 'Com ou sem pontuação.',
+                'attrs' => ['data-mascara' => 'documento', 'maxlength' => 20, 'inputmode' => 'numeric', 'autocomplete' => 'off'],
+            ])) ?>
+            <?= component('button', ['label' => 'Buscar CNPJ', 'icon' => 'search', 'variant' => 'outline', 'class' => 'mt-7', 'attrs' => ['data-buscar-cnpj' => true, 'title' => 'Preenche os dados da empresa pela Receita']]) ?>
+        </div>
         <?= component('input', $campo('contato', [
             'label' => 'Pessoa de contato',
             'help' => 'Em empresas, quem fala com a assistência.',

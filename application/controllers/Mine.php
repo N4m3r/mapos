@@ -391,6 +391,7 @@ class Mine extends CI_Controller
 
         return $this->tela('conecte/visualizar_os', 'os', $this->dadosFiscaisEAtendimento($idOs) + [
             'os' => $os,
+            'emitente' => $emitente,
             'totais' => $totais,
             'produtos' => $this->os_model->getProdutos($idOs),
             'servicos' => $this->os_model->getServicos($idOs),
@@ -549,6 +550,7 @@ class Mine extends CI_Controller
 
         return $this->tela('conecte/visualizar_compra', 'compras', [
             'venda' => $venda,
+            'emitente' => $emitente,
             'totais' => $this->vendas_model->totais($venda),
             'produtos' => $this->vendas_model->getProdutos($idVenda),
             // Os trechos do painel (vendas/partes/*) sem as ações de edição.
@@ -588,6 +590,7 @@ class Mine extends CI_Controller
         $filtros = $this->filtrosPortal($permitidos);
         $offset = max(0, (int) $this->uri->segment(3));
         $total = $this->Conecte_model->count('cobrancas', $permitidos, $filtros);
+        $this->load->config('payment_gateways');
 
         return $this->tela('conecte/cobrancas', 'cobrancas', [
             'results' => $this->Conecte_model->getCobrancas('cobrancas', '*', '', self::POR_PAGINA, $offset, '', '', $permitidos, $filtros),
@@ -596,6 +599,7 @@ class Mine extends CI_Controller
             'filtros' => $filtros,
             'clientesFiltro' => $this->Conecte_model->getClientesByIds($permitidos),
             'acaoFiltro' => 'mine/cobrancas',
+            'gateways' => $this->config->item('payment_gateways') ?: [],
         ]);
     }
 

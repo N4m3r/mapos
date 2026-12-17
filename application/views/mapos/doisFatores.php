@@ -41,8 +41,9 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
                     <li class="rounded-md border border-border bg-surface-subtle px-3 py-2 text-center font-mono text-sm text-text"><?= e($codigo) ?></li>
                 <?php } ?>
             </ul>
-            <div class="mt-4 flex justify-end">
-                <?= component('button', ['label' => 'Concluir', 'href' => site_url('mapos'), 'icon' => 'check']) ?>
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+                <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'attrs' => ['data-acao' => 'imprimir']]) ?>
+                <?= component('button', ['label' => 'Já guardei', 'href' => site_url('mapos'), 'icon' => 'check']) ?>
             </div>
         </section>
     <?php } elseif (! $ativo) { ?>
@@ -58,6 +59,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
                 <div class="min-w-0 flex-1">
                     <p class="text-label-md text-text">Chave para digitar</p>
                     <p class="mt-1 rounded-md border border-border bg-surface-subtle px-3 py-2 font-mono text-sm text-text" data-segredo><?php foreach (explode(' ', $segredo) as $grupo) { ?><span class="inline-block whitespace-nowrap"><?= e($grupo) ?></span> <?php } ?></p>
+                    <p class="mt-2"><?= component('link', ['label' => 'Gerar outra chave', 'href' => site_url('mapos/doisFatores') . '?novo=1']) ?></p>
                     <form method="post" action="<?= e(site_url('mapos/ativarDoisFatores')) ?>" novalidate class="mt-4 flex flex-col gap-3" <?= js_module('formulario/padrao') ?>>
                         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
                         <?= component('input', ['name' => 'senha', 'label' => 'Sua senha', 'type' => 'password', 'required' => true, 'autocomplete' => 'current-password', 'error' => $erros['senha_ativar'] ?? null, 'attrs' => ['data-msg-vazio' => 'Informe a senha.']]) ?>

@@ -101,12 +101,18 @@ final class ProdutosCodFabricanteEanTest extends TestCase
     #[DataProvider('telasDaOs')]
     public function testImpressoesDaOsTemAsTresColunasNasDuasVias(string $view): void
     {
-        $fonte = (string) file_get_contents(APPPATH . "views/{$view}.php");
+        // A impressão A4 desenha as duas vias com o mesmo partial (os/partes/impressao-via).
+        $partilhada = $view === 'os/imprimirOs';
+        $fonte = (string) file_get_contents(APPPATH . 'views/' . ($partilhada ? 'os/partes/impressao-via' : $view) . '.php');
+        $vezes = $partilhada ? 1 : 2;
+        if ($partilhada) {
+            $this->assertSame(2, substr_count((string) file_get_contents(APPPATH . "views/{$view}.php"), "view('os/partes/impressao-via'"), 'as duas vias usam o partial');
+        }
 
-        $this->assertSame(2, substr_count($fonte, '->cod_fabricante'), 'as duas vias mostram o código do fabricante');
-        $this->assertSame(2, substr_count($fonte, '->ncm'));
-        $this->assertSame(2, substr_count($fonte, '->ean'));
-        $this->assertSame(2, substr_count($fonte, 'colspan="6"'), 'o total ocupa as colunas novas');
+        $this->assertSame($vezes, substr_count($fonte, '->cod_fabricante'), 'as duas vias mostram o código do fabricante');
+        $this->assertSame($vezes, substr_count($fonte, '->ncm'));
+        $this->assertSame($vezes, substr_count($fonte, '->ean'));
+        $this->assertSame($vezes, substr_count($fonte, 'colspan="6"'), 'o total ocupa as colunas novas');
         $this->assertDoesNotMatchRegularExpression('/echo [^;]*\$p->(cod_fabricante|ncm|ean)(?! \?\? )/', $fonte, 'valor sem escape ou sem fallback');
     }
 

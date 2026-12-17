@@ -37,12 +37,20 @@ $fechada = (int) $os->faturado === 1 || $os->status === 'Faturado' || $os->statu
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $campos = static fn (array $itens) => array_filter($itens, static fn ($valor) => $valor !== null && $valor !== '');
 
+$endereco = trim(implode(', ', array_filter([$os->rua ?? null, $os->numero ?? null, $os->complemento ?? null, $os->bairro ?? null])));
+$cidadeUf = trim(implode('/', array_filter([$os->cidade ?? null, $os->estado ?? null])));
+$endereco = trim(implode(' · ', array_filter([$endereco, $cidadeUf, ! empty($os->cep) ? 'CEP ' . $os->cep : null])));
+
 $dados = $campos([
     'Cliente' => $pode['ver_cliente']
         ? component('link', ['label' => $os->nomeCliente, 'href' => site_url('clientes/visualizar/' . (int) $os->clientes_id)])
         : $os->nomeCliente,
-    'Contato' => trim(implode(' · ', array_filter([$os->celular_cliente, $os->telefone_cliente]))),
+    'Chamado' => $os->chamado_id ?? null,
+    'Contato' => trim(implode(' · ', array_filter([$os->contato_cliente ?? null, $os->celular_cliente, $os->telefone_cliente]))),
+    'E-mail do cliente' => $os->email ?? null,
+    'Endereço' => $endereco,
     'Técnico responsável' => $os->nome,
+    'Contato do técnico' => trim(implode(' · ', array_filter([$os->telefone_usuario ?? null, $os->email_usuario ?? null]))),
     'Entrada' => dataBr($os->dataInicial),
     'Previsão de entrega' => dataBr($os->dataFinal),
     'Garantia' => (int) $os->garantia > 0 ? (int) $os->garantia . ' dias' . ($garantia_ate ? ', até ' . dataBr($garantia_ate) : '') : null,
@@ -55,6 +63,7 @@ $textos = [
     'Defeito' => $texto($os->defeito),
     'Observações' => $texto($os->observacoes),
     'Laudo técnico' => $texto($os->laudoTecnico),
+    'Termo de garantia' => ! empty($os->garantias_id) ? $texto($os->textoGarantia ?? null) : null,
 ];
 
 ?>
@@ -136,7 +145,7 @@ $textos = [
                         'data-os-automacao' => site_url('os/toggleAutomacao'),
                         'data-id' => (string) $idOs,
                         'data-valor' => $automacao['ativa'] ? '0' : '1',
-                        'title' => $automacao['global'] ? 'Liga ou desliga a automação de aprovação só nesta OS' : 'Automação global desligada (Configurações > Automação)',
+                        'title' => ($automacao['global'] ? 'Liga ou desliga a automação de aprovação só nesta OS' : 'Automação global desligada (Configurações > Automação)') . (empty($automacao['propria']) ? '. Valor atual herdado do cadastro do cliente.' : ''),
                         'aria-pressed' => $automacao['ativa'] ? 'true' : 'false',
                     ],
                 ]) ?>

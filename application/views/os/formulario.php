@@ -85,6 +85,10 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
         <?php } ?>
     </header>
 
+    <?php if ($editando) {
+        $this->load->view('os/partes/projeto-selo', ['os' => $os, 'vinculoProjeto' => $vinculoProjeto ?? null, 'podeVerProjeto' => ! empty($podeVerProjeto), 'podeVincularProjeto' => false, 'podeCriarProjeto' => false]);
+    } ?>
+
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
     <?php } elseif ($errosDeCampo !== []) { ?>

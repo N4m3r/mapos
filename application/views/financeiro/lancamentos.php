@@ -211,6 +211,24 @@ $resumo = ($total === 1 ? '1 lançamento' : number_format($total, 0, ',', '.') .
                 <dd class="text-caption text-muted">Pagos e pendentes</dd>
             </div>
         </dl>
+        <?php // Totais que a tela do fork trazia: sem desconto, descontos por situação e saldo (receitas menos despesas).?>
+        <dl class="mt-4 grid grid-cols-2 gap-4 border-t border-border pt-4 lg:grid-cols-4" aria-label="Totais com e sem desconto">
+            <?php foreach ([
+                ['Receitas pagas', $visao_geral['receitas_pagas'] ?? 0, 'Total recebido, já com desconto'],
+                ['Despesas pagas', $visao_geral['despesas_pagas'] ?? 0, 'Total pago, já com desconto'],
+                ['Receitas sem desconto', $visao_geral['receitas_sem_desconto'] ?? 0, 'Pagas e pendentes'],
+                ['Despesas sem desconto', $visao_geral['despesas_sem_desconto'] ?? 0, 'Pagas e pendentes'],
+                ['Descontos em lançamentos pagos', $visao_geral['descontos_pagos'] ?? 0, 'Já baixados'],
+                ['Descontos em lançamentos pendentes', $visao_geral['descontos_pendentes'] ?? 0, 'Ainda em aberto'],
+                ['Saldo pendente', ($visao_geral['a_receber'] ?? 0) - ($visao_geral['a_pagar'] ?? 0), 'A receber menos a pagar'],
+            ] as [$rotulo, $valor, $ajuda]) { ?>
+                <div>
+                    <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
+                    <dd class="text-body-md font-medium tabular-nums text-text"><?= e(dinheiro((float) $valor)) ?></dd>
+                    <dd class="text-caption text-muted"><?= e($ajuda) ?></dd>
+                </div>
+            <?php } ?>
+        </dl>
     </section>
 </div>
 

@@ -29,7 +29,11 @@ $colunas = [
         return $garantia !== null ? component('pill-status', $garantia) : 'Sem garantia';
     }],
     ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))],
-    ['label' => 'Total', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dinheiro($v->total)],
+    ['label' => 'Valor total', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro($v->totalItens)],
+    ['label' => 'Desconto', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro(max(0.0, (float) $v->totalItens - (float) $v->total))],
+    ['label' => 'Valor com desconto', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dinheiro($v->total)],
+    ['label' => 'V. T. (faturado)', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro((int) $v->faturado === 1 ? (float) ($v->valorTotal ?? 0) : 0.0)],
+    ['label' => 'Faturado', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($v) => (int) $v->faturado === 1 ? 'Sim' : 'Não'],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($pode, $controle_edicao) {
         $numero = 'venda ' . $v->idVendas;
         // Mesma regra da OS: faturada ou cancelada só edita com a configuração ligada.
@@ -40,6 +44,9 @@ $colunas = [
         if ($editavel) {
             $acoes[] = component('button', ['label' => 'Editar ' . $numero, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/editar/' . $v->idVendas)]);
         }
+        // Impressões do fork: A4 e cupom não fiscal (a listagem já exige vVenda).
+        $acoes[] = component('button', ['label' => 'Imprimir A4 da ' . $numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/imprimir/' . $v->idVendas), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+        $acoes[] = component('button', ['label' => 'Imprimir cupom não fiscal da ' . $numero, 'icon' => 'receipt', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/imprimirTermica/' . $v->idVendas), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
         // NF-e do fork: venda faturada e permissão eNfe (modal em vendas/partes/nfe).
         if (! empty($pode['nfe']) && (int) $v->faturado === 1) {
             $acoes[] = component('button', ['label' => 'Transmitir NF-e da ' . $numero, 'icon' => 'receipt', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [

@@ -34,7 +34,7 @@ $checklist = $checklist ?? [];
 $resumo = $resumoChecklist ?? ['prontos' => 0, 'total' => 0];
 $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/formulario') ?>>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/emitente') ?>>
     <header>
         <h1 class="font-display text-heading-xl text-text">Emitente</h1>
         <p class="text-caption text-muted">Os dados da sua empresa nas impressões de OS e vendas, nos e-mails e no PIX.</p>
@@ -49,6 +49,12 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
         <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
     <?php } ?>
 
+    <section class="grid gap-4 sm:grid-cols-3" aria-label="Resumo do emitente" data-emitente-resumo>
+        <?= component('kpi-card', ['label' => 'Pronto para emitir', 'value' => $resumo['prontos'] . '/' . $resumo['total'], 'icon' => 'receipt', 'accent' => $tudoPronto ? 'success' : 'warning', 'caption' => $tudoPronto ? 'Todos os itens conferidos.' : 'Veja o que falta mais abaixo.']) ?>
+        <?= component('kpi-card', ['label' => 'Identificação', 'value' => (string) (($valores['nome_fantasia'] ?? '') !== '' ? $valores['nome_fantasia'] : (($valores['nome'] ?? '') !== '' ? $valores['nome'] : 'sem nome')), 'icon' => 'building', 'accent' => 'info', 'caption' => (string) (($valores['cnpj'] ?? '') !== '' ? $valores['cnpj'] : 'CNPJ não informado')]) ?>
+        <?= component('kpi-card', ['label' => 'Logo', 'value' => $logo !== '' ? 'Cadastrada' : 'Não enviada', 'icon' => 'image', 'accent' => $logo !== '' ? 'success' : 'neutral', 'caption' => $logo !== '' ? 'Aparece nos documentos.' : 'Os documentos saem sem logo.']) ?>
+    </section>
+
     <form method="post" action="<?= e(site_url('mapos/emitente')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
@@ -59,7 +65,10 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
                     <?= component('input', $campo('nome', ['label' => 'Razão social', 'required' => true, 'autocomplete' => 'organization', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe a razão social.']])) ?>
                 </div>
                 <?= component('input', $campo('nome_fantasia', ['label' => 'Nome fantasia', 'help' => 'É o nome que o cliente reconhece. Vai como xFant na NF-e.', 'attrs' => ['maxlength' => 255]])) ?>
-                <?= component('input', $campo('cnpj', ['label' => 'CNPJ ou CPF', 'required' => true, 'help' => 'Digite 00.000.000/0000-00 para ocultar o CNPJ nos documentos.', 'attrs' => ['data-mascara' => 'documento', 'maxlength' => 45, 'data-msg-vazio' => 'Informe o CNPJ ou CPF.']])) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <?= component('input', $campo('cnpj', ['label' => 'CNPJ ou CPF', 'required' => true, 'help' => 'Digite 00.000.000/0000-00 para ocultar o CNPJ nos documentos.', 'attrs' => ['data-mascara' => 'documento', 'maxlength' => 45, 'data-msg-vazio' => 'Informe o CNPJ ou CPF.']])) ?>
+                    <?= component('button', ['label' => 'Buscar CNPJ', 'icon' => 'search', 'variant' => 'outline', 'class' => 'mt-7', 'attrs' => ['data-buscar-cnpj-emitente' => true, 'title' => 'Preenche os dados da empresa pela Receita']]) ?>
+                </div>
                 <?= component('input', $campo('ie', ['label' => 'Inscrição estadual', 'help' => 'Ou ISENTO, se não for contribuinte de ICMS.', 'attrs' => ['maxlength' => 50]])) ?>
                 <?= component('input', $campo('inscricao_municipal', ['label' => 'Inscrição municipal', 'help' => 'Exigida pela NFS-e na maioria dos municípios.', 'attrs' => ['maxlength' => 20]])) ?>
                 <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20, 'data-msg-vazio' => 'Informe o telefone.']])) ?>

@@ -262,6 +262,12 @@ class Os extends MY_Controller
         );
         $this->data['erros'] = $erros;
         $this->data += $this->dadosExtrasDoFormulario($os);
+        if ($os !== null) {
+            // Selo "Projeto > Etapa" (somente leitura) no topo da edição.
+            $this->load->model('obras_model');
+            $this->data['vinculoProjeto'] = $this->obras_model->getVinculoDaOs((int) $os->idOs);
+            $this->data['podeVerProjeto'] = $this->permite('vObras');
+        }
         // Campos com formatação do editor antigo (Trumbowyg), que sai ao salvar.
         $this->data['formatados'] = $os === null ? [] : array_values(array_filter(OS_CAMPOS_TEXTO, static fn ($campo) => osTemFormatacao($os->{$campo} ?? null)));
         $this->data['pode'] = [
@@ -1524,6 +1530,7 @@ class Os extends MY_Controller
             $dados['automacao'] = [
                 'ativa' => ($override !== null && $override !== '') ? ((int) $override === 1) : ! empty($os->automacao_aprovacao),
                 'global' => (($this->data['configuration']['automacao_aprovacao_ativa'] ?? '0') === '1'),
+                'propria' => $override !== null && $override !== '',
             ];
         }
 

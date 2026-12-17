@@ -29,17 +29,22 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         <?= component('button', ['label' => 'Relatório de atendimento', 'icon' => 'printer', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('mine/relatorioAtendimento/' . (int) $os->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
     </div>
 
+    <?php if ($checkins === []) { ?>
+        <p class="text-caption text-muted">Nenhum check-in registrado nesta OS.</p>
+    <?php } ?>
+
     <?php if ($checkins !== []) { ?>
         <?= component('data-table', [
             'caption' => 'Histórico de atendimento',
             'rows' => $checkins,
             'columns' => [
+                ['label' => '#', 'nowrap' => true, 'render' => fn ($c) => (string) (array_search($c, $checkins, true) + 1)],
                 ['label' => 'Técnico', 'class' => 'min-w-32', 'render' => fn ($c) => (string) $c->nome_tecnico],
                 ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => date('d/m/Y H:i', strtotime($c->data_entrada))],
                 ['label' => 'Saída', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => ! empty($c->data_saida) ? date('d/m/Y H:i', strtotime($c->data_saida)) : '—'],
                 ['label' => 'Tempo', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => ! empty($c->data_saida) ? (new DateTime($c->data_entrada))->diff(new DateTime($c->data_saida))->format('%hh %imin') : '—'],
                 ['label' => 'Status', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', ! empty($c->data_saida) ? ['label' => 'Finalizado', 'variant' => 'success'] : ['label' => 'Em andamento', 'variant' => 'progress'])],
-                ['label' => 'Observações', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'hide_until' => 'lg', 'render' => fn ($c) => trim(($c->observacao_entrada ? 'Entrada: ' . $c->observacao_entrada . ' ' : '') . ($c->observacao_saida ? 'Saída: ' . $c->observacao_saida : '')) ?: '—'],
+                ['label' => 'Observações', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($c) => trim(($c->observacao_entrada ? 'Entrada: ' . $c->observacao_entrada . ' ' : '') . ($c->observacao_saida ? 'Saída: ' . $c->observacao_saida : '')) ?: '—'],
             ],
         ]) ?>
     <?php } ?>

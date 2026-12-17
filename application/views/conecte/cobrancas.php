@@ -10,16 +10,20 @@
  * @var array        $paginacao
  * @var array|null   $filtros        Filtros do portal multi-CNPJ (partes/filtros)
  * @var array|null   $clientesFiltro
+ * @var array|null   $gateways       Config payment_gateways (nome do gateway e descrição do status)
  */
+$gateways = $gateways ?? [];
 $temFiltro = ! empty($filtros['cliente_id']) || ! empty($filtros['data_inicio']) || ! empty($filtros['data_fim']);
 $colunas = [
+    ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($c) => (string) ($c->charge_id ?: $c->idCobranca)],
     ['label' => 'Referência', 'nowrap' => true, 'render' => function ($c) {
         $referencia = conecteReferenciaDaCobranca($c);
 
         return $referencia['href'] === null ? $referencia['label'] : component('link', ['label' => $referencia['label'], 'href' => $referencia['href'], 'class' => 'font-medium']);
     }],
+    ['label' => 'Gateway', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($c) => (string) ($gateways[(string) $c->payment_gateway]['name'] ?? $c->payment_gateway) ?: '—'],
     ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => dataBr($c->expire_at)],
-    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', cobrancaStatusPill($c->status))],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', cobrancaStatusPill($c->status) + ['attrs' => ['title' => cobrancaDescricaoDoStatus($gateways, $c->payment_gateway, $c->status)]])],
     ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => dinheiro(((float) $c->total) / 100)],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) {
         $pill = cobrancaStatusPill($c->status);

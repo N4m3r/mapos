@@ -131,6 +131,9 @@ class Garantias extends MY_Controller
             'textoGarantia' => is_array($post) ? (string) ($post['textoGarantia'] ?? '') : osTextoParaEdicao($garantia->textoGarantia ?? ''),
         ];
         $this->data['erros'] = $erros;
+        // Data e responsável do termo (só leitura), como no formulário do fork.
+        $this->data['data_termo'] = $garantia !== null ? dataBr($garantia->dataGarantia) : date('d/m/Y');
+        $this->data['responsavel'] = $garantia !== null ? (string) ($garantia->nome ?? '') : (string) $this->session->userdata('nome_admin');
         $this->data['view'] = 'garantias/formulario';
 
         return $this->layout();
@@ -149,6 +152,8 @@ class Garantias extends MY_Controller
             redirect(base_url());
         }
 
+        $this->load->model('mapos_model');
+        $this->data['emitente'] = $this->mapos_model->getEmitente();
         $this->data['result'] = $garantia;
         $this->data['pode'] = [
             'editar' => $this->permite('eGarantia'),
