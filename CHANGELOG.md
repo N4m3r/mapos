@@ -6,6 +6,33 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-17
+
+Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige que seja igual ao `app_version`). Quem está na 5.3.3 ou na 4.x do fork vê esta versão como atualização.
+
+### Added
+- **Código do fabricante, NCM e EAN** no cadastro do produto (formulário e ficha; o EAN é validado pelo dígito verificador GS1) e **por item da OS**: o modal "Editar produto" da OS traz os três campos, preenchidos com o valor vigente; vazio usa o do cadastro. Tela da OS e impressões A4 e térmica mostram as colunas. A NF-e, a cobrança, o e-mail e a API continuam com os dados do cadastro. Migrations `20261216000000` e `20261216050000`.
+- Migrations de dados `20261216010000` a `20261216040000`: NCM e código do fabricante dos produtos existentes, EANs confirmados, patch panel Furukawa e padronização de nomes (só preenchem campo vazio; o NCM por categoria precisa de conferência do contador).
+- Cabeçalho do emitente comum (nome fantasia, CNPJ, IE e IM) nas impressões de OS, venda, orçamento e do portal; logo do emitente na barra do portal do cliente.
+- Rota `vendas/visualizarVenda/ID` para links antigos da 4.x.
+- Testes: PDFs do RH renderizados de verdade, classes dos PDFs, `pdf.css` aplicado pelo mPDF, lógica de sessão do app móvel, ações só por POST, erros fatais da API.
+
+### Fixed
+- **PDFs sem estilo:** o mPDF sem rede não lia o `pdf.css` (os relatórios saíam sem formatação, também na v5 original); o link agora vira o arquivo local e o negrito é reconhecido.
+- Erros fatais na API: `Obra_pontos_model->precisaTeste` (tela de ponto do técnico) e `HTTP_INTERNAL_ERROR` inexistente (PDF).
+- Ações que alteravam dados por GET agora exigem POST com CSRF: alternar crédito de entrada, reenviar e-mail, alternar evento de notificação e liberar holerite.
+- Troca de senha pela API atualiza a força da senha e encerra a senha temporária.
+- `aCobrar` e a cobrança parcial usam o desconto individual do serviço.
+- Reagendamento de ocorrência valida a data antes de formatar (data inválida virava 1970-01-01).
+- App móvel: uma renovação de sessão por vez (o refresh token é de uso único).
+
+### Changed
+- Scripts clássicos viraram módulos ES em `assets/js/lib`; sem jQuery, Bootstrap nem `<script>` inline. PDFs do RH no `pdf.css`, sem cores fixas.
+- PHPStan sem ruído de ambiente; os avisos restantes estão no baseline.
+
+### Removed
+- jQuery, Bootstrap e 20 scripts sem uso de `assets/js`, `jquery_tags()` e `APP_JQUERY3`; `menu_navegacao_helper`; login CFTV sem uso.
+
 ## [5.3.3-fork] - 2026-12-07
 
 Migração do fork N4m3r (base 4.52.0) para o Map-OS 5.3.3 original, mantendo as funcionalidades do fork. Veja `docs/migracao-5x/PLANO.md`.

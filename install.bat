@@ -59,7 +59,7 @@ CLS
 ::::::::::::::::::::::::::::
 :: Script desenvolvido por Bruno Barreto e Leonardo Bernardi
 :: Versao Instalador: v2.7.2025033
-:: Publicado na versao 4.52.0 do MapOS
+:: Publicado na versao 5.4.0 do MapOS
 ::::::::::::::::::::::::::::
 
 :: <=== Controle de STEPs ===>

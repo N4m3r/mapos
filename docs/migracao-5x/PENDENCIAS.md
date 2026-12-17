@@ -100,7 +100,7 @@
 - **Legado removido:** `tema/login_cftv_domo.php` e `assets/js/login-cftv.js` (nenhuma tela os usava).
 
 ## Ainda aberto
-- **Release:** publicar em `N4m3r/mapos` para o botão "Atualizar" do painel (ação externa, depende de você).
+- **Release:** rodar o workflow "Create Tag and Release" em `N4m3r/mapos` com `tag = v5.4.0` e `ref = atualizacao-5.3.3` (ou a `master` depois do merge). A tag tem de ser igual ao `app_version` (5.4.0).
 - **Push:** a branch `atualizacao-5.3.3` tem os commits locais; falta enviar.
 - **Páginas de impressão e telas** não foram abertas no navegador (sem MySQL aqui); os PDFs foram conferidos de verdade, as impressões HTML só por testes de renderização.
 - **Scripts em `assets/js` (opcional):** `fila-offline`, `pwa-tecnico`, `tecnico-posicao`, `app`, `tema`, `imprimir`, `rh-facial`, `forca-senha` seguem como estão (sem jQuery); converter para módulos ES é opcional. A linha `APP_JQUERY3` do seu `application/.env` pode ser apagada.

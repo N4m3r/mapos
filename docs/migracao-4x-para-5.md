@@ -293,6 +293,8 @@ Depois do rollback do banco, volte também os arquivos da 4.x, o `.env` anterior
 
 ## 7. Fork N4m3r (4.52.0 para 5.3.3)
 
+A versão do fork é a **5.4.0** (base Map-OS 5.3.3), publicada com a tag `v5.4.0`. O `app_version` e a tag têm de ser iguais: o workflow de release recusa o pacote se divergirem.
+
 O fork N4m3r traz a base do Map-OS 5.3.3 mantendo as funcionalidades próprias (histórico em `docs/migracao-5x/PLANO.md`, pendências em `docs/migracao-5x/PENDENCIAS.md`). Onde esta seção diverge do guia acima, vale esta seção.
 
 **Diferenças em relação ao guia**
