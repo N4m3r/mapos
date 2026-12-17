@@ -8,6 +8,10 @@ export interface ApiEnvelope<T> {
 
 export interface LoginResult {
   access_token: string;
+  /** Uso único: cada renovação devolve um novo. Servidor sem a migration da API não manda. */
+  refresh_token?: string;
+  /** Segundos de vida do access token. */
+  expires_in?: number;
   permissions: Array<Record<string, string>>;
 }
 

@@ -138,7 +138,7 @@ ambiente local. Nada foi transmitido à SEFAZ/ADN.
 | T1 NFS-e IBS/CBS | `NfseService::injetarIbsCbsXml` (a DPS só declara CST/cClassTrib/cIndOp; o ADN calcula os valores). XSD oficial v1.01 (20260209) em `libraries/Fiscal/xsd/nfse/`. Sem `cIndOp` o grupo não vai. |
 | T2 NF-e v1.40+ | sped-nfe 5.2.9 já suporta (cita v1.50). Regime normal sempre envia IBS/CBS; `tributacao_validar_ibscbs` antes de montar. |
 | T3 DANFSe NT 008 | `danfse_dados_ibscbs` + bloco no `danfse_print.php`. |
-| T4 Tabelas oficiais | `tributacao/tabelas` (importação CSV versionada). **O seed só tem o subconjunto mínimo: importar as tabelas oficiais.** |
+| T4 Tabelas oficiais | `tributacao/tabelas`. Incluídas as tabelas oficiais (31/10/2026): CST e cClassTrib (IT 2025.002 v1.71, 18 + 173), cCredPres (v1.70, 13) e Anexo VIII da NFS-e (v1.02.00 de 26/10/2026, 1227 linhas), em `database/seeds/reforma/`. Importa com o botão "Importar as tabelas oficiais incluídas" ou `php index.php tributacao importarOficiais`. Versão mais nova: importar o CSV pela mesma tela. |
 | T5 Classificação por item | Produto/serviço com CST, cClassTrib, NBS, cIndOp, redução; sugestão `tributacao/sugerir/{LC116}`. |
 | T6 Perfil fiscal do cliente | indIEDest, regime, órgão público, SUFRAMA. |
 | T7 Emissão por item | `classificacao_efetiva` + `fiscal_prevalidar_itens` (também na prévia). NFS-e com serviços de classificação diferente é bloqueada. |

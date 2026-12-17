@@ -216,8 +216,8 @@ class NotificacoesViewsTest extends TestCase
 
             $this->assertStringContainsString('Central de notificações', $html, 'aba ' . $aba);
             $this->assertStringContainsString('nt-abas', $html, 'aba ' . $aba);
-            $this->assertStringContainsString('aria-selected="true"', $html, 'aba ' . $aba);
-            $this->assertStringContainsString('assets/js/notificacoes.js', $html, 'aba ' . $aba);
+            $this->assertStringContainsString('aria-current="page"', $html, 'aba ' . $aba);
+            $this->assertStringContainsString('notificacoes/central', $html, 'aba ' . $aba);
         }
     }
 

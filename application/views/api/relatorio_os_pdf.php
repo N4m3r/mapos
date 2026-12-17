@@ -1,6 +1,6 @@
 <?php
 /**
- * OS em PDF para o app (mPDF). Layout enxuto, sem Bootstrap: o mPDF so entende
+ * OS em PDF para o app (mPDF). Layout enxuto, sem framework de CSS: o mPDF so entende
  * CSS simples, e a impressao da web (os/imprimirOs) depende do navegador.
  *
  * Variaveis: $result (Os_model::getById), $produtos, $servicos, $emitente.
@@ -57,20 +57,20 @@ $textos = [
 <table width="100%" class="topo">
     <tr>
         <?php if ($logoArquivo && is_file($logoArquivo)) { ?>
-            <td width="110"><img src="<?= $e($logoArquivo) ?>" style="max-width: 100px; max-height: 70px;"></td>
+            <td width="110"><img src="<?= e($e($logoArquivo)) ?>" style="max-width: 100px; max-height: 70px;"></td>
         <?php } ?>
         <td class="empresa">
-            <b><?= $e($emitente->nome ?? '') ?></b><br>
-            <?= ! empty($emitente->cnpj) ? 'CNPJ ' . $e($emitente->cnpj) . '<br>' : '' ?>
-            <?= $e(trim(($emitente->rua ?? '') . ', ' . ($emitente->numero ?? '') . ' - ' . ($emitente->bairro ?? '') . ' - ' . ($emitente->cidade ?? '') . '/' . ($emitente->uf ?? ''), ' ,-/')) ?><br>
-            <?= $e(trim(($emitente->telefone ?? '') . '  ' . ($emitente->email ?? ''))) ?>
+            <b><?= e($e($emitente->nome ?? '')) ?></b><br>
+            <?= e(! empty($emitente->cnpj) ? 'CNPJ ' . $e($emitente->cnpj) . '<br>' : '') ?>
+            <?= e($e(trim(($emitente->rua ?? '') . ', ' . ($emitente->numero ?? '') . ' - ' . ($emitente->bairro ?? '') . ' - ' . ($emitente->cidade ?? '') . '/' . ($emitente->uf ?? ''), ' ,-/'))) ?><br>
+            <?= e($e(trim(($emitente->telefone ?? '') . '  ' . ($emitente->email ?? '')))) ?>
         </td>
         <td width="170" style="text-align: right;">
-            <h1>OS <?= $e(str_pad((string) $result->idOs, 4, '0', STR_PAD_LEFT)) ?></h1>
-            <span class="rotulo">Status</span> <?= $e($result->status ?? '') ?><br>
-            <?php if (! empty($result->chamado_id)) { ?><span class="rotulo">Chamado</span> <?= $e($result->chamado_id) ?><br><?php } ?>
-            <span class="rotulo">Entrada</span> <?= $e($data($result->dataInicial ?? null)) ?>
-            <?php if (! empty($result->dataFinal)) { ?><br><span class="rotulo">Previsão</span> <?= $e($data($result->dataFinal)) ?><?php } ?>
+            <h1>OS <?= e($e(str_pad((string) $result->idOs, 4, '0', STR_PAD_LEFT))) ?></h1>
+            <span class="rotulo">Status</span> <?= e($e($result->status ?? '')) ?><br>
+            <?php if (! empty($result->chamado_id)) { ?><span class="rotulo">Chamado</span> <?= e($e($result->chamado_id)) ?><br><?php } ?>
+            <span class="rotulo">Entrada</span> <?= e($e($data($result->dataInicial ?? null))) ?>
+            <?php if (! empty($result->dataFinal)) { ?><br><span class="rotulo">Previsão</span> <?= e($e($data($result->dataFinal))) ?><?php } ?>
         </td>
     </tr>
 </table>
@@ -78,13 +78,13 @@ $textos = [
 <h2>Cliente</h2>
 <table width="100%">
     <tr>
-        <td><span class="rotulo">Nome</span><br><?= $e($result->nomeCliente ?? '') ?></td>
-        <td><span class="rotulo">Documento</span><br><?= $e($result->documento ?? '') ?></td>
-        <td><span class="rotulo">Contato</span><br><?= $e(trim(($result->celular_cliente ?? '') . ' ' . ($result->telefone_cliente ?? ''))) ?></td>
+        <td><span class="rotulo">Nome</span><br><?= e($e($result->nomeCliente ?? '')) ?></td>
+        <td><span class="rotulo">Documento</span><br><?= e($e($result->documento ?? '')) ?></td>
+        <td><span class="rotulo">Contato</span><br><?= e($e(trim(($result->celular_cliente ?? '') . ' ' . ($result->telefone_cliente ?? '')))) ?></td>
     </tr>
     <tr>
-        <td colspan="2"><span class="rotulo">Endereço</span><br><?= $e(trim(($result->rua ?? '') . ', ' . ($result->numero ?? '') . ' - ' . ($result->bairro ?? '') . ' - ' . ($result->cidade ?? '') . '/' . ($result->estado ?? ''), ' ,-/')) ?></td>
-        <td><span class="rotulo">Técnico</span><br><?= $e($result->nome ?? '') ?></td>
+        <td colspan="2"><span class="rotulo">Endereço</span><br><?= e($e(trim(($result->rua ?? '') . ', ' . ($result->numero ?? '') . ' - ' . ($result->bairro ?? '') . ' - ' . ($result->cidade ?? '') . '/' . ($result->estado ?? ''), ' ,-/'))) ?></td>
+        <td><span class="rotulo">Técnico</span><br><?= e($e($result->nome ?? '')) ?></td>
     </tr>
 </table>
 
@@ -92,8 +92,8 @@ $textos = [
     if (trim(strip_tags((string) $texto)) === '') {
         continue;
     } ?>
-    <h2><?= $e($rotulo) ?></h2>
-    <div class="texto"><?= nl2br($e(strip_tags((string) $texto))) ?></div>
+    <h2><?= e($e($rotulo)) ?></h2>
+    <div class="texto"><?= componenteConteudo(new HtmlSeguro(nl2br($e(strip_tags((string) $texto))))) ?></div>
 <?php } ?>
 
 <?php if ($servicos) { ?>
@@ -104,10 +104,10 @@ $textos = [
             $qtd = (float) ($s->quantidade ?? 1);
             $preco = (float) ($s->preco ?? ($s->precoVenda ?? 0)); ?>
             <tr>
-                <td><?= $e($s->nome ?? '') ?></td>
-                <td class="num"><?= $e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ',')) ?></td>
-                <td class="num"><?= $dinheiro($preco) ?></td>
-                <td class="num"><?= $dinheiro($s->subTotal ?? $preco * $qtd) ?></td>
+                <td><?= e($e($s->nome ?? '')) ?></td>
+                <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
+                <td class="num"><?= e($dinheiro($preco)) ?></td>
+                <td class="num"><?= e($dinheiro($s->subTotal ?? $preco * $qtd)) ?></td>
             </tr>
         <?php } ?>
     </table>
@@ -121,10 +121,10 @@ $textos = [
             $qtd = (float) ($p->quantidade ?? 0);
             $preco = (float) ($p->preco ?? ($p->precoVenda ?? 0)); ?>
             <tr>
-                <td><?= $e($p->descricao ?? '') ?></td>
-                <td class="num"><?= $e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ',')) ?></td>
-                <td class="num"><?= $dinheiro($preco) ?></td>
-                <td class="num"><?= $dinheiro($p->subTotal ?? $preco * $qtd) ?></td>
+                <td><?= e($e($p->descricao ?? '')) ?></td>
+                <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
+                <td class="num"><?= e($dinheiro($preco)) ?></td>
+                <td class="num"><?= e($dinheiro($p->subTotal ?? $preco * $qtd)) ?></td>
             </tr>
         <?php } ?>
     </table>
@@ -133,11 +133,11 @@ $textos = [
 <?php if ($servicos || $produtos) { ?>
     <div class="total">
         <?php if ($comDesconto > 0 && $comDesconto < $total) { ?>
-            Subtotal <?= $dinheiro($total) ?><br>
-            Desconto <?= $dinheiro($total - $comDesconto) ?><br>
-            <b>Total <?= $dinheiro($comDesconto) ?></b>
+            Subtotal <?= e($dinheiro($total)) ?><br>
+            Desconto <?= e($dinheiro($total - $comDesconto)) ?><br>
+            <b>Total <?= e($dinheiro($comDesconto)) ?></b>
         <?php } else { ?>
-            <b>Total <?= $dinheiro($total) ?></b>
+            <b>Total <?= e($dinheiro($total)) ?></b>
         <?php } ?>
     </div>
 <?php } ?>
@@ -145,8 +145,8 @@ $textos = [
 <?php if (! empty($result->garantia) || ! empty($result->textoGarantia)) { ?>
     <h2>Garantia</h2>
     <div class="texto">
-        <?= ! empty($result->garantia) ? $e($result->garantia) . ' dia(s). ' : '' ?>
-        <?= nl2br($e(strip_tags((string) ($result->textoGarantia ?? '')))) ?>
+        <?= e(! empty($result->garantia) ? $e($result->garantia) . ' dia(s). ' : '') ?>
+        <?= componenteConteudo(new HtmlSeguro(nl2br($e(strip_tags((string) ($result->textoGarantia ?? '')))))) ?>
     </div>
 <?php } ?>
 

@@ -1,16 +1,23 @@
 <?php
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Meu relatório',
-    'header_icone' => 'bx-bar-chart-alt-2',
-    'header_sub'   => 'O que você registrou nos projetos',
+    'titulo' => 'Meu relatório',
+    'header_sub' => 'O que você registrou nos projetos',
 ]);
 
 $projetos = isset($relatorio['projetos']) ? $relatorio['projetos'] : [];
 $totais   = isset($relatorio['totais']) ? $relatorio['totais'] : [];
-$tot = function ($k) use ($totais) { return (int) ($totais[$k] ?? 0); };
-$dd = function ($d) { return $d ? date('d/m', strtotime($d)) : ''; };
-$qtd = function ($v) { return rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ','); };
-$url = function ($tipo, $data) { return site_url('tecnico/meu_relatorio?tipo=' . $tipo . '&data=' . $data); };
+$tot = function ($k) use ($totais) {
+    return (int) ($totais[$k] ?? 0);
+};
+$dd = function ($d) {
+    return $d ? date('d/m', strtotime($d)) : '';
+};
+$qtd = function ($v) {
+    return rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
+};
+$url = function ($tipo, $data) {
+    return site_url('tecnico/meu_relatorio?tipo=' . $tipo . '&data=' . $data);
+};
 $hoje = date('Y-m-d');
 $ref = $periodo['inicio'];
 // Uma linha por avanço de ponto: "29/10 14:05 · CAM-07 (Corredor B) → Cabo passado · 35 m".
@@ -56,112 +63,88 @@ foreach ($projetos as $pj) {
 }
 ?>
 
-<div class="tec-container">
+<div class="flex flex-col gap-4" <?= js_module('tecnico/compartilhar') ?>>
+    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" aria-label="Período do relatório">
+        <div class="flex items-center justify-between gap-2">
+            <?= component('button', ['label' => 'Período anterior', 'icon' => 'chevron-left', 'icon_only' => true, 'variant' => 'ghost', 'href' => $url($tipo, $periodo['anterior']), 'class' => 'min-h-12 min-w-12']) ?>
+            <strong class="flex-1 text-center text-label-md text-text"><?= e($periodo['rotulo']) ?></strong>
+            <?= component('button', ['label' => 'Próximo período', 'icon' => 'chevron-right', 'icon_only' => true, 'variant' => 'ghost', 'href' => $url($tipo, $periodo['proximo']), 'class' => 'min-h-12 min-w-12']) ?>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+            <?php foreach (['diario' => 'Dia', 'semanal' => 'Semana', 'mensal' => 'Mês'] as $k => $nome) { ?>
+                <a href="<?= e($url($k, $ref)) ?>" class="inline-flex min-h-12 items-center justify-center rounded-full border text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring <?= $tipo === $k ? 'border-primary bg-primary-tint font-semibold text-text' : 'border-border text-muted hover:text-text' ?>"<?= $tipo === $k ? ' aria-current="true"' : '' ?>><?= e($nome) ?></a>
+            <?php } ?>
+        </div>
+    </section>
 
-    <h2 class="tec-section-title"><i class='bx bx-bar-chart-alt-2'></i> Meu relatório</h2>
-    <div class="info-card" style="text-align:center;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <a href="<?= $url($tipo, $periodo['anterior']) ?>" class="btn-tec ghost" style="min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:1.4em;" aria-label="Período anterior">&lsaquo;</a>
-            <strong style="flex:1;"><?= html_escape($periodo['rotulo']) ?></strong>
-            <a href="<?= $url($tipo, $periodo['proximo']) ?>" class="btn-tec ghost" style="min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:1.4em;" aria-label="Próximo período">&rsaquo;</a>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px;">
-            <?php foreach (['diario' => 'Dia', 'semanal' => 'Semana', 'mensal' => 'Mês'] as $k => $nome): ?>
-                <a href="<?= $url($k, $ref) ?>" class="btn-tec <?= $tipo === $k ? 'primary' : 'ghost' ?>" style="flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none;"><?= $nome ?></a>
-            <?php endforeach; ?>
-        </div>
+    <div class="grid grid-cols-2 gap-3">
+        <?php foreach ([['registros', 'Registros', 'pencil'], ['projetos', 'Projetos', 'folder-open'], ['fotos', 'Fotos', 'camera'], ['ocorrencias', 'Ocorrências', 'circle-alert'], ['avancos', 'Pontos avançados', 'git-branch'], ['cabo_m', 'Cabo (m)', 'ruler']] as $c) { ?>
+            <?= component('kpi-card', ['label' => $c[1], 'value' => $c[0] === 'cabo_m' ? $qtd($totais['cabo_m'] ?? 0) : $tot($c[0]), 'icon' => $c[2], 'accent' => $c[0] === 'ocorrencias' ? 'warning' : 'neutral']) ?>
+        <?php } ?>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;">
-        <?php foreach ([['registros', 'Registros', 'bx-edit'], ['projetos', 'Projetos', 'bx-network-chart'], ['fotos', 'Fotos', 'bx-camera'], ['ocorrencias', 'Ocorrências', 'bx-error'], ['avancos', 'Pontos avançados', 'bx-git-branch'], ['cabo_m', 'Cabo (m)', 'bx-git-commit']] as $c): ?>
-            <div class="info-card" style="text-align:center;margin:0;">
-                <i class='bx <?= $c[2] ?>' style="font-size:1.4em;"></i>
-                <div style="font-size:1.6em;font-weight:700;"><?= $c[0] === 'cabo_m' ? $qtd($totais['cabo_m'] ?? 0) : $tot($c[0]) ?></div>
-                <small style="color:var(--tec-muted, #888);"><?= $c[1] ?></small>
-            </div>
-        <?php endforeach; ?>
-    </div>
+    <?php if (empty($projetos)) { ?>
+        <?= component('empty-state', [
+            'title' => 'Nenhum registro neste período',
+            'icon' => 'folder-open',
+            'action' => component('button', ['label' => 'Ir para meus projetos', 'icon' => 'folder-open', 'variant' => 'outline', 'href' => site_url('tecnico/projetos'), 'class' => 'min-h-12']),
+        ]) ?>
+    <?php } else { ?>
+        <?php foreach ($projetos as $pj) {
+            $o = $pj['obra'];
+            $pct = max(0, min(100, (float) $o['percentual_concluido'])); ?>
+            <article class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+                <header class="flex flex-col gap-1">
+                    <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('folder-open', ['class' => 'size-4']) ?><?= e($o['nome']) ?></h2>
+                    <p class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('user', ['class' => 'size-4']) ?><?= e($o['cliente'] ?: '—') ?></p>
+                    <progress class="h-2 w-full" max="100" value="<?= (int) round($pct) ?>" aria-label="Progresso do projeto <?= e($o['nome']) ?>"></progress>
+                    <span class="text-caption text-muted"><?= e(number_format((float) $o['percentual_concluido'], 1, ',', '.')) ?>% concluído</span>
+                </header>
 
-    <?php if (empty($projetos)): ?>
-        <div class="empty-state">
-            <i class='bx bx-folder-open'></i>
-            <p>Nenhum registro neste período.</p>
-            <a href="<?= site_url('tecnico/projetos') ?>" class="btn-tec primary" style="min-height:48px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;"><i class='bx bx-network-chart'></i> Ir para meus projetos</a>
-        </div>
-    <?php else: ?>
-        <?php foreach ($projetos as $pj): $o = $pj['obra']; ?>
-            <div class="os-card">
-                <div class="os-head">
-                    <span class="os-num"><i class='bx bx-network-chart'></i> <?= html_escape($o['nome']) ?></span>
-                </div>
-                <div class="os-cliente"><i class='bx bx-user'></i> <?= html_escape($o['cliente'] ?: '—') ?></div>
-                <div style="margin:8px 0 4px;">
-                    <div style="background:var(--tec-surface-2, #e9ecef);border-radius:6px;height:8px;overflow:hidden;">
-                        <div style="background:var(--tec-success, #2b7);height:8px;width:<?= max(0, min(100, (float) $o['percentual_concluido'])) ?>%;"></div>
+                <?php if (! empty($pj['avancos'] ?? [])) { ?>
+                    <div class="border-t border-border pt-3">
+                        <h3 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('git-branch', ['class' => 'size-4']) ?>Pontos avançados</h3>
+                        <?php foreach ($pj['avancos'] as $av) { ?>
+                            <p class="mt-1 text-body-md text-muted"><?= e($linhaAvanco($av)) ?></p>
+                        <?php } ?>
                     </div>
-                    <small style="color:var(--tec-muted, #888);"><?= number_format((float) $o['percentual_concluido'], 1, ',', '.') ?>% concluído</small>
-                </div>
+                <?php } ?>
 
-                <?php if (!empty($pj['avancos'] ?? [])): ?>
-                    <div style="border-top:1px solid var(--tec-line, #eee);padding:10px 0;">
-                        <strong><i class='bx bx-git-branch'></i> Pontos avançados</strong>
-                        <?php foreach ($pj['avancos'] as $av): ?>
-                            <div style="margin-top:4px;font-size:.92em;color:var(--tec-muted, #555);"><?= html_escape($linhaAvanco($av)) ?></div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-
-                <?php foreach ($pj['registros'] as $r): ?>
-                    <div style="border-top:1px solid var(--tec-line, #eee);padding:10px 0;">
-                        <strong><i class='bx bx-calendar'></i> <?= html_escape($dd($r['data'])) ?></strong>
-                        <div style="margin-top:4px;"><?= nl2br(html_escape((string) $r['atividades'])) ?></div>
-                        <?php if (trim((string) $r['ocorrencias']) !== ''): ?>
-                            <div style="margin-top:6px;padding:8px;border-left:4px solid var(--tec-danger, #e74c3c);background:var(--tec-danger-bg, #fdecea);border-radius:4px;">
-                                <strong><i class='bx bx-error'></i> Ocorrência:</strong> <?= nl2br(html_escape((string) $r['ocorrencias'])) ?>
+                <?php foreach ($pj['registros'] as $r) { ?>
+                    <div class="flex flex-col gap-2 border-t border-border pt-3">
+                        <h3 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('calendar', ['class' => 'size-4']) ?><?= e($dd($r['data'])) ?></h3>
+                        <p class="text-body-md text-text"><?= nl2br(e((string) $r['atividades'])) ?></p>
+                        <?php if (trim((string) $r['ocorrencias']) !== '') { ?>
+                            <p class="rounded-md border-l-4 border-danger bg-danger-soft p-2 text-body-md text-danger-ink"><strong class="font-semibold">Ocorrência:</strong> <?= nl2br(e((string) $r['ocorrencias'])) ?></p>
+                        <?php } ?>
+                        <?php foreach (['materiais' => 'Material', 'servicos' => 'Serviço'] as $ch => $rot) { ?>
+                            <?php if (! empty($r[$ch])) { ?>
+                                <?php $partes = [];
+                                foreach ($r[$ch] as $it) {
+                                    $partes[] = ($it['descricao'] ?: '—') . ' (' . $qtd($it['quantidade']) . ')';
+                                } ?>
+                                <p class="text-body-md text-muted"><strong class="font-semibold text-text"><?= e($rot) ?>:</strong> <?= e(implode(', ', $partes)) ?></p>
+                            <?php } ?>
+                        <?php } ?>
+                        <?php if (! empty($r['fotos'])) { ?>
+                            <div class="flex flex-wrap gap-2">
+                                <?php foreach ($r['fotos'] as $fid) { ?>
+                                    <a href="<?= e(site_url('obras/fotoRdo/' . (int) $fid)) ?>" target="_blank" rel="noopener" class="focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"><img src="<?= e(site_url('obras/fotoRdo/' . (int) $fid)) ?>" loading="lazy" alt="Foto do registro" class="size-21 rounded-md object-cover"></a>
+                                <?php } ?>
                             </div>
-                        <?php endif; ?>
-                        <?php foreach (['materiais' => 'Material', 'servicos' => 'Serviço'] as $ch => $rot): ?>
-                            <?php if (!empty($r[$ch])): ?>
-                                <div style="margin-top:6px;font-size:.92em;color:var(--tec-muted, #555);">
-                                    <strong><?= $rot ?>:</strong>
-                                    <?php $parts = []; foreach ($r[$ch] as $it) { $parts[] = html_escape($it['descricao'] ?: '—') . ' (' . $qtd($it['quantidade']) . ')'; } echo implode(', ', $parts); ?>
-                                </div>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                        <?php if (!empty($r['fotos'])): ?>
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                                <?php foreach ($r['fotos'] as $fid): ?>
-                                    <a href="<?= site_url('obras/fotoRdo/' . (int) $fid) ?>" target="_blank" rel="noopener"><img src="<?= site_url('obras/fotoRdo/' . (int) $fid) ?>" loading="lazy" alt="Foto do registro" style="width:84px;height:84px;object-fit:cover;border-radius:6px;"></a>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endif; ?>
+                        <?php } ?>
                     </div>
-                <?php endforeach; ?>
+                <?php } ?>
 
-                <div class="os-foot">
-                    <span></span>
-                    <a href="<?= site_url('tecnico/projeto/' . (int) $o['idObra']) ?>" class="btn-tec primary" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;">Abrir projeto <i class='bx bx-right-arrow-alt'></i></a>
+                <div class="flex justify-end border-t border-border pt-3">
+                    <?= component('button', ['label' => 'Abrir projeto', 'icon' => 'chevron-right', 'variant' => 'outline', 'href' => site_url('tecnico/projeto/' . (int) $o['idObra']), 'class' => 'min-h-11']) ?>
                 </div>
-            </div>
-        <?php endforeach; ?>
+            </article>
+        <?php } ?>
 
-        <button type="button" id="btn-compartilhar" class="btn-tec ghost" style="width:100%;min-height:48px;margin-top:8px;"><i class='bx bx-share-alt'></i> Compartilhar resumo</button>
-        <script nonce="<?= csp_nonce() ?>">
-        (function () {
-            var texto = <?= json_encode($txt, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-            var btn = document.getElementById('btn-compartilhar');
-            btn.addEventListener('click', function () {
-                if (navigator.share) {
-                    navigator.share({ title: 'Meu relatório', text: texto }).catch(function () {});
-                } else if (navigator.clipboard) {
-                    navigator.clipboard.writeText(texto).then(function () { btn.textContent = 'Resumo copiado!'; });
-                }
-            });
-        })();
-        </script>
-    <?php endif; ?>
+        <?= component('button', ['label' => 'Compartilhar resumo', 'icon' => 'share-2', 'variant' => 'outline', 'type' => 'button', 'class' => 'min-h-12 w-full', 'attrs' => ['data-compartilhar' => '']]) ?>
+        <?= page_data('tec-resumo', $txt) ?>
+    <?php } ?>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'projetos', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-</body>
-</html>

@@ -8,7 +8,7 @@
  * - POST nunca passa por cache: a fila offline (assets/js/fila-offline.js) cuida dos envios.
  * - A tela de login apaga estes caches (aparelho compartilhado).
  */
-var VERSAO = 'v9';
+var VERSAO = 'v12';
 var CACHE_ESTATICOS = 'mapos-tecnico-estaticos-' + VERSAO;
 var CACHE_PAGINAS = 'mapos-tecnico-paginas-' + VERSAO;
 var BASE = new URL('./', self.location).pathname;          // raiz do Map-OS (aceita subpasta)
@@ -17,25 +17,14 @@ var PAGINA_OFFLINE = BASE + 'assets/pwa/offline.html';
 
 var PRE_CACHE = [
     PAGINA_OFFLINE,
-    BASE + 'assets/css/bootstrap.min.css',
-    BASE + 'assets/boxicons/css/boxicons.min.css',
-    BASE + 'assets/css/tecnico.css',
-    BASE + 'assets/css/tecnico-atendimento.css',
-    BASE + 'assets/css/tecnico-inicio.css',
-    BASE + 'assets/js/jquery-3.7.1.min.js',
-    BASE + 'assets/js/jquery-migrate-3.4.1.min.js',
-    BASE + 'assets/js/acoes.js',
-    BASE + 'assets/js/foto-compacta.js',
-    BASE + 'assets/js/etiqueta-camera.js',
-    BASE + 'assets/js/jsQR.js',
+    BASE + 'assets/js/lib/acoes.js',
+    BASE + 'assets/js/lib/foto-compacta.js',
+    BASE + 'assets/js/lib/etiqueta-camera.js',
+    BASE + 'assets/js/lib/jsqr.js',
+    BASE + 'assets/js/terceiros/jsQR.js',
     BASE + 'assets/js/fila-offline.js',
     BASE + 'assets/js/pwa-tecnico.js',
-    BASE + 'assets/js/menu-tecnico.js',
-    BASE + 'assets/js/checkin.js',
-    BASE + 'assets/js/checkin-fotos.js',
-    BASE + 'assets/js/assinatura-canvas.js',
-    BASE + 'assets/js/assinatura-fullscreen.js',
-    BASE + 'assets/js/csrf.js',
+    BASE + 'assets/js/lib/assinatura.js',
     BASE + 'assets/img/favicon.png',
     BASE + 'assets/pwa/icone-192.png',
     BASE + 'assets/pwa/icone-512.png',

@@ -1,74 +1,52 @@
 <?php
-$csrf_n = $this->security->get_csrf_token_name();
-$csrf_h = $this->security->get_csrf_hash();
+/**
+ * Motivos de "Não realizado" (cadastro simples). Mensagens de sucesso/erro
+ * aparecem como toast, pela moldura (tecnico/_nav).
+ *
+ * @var list<object> $motivos
+ */
+$this->load->helper('tecnico_ui');
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Motivos de Não Realizado',
-    'header_icone' => 'bx-cog',
-    'voltar_url'   => site_url('tecnico/nao_realizadas'),
+    'titulo' => 'Motivos de Não Realizado',
+    'voltar_url' => site_url('tecnico/nao_realizadas'),
 ]);
 ?>
-
-<div class="tec-container">
-
-    <?php if ($this->session->flashdata('success')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-success, #2ecc71); color:var(--tec-success, #2ecc71);">
-            <i class='bx bx-check-circle'></i> <?= $this->session->flashdata('success') ?>
-        </div>
-    <?php endif; ?>
-    <?php if ($this->session->flashdata('error')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-danger, #e74c3c); color:var(--tec-danger, #e74c3c);">
-            <i class='bx bx-error-circle'></i> <?= $this->session->flashdata('error') ?>
-        </div>
-    <?php endif; ?>
-
-    <!-- Adicionar motivo -->
-    <div class="info-card">
-        <h3><i class='bx bx-plus-circle'></i> Novo motivo</h3>
-        <form method="post" action="<?= site_url('tecnico/salvar_motivo_nao_realizado') ?>" style="display:flex; gap:8px; align-items:stretch;">
-            <input type="hidden" name="<?= $csrf_n ?>" value="<?= $csrf_h ?>">
-            <input class="form-control" type="text" name="nome" maxlength="120" required placeholder="Ex.: Falta de energia no local"
-                style="flex:1; padding:11px 12px; border:1px solid var(--tec-input-line,rgba(0,0,0,.15)); border-radius:10px; font-size:15px; background:var(--tec-input-bg,transparent); color:inherit;">
-            <button type="submit" class="btn-tec primary"><i class='bx bx-plus'></i></button>
-        </form>
-    </div>
-
-    <!-- Lista de motivos -->
-    <h2 class="tec-section-title"><i class='bx bx-list-ul'></i> Motivos cadastrados</h2>
-
-    <?php if (empty($motivos)): ?>
-        <div class="empty-state">
-            <i class='bx bx-inbox'></i>
-            <p>Nenhum motivo cadastrado.</p>
-        </div>
-    <?php else: ?>
-        <?php foreach ($motivos as $m): ?>
-            <div class="info-card" style="display:flex; align-items:center; justify-content:space-between; gap:10px; <?= empty($m->ativo) ? 'opacity:.55;' : '' ?>">
-                <span style="font-size:15px;">
-                    <i class='bx bx-purchase-tag' style="color:var(--tec-muted, #8a8fa3);"></i>
-                    <?= html_escape($m->nome) ?>
-                    <?php if (empty($m->ativo)): ?>
-                        <span class="badge-status pendente" style="font-size:10px;">Inativo</span>
-                    <?php endif; ?>
-                </span>
-                <?php if (empty($m->ativo)): ?>
-                    <a href="<?= site_url('tecnico/reativar_motivo_nao_realizado/' . (int) $m->idMotivo) ?>"
-                        class="btn-tec ghost" title="Reativar"><i class='bx bx-refresh'></i></a>
-                <?php else: ?>
-                    <a href="<?= site_url('tecnico/remover_motivo_nao_realizado/' . (int) $m->idMotivo) ?>"
-                        class="btn-tec danger" title="Remover"
-                        data-confirmar="Remover este motivo? Se já foi usado, ele apenas será desativado.">
-                        <i class='bx bx-trash'></i>
-                    </a>
-                <?php endif; ?>
+<div class="flex flex-col gap-4">
+    <section class="rounded-xl border border-border bg-surface p-4" aria-labelledby="novo-motivo">
+        <h2 id="novo-motivo" class="mb-3 text-label-md text-text">Novo motivo</h2>
+        <form method="post" action="<?= e(site_url('tecnico/salvar_motivo_nao_realizado')) ?>" <?= js_module('formulario/padrao') ?> novalidate class="flex items-end gap-2">
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+            <div class="flex-1">
+                <?= component('input', ['name' => 'nome', 'label' => 'Motivo', 'placeholder' => 'Ex.: Falta de energia no local', 'required' => true, 'attrs' => ['maxlength' => 120]]) ?>
             </div>
-        <?php endforeach; ?>
-    <?php endif; ?>
+            <?= component('button', ['label' => 'Adicionar motivo', 'icon' => 'plus', 'icon_only' => true, 'type' => 'submit', 'class' => 'min-h-11']) ?>
+        </form>
+    </section>
 
-    <p style="font-size:12px; color:var(--tec-muted, #8a8fa3); margin-top:12px;">
-        Motivos já usados em registros são desativados (não apagados) para preservar o histórico.
-    </p>
+    <h2 class="text-heading-sm text-text">Motivos cadastrados</h2>
+
+    <?php if (empty($motivos)) { ?>
+        <?= component('empty-state', ['title' => 'Nenhum motivo cadastrado', 'icon' => 'inbox']) ?>
+    <?php } else { ?>
+        <ul class="flex flex-col gap-2">
+            <?php foreach ($motivos as $m) { ?>
+                <li class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 <?= empty($m->ativo) ? 'opacity-70' : '' ?>">
+                    <span class="flex min-w-0 items-center gap-2 text-body-md text-text">
+                        <?= e($m->nome) ?>
+                        <form method="post" action="<?= e(site_url('tecnico/' . (empty($m->ativo) ? 'reativar' : 'remover') . '_motivo_nao_realizado/' . (int) $m->idMotivo)) ?>" <?= empty($m->ativo) ? '' : 'data-confirmar="Remover este motivo? Se já foi usado, ele apenas será desativado."' ?>>
+                        <?= tecnicoCsrf() ?>
+                        <?php if (empty($m->ativo)) { ?>
+                            <?= component('button', ['label' => 'Reativar ' . $m->nome, 'icon' => 'rotate-ccw', 'icon_only' => true, 'variant' => 'ghost', 'type' => 'submit', 'class' => 'min-h-11 min-w-11']) ?>
+                        <?php } else { ?>
+                            <?= component('button', ['label' => 'Remover ' . $m->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'type' => 'submit', 'class' => 'min-h-11 min-w-11 hover:text-danger-ink']) ?>
+                        <?php } ?>
+                    </form>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } ?>
+
+    <p class="text-caption text-muted">Motivos já usados em registros são desativados (não apagados) para preservar o histórico.</p>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-</body>
-</html>

@@ -1,90 +1,104 @@
 <?php
-$fmt = function ($min) { return $this->rh_calculo->minParaHoras($min); };
-$brl = function ($v) { return number_format($v, 2, ',', '.'); };
+$fmt = function ($min) {
+    return $this->rh_calculo->minParaHoras($min);
+};
+$brl = function ($v) {
+    return number_format($v, 2, ',', '.');
+};
 $emp = $emitente ?? null;
 $compLabel = date('m/Y', strtotime($competencia . '-01'));
-$lblTipo = ['hora_extra'=>'Horas extras','adicional'=>'Adicional','comissao'=>'Comissão','bonus'=>'Bônus','adiantamento'=>'Adiantamento','desconto'=>'Desconto','falta'=>'Falta','vale'=>'Vale','inss'=>'INSS','irrf'=>'IRRF','vale_transporte'=>'Vale-transporte'];
+$lblTipo = ['hora_extra' => 'Horas extras', 'adicional' => 'Adicional', 'comissao' => 'Comissão', 'bonus' => 'Bônus', 'adiantamento' => 'Adiantamento', 'desconto' => 'Desconto', 'falta' => 'Falta', 'vale' => 'Vale', 'inss' => 'INSS', 'irrf' => 'IRRF', 'vale_transporte' => 'Vale-transporte'];
 $itens = $dados['resumo']['itens'];
-$proventosItens = array_filter($itens, function ($i) { return $i->natureza !== 'desconto'; });
-$descontosItens = array_filter($itens, function ($i) { return $i->natureza === 'desconto'; });
+$proventosItens = array_filter($itens, function ($i) {
+    return $i->natureza !== 'desconto';
+});
+$descontosItens = array_filter($itens, function ($i) {
+    return $i->natureza === 'desconto';
+});
 $h = $dados['horas'];
 $fgts = $dados['fgts'] ?? ($dados['resumo']['fgts'] ?? 0);
+$this->load->view('rh/partes/pdf-inicio');
+$this->load->view('rh/partes/pdf-cabecalho', ['emitente' => $emp, 'titulo' => 'RECIBO DE PAGAMENTO', 'linha2' => 'Competência: ' . $compLabel]);
 ?>
-<style>
-    body { font-family: sans-serif; font-size: 12px; color: #222; }
-    .cab { border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 12px; }
-    h2 { margin: 0; font-size: 16px; }
-    .info td { padding: 2px 4px; }
-    table.itens { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    table.itens th, table.itens td { border: 1px solid #999; padding: 4px 6px; }
-    table.itens th { background: #eee; text-align: left; }
-    .num { text-align: right; }
-    .sec { background: #f2f2f2; font-weight: bold; }
-    .tot { font-weight: bold; }
-    .resumo-horas td { border: 1px solid #ccc; padding: 4px 6px; }
-    .assinaturas { margin-top: 46px; width: 100%; }
-    .assinaturas td { border: none; border-top: 1px solid #333; text-align: center; padding-top: 4px; width: 45%; }
-</style>
-
-<div class="cab">
-    <table style="width:100%"><tr>
-        <td style="text-align:left"><h2><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></h2>
-            <?php if (! empty($emp->cnpj)): ?><div>CNPJ: <?= htmlspecialchars($emp->cnpj) ?></div><?php endif; ?></td>
-        <td style="text-align:right"><strong>RECIBO DE PAGAMENTO</strong><br>Competência: <?= $compLabel ?></td>
-    </tr></table>
-</div>
-
-<table class="info" style="width:100%">
+<table class="w-full">
     <tr>
-        <td><strong>Colaborador:</strong> <?= htmlspecialchars($colaborador->nome) ?></td>
-        <td><strong>Cargo:</strong> <?= htmlspecialchars($colaborador->cargo ?: '-') ?></td>
+        <td class="px-1 py-1"><b>Colaborador:</b> <?= e($colaborador->nome) ?></td>
+        <td class="px-1 py-1"><b>Cargo:</b> <?= e($colaborador->cargo ?: '-') ?></td>
     </tr>
     <tr>
-        <td><strong>Admissão:</strong> <?= $colaborador->admissao ? date('d/m/Y', strtotime($colaborador->admissao)) : '-' ?></td>
-        <td><strong>Contrato:</strong> <?= htmlspecialchars($colaborador->tipo_contrato ?? '-') ?></td>
+        <td class="px-1 py-1"><b>Admissão:</b> <?= $colaborador->admissao ? e(date('d/m/Y', strtotime($colaborador->admissao))) : '-' ?></td>
+        <td class="px-1 py-1"><b>Contrato:</b> <?= e($colaborador->tipo_contrato ?? '-') ?></td>
     </tr>
 </table>
 
-<table class="itens">
-    <thead><tr><th>Descrição</th><th class="num" style="width:120px">Proventos</th><th class="num" style="width:120px">Descontos</th></tr></thead>
+<table class="mt-2 w-full">
+    <thead>
+        <tr>
+            <th class="rel-th text-left">Descrição</th>
+            <th class="rel-th w-30 text-right">Proventos</th>
+            <th class="rel-th w-30 text-right">Descontos</th>
+        </tr>
+    </thead>
     <tbody>
-        <tr><td>Salário base</td><td class="num"><?= $brl($dados['salario_base']) ?></td><td class="num">—</td></tr>
-        <?php foreach ($proventosItens as $it): ?>
-            <tr><td><?= htmlspecialchars($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                <td class="num"><?= $brl($it->valor) ?></td><td class="num">—</td></tr>
-        <?php endforeach; ?>
-        <?php foreach ($descontosItens as $it): ?>
-            <tr><td><?= htmlspecialchars($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                <td class="num">—</td><td class="num"><?= $brl($it->valor) ?></td></tr>
-        <?php endforeach; ?>
+        <tr>
+            <td class="rel-td">Salário base</td>
+            <td class="rel-td text-right"><?= e($brl($dados['salario_base'])) ?></td>
+            <td class="rel-td text-right">—</td>
+        </tr>
+        <?php foreach ($proventosItens as $it) { ?>
+            <tr>
+                <td class="rel-td"><?= e($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
+                <td class="rel-td text-right"><?= e($brl($it->valor)) ?></td>
+                <td class="rel-td text-right">—</td>
+            </tr>
+        <?php } ?>
+        <?php foreach ($descontosItens as $it) { ?>
+            <tr>
+                <td class="rel-td"><?= e($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
+                <td class="rel-td text-right">—</td>
+                <td class="rel-td text-right"><?= e($brl($it->valor)) ?></td>
+            </tr>
+        <?php } ?>
     </tbody>
     <tfoot>
-        <tr class="sec"><td class="num">Totais</td><td class="num"><?= $brl($dados['proventos']) ?></td><td class="num"><?= $brl($dados['descontos']) ?></td></tr>
-        <tr class="tot"><td colspan="2" class="num">LÍQUIDO A RECEBER</td><td class="num">R$ <?= $brl($dados['liquido']) ?></td></tr>
+        <tr>
+            <td class="rel-total text-right">Totais</td>
+            <td class="rel-total text-right"><?= e($brl($dados['proventos'])) ?></td>
+            <td class="rel-total text-right"><?= e($brl($dados['descontos'])) ?></td>
+        </tr>
+        <tr>
+            <td class="rel-total text-right" colspan="2">LÍQUIDO A RECEBER</td>
+            <td class="rel-total text-right">R$ <?= e($brl($dados['liquido'])) ?></td>
+        </tr>
     </tfoot>
 </table>
 
-<div style="margin-top:12px"><strong>Resumo de horas (competência):</strong></div>
-<table class="resumo-horas" style="width:100%;border-collapse:collapse;margin-top:4px">
+<div class="mt-3"><b>Resumo de horas (competência):</b></div>
+<table class="mt-1 w-full">
     <tr>
-        <td>Trabalhadas: <?= $fmt($h['minutos_trabalhados'] ?? 0) ?></td>
-        <td>Extras 50%: <?= $fmt($h['minutos_extras_50'] ?? 0) ?></td>
-        <td>Extras 100%: <?= $fmt($h['minutos_extras_100'] ?? 0) ?></td>
-        <td>Faltas: <?= $fmt($h['minutos_faltas'] ?? 0) ?></td>
-        <td>Saldo banco: <?= $fmt($h['saldo_banco_min'] ?? 0) ?></td>
+        <td class="rel-td">Trabalhadas: <?= e($fmt($h['minutos_trabalhados'] ?? 0)) ?></td>
+        <td class="rel-td">Extras 50%: <?= e($fmt($h['minutos_extras_50'] ?? 0)) ?></td>
+        <td class="rel-td">Extras 100%: <?= e($fmt($h['minutos_extras_100'] ?? 0)) ?></td>
+        <td class="rel-td">Faltas: <?= e($fmt($h['minutos_faltas'] ?? 0)) ?></td>
+        <td class="rel-td">Saldo banco: <?= e($fmt($h['saldo_banco_min'] ?? 0)) ?></td>
     </tr>
 </table>
 
-<?php if ($fgts > 0): ?>
-<div style="margin-top:10px;font-size:11px">
-    <strong>FGTS (depósito do empregador — não descontado do colaborador):</strong> R$ <?= $brl($fgts) ?>
+<?php if ($fgts > 0) { ?>
+<div class="mt-3 text-xs">
+    <b>FGTS (depósito do empregador — não descontado do colaborador):</b> R$ <?= e($brl($fgts)) ?>
 </div>
-<?php endif; ?>
+<?php } ?>
 
-<table class="assinaturas">
-    <tr><td>Colaborador</td><td><?= htmlspecialchars($emp->nome ?? 'Empresa') ?></td></tr>
+<table class="mt-12 w-full">
+    <tr>
+        <td class="w-72 border-t border-ink pt-1 text-center">Colaborador</td>
+        <td class="w-12"></td>
+        <td class="w-72 border-t border-ink pt-1 text-center"><?= e($emp->nome ?? 'Empresa') ?></td>
+    </tr>
 </table>
 
-<div style="text-align:right;margin-top:10px;font-size:9px;color:#888">
+<div class="rel-rodape">
     Demonstrativo com descontos legais configurados (CLT). Emitido em <?= date('d/m/Y H:i') ?>.
 </div>
+<?php $this->load->view('rh/partes/pdf-fim'); ?>

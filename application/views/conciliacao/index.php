@@ -1,72 +1,64 @@
-<?php $csrf = '<input type="hidden" name="' . $this->security->get_csrf_token_name() . '" value="' . $this->security->get_csrf_hash() . '" />'; ?>
-<div class="row" style="margin-top: 0">
-    <div class="col-md-12">
-        <div class="ui-cabecalho">
-            <div>
-                <h1><i class="bx bx-transfer"></i> Conciliação bancária</h1>
-                <p>Compare o extrato do banco com seus lançamentos e confirme o que já foi pago ou recebido.</p>
-            </div>
-        </div>
+<?php
+/**
+ * Conciliação bancária: importa um extrato OFX e concilia cada transação com
+ * um lançamento.
+ *
+ * @var list<array{item: object, candidatos: list<object>}> $linhas
+ */
+$token = e($this->security->get_csrf_token_name());
+$hash = e($this->security->get_csrf_hash());
 
-        <div class="ui-dica">
-            <i class="bx bx-info-circle"></i>
-            <div>Como obter o arquivo: no internet banking, abra <strong>Extrato</strong>, escolha o período e use <strong>Exportar / Baixar em OFX</strong> (tamanho máximo 2 MB). Depois envie o arquivo abaixo e confirme cada transação com o lançamento sugerido.</div>
-        </div>
+$colunas = [
+    ['label' => 'Data', 'nowrap' => true, 'render' => static fn ($l) => date('d/m/Y', strtotime($l['item']->data))],
+    ['label' => 'Descrição', 'class' => 'min-w-40', 'render' => static fn ($l) => (string) $l['item']->descricao],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($l) => component('pill-status', ['label' => 'R$ ' . number_format((float) $l['item']->valor, 2, ',', '.'), 'variant' => $l['item']->valor >= 0 ? 'success' : 'danger', 'dot' => false])],
+    ['label' => 'Lançamento sugerido', 'class' => 'min-w-64', 'render' => static function ($l) use ($token, $hash) {
+        if (! $l['candidatos']) {
+            return component('pill-status', ['label' => 'Sem correspondência', 'variant' => 'neutral', 'dot' => false]);
+        }
+        $opcoes = [];
+        foreach ($l['candidatos'] as $c) {
+            $opcoes[(int) $c->idLancamentos] = '#' . (int) $c->idLancamentos . ' - ' . $c->descricao . ' (' . $c->cliente_fornecedor . ') venc. ' . date('d/m/Y', strtotime($c->data_vencimento));
+        }
+        $idForm = 'conciliar-' . (int) $l['item']->id;
 
-        <form action="<?= site_url('conciliacao/importar') ?>" method="post" enctype="multipart/form-data" class="ui-filtros">
-            <?= $csrf ?>
-            <div class="ui-campo">
-                <label for="ofx">Extrato OFX (até 2 MB)</label>
-                <input class="form-control" type="file" id="ofx" name="ofx" accept=".ofx" required />
-            </div>
-            <div class="ui-campo ui-campo-acao">
-                <button type="submit" class="button btn btn-success"><span class="button__icon"><i class="bx bx-upload"></i></span><span class="button__text2">Importar</span></button>
-            </div>
-        </form>
+        return [
+            new HtmlSeguro('<form id="' . $idForm . '" action="' . e(site_url('conciliacao/conciliar')) . '" method="post" class="flex flex-col gap-2 sm:flex-row sm:items-end"><input type="hidden" name="' . $token . '" value="' . $hash . '"><input type="hidden" name="item" value="' . (int) $l['item']->id . '"><div class="min-w-0 flex-1">'),
+            component('select', ['name' => 'lancamento', 'id' => 'lancamento-' . (int) $l['item']->id, 'label' => 'Lançamento correspondente', 'hide_label' => true, 'options' => $opcoes]),
+            new HtmlSeguro('</div>'),
+            component('button', ['label' => 'Conciliar', 'icon' => 'check', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit']),
+            new HtmlSeguro('</form>'),
+        ];
+    }],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($l) => [
+        new HtmlSeguro('<form action="' . e(site_url('conciliacao/ignorar')) . '" method="post"><input type="hidden" name="' . $token . '" value="' . $hash . '"><input type="hidden" name="item" value="' . (int) $l['item']->id . '">'),
+        component('button', ['label' => 'Ignorar', 'icon' => 'eye-off', 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit', 'attrs' => ['title' => 'Ignorar esta transação']]),
+        new HtmlSeguro('</form>'),
+    ]],
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Conciliação bancária</h1>
+        <p class="text-caption text-muted">Compare o extrato do banco com seus lançamentos e confirme o que já foi pago ou recebido.</p>
+    </header>
 
-        <div class="widget-box">
-            <div class="widget-content nopadding ui-tabela-rolagem">
-                <table class="table table-bordered">
-                    <thead>
-                        <tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Lançamento sugerido</th><th>Ações</th></tr>
-                    </thead>
-                    <tbody>
-                    <?php if (! $linhas) : ?>
-                        <tr><td colspan="5"><div class="ui-vazio"><i class="bx bx-check-circle"></i><strong>Nenhuma transação pendente</strong>Importe um extrato OFX para começar a conciliar.</div></td></tr>
-                    <?php endif; ?>
-                    <?php foreach ($linhas as $l) : $i = $l['item']; ?>
-                        <tr>
-                            <td><?= html_escape(date('d/m/Y', strtotime($i->data))) ?></td>
-                            <td><?= html_escape($i->descricao) ?></td>
-                            <td><span class="ui-selo <?= $i->valor >= 0 ? 'sucesso' : 'perigo' ?>">R$ <?= html_escape(number_format($i->valor, 2, ',', '.')) ?></span></td>
-                            <td>
-                            <?php if ($l['candidatos']) : ?>
-                                <form action="<?= site_url('conciliacao/conciliar') ?>" method="post" style="margin:0">
-                                    <?= $csrf ?>
-                                    <input type="hidden" name="item" value="<?= (int) $i->id ?>" />
-                                    <select class="form-select" name="lancamento" aria-label="Lançamento correspondente">
-                                    <?php foreach ($l['candidatos'] as $c) : ?>
-                                        <option value="<?= (int) $c->idLancamentos ?>">#<?= (int) $c->idLancamentos ?> - <?= html_escape($c->descricao) ?> (<?= html_escape($c->cliente_fornecedor) ?>) venc. <?= html_escape(date('d/m/Y', strtotime($c->data_vencimento))) ?></option>
-                                    <?php endforeach; ?>
-                                    </select>
-                                    <button type="submit" class="button btn btn-sm btn-success" title="Conciliar com o lançamento selecionado"><span class="button__icon"><i class="bx bx-check"></i></span><span class="button__text2">Conciliar</span></button>
-                                </form>
-                            <?php else : ?>
-                                <span class="ui-selo">Sem correspondência</span>
-                            <?php endif; ?>
-                            </td>
-                            <td>
-                                <form action="<?= site_url('conciliacao/ignorar') ?>" method="post" style="margin:0">
-                                    <?= $csrf ?>
-                                    <input type="hidden" name="item" value="<?= (int) $i->id ?>" />
-                                    <button type="submit" class="button btn btn-sm btn-warning" title="Ignorar esta transação"><span class="button__icon"><i class="bx bx-hide"></i></span><span class="button__text2">Ignorar</span></button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+    <?= component('alert', ['variant' => 'info', 'message' => 'Como obter o arquivo: no internet banking, abra Extrato, escolha o período e use Exportar / Baixar em OFX (tamanho máximo 2 MB). Depois envie o arquivo abaixo e confirme cada transação com o lançamento sugerido.']) ?>
+
+    <form action="<?= e(site_url('conciliacao/importar')) ?>" method="post" enctype="multipart/form-data" novalidate <?= js_module('formulario/padrao') ?> class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
+        <div class="flex min-w-0 flex-col gap-1.5">
+            <label for="ofx" class="text-label-md text-text">Extrato OFX (até 2 MB) <span class="text-danger-ink" aria-hidden="true">*</span></label>
+            <input type="file" id="ofx" name="ofx" accept=".ofx" required data-msg-vazio="Escolha o arquivo OFX."
+                   class="block w-full rounded-sm border border-input bg-field px-3 py-2 text-body-md text-text file:mr-3 file:rounded-sm file:border-0 file:bg-surface-subtle file:px-3 file:py-1 file:text-label-md file:text-text focus:outline-3 focus:outline-offset-0 focus:outline-ring">
         </div>
-    </div>
+        <?= component('button', ['label' => 'Importar', 'icon' => 'upload', 'type' => 'submit']) ?>
+    </form>
+
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $linhas,
+        'caption' => 'Transações do extrato pendentes de conciliação',
+        'empty' => component('empty-state', ['title' => 'Nenhuma transação pendente', 'message' => 'Importe um extrato OFX para começar a conciliar.', 'icon' => 'circle-check', 'class' => 'border-0']),
+    ]) ?>
 </div>

@@ -1,157 +1,69 @@
 <?php
+/**
+ * Justificar / corrigir ponto: pedido ao RH e histórico. O módulo
+ * colaborador/ocorrencias mostra o bloco da correção e carrega as batidas do dia.
+ *
+ * @var list<object> $ocorrencias
+ */
+$this->load->helper('tecnico_ui');
 $this->load->view('colaborador/_topo', [
     'titulo' => 'Justificar / Corrigir',
-    'header_icone' => 'bx-error-circle',
     'voltar_url' => site_url('colaborador'),
 ]);
-$tipos = ['correcao_ponto'=>'Correção de ponto','justificativa_falta'=>'Justificativa de falta','abono'=>'Pedido de abono'];
-$lblBat = [
-    'entrada' => 'Entrada',
-    'saida' => 'Saída',
-    'inicio_intervalo' => 'Início do intervalo',
-    'fim_intervalo' => 'Fim do intervalo',
-];
-$csrf_n = $this->security->get_csrf_token_name();
-$csrf_h = $this->security->get_csrf_hash();
+$tipos = ['correcao_ponto' => 'Correção de ponto', 'justificativa_falta' => 'Justificativa de falta', 'abono' => 'Pedido de abono'];
+$lblBat = ['entrada' => 'Entrada', 'saida' => 'Saída', 'inicio_intervalo' => 'Início do intervalo', 'fim_intervalo' => 'Fim do intervalo'];
+$variantes = ['pendente' => 'warning', 'aprovado' => 'success', 'aprovada' => 'success', 'recusado' => 'danger', 'recusada' => 'danger', 'rejeitado' => 'danger', 'rejeitada' => 'danger'];
 $refData = $ref_data ?? ($this->input->get('ref') ?: '');
 $batidasRef = $batidas_ref ?? [];
+$opcoesBatidas = ['' => '— nenhuma / batida faltante —'];
+foreach ($batidasRef as $b) {
+    $opcoesBatidas[(string) (int) $b->id] = ($lblBat[$b->tipo] ?? $b->tipo) . ' · ' . date('H:i', strtotime($b->data_hora)) . (! empty($b->latitude) ? ' · com local' : '');
+}
 ?>
-<div class="ponto-wrap">
-    <?php if ($var = $this->session->flashdata('success')): ?><div class="tec-alert success"><?= $var ?></div><?php endif; ?>
-    <?php if ($var = $this->session->flashdata('error')): ?><div class="tec-alert error"><?= $var ?></div><?php endif; ?>
+<div class="flex flex-col gap-4" <?= js_module('colaborador/ocorrencias') ?> data-url-batidas="<?= e(site_url('colaborador/batidasDoDia')) ?>">
+    <form method="post" action="<?= e(site_url('colaborador/solicitarOcorrencia')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+        <?= tecnicoCsrf() ?>
+        <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('plus', ['class' => 'size-4']) ?>Nova solicitação</h2>
+        <?= component('select', ['name' => 'tipo', 'id' => 'oc-tipo', 'label' => 'Tipo', 'options' => $tipos, 'selected' => $refData ? 'correcao_ponto' : null]) ?>
+        <?= component('input', ['name' => 'data_referencia', 'id' => 'oc-data', 'label' => 'Data de referência', 'type' => 'date', 'value' => $refData]) ?>
+        <?= component('select', ['name' => 'justificar_tipo', 'id' => 'oc-justificar', 'label' => 'O que deseja justificar / corrigir?', 'placeholder' => '— selecione —', 'options' => $lblBat, 'help' => 'Escolha se é entrada, intervalo ou saída.']) ?>
+        <?php // O módulo troca as opções ao escolher a data; os atributos data-tipo vêm do carregamento via JS.?>
+        <?= component('select', ['name' => 'registro_id', 'id' => 'oc-registro', 'label' => 'Batida registrada neste dia (opcional)', 'options' => $opcoesBatidas, 'help' => 'Selecione a batida que quer justificar (carrega ao escolher a data).']) ?>
 
-    <form method="post" action="<?= site_url('colaborador/solicitarOcorrencia') ?>" enctype="multipart/form-data"
-          class="rh-card" style="margin-bottom:16px">
-        <input type="hidden" name="<?= $csrf_n ?>" value="<?= $csrf_h ?>">
-        <h4 style="margin:0 0 10px"><i class='bx bx-plus-circle'></i> Nova solicitação</h4>
-
-        <label>Tipo</label>
-        <select name="tipo" id="oc-tipo" class="w-100 form-select" style="width:100%">
-            <?php foreach ($tipos as $k=>$v): ?>
-                <option value="<?= $k ?>" <?= ($refData && $k==='correcao_ponto') ? 'selected' : '' ?>><?= $v ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <label style="margin-top:8px">Data de referência</label>
-        <input type="date" name="data_referencia" id="oc-data" class="w-100 form-control" style="width:100%" value="<?= htmlspecialchars($refData) ?>">
-
-        <label style="margin-top:8px">O que deseja justificar / corrigir?</label>
-        <select name="justificar_tipo" id="oc-justificar" class="w-100 form-select" style="width:100%">
-            <option value="">— selecione —</option>
-            <?php foreach ($lblBat as $k=>$v): ?>
-                <option value="<?= $k ?>"><?= $v ?></option>
-            <?php endforeach; ?>
-        </select>
-        <small style="color:var(--tec-muted, #9ca3af)">Escolha se é entrada, intervalo ou saída.</small>
-
-        <label style="margin-top:8px">Batida registrada neste dia <small>(opcional)</small></label>
-        <select name="registro_id" id="oc-registro" class="w-100 form-select" style="width:100%">
-            <option value="">— nenhuma / batida faltante —</option>
-            <?php foreach ($batidasRef as $b): ?>
-                <option value="<?= $b->id ?>" data-tipo="<?= htmlspecialchars($b->tipo) ?>">
-                    <?= ($lblBat[$b->tipo] ?? $b->tipo) ?> · <?= date('H:i', strtotime($b->data_hora)) ?>
-                    <?php if (! empty($b->latitude)): ?> · 📍<?php endif; ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-        <small style="color:var(--tec-muted, #9ca3af)">Selecione a batida que quer justificar (carrega ao escolher a data).</small>
-
-        <div id="bloco-correcao" style="display:none">
-            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-                <div style="flex:1;min-width:140px"><label>Tipo da batida desejada</label>
-                    <select name="correcao_tipo" id="oc-correcao-tipo" class="w-100 form-select" style="width:100%">
-                        <?php foreach ($lblBat as $k=>$v): ?>
-                            <option value="<?= $k ?>"><?= $v ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div style="flex:1;min-width:160px"><label>Data e hora desejada</label>
-                    <input type="datetime-local" name="correcao_data_hora" id="oc-correcao-dh" class="w-100 form-control" style="width:100%">
-                </div>
+        <div id="bloco-correcao" hidden class="flex flex-col gap-2">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <?= component('select', ['name' => 'correcao_tipo', 'id' => 'oc-correcao-tipo', 'label' => 'Tipo da batida desejada', 'options' => $lblBat]) ?>
+                <?= component('input', ['name' => 'correcao_data_hora', 'id' => 'oc-correcao-dh', 'label' => 'Data e hora desejada', 'type' => 'datetime-local']) ?>
             </div>
-            <small style="color:var(--tec-muted, #9ca3af)">Se o RH aprovar, essa batida é lançada/corrigida automaticamente no seu ponto.</small>
+            <p class="text-caption text-muted">Se o RH aprovar, essa batida é lançada/corrigida automaticamente no seu ponto.</p>
         </div>
 
-        <label style="margin-top:8px">Descrição</label>
-        <textarea name="descricao" rows="3" class="w-100 form-control" style="width:100%" placeholder="Explique o motivo..." required></textarea>
-        <label style="margin-top:8px">Anexo (atestado/comprovante) — opcional</label>
-        <input type="file" name="anexo" accept="image/*,application/pdf" class="w-100 form-control" style="width:100%">
-        <button type="submit" class="btn-bater" style="margin-top:12px"><i class='bx bx-send'></i> Enviar ao RH</button>
+        <?= component('textarea', ['name' => 'descricao', 'label' => 'Descrição', 'rows' => 3, 'placeholder' => 'Explique o motivo...', 'required' => true]) ?>
+        <?= component('input', ['name' => 'anexo', 'label' => 'Anexo (atestado/comprovante), opcional', 'type' => 'file', 'attrs' => ['accept' => 'image/*,application/pdf']]) ?>
+        <?= component('button', ['label' => 'Enviar ao RH', 'icon' => 'send', 'type' => 'submit', 'class' => 'min-h-12 w-full']) ?>
     </form>
 
-    <h4 style="color:var(--tec-ink, #374151)"><i class='bx bx-history'></i> Minhas solicitações</h4>
-    <?php if (empty($ocorrencias)): ?>
-        <div style="color:var(--tec-muted, #9ca3af);font-size:13px">Nenhuma solicitação ainda.</div>
-    <?php else: foreach ($ocorrencias as $o): ?>
-        <div class="rh-list-item">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong><?= $tipos[$o->tipo] ?? $o->tipo ?></strong>
-                <span class="rh-badge <?= $o->status ?>"><?= ucfirst($o->status) ?></span>
-            </div>
-            <?php if ($o->data_referencia): ?><small style="color:var(--tec-muted, #6b7280)">Ref: <?= date('d/m/Y', strtotime($o->data_referencia)) ?></small><?php endif; ?>
-            <?php if (! empty($o->correcao_tipo)): ?>
-                <small style="color:var(--tec-muted, #6b7280);display:block">Batida: <?= $lblBat[$o->correcao_tipo] ?? $o->correcao_tipo ?>
-                    <?= ! empty($o->correcao_data_hora) ? ' → ' . date('d/m/Y H:i', strtotime($o->correcao_data_hora)) : '' ?>
-                </small>
-            <?php endif; ?>
-            <div style="font-size:13px;margin-top:4px"><?= nl2br(htmlspecialchars($o->descricao)) ?></div>
-            <?php if (! empty($o->anexo_base64)): ?>
-                <a href="<?= site_url('colaborador/anexo/ocorrencia/'.$o->id) ?>" target="_blank" style="font-size:12px">Ver anexo</a>
-            <?php endif; ?>
-            <?php if ($o->resposta): ?><div style="font-size:12px;color:var(--tec-success, #065f46);margin-top:4px">RH: <?= htmlspecialchars($o->resposta) ?></div><?php endif; ?>
-        </div>
-    <?php endforeach; endif; ?>
+    <h2 class="inline-flex items-center gap-2 text-heading-sm text-text"><?= icon('history', ['class' => 'size-5']) ?>Minhas solicitações</h2>
+    <?php if (empty($ocorrencias)) { ?>
+        <?= component('empty-state', ['title' => 'Nenhuma solicitação ainda', 'icon' => 'inbox']) ?>
+    <?php } else { ?>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($ocorrencias as $o) { ?>
+                <li class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <strong class="text-label-md text-text"><?= e($tipos[$o->tipo] ?? $o->tipo) ?></strong>
+                        <?= component('pill-status', ['label' => ucfirst((string) $o->status), 'variant' => $variantes[strtolower((string) $o->status)] ?? 'neutral']) ?>
+                    </div>
+                    <?php if ($o->data_referencia) { ?><p class="text-caption text-muted">Ref: <?= e(date('d/m/Y', strtotime($o->data_referencia))) ?></p><?php } ?>
+                    <?php if (! empty($o->correcao_tipo)) { ?>
+                        <p class="text-caption text-muted">Batida: <?= e($lblBat[$o->correcao_tipo] ?? $o->correcao_tipo) ?><?= ! empty($o->correcao_data_hora) ? e(' → ' . date('d/m/Y H:i', strtotime($o->correcao_data_hora))) : '' ?></p>
+                    <?php } ?>
+                    <p class="text-body-md text-text"><?= nl2br(e($o->descricao)) ?></p>
+                    <?php if (! empty($o->anexo_base64)) { ?><?= component('link', ['label' => 'Ver anexo', 'href' => site_url('colaborador/anexo/ocorrencia/' . (int) $o->id), 'external' => true, 'class' => 'text-caption']) ?><?php } ?>
+                    <?php if ($o->resposta) { ?><p class="text-caption text-success-ink">RH: <?= e($o->resposta) ?></p><?php } ?>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } ?>
 </div>
-<script nonce="<?= csp_nonce() ?>">
-(function(){
-    var sel = document.getElementById('oc-tipo');
-    var bloco = document.getElementById('bloco-correcao');
-    var dataInp = document.getElementById('oc-data');
-    var regSel = document.getElementById('oc-registro');
-    var justSel = document.getElementById('oc-justificar');
-    var corrTipo = document.getElementById('oc-correcao-tipo');
-    var lblBat = <?= json_encode($lblBat, JSON_UNESCAPED_UNICODE) ?>;
-    var urlBatidas = '<?= site_url('colaborador/batidasDoDia') ?>';
-
-    function toggle(){ bloco.style.display = (sel.value === 'correcao_ponto') ? 'block' : 'none'; }
-    sel.addEventListener('change', toggle);
-    toggle();
-
-    justSel.addEventListener('change', function(){
-        if (justSel.value && corrTipo) corrTipo.value = justSel.value;
-    });
-
-    regSel.addEventListener('change', function(){
-        var opt = regSel.options[regSel.selectedIndex];
-        if (!opt || !opt.value) return;
-        var t = opt.getAttribute('data-tipo');
-        if (t) {
-            justSel.value = t;
-            if (corrTipo) corrTipo.value = t;
-        }
-    });
-
-    function carregarBatidas(){
-        var d = dataInp.value;
-        if (!d) return;
-        fetch(urlBatidas + '?data=' + encodeURIComponent(d), { credentials: 'same-origin' })
-            .then(function(r){ return r.json(); })
-            .then(function(lista){
-                regSel.innerHTML = '<option value="">— nenhuma / batida faltante —</option>';
-                (lista || []).forEach(function(b){
-                    var o = document.createElement('option');
-                    o.value = b.id;
-                    o.setAttribute('data-tipo', b.tipo);
-                    o.textContent = (b.label || b.tipo) + ' · ' + b.hora + (b.latitude ? ' · 📍' : '');
-                    regSel.appendChild(o);
-                });
-            })
-            .catch(function(){});
-    }
-    dataInp.addEventListener('change', carregarBatidas);
-    if (dataInp.value && regSel.options.length <= 1) carregarBatidas();
-})();
-</script>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => 'solicitacoes', 'pode_bater_ponto' => $pode_bater_ponto]); ?>
-</body>
-</html>

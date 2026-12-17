@@ -58,7 +58,7 @@ class GeneralHelperTest extends TestCase
 
     public function testAssetVersaoUsaDataDoArquivoOuPadrao(): void
     {
-        $this->assertSame((string) filemtime(FCPATH . 'assets/js/csrf.js'), asset_versao('assets/js/csrf.js'));
+        $this->assertSame((string) filemtime(FCPATH . 'assets/js/tema.js'), asset_versao('assets/js/tema.js'));
         $this->assertSame('7', asset_versao('assets/js/nao-existe.js', '7'));
     }
 

@@ -1,17 +1,13 @@
 <?php
 /**
- * Aba Historico da Central de Notificacoes.
+ * Aba Histórico da Central de Notificações.
  *
- * Junta os envios de e-mail e de WhatsApp numa lista unica, com filtros por
- * canal e por resultado, e os totais em cartoes no topo.
+ * Junta os envios de e-mail e de WhatsApp numa lista única, com filtros por
+ * canal e por resultado, e os totais em cartões no topo.
  *
- * Variaveis: $historico, $totais, $filaPendente, $canalFiltro, $statusFiltro, $podeEmail
+ * Variáveis: $historico, $totais, $filaPendente, $canalFiltro, $statusFiltro, $podeEmail
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
-
-$link = function ($canal, $status, $pagina = 1) {
+$consulta = static function ($canal, $status, $pagina = null) {
     $q = ['aba' => 'historico'];
     if ($canal) {
         $q['canal'] = $canal;
@@ -19,133 +15,98 @@ $link = function ($canal, $status, $pagina = 1) {
     if ($status) {
         $q['status'] = $status;
     }
-    if ($pagina > 1) {
-        $q['pagina'] = $pagina;
-    }
+    $url = site_url('notificacoes') . '?' . http_build_query($q);
 
-    return site_url('notificacoes') . '?' . http_build_query($q);
+    return $pagina === null ? $url : $url . '&pagina=' . $pagina;
 };
 
 $itens = $historico['itens'];
 $pagina = (int) $historico['pagina'];
 $paginas = (int) $historico['paginas'];
 $rotuloCanal = ['email' => 'E-mail', 'whatsapp' => 'WhatsApp'];
+$temFiltro = $canalFiltro !== null || $statusFiltro !== null;
+$tokenName = $this->security->get_csrf_token_name();
+$tokenHash = $this->security->get_csrf_hash();
+
+$colunas = [
+    ['label' => 'Quando', 'nowrap' => true, 'render' => function ($i) {
+        $quando = notif_quando($i['data_envio']);
+        $data = $i['data_envio'] ? date('d/m H:i', strtotime($i['data_envio'])) : '';
+
+        return new HtmlSeguro(e($quando) . '<small class="block text-caption text-muted">' . e($data) . '</small>');
+    }],
+    ['label' => 'Canal', 'nowrap' => true, 'render' => fn ($i) => component('pill-status', [
+        'label' => (string) ($rotuloCanal[$i['canal']] ?? $i['canal']),
+        'variant' => $i['canal'] === 'whatsapp' ? 'success' : 'info',
+    ])],
+    ['label' => 'Destino', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => function ($i) {
+        $html = e($i['destino'] ?: '—');
+        if (! empty($i['os_id'])) {
+            $html .= '<span class="block text-caption">' . component('link', ['label' => 'OS #' . (int) $i['os_id'], 'href' => site_url('os/visualizar/' . (int) $i['os_id'])]) . '</span>';
+        }
+
+        return new HtmlSeguro($html);
+    }],
+    ['label' => 'Detalhe', 'class' => 'min-w-48 [overflow-wrap:anywhere]', 'render' => function ($i) use ($tokenName, $tokenHash) {
+        $ok = $i['status'] === 'enviado';
+        $texto = $i['canal'] === 'email' ? ($i['assunto'] ?: $i['tipo'] ?: '—') : ($i['evento'] ?: $i['tipo'] ?: '—');
+        $html = e($texto);
+        if (! $ok && $i['erro'] !== '') {
+            $html .= '<small class="block text-caption text-danger-ink">' . e(mb_substr($i['erro'], 0, 220)) . '</small>';
+        }
+        if ($i['canal'] === 'email' && ! $ok && ! empty($i['fila_id'])) {
+            $html .= '<form method="post" class="mt-2" action="' . e(site_url('mapos/reenviarEmail/' . (int) $i['id'])) . '">'
+                . '<input type="hidden" name="' . e($tokenName) . '" value="' . e($tokenHash) . '">'
+                . component('button', ['label' => 'Reenviar', 'icon' => 'mail', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit', 'attrs' => ['title' => 'Reenviar para ' . $i['destino'] . ' com os mesmos anexos']])
+                . '</form>';
+        }
+
+        return new HtmlSeguro($html);
+    }],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($i) => component('pill-status', [
+        'label' => $i['status'] === 'enviado' ? 'Enviado' : 'Falha',
+        'variant' => $i['status'] === 'enviado' ? 'success' : 'danger',
+    ])],
+];
 ?>
 
-<div class="nt-visao-geral">
-    <div class="nt-visao-item nt-ok">
-        <span>Enviados</span>
-        <strong><?= (int) $totais['enviados'] ?></strong>
-    </div>
-    <div class="nt-visao-item nt-falha">
-        <span>Falhas</span>
-        <strong><?= (int) $totais['falhas'] ?></strong>
-    </div>
-    <div class="nt-visao-item nt-pendente">
-        <span>Na fila de e-mail</span>
-        <strong><?= (int) $filaPendente ?></strong>
-    </div>
-    <div class="nt-visao-item">
-        <span>Total registrado</span>
-        <strong><?= (int) $totais['total'] ?></strong>
-    </div>
+<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <?= component('kpi-card', ['label' => 'Enviados', 'value' => (int) $totais['enviados'], 'icon' => 'circle-check', 'accent' => 'success']) ?>
+    <?= component('kpi-card', ['label' => 'Falhas', 'value' => (int) $totais['falhas'], 'icon' => 'triangle-alert', 'accent' => 'warning']) ?>
+    <?= component('kpi-card', ['label' => 'Na fila de e-mail', 'value' => (int) $filaPendente, 'icon' => 'mail', 'accent' => 'info']) ?>
+    <?= component('kpi-card', ['label' => 'Total registrado', 'value' => (int) $totais['total'], 'icon' => 'history']) ?>
 </div>
 
-<div class="nt-historico-filtros">
-    <a class="nt-chip" href="<?= $link($canalFiltro, null) ?>" <?= $statusFiltro === null ? 'aria-current="page"' : '' ?>>Todos</a>
-    <a class="nt-chip" href="<?= $link($canalFiltro, 'enviado') ?>" <?= $statusFiltro === 'enviado' ? 'aria-current="page"' : '' ?>>Enviados</a>
-    <a class="nt-chip nt-chip-falha" href="<?= $link($canalFiltro, 'falha') ?>" <?= $statusFiltro === 'falha' ? 'aria-current="page"' : '' ?>>Falhas</a>
-    <span style="width:1px;height:18px;background:var(--ui-borda);display:inline-block;margin:0 4px"></span>
-    <a class="nt-chip" href="<?= $link(null, $statusFiltro) ?>" <?= $canalFiltro === null ? 'aria-current="page"' : '' ?>>Todos os canais</a>
-    <a class="nt-chip" href="<?= $link('email', $statusFiltro) ?>" <?= $canalFiltro === 'email' ? 'aria-current="page"' : '' ?>><i class="bx bx-envelope"></i> E-mail</a>
-    <a class="nt-chip" href="<?= $link('whatsapp', $statusFiltro) ?>" <?= $canalFiltro === 'whatsapp' ? 'aria-current="page"' : '' ?>><i class="bx bxl-whatsapp"></i> WhatsApp</a>
-</div>
-
-<div class="widget-box">
-    <div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="nt-tabela">
-            <thead>
-                <tr>
-                    <th style="width:92px">Quando</th>
-                    <th style="width:84px">Canal</th>
-                    <th>Destino</th>
-                    <th>Detalhe</th>
-                    <th style="width:96px">Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($itens)) { ?>
-                    <tr>
-                        <td colspan="5">
-                            <div class="ui-vazio">
-                                <i class="bx bx-history"></i>
-                                <strong>Nenhum envio registrado</strong>
-                                Os avisos aparecem aqui assim que algo for disparado, com o resultado de cada tentativa.
-                            </div>
-                        </td>
-                    </tr>
-                <?php } ?>
-                <?php foreach ($itens as $item) { ?>
-                    <?php $ok = $item['status'] === 'enviado'; ?>
-                    <tr>
-                        <td class="nt-dat">
-                            <?= $e(notif_quando($item['data_envio'])) ?>
-                            <span style="display:block;font-size:11px;opacity:.75"><?= $item['data_envio'] ? $e(date('d/m H:i', strtotime($item['data_envio']))) : '' ?></span>
-                        </td>
-                        <td>
-                            <span class="ui-selo <?= $item['canal'] === 'whatsapp' ? 'sucesso' : 'info' ?>">
-                                <i class="bx <?= $item['canal'] === 'whatsapp' ? 'bxl-whatsapp' : 'bx-envelope' ?>"></i>
-                                <?= $e($rotuloCanal[$item['canal']] ?? $item['canal']) ?>
-                            </span>
-                        </td>
-                        <td>
-                            <span class="nt-destino"><?= $e($item['destino'] ?: '—') ?></span>
-                            <?php if (! empty($item['os_id'])) { ?>
-                                <a href="<?= site_url('os/visualizar/' . (int) $item['os_id']) ?>" style="font-size:11px">OS #<?= (int) $item['os_id'] ?></a>
-                            <?php } ?>
-                        </td>
-                        <td>
-                            <?php if ($item['canal'] === 'email') { ?>
-                                <?= $e($item['assunto'] ?: $item['tipo'] ?: '—') ?>
-                            <?php } else { ?>
-                                <?= $e($item['evento'] ?: $item['tipo'] ?: '—') ?>
-                            <?php } ?>
-                            <?php if (! $ok && $item['erro'] !== '') { ?>
-                                <span class="nt-erro"><?= $e(mb_substr($item['erro'], 0, 220)) ?></span>
-                            <?php } ?>
-                            <?php if ($item['canal'] === 'email' && ! $ok && ! empty($item['fila_id'])) { ?>
-                                <a href="<?= site_url('mapos/reenviarEmail/' . (int) $item['id']) ?>" class="btn btn-sm btn-dark" style="margin-top:6px"
-                                   data-confirmar="Reenviar este e-mail para <?= $e($item['destino']) ?> com os mesmos anexos?">
-                                    <i class="bx bx-mail-send"></i> Reenviar
-                                </a>
-                            <?php } ?>
-                        </td>
-                        <td>
-                            <span class="ui-selo <?= $ok ? 'sucesso' : 'perigo' ?>"><?= $ok ? 'Enviado' : 'Falha' ?></span>
-                        </td>
-                    </tr>
-                <?php } ?>
-            </tbody>
-        </table>
+<form method="get" action="<?= e(site_url('notificacoes')) ?>" role="search" aria-label="Filtrar o histórico" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 xl:grid-cols-[12rem_12rem_auto]">
+    <input type="hidden" name="aba" value="historico">
+    <?= component('select', ['name' => 'status', 'label' => 'Resultado', 'placeholder' => 'Todos', 'options' => ['enviado' => 'Enviados', 'falha' => 'Falhas'], 'selected' => $statusFiltro]) ?>
+    <?= component('select', ['name' => 'canal', 'label' => 'Canal', 'placeholder' => 'Todos os canais', 'options' => ['email' => 'E-mail', 'whatsapp' => 'WhatsApp'], 'selected' => $canalFiltro]) ?>
+    <div class="flex gap-2">
+        <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+        <?php if ($temFiltro) { ?>
+            <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => $consulta(null, null)]) ?>
+        <?php } ?>
     </div>
-</div>
+</form>
 
-<?php if ($paginas > 1) { ?>
-<nav aria-label="Paginação do histórico">
-    <ul class="pagination justify-content-center">
-        <li class="page-item<?= $pagina <= 1 ? ' disabled' : '' ?>">
-            <a class="page-link" href="<?= $link($canalFiltro, $statusFiltro, max(1, $pagina - 1)) ?>"<?= $pagina <= 1 ? ' tabindex="-1" aria-disabled="true"' : '' ?>>Anterior</a>
-        </li>
-        <li class="page-item active" aria-current="page"><span class="page-link"><?= $pagina ?> de <?= $paginas ?></span></li>
-        <li class="page-item<?= $pagina >= $paginas ? ' disabled' : '' ?>">
-            <a class="page-link" href="<?= $link($canalFiltro, $statusFiltro, min($paginas, $pagina + 1)) ?>"<?= $pagina >= $paginas ? ' tabindex="-1" aria-disabled="true"' : '' ?>>Próxima</a>
-        </li>
-    </ul>
-</nav>
+<?php if (empty($itens)) { ?>
+    <?= component('empty-state', [
+        'title' => 'Nenhum envio registrado',
+        'message' => 'Os avisos aparecem aqui assim que algo for disparado, com o resultado de cada tentativa.',
+        'icon' => 'history',
+    ]) ?>
+<?php } else { ?>
+    <?= component('data-table', ['columns' => $colunas, 'rows' => $itens, 'caption' => 'Histórico de envios']) ?>
 <?php } ?>
 
-<p style="color:var(--ui-texto-2);font-size:12px;margin:10px 0 0">
+<?= component('pagination', [
+    'total_pages' => $paginas,
+    'current' => $pagina,
+    'url' => $consulta($canalFiltro, $statusFiltro, '{page}'),
+]) ?>
+
+<p class="text-caption text-muted">
     "Enviado" significa que o e-mail foi aceito pelo servidor SMTP ou a mensagem pela Evolution API.
     A entrega final depende do destinatário. E-mails ainda na fila aparecem no card acima<?php if ($podeEmail) { ?> e podem
-    ser vistos em <a href="<?= site_url('mapos/emails') ?>">fila de e-mails</a><?php } ?>.
+    ser vistos em <?= component('link', ['label' => 'fila de e-mails', 'href' => site_url('mapos/emails')]) ?><?php } ?>.
 </p>

@@ -1,28 +1,25 @@
 <?php
 /**
- * Central de Notificacoes — tela unica (Notificacoes::index).
+ * Central de Notificações: tela única (Notificacoes::index).
  *
- * Abas: Eventos (o que avisa), Pendencias (atividades nao programadas sem
+ * Abas: Eventos (o que avisa), Pendências (atividades não programadas sem
  * assinatura ou sem chamado), Canais (por onde avisa), Modelos (os textos) e
- * Historico (o que foi enviado). Substitui a tela de gatilhos, o log de envios
- * e as abas de Notificacoes/E-mail de Configuracoes.
+ * Histórico (o que foi enviado). Cada aba é um partial (_eventos, _pendencias,
+ * _canais, _modelos, _historico). O módulo notificacoes/central liga os
+ * testes de envio da aba Canais e o modal de exclusão.
  *
- * Variaveis: $abaAtiva, $porEvento, $eventosSemGatilho,
- * $ordemGrupos, $intervalo, $smtp, $whatsapp, $whatsappAtivo, $osNotification,
+ * Variáveis: $abaAtiva, $porEvento, $eventosSemGatilho, $ordemGrupos,
+ * $intervalo, $smtp, $whatsapp, $whatsappAtivo, $osNotification,
  * $emailAutomatico, $notificaWhats, $podeSistema, $podeEmail, $modelosEmail,
  * $modelosWhatsapp, $canalFiltro, $statusFiltro, $historico, $totais,
  * $filaPendente
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
-
 $abas = [
-    'eventos' => ['Eventos', 'bx-bell'],
-    'pendencias' => ['Pendências', 'bx-error-circle'],
-    'canais' => ['Canais', 'bx-slider-alt'],
-    'modelos' => ['Modelos', 'bx-comment-dots'],
-    'historico' => ['Histórico', 'bx-history'],
+    'eventos' => ['Eventos', 'info'],
+    'pendencias' => ['Pendências', 'circle-alert'],
+    'canais' => ['Canais', 'settings'],
+    'modelos' => ['Modelos', 'message-circle'],
+    'historico' => ['Histórico', 'history'],
 ];
 
 $emailPronto = trim((string) ($smtp['EMAIL_SMTP_HOST'] ?? '')) !== ''
@@ -30,49 +27,53 @@ $emailPronto = trim((string) ($smtp['EMAIL_SMTP_HOST'] ?? '')) !== ''
 $wppPronto = trim((string) ($whatsapp['WHATSAPP_EVOLUTION_URL'] ?? '')) !== ''
     && trim((string) ($whatsapp['WHATSAPP_EVOLUTION_APIKEY'] ?? '')) !== '';
 
-$linkAba = function ($aba) {
-    return site_url('notificacoes') . ($aba === 'eventos' ? '' : '?aba=' . $aba);
-};
+$itensAbas = [];
+foreach ($abas as $slug => [$rotulo, $icone]) {
+    $item = [
+        'label' => $rotulo,
+        'icon' => $icone,
+        'url' => site_url('notificacoes') . ($slug === 'eventos' ? '' : '?aba=' . $slug),
+        'active' => $abaAtiva === $slug,
+    ];
+    if ($slug === 'eventos') {
+        $item['count'] = count($porEvento);
+    } elseif ($slug === 'pendencias' && ! empty($pendencias)) {
+        $item['count'] = count($pendencias);
+    } elseif ($slug === 'modelos') {
+        $item['count'] = count($modelosEmail) + count($modelosWhatsapp);
+    } elseif ($slug === 'historico' && (int) $totais['falhas'] > 0) {
+        $item['count'] = (int) $totais['falhas'];
+    }
+    $itensAbas[] = $item;
+}
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/notificacoes.css') ?>?v=<?= asset_versao('assets/css/notificacoes.css', '1') ?>" />
-
-<div class="nt">
-
-    <div class="ui-cabecalho">
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('notificacoes/central') ?>>
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h1 class="ui-titulo"><i class="bx bx-bell"></i> Central de notificações</h1>
-            <p class="ui-subtitulo">Avisos automáticos do sistema: eventos, canais, textos e o histórico dos envios.</p>
+            <h1 class="font-display text-heading-xl text-text">Central de notificações</h1>
+            <p class="text-caption text-muted">Avisos automáticos do sistema: eventos, canais, textos e o histórico dos envios.</p>
         </div>
-        <div class="ui-acoes">
-            <span class="ui-selo <?= $emailPronto ? 'sucesso' : 'neutro' ?>"><i class="bx bx-envelope"></i> E-mail <?= $emailPronto ? 'pronto' : 'sem SMTP' ?></span>
-            <span class="ui-selo <?= ($wppPronto && $whatsappAtivo) ? 'sucesso' : 'neutro' ?>"><i class="bx bxl-whatsapp"></i> WhatsApp <?= ($wppPronto && $whatsappAtivo) ? 'pronto' : 'desligado' ?></span>
+        <div class="flex flex-wrap items-center gap-2">
+            <?= component('pill-status', ['label' => 'E-mail ' . ($emailPronto ? 'pronto' : 'sem SMTP'), 'variant' => $emailPronto ? 'success' : 'neutral', 'dot' => true]) ?>
+            <?= component('pill-status', ['label' => 'WhatsApp ' . (($wppPronto && $whatsappAtivo) ? 'pronto' : 'desligado'), 'variant' => ($wppPronto && $whatsappAtivo) ? 'success' : 'neutral', 'dot' => true]) ?>
         </div>
+    </header>
+
+    <?= component('tabs', ['label' => 'Seções da central de notificações', 'items' => $itensAbas, 'class' => 'nt-abas']) ?>
+
+    <div class="flex flex-col gap-4">
+        <?php $this->load->view('notificacoes/_' . $abaAtiva); ?>
     </div>
-
-    <nav class="nt-abas" aria-label="Seções da central de notificações">
-        <?php foreach ($abas as $slug => $aba) { ?>
-            <a class="nt-aba" href="<?= $linkAba($slug) ?>" aria-selected="<?= $abaAtiva === $slug ? 'true' : 'false' ?>">
-                <i class="bx <?= $aba[1] ?>"></i><?= $aba[0] ?>
-                <?php if ($slug === 'eventos') { ?>
-                    <span class="nt-aba-num"><?= count($porEvento) ?></span>
-                <?php } elseif ($slug === 'pendencias' && ! empty($pendencias)) { ?>
-                    <span class="nt-aba-num" style="background:var(--ui-perigo, #c0392b);color:#fff"><?= count($pendencias) ?></span>
-                <?php } elseif ($slug === 'modelos') { ?>
-                    <span class="nt-aba-num"><?= count($modelosEmail) + count($modelosWhatsapp) ?></span>
-                <?php } elseif ($slug === 'historico' && (int) $totais['falhas'] > 0) { ?>
-                    <span class="nt-aba-num"><?= (int) $totais['falhas'] ?></span>
-                <?php } ?>
-            </a>
-        <?php } ?>
-    </nav>
-
-    <div class="nt-painel">
-        <?php
-        $parcial = 'notificacoes/_' . $abaAtiva;
-        $this->load->view($parcial);
-        ?>
-    </div>
-
 </div>
 
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/notificacoes.js') ?>?v=<?= asset_versao('assets/js/notificacoes.js', '1') ?>"></script>
+<form id="form-acao-notificacao" method="post" action="<?= e(site_url('notificacoes')) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-notificacao',
+    'title' => 'Confirmar exclusão?',
+    'message' => new HtmlSeguro('<span data-modal-valor="texto"></span>'),
+    'confirm_label' => 'Excluir',
+    'cancel_label' => 'Voltar',
+    'confirm_attrs' => ['form' => 'form-acao-notificacao'],
+]) ?>

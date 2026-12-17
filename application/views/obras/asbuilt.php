@@ -42,7 +42,7 @@ foreach ($pontos as $pt) {
         .ab-foto img { display: block; max-width: 110px; max-height: 110px; height: auto; width: auto; border: 1px solid #ccc; }
         @media print { .btn-print, .ab-nao-imprimir { display: none !important; } body { margin: 0; } }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <button class="btn-print" data-acao="imprimir">Imprimir</button>
@@ -92,14 +92,17 @@ foreach ($pontos as $pt) {
         <div>Cabo passado: <strong><?= number_format((float) $resumo['cabo_m'], 2, ',', '.') ?> m</strong><?php if ($resumo['progresso'] !== null): ?> &middot; Progresso: <strong><?= number_format((float) $resumo['progresso'], 1, ',', '.') ?>%</strong><?php endif; ?></div>
     <?php endif; ?>
 
-    <?php foreach ($tipos as $tk => $tinfo): if (empty($porTipo[$tk])) continue; ?>
+    <?php foreach ($tipos as $tk => $tinfo): if (empty($porTipo[$tk])) {
+        continue;
+    } ?>
         <h2><?= html_escape($tinfo['rotulo']) ?> (<?= count($porTipo[$tk]) ?>)</h2>
         <table>
             <thead><tr><?php if (! empty($com_fotos)): ?><th>Foto</th><?php endif; ?><th>Identificação</th><th>Local</th><th>IP</th><th>Canal</th><th>Porta</th><th>Modelo</th><th>Série / MAC</th><th class="num">Metros</th><th>Status</th><?php if ($tk === 'camera'): ?><th>Teste de imagem</th><?php endif; ?><th>Atualizado em</th></tr></thead>
             <tbody>
                 <?php foreach ($porTipo[$tk] as $pt): ?>
                     <tr>
-                        <?php if (! empty($com_fotos)): $fotoLista = array_values($fotos_pontos[$pt->idPonto] ?? []); $primeiraFoto = $fotoLista[0] ?? null; ?>
+                        <?php if (! empty($com_fotos)): $fotoLista = array_values($fotos_pontos[$pt->idPonto] ?? []);
+                            $primeiraFoto = $fotoLista[0] ?? null; ?>
                             <td class="ab-foto"><?php if ($primeiraFoto): ?><img src="<?= site_url('obras/fotoPonto/' . (int) $primeiraFoto->idFoto) ?>" alt="Foto de <?= html_escape($pt->identificacao) ?>"><?php else: ?>—<?php endif; ?></td>
                         <?php endif; ?>
                         <td><strong><?= html_escape($pt->identificacao) ?></strong></td>
@@ -109,7 +112,7 @@ foreach ($pontos as $pt) {
                         <td><?= html_escape($pt->porta ?: '—') ?></td>
                         <td><?= html_escape($pt->modelo ?: '—') ?></td>
                         <td><?= html_escape($pt->serie ?: '—') ?></td>
-                        <td class="num"><?= $fmtM($pt->metragem_cabo) ?></td>
+                        <td class="num"><?= e($fmtM($pt->metragem_cabo)) ?></td>
                         <td><?= html_escape($status_lista[$pt->status]['rotulo'] ?? $pt->status) ?></td>
                         <?php if ($tk === 'camera'): $tst = $testes_pontos[(int) $pt->idPonto] ?? null; ?>
                             <td><?php if ($tst): ?><?= ! empty($tst->aprovado) ? '✓' : '✗' ?> <?= (int) $tst->retencao_dias ?> d · <?= date('d/m/Y', strtotime($tst->data)) ?><?php else: ?>—<?php endif; ?></td>

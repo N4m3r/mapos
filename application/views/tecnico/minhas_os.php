@@ -1,112 +1,102 @@
 <?php
+/**
+ * Minhas OS do técnico: abas por período, busca local e cartões com Abrir,
+ * Ligar e WhatsApp. A busca roda em tecnico/busca (sem recarregar).
+ *
+ * @var string       $aba
+ * @var string       $hoje
+ * @var array<string,int> $contagens
+ * @var list<object> $ordens
+ */
 $this->load->helper('tecnico_inicio');
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Minhas OS',
-    'header_icone' => 'bx-list-ul',
-    'voltar_url'   => site_url('tecnico'),
+    'titulo' => 'Minhas OS',
+    'voltar_url' => site_url('tecnico'),
 ]);
 
 $vaziosMsg = [
-    'hoje'       => 'Nenhuma visita hoje.',
-    'proximos'   => 'Nenhuma visita nos próximos dias.',
-    'atrasadas'  => 'Nenhuma visita atrasada. Tudo em dia!',
+    'hoje' => 'Nenhuma visita hoje.',
+    'proximos' => 'Nenhuma visita nos próximos dias.',
+    'atrasadas' => 'Nenhuma visita atrasada. Tudo em dia!',
     'concluidas' => 'Nenhuma visita concluída recentemente.',
 ];
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/tecnico-inicio.css') ?>?v=<?= asset_versao('assets/css/tecnico-inicio.css', '1') ?>">
-
-<div class="tec-container ti">
-
-    <nav class="ti-abas" aria-label="Filtrar visitas">
-        <?php foreach (TecnicoInicio::ABAS as $k => $rot): ?>
-            <a href="<?= site_url('tecnico/os?aba=' . $k) ?>" class="ti-aba <?= $aba === $k ? 'on' : '' ?> <?= ($k === 'atrasadas' && !empty($contagens[$k])) ? 'alerta' : '' ?>" <?= $aba === $k ? 'aria-current="page"' : '' ?>>
-                <?= html_escape($rot) ?> <span class="n"><?= (int) ($contagens[$k] ?? 0) ?></span>
+<div class="flex flex-col gap-4" <?= js_module('tecnico/busca') ?>>
+    <nav aria-label="Filtrar visitas" class="-mx-1 flex gap-1 overflow-x-auto px-1">
+        <?php foreach (TecnicoInicio::ABAS as $k => $rot) { ?>
+            <a href="<?= e(site_url('tecnico/os?aba=' . $k)) ?>"
+               class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-label-md whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring <?= $aba === $k ? 'border-primary bg-primary-tint font-semibold text-text' : 'border-border bg-surface text-muted hover:text-text' ?>"
+               <?= $aba === $k ? 'aria-current="page"' : '' ?>>
+                <?= e($rot) ?>
+                <span class="rounded-full px-1.5 text-caption <?= ($k === 'atrasadas' && ! empty($contagens[$k])) ? 'bg-warning-soft text-warning-ink' : 'bg-surface-subtle text-muted' ?>"><?= e((int) ($contagens[$k] ?? 0)) ?></span>
             </a>
-        <?php endforeach; ?>
+        <?php } ?>
     </nav>
 
-    <input type="search" id="buscaOs" class="ti-busca form-control" placeholder="Buscar cliente, número ou endereço" aria-label="Buscar cliente, número ou endereço" autocomplete="off">
+    <?= component('input', ['name' => 'busca', 'label' => 'Buscar cliente, número ou endereço', 'hide_label' => true, 'type' => 'search', 'placeholder' => 'Buscar cliente, número ou endereço', 'attrs' => ['data-busca-campo' => '', 'autocomplete' => 'off']]) ?>
 
-    <div id="listaOs">
-        <?php foreach ($ordens as $os):
-            [$rotTxt, $rotCls, $rotIco] = TecnicoInicio::rotuloOs($os, $hoje);
+    <ul class="flex flex-col gap-3">
+        <?php foreach ($ordens as $os) {
+            [$rotTxt, $rotCls] = TecnicoInicio::rotuloOs($os, $hoje);
+            [$variante, $icone] = TecnicoInicio::pillDaClasse($rotCls);
             $h = TecnicoInicio::horaVisita($os);
             $dEf = (string) TecnicoInicio::dataEfetiva($os);
             $quando = $dEf !== '' ? date('d/m', strtotime($dEf)) . ($h ? ' às ' . $h : '') : 'Sem data';
             $end = TecnicoInicio::enderecoCurto($os);
             $tipo = trim((string) ($os->tipo_servico ?? ''));
-        if ($tipo !== '') { $this->load->helper('tipo_servico'); if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) { $tipo = tipo_servico_rotulo($tipo); } }
-            $fone = !empty($os->celular) ? $os->celular : (!empty($os->telefone) ? $os->telefone : '');
+            if ($tipo !== '') {
+                $this->load->helper('tipo_servico');
+                if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) {
+                    $tipo = tipo_servico_rotulo($tipo);
+                }
+            }
+            $fone = ! empty($os->celular) ? $os->celular : (! empty($os->telefone) ? $os->telefone : '');
             $foneTel = preg_replace('/[^\d+]/', '', (string) $fone);
             $wa = TecnicoInicio::foneWhats($fone);
-        ?>
-            <article class="ti-os <?= html_escape($rotCls) ?>" data-busca="<?= html_escape(TecnicoInicio::textoBusca($os)) ?>">
-                <div class="ti-os-topo">
-                    <span class="ti-os-hora"><?= html_escape($quando) ?></span>
-                    <span class="ti-selo <?= html_escape($rotCls) ?>"><i class='bx <?= html_escape($rotIco) ?>'></i> <?= html_escape($rotTxt) ?></span>
+            ?>
+            <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4" data-busca="<?= e(TecnicoInicio::textoBusca($os)) ?>">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-label-md text-text"><?= e($quando) ?></span>
+                    <?= component('pill-status', ['label' => $rotTxt, 'variant' => $variante]) ?>
                 </div>
-                <h3 class="ti-os-cli"><?= html_escape($os->nomeCliente ?: 'Cliente') ?> <small>(OS <?= sprintf('%04d', (int) $os->idOs) ?>)</small></h3>
-                <?php if ($end !== ''): ?>
-                    <div class="ti-os-lin"><i class='bx bx-map'></i> <span><?= html_escape($end) ?></span></div>
-                <?php endif; ?>
-                <?php if ($tipo !== ''): ?>
-                    <div class="ti-os-lin"><i class='bx bx-wrench'></i> <span><?= html_escape($tipo) ?></span></div>
-                <?php endif; ?>
-                <?php if (!empty($os->nao_programada)): ?>
-                    <div class="ti-os-lin"><i class='bx bx-bolt-circle'></i> <span>Atividade não programada</span></div>
-                <?php endif; ?>
-                <div class="ti-os-acoes">
-                    <a class="ti-btn main abrir" href="<?= site_url('tecnico/visualizar/' . (int) $os->idOs) ?>"><i class='bx bx-right-arrow-circle'></i> Abrir</a>
-                    <?php if ($foneTel !== ''): ?>
-                        <a class="ti-btn soft" href="tel:<?= html_escape($foneTel) ?>"><i class='bx bx-phone'></i> Ligar</a>
-                    <?php endif; ?>
-                    <?php if ($wa !== ''): ?>
-                        <a class="ti-btn soft" href="https://wa.me/<?= html_escape($wa) ?>" target="_blank" rel="noopener"><i class='bx bxl-whatsapp'></i> WhatsApp</a>
-                    <?php endif; ?>
+                <h2 class="text-heading-sm text-text"><?= e($os->nomeCliente ?: 'Cliente') ?> <small class="text-caption font-normal text-muted">(OS <?= e(sprintf('%04d', (int) $os->idOs)) ?>)</small></h2>
+                <?php if ($end !== '') { ?>
+                    <p class="inline-flex items-start gap-2 text-body-md text-muted"><?= icon('map-pin', ['class' => 'mt-0.5 size-4']) ?><span><?= e($end) ?></span></p>
+                <?php } ?>
+                <?php if ($tipo !== '') { ?>
+                    <p class="inline-flex items-start gap-2 text-body-md text-muted"><?= icon('wrench', ['class' => 'mt-0.5 size-4']) ?><span><?= e($tipo) ?></span></p>
+                <?php } ?>
+                <?php if (! empty($os->nao_programada)) { ?>
+                    <p class="inline-flex items-start gap-2 text-body-md text-muted"><?= icon('circle-alert', ['class' => 'mt-0.5 size-4']) ?><span>Atividade não programada</span></p>
+                <?php } ?>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    <?= component('button', ['label' => 'Abrir', 'icon' => 'chevron-right', 'variant' => 'outline', 'href' => site_url('tecnico/visualizar/' . (int) $os->idOs), 'class' => 'min-h-11 flex-1']) ?>
+                    <?php if ($foneTel !== '') { ?>
+                        <?= component('button', ['label' => 'Ligar', 'icon' => 'phone', 'variant' => 'ghost', 'href' => 'tel:' . $foneTel, 'class' => 'min-h-11']) ?>
+                    <?php } ?>
+                    <?php if ($wa !== '') { ?>
+                        <?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'ghost', 'href' => 'https://wa.me/' . $wa, 'class' => 'min-h-11', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                    <?php } ?>
                 </div>
-            </article>
-        <?php endforeach; ?>
+            </li>
+        <?php } ?>
+    </ul>
+
+    <?php if (empty($ordens)) { ?>
+        <?= component('empty-state', [
+            'title' => $vaziosMsg[$aba],
+            'icon' => 'circle-check',
+            'action' => $aba === 'hoje' ? component('button', ['label' => 'Ver os próximos dias', 'icon' => 'calendar', 'variant' => 'outline', 'href' => site_url('tecnico/os?aba=proximos')]) : null,
+        ]) ?>
+    <?php } ?>
+
+    <div data-busca-vazio hidden>
+        <?= component('empty-state', ['title' => 'Nada encontrado para essa busca.', 'icon' => 'search-x']) ?>
     </div>
 
-    <?php if (empty($ordens)): ?>
-        <div class="ti-vazio">
-            <i class='bx bx-calendar-check'></i>
-            <p><?= html_escape($vaziosMsg[$aba]) ?></p>
-            <?php if ($aba === 'hoje'): ?>
-                <a class="ti-btn soft" href="<?= site_url('tecnico/os?aba=proximos') ?>"><i class='bx bx-calendar'></i> Ver os próximos dias</a>
-            <?php endif; ?>
-        </div>
-    <?php endif; ?>
-
-    <div id="semResultado" class="ti-vazio" style="display:none;">
-        <i class='bx bx-search-alt'></i>
-        <p>Nada encontrado para essa busca.</p>
-    </div>
-
-    <?php if (!empty($pode_criar_atividade)): ?>
-        <a href="<?= site_url('tecnico/nova_atividade') ?>" class="ti-btn soft ti-mais"><i class='bx bx-plus-circle'></i> Nova atividade não programada</a>
-    <?php endif; ?>
+    <?php if (! empty($pode_criar_atividade)) { ?>
+        <?= component('button', ['label' => 'Nova atividade não programada', 'icon' => 'plus', 'variant' => 'outline', 'href' => site_url('tecnico/nova_atividade'), 'class' => 'min-h-12']) ?>
+    <?php } ?>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-
-<script nonce="<?= csp_nonce() ?>">
-(function () {
-    var input = document.getElementById('buscaOs');
-    if (!input) return;
-    var cards = [].slice.call(document.querySelectorAll('#listaOs .ti-os'));
-    var vazio = document.getElementById('semResultado');
-    input.addEventListener('input', function () {
-        var termo = this.value.trim().toLowerCase();
-        var visiveis = 0;
-        cards.forEach(function (c) {
-            var ok = !termo || (c.getAttribute('data-busca') || '').indexOf(termo) !== -1;
-            c.style.display = ok ? '' : 'none';
-            if (ok) visiveis++;
-        });
-        if (vazio) vazio.style.display = (cards.length && visiveis === 0) ? '' : 'none';
-    });
-})();
-</script>
-</body>
-</html>

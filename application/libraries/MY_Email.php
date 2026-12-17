@@ -18,6 +18,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 class MY_Email extends CI_Email
 {
+    /** @var object Instância do CodeIgniter, injetada por get_instance() no construtor */
+    protected $CI;
+
     // DB table
     private $table_email_queue = 'email_queue';
 
@@ -117,7 +120,7 @@ class MY_Email extends CI_Email
             'cc' => $cc,
             'bcc' => $bcc,
             'message' => $this->_body,
-            'headers' => serialize($this->_headers),
+            'headers' => json_encode($this->_headers),
             'status' => 'pending',
             'date' => $date,
         ];
@@ -163,7 +166,7 @@ class MY_Email extends CI_Email
             $cc = ! empty($email->cc) ? explode(', ', $email->cc) : [];
             $bcc = ! empty($email->bcc) ? explode(', ', $email->bcc) : [];
 
-            $this->_headers = unserialize((string) $email->headers, ['allowed_classes' => false]);
+            $this->_headers = json_decode_legacy($email->headers);
             $this->alinharRemetente();
 
             $this->to($recipients);

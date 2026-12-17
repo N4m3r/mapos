@@ -1,16 +1,13 @@
 <?php
 /**
- * Aba Eventos da Central de Notificacoes.
+ * Aba Eventos da Central de Notificações.
  *
- * Lista o catalogo agrupado por area, com o resumo do que cada evento dispara
- * hoje. Acoes: configurar o evento, ligar/desligar.
+ * Lista o catálogo agrupado por área, com o resumo do que cada evento dispara
+ * hoje. Ações: configurar o evento, ligar/desligar (POST com CSRF).
  *
- * Variaveis: $porEvento, $eventosSemGatilho, $ordemGrupos, $podeSistema
+ * Variáveis: $porEvento, $eventosSemGatilho, $ordemGrupos, $podeSistema,
+ * $tabelaGatilhos
  */
-$e = function ($v) {
-    return html_escape((string) ($v ?? ''));
-};
-
 $grupos = [];
 foreach ($porEvento as $slug => $bloco) {
     $grupo = $bloco['evento']['grupo'] ?? 'Outros';
@@ -32,51 +29,54 @@ foreach (array_keys($grupos) as $g) {
 
 $rotuloCanal = Notification_triggers_model::canaisDisponiveis();
 $rotuloDestino = Notification_triggers_model::destinatariosDisponiveis();
+$tokenName = $this->security->get_csrf_token_name();
+$tokenHash = $this->security->get_csrf_hash();
 ?>
 
 <?php if (empty($tabelaGatilhos)) { ?>
-    <div class="ui-dica alerta">
-        <i class="bx bx-error-circle"></i>
-        <div>
-            A tabela de gatilhos ainda não existe neste banco, então nenhum evento pode ser configurado.
-            Rode a atualização do banco (Configurações &gt; Atualizações) e recarregue esta tela.
-        </div>
-    </div>
+    <?= component('alert', [
+        'variant' => 'warning',
+        'message' => 'A tabela de gatilhos ainda não existe neste banco, então nenhum evento pode ser configurado. Rode a atualização do banco (Configurações > Atualizações) e recarregue esta tela.',
+    ]) ?>
 <?php } ?>
 
 <?php if (! empty($tabelaGatilhos) && $podeSistema) { ?>
-    <form class="nt-criar-evento" method="get" action="<?= site_url('notificacoes/novo') ?>">
-        <label for="nt-novo-evento"><strong>Criar evento de notificação</strong></label>
-        <select class="form-select" id="nt-novo-evento" name="evento" required>
-            <option value="">Escolha quando o aviso deve sair…</option>
-            <?php foreach ($ordem as $grupoSel) { ?>
-                <?php if (empty($grupos[$grupoSel])) { continue; } ?>
-                <optgroup label="<?= $e($grupoSel) ?>">
-                    <?php foreach ($grupos[$grupoSel] as $slugSel => $itemSel) { ?>
-                        <option value="<?= $e($slugSel) ?>">
-                            <?= $e($itemSel['evento']['nome']) ?><?= empty($itemSel['gatilhos']) ? ' (não configurado)' : '' ?>
-                        </option>
-                    <?php } ?>
-                </optgroup>
-            <?php } ?>
-        </select>
-        <button type="submit" class="button btn btn-success">
-            <span class="button__icon"><i class="bx bx-plus-circle"></i></span>
-            <span class="button__text2">Criar evento</span>
-        </button>
+    <form method="get" action="<?= e(site_url('notificacoes/novo')) ?>" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <?php
+        $opcoesNovo = [];
+    foreach ($ordem as $grupoSel) {
+        if (empty($grupos[$grupoSel])) {
+            continue;
+        }
+        foreach ($grupos[$grupoSel] as $slugSel => $itemSel) {
+            $opcoesNovo[] = [
+                'value' => (string) $slugSel,
+                'label' => $grupoSel . ': ' . $itemSel['evento']['nome'] . (empty($itemSel['gatilhos']) ? ' (não configurado)' : ''),
+            ];
+        }
+    }
+    ?>
+        <?= component('select', [
+                'name' => 'evento',
+                'id' => 'nt-novo-evento',
+                'label' => 'Criar evento de notificação',
+                'placeholder' => 'Escolha quando o aviso deve sair…',
+                'options' => $opcoesNovo,
+                'required' => true,
+            ]) ?>
+        <?= component('button', ['label' => 'Criar evento', 'icon' => 'plus', 'variant' => 'outline', 'type' => 'submit']) ?>
     </form>
 <?php } ?>
 
-<div class="ui-dica">
-    <i class="bx bx-info-circle"></i>
-    <div>
-        Cada evento abaixo é um aviso automático do sistema. Use <strong>Configurar</strong> para escolher
-        por onde ele sai (e-mail, WhatsApp), para quem e com qual texto. Evento sem gatilho ainda não avisa ninguém.
-    </div>
-</div>
+<?= component('alert', [
+        'variant' => 'info',
+        'message' => new HtmlSeguro('Cada evento abaixo é um aviso automático do sistema. Use <strong>Configurar</strong> para escolher por onde ele sai (e-mail, WhatsApp), para quem e com qual texto. Evento sem gatilho ainda não avisa ninguém.'),
+    ]) ?>
 
 <?php foreach ($ordem as $grupo) { ?>
-    <?php if (empty($grupos[$grupo])) { continue; } ?>
+    <?php if (empty($grupos[$grupo])) {
+        continue;
+    } ?>
     <?php
     $itens = $grupos[$grupo];
     $ativos = 0;
@@ -89,16 +89,16 @@ $rotuloDestino = Notification_triggers_model::destinatariosDisponiveis();
         }
     }
     ?>
-    <section class="nt-grupo">
-        <h3 class="nt-grupo-titulo">
-            <?= $e($grupo) ?>
-            <span class="ui-selo neutro"><?= count($itens) ?> evento(s)</span>
+    <section class="flex flex-col gap-3" aria-label="<?= e($grupo) ?>">
+        <h2 class="flex flex-wrap items-center gap-2 text-heading-sm text-text">
+            <?= e($grupo) ?>
+            <?= component('pill-status', ['label' => count($itens) . ' evento(s)', 'variant' => 'neutral']) ?>
             <?php if ($ativos > 0) { ?>
-                <span class="ui-selo sucesso"><?= $ativos ?> ativo(s)</span>
+                <?= component('pill-status', ['label' => $ativos . ' ativo(s)', 'variant' => 'success']) ?>
             <?php } ?>
-        </h3>
+        </h2>
 
-        <div class="nt-eventos">
+        <div class="grid gap-3 lg:grid-cols-2">
             <?php foreach ($itens as $slug => $item) { ?>
                 <?php
                 $info = $item['evento'];
@@ -106,46 +106,47 @@ $rotuloDestino = Notification_triggers_model::destinatariosDisponiveis();
                 $principal = $item['gatilhos'][0] ?? null;
                 $linkEvento = site_url('notificacoes/evento/' . rawurlencode($slug));
                 ?>
-                <article class="nt-evento<?= $resumo['ativo'] ? '' : ' nt-inativo' ?>">
-                    <span class="nt-evento-icone"><i class="bx <?= $e(notif_evento_icone($slug)) ?>"></i></span>
-                    <div class="nt-evento-corpo">
-                        <p class="nt-evento-nome">
-                            <?= $e($info['nome']) ?>
+                <article class="<?= e($resumo['ativo'] ? 'flex gap-3 rounded-xl border border-border bg-surface p-4' : 'flex gap-3 rounded-xl border border-border bg-surface-subtle p-4') ?>">
+                    <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-muted" aria-hidden="true"><?= icon(notif_evento_icone($slug), ['class' => 'size-5']) ?></span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-label-md text-text"><?= e($info['nome']) ?></h3>
                             <?php if (empty($item['gatilhos'])) { ?>
-                                <span class="ui-selo alerta">não configurado</span>
+                                <?= component('pill-status', ['label' => 'Não configurado', 'variant' => 'warning']) ?>
                             <?php } elseif (! $resumo['ativo']) { ?>
-                                <span class="ui-selo neutro">desligado</span>
+                                <?= component('pill-status', ['label' => 'Desligado', 'variant' => 'neutral']) ?>
                             <?php } ?>
-                        </p>
-                        <p class="nt-evento-desc">
-                            <?= $principal && ! empty($principal->descricao) ? $e($principal->descricao) : 'Sem descrição cadastrada.' ?>
+                        </div>
+                        <p class="text-caption text-muted">
+                            <?= e($principal && ! empty($principal->descricao) ? $principal->descricao : 'Sem descrição cadastrada.') ?>
                         </p>
 
                         <?php if (! empty($resumo['canais']) || ! empty($resumo['destinos'])) { ?>
-                            <div class="nt-evento-meta">
+                            <div class="flex flex-wrap gap-1.5">
                                 <?php foreach ($resumo['canais'] as $canal) { ?>
-                                    <span class="ui-selo info"><i class="bx <?= $e(notif_canal_icone($canal)) ?>"></i> <?= $e($rotuloCanal[$canal] ?? $canal) ?></span>
+                                    <?= component('pill-status', ['label' => (string) ($rotuloCanal[$canal] ?? $canal), 'variant' => 'info']) ?>
                                 <?php } ?>
                                 <?php foreach ($resumo['destinos'] as $destino) { ?>
-                                    <span class="ui-selo neutro"><?= $e($rotuloDestino[$destino] ?? $destino) ?></span>
+                                    <?= component('pill-status', ['label' => (string) ($rotuloDestino[$destino] ?? $destino), 'variant' => 'neutral']) ?>
                                 <?php } ?>
                             </div>
                         <?php } ?>
-                    </div>
 
-                    <div class="nt-evento-acoes">
-                        <a href="<?= $linkEvento ?>" class="btn btn-sm btn-primary" title="Configurar este evento" aria-label="Configurar <?= $e($info['nome']) ?>">
-                            <i class="bx bx-slider-alt"></i>
-                        </a>
-                        <?php if ($podeSistema && $principal) { ?>
-                            <a href="<?= site_url('notificacoes/alternar/' . rawurlencode($slug)) ?>"
-                               class="btn btn-sm <?= $resumo['ativo'] ? 'btn-warning' : 'btn-success' ?>"
-                               data-confirmar="<?= $resumo['ativo'] ? 'Desligar os avisos deste evento?' : 'Ligar os avisos deste evento?' ?>"
-                               title="<?= $resumo['ativo'] ? 'Desligar' : 'Ligar' ?>"
-                               aria-label="<?= $resumo['ativo'] ? 'Desligar' : 'Ligar' ?>">
-                                <i class="bx <?= $resumo['ativo'] ? 'bx-pause' : 'bx-play' ?>"></i>
-                            </a>
-                        <?php } ?>
+                        <div class="flex flex-wrap gap-2">
+                            <?= component('button', ['label' => 'Configurar ' . $info['nome'], 'icon' => 'settings', 'variant' => 'outline', 'size' => 'sm', 'href' => $linkEvento]) ?>
+                            <?php if ($podeSistema && $principal) { ?>
+                                <form method="post" action="<?= e(site_url('notificacoes/alternar/' . rawurlencode($slug))) ?>">
+                                    <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
+                                    <?= component('button', [
+                                        'label' => $resumo['ativo'] ? 'Desligar ' . $info['nome'] : 'Ligar ' . $info['nome'],
+                                        'icon' => $resumo['ativo'] ? 'eye-off' : 'eye',
+                                        'variant' => 'ghost',
+                                        'size' => 'sm',
+                                        'type' => 'submit',
+                                    ]) ?>
+                                </form>
+                            <?php } ?>
+                        </div>
                     </div>
                 </article>
             <?php } ?>

@@ -307,8 +307,10 @@ class Ponto extends MY_Controller
         if ($osVinculada && $latitude && $longitude) {
             if (! empty($osVinculada->latitude) && ! empty($osVinculada->longitude)) {
                 $distancia = (int) round($this->distanciaMetros(
-                    (float) $latitude, (float) $longitude,
-                    (float) $osVinculada->latitude, (float) $osVinculada->longitude
+                    (float) $latitude,
+                    (float) $longitude,
+                    (float) $osVinculada->latitude,
+                    (float) $osVinculada->longitude
                 ));
                 // Mesmo raio configurado para o geofence de atendimento.
                 $raioOs = (int) ($this->data['configuration']['os_geofence_raio_metros'] ?? 200);
@@ -326,8 +328,10 @@ class Ponto extends MY_Controller
         if ($obraVinculada && $latitude && $longitude) {
             if (! empty($obraVinculada->latitude) && ! empty($obraVinculada->longitude)) {
                 $distancia = (int) round($this->distanciaMetros(
-                    (float) $latitude, (float) $longitude,
-                    (float) $obraVinculada->latitude, (float) $obraVinculada->longitude
+                    (float) $latitude,
+                    (float) $longitude,
+                    (float) $obraVinculada->latitude,
+                    (float) $obraVinculada->longitude
                 ));
                 $dentro = $distancia <= 300 ? 1 : 0;
             } else {

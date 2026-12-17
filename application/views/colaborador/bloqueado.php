@@ -11,17 +11,14 @@ $titulo = isset($titulo) ? $titulo : 'Área do Colaborador';
 $mensagem = isset($mensagem) ? $mensagem : 'Não foi possível abrir a Área do Colaborador.';
 // return=true para que o cabeçalho entre no buffer desta view (capturada como
 // string pelo controller antes do exit), e não no buffer de saída do CI.
-echo $this->load->view('colaborador/_topo', ['titulo' => $titulo, 'header_icone' => 'bxs-lock-alt'], true);
+echo componenteConteudo(new HtmlSeguro($this->load->view('colaborador/_topo', ['titulo' => $titulo], true)));
 ?>
-    <main class="tec-main">
-        <div class="rh-card" style="max-width:520px;margin:24px auto;text-align:center;">
-            <i class='bx bxs-error-circle' style="font-size:56px;color:var(--tec-warning, #e0a800);"></i>
-            <h2 style="margin:12px 0 8px;">Acesso indisponível</h2>
-            <p style="color:var(--tec-ink, #555);line-height:1.5;"><?= html_escape($mensagem) ?></p>
-            <a href="<?= site_url('login/sair') ?>" class="btn btn-primary" style="margin-top:16px;">
-                <i class='bx bx-log-out'></i> Sair
-            </a>
-        </div>
+<div class="mx-auto mt-6 flex max-w-lg flex-col items-center gap-3 rounded-xl border border-border bg-surface p-6 text-center">
+    <span class="inline-flex size-14 items-center justify-center rounded-full bg-warning-soft text-warning-ink"><?= icon('triangle-alert', ['class' => 'size-7']) ?></span>
+    <h2 class="text-heading-sm text-text">Acesso indisponível</h2>
+    <p class="text-body-md text-muted"><?= e($mensagem) ?></p>
+    <?= component('button', ['label' => 'Sair', 'icon' => 'log-out', 'href' => site_url('login/sair'), 'class' => 'min-h-12']) ?>
+</div>
     </main>
 </body>
 </html>

@@ -1,5 +1,5 @@
 <?php
-// DANFSe no mesmo estilo da impressão da OS (imprimir.css + bootstrap).
+// DANFSe no mesmo estilo da impressão da OS (CSS próprio, sem framework).
 $fmt = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
 $dt = function ($iso) {
     $t = strtotime((string) $iso);
@@ -24,10 +24,18 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
 <head>
     <title>DANFSe - NFS-e <?= html_escape($d['numero']) ?> - <?= html_escape($d['tomaNome']) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/font-awesome/css/font-awesome.css" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/imprimir.css">
     <style>
+        @page { size: A4; margin: 10mm; }
+        body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
+        .text-center { text-align: center; }
+        .align-middle { vertical-align: middle; }
+        .img-fluid, .imgLogo { max-width: 100%; height: auto; }
+        .title { font-size: 15px; font-weight: bold; margin: 4px 0; }
+        .subtitle { font-size: 11px; font-weight: bold; text-transform: uppercase; background: #eee; padding: 3px 6px; margin: 8px 0 0; border: 1px solid #000; }
+        .table { width: 100%; border-collapse: collapse; margin: 0; }
+        .table-bordered th, .table-bordered td { border: 1px solid #000; padding: 3px 6px; vertical-align: top; }
+        .table-secondary th, .table-secondary td { background: #eee; }
+        .alert-danger { border: 1px solid #000; padding: 6px; margin: 6px 0; font-weight: bold; }
         .via { display: none; }
         .danfse-chave { font-family: monospace; letter-spacing: 1px; word-break: break-all; text-align: center; }
         .tarja-homolog { background: #fff3cd; border: 1px solid #ffe08a; padding: 6px; text-align: center; font-weight: bold; margin: 6px 0; }
@@ -43,7 +51,7 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
                 <?php else : ?>
                     <div class="imgLogo" class="align-middle">
                         <?php if (!empty($emitente->url_logo)) : ?>
-                            <img src="<?= $emitente->url_logo ?>" class="img-fluid" style="width:140px;">
+                            <img src="<?= e($emitente->url_logo) ?>" class="img-fluid" style="width:140px;">
                         <?php endif; ?>
                     </div>
                     <div class="emitente">
@@ -152,9 +160,9 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
 
                 <?php
                 $ib = $d['ibscbs'] ?? [];
-                $aliq = fn ($v) => $v !== '' ? preg_replace('/(,\d\d)0+$/', '$1', number_format((float) $v, 4, ',', '.')) . '%' : '-';
-                $valor = fn ($v) => $v !== '' ? $fmt($v) : '-';
-                ?>
+$aliq = fn ($v) => $v !== '' ? preg_replace('/(,\d\d)0+$/', '$1', number_format((float) $v, 4, ',', '.')) . '%' : '-';
+$valor = fn ($v) => $v !== '' ? $fmt($v) : '-';
+?>
                 <?php if (!empty($ib)) : ?>
                     <div class="subtitle">TRIBUTAÇÃO IBS/CBS (REFORMA TRIBUTÁRIA)</div>
                     <div class="tabela">
@@ -185,24 +193,24 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
                             <tbody>
                                 <tr>
                                     <td class="text-center">IBS - Estado (UF)</td>
-                                    <td class="text-center"><?= $aliq($ib['pIBSUF']) ?></td>
-                                    <td class="text-center"><?= $valor($ib['vIBSUF']) ?></td>
+                                    <td class="text-center"><?= e($aliq($ib['pIBSUF'])) ?></td>
+                                    <td class="text-center"><?= e($valor($ib['vIBSUF'])) ?></td>
                                 </tr>
                                 <tr>
                                     <td class="text-center">IBS - Município</td>
-                                    <td class="text-center"><?= $aliq($ib['pIBSMun']) ?></td>
-                                    <td class="text-center"><?= $valor($ib['vIBSMun']) ?></td>
+                                    <td class="text-center"><?= e($aliq($ib['pIBSMun'])) ?></td>
+                                    <td class="text-center"><?= e($valor($ib['vIBSMun'])) ?></td>
                                 </tr>
                                 <tr>
                                     <td class="text-center">CBS</td>
-                                    <td class="text-center"><?= $aliq($ib['pCBS']) ?></td>
-                                    <td class="text-center"><?= $valor($ib['vCBS']) ?></td>
+                                    <td class="text-center"><?= e($aliq($ib['pCBS'])) ?></td>
+                                    <td class="text-center"><?= e($valor($ib['vCBS'])) ?></td>
                                 </tr>
                                 <?php if ($ib['vIBS'] !== '') : ?>
                                     <tr>
                                         <td class="text-center"><b>IBS - Total</b></td>
                                         <td class="text-center">-</td>
-                                        <td class="text-center"><b><?= $fmt($ib['vIBS']) ?></b></td>
+                                        <td class="text-center"><b><?= e($fmt($ib['vIBS'])) ?></b></td>
                                     </tr>
                                 <?php endif; ?>
                             </tbody>
@@ -223,10 +231,10 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
                         </thead>
                         <tbody>
                             <tr>
-                                <td class="text-center"><?= $fmt($d['vServ']) ?></td>
+                                <td class="text-center"><?= e($fmt($d['vServ'])) ?></td>
                                 <td class="text-center"><?= $d['pAliq'] !== '' ? number_format((float) $d['pAliq'], 2, ',', '.') . '%' : '-' ?></td>
-                                <td class="text-center"><?= $d['vISS'] !== '' ? $fmt($d['vISS']) : 'R$ 0,00' ?></td>
-                                <td class="text-center"><b><?= $fmt($d['vLiq'] !== '' ? $d['vLiq'] : $d['vServ']) ?></b></td>
+                                <td class="text-center"><?= e($d['vISS'] !== '' ? $fmt($d['vISS']) : 'R$ 0,00') ?></td>
+                                <td class="text-center"><b><?= e($fmt($d['vLiq'] !== '' ? $d['vLiq'] : $d['vServ'])) ?></b></td>
                             </tr>
                         </tbody>
                     </table>
@@ -240,9 +248,7 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
         </div>
     </div>
 
-    <script nonce="<?= csp_nonce() ?>">
-        window.onload = function () { window.print(); };
-    </script>
+    <script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
 </body>
 
 </html>

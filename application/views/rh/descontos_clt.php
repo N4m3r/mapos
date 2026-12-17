@@ -1,124 +1,80 @@
 <?php
-$this->load->view('rh/_subnav', ['ativo' => 'descontos']);
+/**
+ * Descontos CLT e horas extras: encargos, vale-transporte, horas extras, faltas e
+ * as tabelas de INSS/IRRF (JSON). POST com CSRF; o controller valida os valores.
+ *
+ * @var array $cfg
+ */
 $cfg = $cfg ?? [];
-$g = function ($k, $d = '') use ($cfg) {
-    return htmlspecialchars(isset($cfg[$k]) && $cfg[$k] !== null && $cfg[$k] !== '' ? $cfg[$k] : $d);
-};
-$chk = function ($k) use ($cfg) {
-    return ! empty($cfg[$k]) && $cfg[$k] !== '0';
-};
+$g = static fn (string $k, string $d = '') => (string) (isset($cfg[$k]) && $cfg[$k] !== null && $cfg[$k] !== '' ? $cfg[$k] : $d);
+$chk = static fn (string $k) => ! empty($cfg[$k]) && $cfg[$k] !== '0';
+$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
+$tit = 'text-heading-sm text-text';
+$ajuda = 'text-caption text-muted';
+$caixa = static fn (string $k, string $rotulo) => component('checkbox', ['name' => $k, 'id' => $k, 'label' => $rotulo, 'value' => '1', 'checked' => $chk($k)]);
+$campo = static fn (string $k, string $rotulo, string $padrao) => component('input', ['name' => $k, 'id' => $k, 'label' => $rotulo, 'value' => $g($k, $padrao), 'attrs' => ['inputmode' => 'decimal']]);
 ?>
-<div class="new122">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-balance"></i> Descontos CLT e horas extras</h1>
-            <p class="ui-subtitulo">Percentuais de encargos, vale-transporte e hora extra usados na folha.</p>
-        </div>
-    </div>
-    <p style="color:#6b7280;font-size:13px;margin-bottom:12px">
-        Configuração conforme legislação trabalhista (CLT). Os valores e tabelas são <strong>editáveis</strong>
-        — atualize anualmente as faixas de INSS/IRRF. Cálculo gerencial; o holerite contábil prevalece quando anexado.
-    </p>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('formulario/padrao') ?>>
+    <?php $this->load->view('rh/_subnav', ['ativo' => 'descontos']); ?>
 
-    <form method="post" action="<?= site_url('rh/descontosClt') ?>">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Descontos CLT e horas extras</h1>
+        <p class="text-caption text-muted">Percentuais de encargos, vale-transporte e hora extra usados na folha.</p>
+    </header>
+
+    <?= component('alert', ['variant' => 'info', 'message' => new HtmlSeguro('Configuração conforme legislação trabalhista (CLT). Os valores e tabelas são <strong>editáveis</strong>: atualize anualmente as faixas de INSS/IRRF. Cálculo gerencial; o holerite contábil prevalece quando anexado.')]) ?>
+
+    <form method="post" action="<?= e(site_url('rh/descontosClt')) ?>" novalidate class="flex flex-col gap-4">
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
         <input type="hidden" name="salvar" value="1">
 
-        <div class="widget-box">
-            <div class="widget-title"><span class="icon"><i class="fas fa-percentage"></i></span><h5>Encargos e descontos legais</h5></div>
-            <div class="widget-content">
-                <div class="row">
-                    <div class="col-md-4">
-                        <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_clt_calcular_inss" value="1" <?= $chk('rh_clt_calcular_inss') ? 'checked' : '' ?>> Calcular INSS (progressivo)</label>
-                    </div>
-                    <div class="col-md-4">
-                        <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_clt_calcular_irrf" value="1" <?= $chk('rh_clt_calcular_irrf') ? 'checked' : '' ?>> Calcular IRRF</label>
-                    </div>
-                    <div class="col-md-4">
-                        <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_clt_mostrar_fgts" value="1" <?= $chk('rh_clt_mostrar_fgts') ? 'checked' : '' ?>> Exibir FGTS (informativo, 8%)</label>
-                    </div>
-                </div>
-                <div class="row" style="margin-top:8px">
-                    <div class="col-md-3"><label>Alíquota FGTS (%)</label>
-                        <input type="text" name="rh_clt_fgts_aliquota" class="w-100 form-control" value="<?= $g('rh_clt_fgts_aliquota', '8') ?>">
-                    </div>
-                    <div class="col-md-3"><label>Dedução por dependente IRRF (R$)</label>
-                        <input type="text" name="rh_clt_dependente_deducao" class="w-100 form-control" value="<?= $g('rh_clt_dependente_deducao', '189.59') ?>">
-                    </div>
-                    <div class="col-md-3"><label>Outras deduções fixas (R$)</label>
-                        <input type="text" name="rh_clt_outras_deducoes" class="w-100 form-control" value="<?= $g('rh_clt_outras_deducoes', '0') ?>">
-                    </div>
-                </div>
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-encargos">
+            <h2 id="sec-encargos" class="<?= e($tit) ?>">Encargos e descontos legais</h2>
+            <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
+                <?= componenteConteudo($caixa('rh_clt_calcular_inss', 'Calcular INSS (progressivo)')) ?>
+                <?= componenteConteudo($caixa('rh_clt_calcular_irrf', 'Calcular IRRF')) ?>
+                <?= componenteConteudo($caixa('rh_clt_mostrar_fgts', 'Exibir FGTS (informativo, 8%)')) ?>
             </div>
-        </div>
-
-        <div class="widget-box">
-            <div class="widget-title"><span class="icon"><i class="fas fa-bus"></i></span><h5>Vale-transporte (Dec. 95.247/87 — máx. 6%)</h5></div>
-            <div class="widget-content">
-                <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_clt_vt_ativo" value="1" <?= $chk('rh_clt_vt_ativo') ? 'checked' : '' ?>> Aplicar desconto de vale-transporte</label>
-                <div class="row" style="margin-top:8px">
-                    <div class="col-md-3"><label>Percentual do salário (máx. 6%)</label>
-                        <input type="text" name="rh_clt_vt_percentual" class="w-100 form-control" value="<?= $g('rh_clt_vt_percentual', '6') ?>">
-                    </div>
-                    <div class="col-md-3"><label>Ou valor fixo (R$) <small>se &gt; 0, ignora %</small></label>
-                        <input type="text" name="rh_clt_vt_valor_fixo" class="w-100 form-control" value="<?= $g('rh_clt_vt_valor_fixo', '0') ?>">
-                    </div>
-                </div>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <?= componenteConteudo($campo('rh_clt_fgts_aliquota', 'Alíquota FGTS (%)', '8')) ?>
+                <?= componenteConteudo($campo('rh_clt_dependente_deducao', 'Dedução por dependente IRRF (R$)', '189.59')) ?>
+                <?= componenteConteudo($campo('rh_clt_outras_deducoes', 'Outras deduções fixas (R$)', '0')) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="widget-box">
-            <div class="widget-title"><span class="icon"><i class="fas fa-clock"></i></span><h5>Horas extras (CLT art. 59 — mín. 50%)</h5></div>
-            <div class="widget-content">
-                <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_he_requer_aprovacao" value="1" <?= $chk('rh_he_requer_aprovacao') ? 'checked' : '' ?>>
-                    Horas extras só entram no pagamento após aprovação do administrativo</label>
-                <p style="font-size:12px;color:#9ca3af;margin:6px 0 10px">
-                    Ao gerar extras no espelho ou lançar manualmente, o valor fica <strong>pendente</strong> até aprovação em Lançamentos.
-                </p>
-                <div class="row">
-                    <div class="col-md-3"><label>Adicional dia útil (%)</label>
-                        <input type="text" name="rh_he_percentual_50" class="w-100 form-control" value="<?= $g('rh_he_percentual_50', '50') ?>">
-                    </div>
-                    <div class="col-md-3"><label>Adicional folga/domingo (%)</label>
-                        <input type="text" name="rh_he_percentual_100" class="w-100 form-control" value="<?= $g('rh_he_percentual_100', '100') ?>">
-                    </div>
-                </div>
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-vt">
+            <h2 id="sec-vt" class="<?= e($tit) ?>">Vale-transporte (Dec. 95.247/87, máx. 6%)</h2>
+            <?= componenteConteudo($caixa('rh_clt_vt_ativo', 'Aplicar desconto de vale-transporte')) ?>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <?= componenteConteudo($campo('rh_clt_vt_percentual', 'Percentual do salário (máx. 6%)', '6')) ?>
+                <?= component('input', ['name' => 'rh_clt_vt_valor_fixo', 'id' => 'rh_clt_vt_valor_fixo', 'label' => 'Ou valor fixo (R$)', 'value' => $g('rh_clt_vt_valor_fixo', '0'), 'help' => 'Se maior que 0, ignora o percentual.', 'attrs' => ['inputmode' => 'decimal']]) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="widget-box">
-            <div class="widget-title"><span class="icon"><i class="fas fa-user-clock"></i></span><h5>Faltas e desconto em folha</h5></div>
-            <div class="widget-content">
-                <label style="font-weight:normal"><input class="form-check-input" type="checkbox" name="rh_falta_desconto_automatico" value="1" <?= $chk('rh_falta_desconto_automatico') ? 'checked' : '' ?>>
-                    Gerar <strong>desconto em R$</strong> automaticamente nas faltas (lançamento aprovado)</label>
-                <p style="font-size:12px;color:#9ca3af;margin:6px 0 0">
-                    <strong>Desligado por padrão.</strong> Com a opção desligada, o sistema só mostra faltas/banco de horas no espelho
-                    (informativo). O desconto financeiro só roda depois que você marcar esta caixa e recalcular a competência.
-                    No cadastro do colaborador use “Início do controle de ponto” para não cobrar dias anteriores à implantação.
-                </p>
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-he">
+            <h2 id="sec-he" class="<?= e($tit) ?>">Horas extras (CLT art. 59, mín. 50%)</h2>
+            <?= componenteConteudo($caixa('rh_he_requer_aprovacao', 'Horas extras só entram no pagamento após aprovação do administrativo')) ?>
+            <p class="<?= e($ajuda) ?>">Ao gerar extras no espelho ou lançar manualmente, o valor fica <strong class="font-semibold text-text">pendente</strong> até aprovação em Lançamentos.</p>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <?= componenteConteudo($campo('rh_he_percentual_50', 'Adicional dia útil (%)', '50')) ?>
+                <?= componenteConteudo($campo('rh_he_percentual_100', 'Adicional folga/domingo (%)', '100')) ?>
             </div>
-        </div>
+        </section>
 
-        <div class="widget-box">
-            <div class="widget-title"><span class="icon"><i class="fas fa-table"></i></span><h5>Tabelas INSS e IRRF (JSON)</h5></div>
-            <div class="widget-content">
-                <div class="row">
-                    <div class="col-md-6">
-                        <label>Tabela INSS (faixas progressivas)</label>
-                        <textarea name="rh_clt_inss_tabela" rows="8" class="w-100 form-control" style="font-family:monospace;font-size:12px"><?= $g('rh_clt_inss_tabela') ?></textarea>
-                        <small style="color:#888">Formato: [{"ate":1518,"aliquota":7.5}, ...]</small>
-                    </div>
-                    <div class="col-md-6">
-                        <label>Tabela IRRF</label>
-                        <textarea name="rh_clt_irrf_tabela" rows="8" class="w-100 form-control" style="font-family:monospace;font-size:12px"><?= $g('rh_clt_irrf_tabela') ?></textarea>
-                        <small style="color:#888">Formato: [{"ate":2428.80,"aliquota":0,"deducao":0}, ...]</small>
-                    </div>
-                </div>
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-faltas">
+            <h2 id="sec-faltas" class="<?= e($tit) ?>">Faltas e desconto em folha</h2>
+            <?= componenteConteudo(component('checkbox', ['name' => 'rh_falta_desconto_automatico', 'id' => 'rh_falta_desconto_automatico', 'label' => 'Gerar desconto em R$ automaticamente nas faltas (lançamento aprovado)', 'value' => '1', 'checked' => $chk('rh_falta_desconto_automatico')])) ?>
+            <p class="<?= e($ajuda) ?>"><strong class="font-semibold text-text">Desligado por padrão.</strong> Com a opção desligada, o sistema só mostra faltas e banco de horas no espelho (informativo). O desconto financeiro só roda depois que você marcar esta caixa e recalcular a competência. No cadastro do colaborador use "Início do controle de ponto" para não cobrar dias anteriores à implantação.</p>
+        </section>
+
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-tabelas">
+            <h2 id="sec-tabelas" class="<?= e($tit) ?>">Tabelas INSS e IRRF (JSON)</h2>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <?= component('textarea', ['name' => 'rh_clt_inss_tabela', 'id' => 'rh_clt_inss_tabela', 'label' => 'Tabela INSS (faixas progressivas)', 'rows' => 8, 'value' => $g('rh_clt_inss_tabela'), 'help' => 'Formato: [{"ate":1518,"aliquota":7.5}, ...]', 'class' => 'font-mono text-caption']) ?>
+                <?= component('textarea', ['name' => 'rh_clt_irrf_tabela', 'id' => 'rh_clt_irrf_tabela', 'label' => 'Tabela IRRF', 'rows' => 8, 'value' => $g('rh_clt_irrf_tabela'), 'help' => 'Formato: [{"ate":2428.80,"aliquota":0,"deducao":0}, ...]', 'class' => 'font-mono text-caption']) ?>
             </div>
-        </div>
+        </section>
 
-        <button type="submit" class="button btn btn-success">
-            <span class="button__icon"><i class='bx bx-save'></i></span>
-            <span class="button__text2"> Salvar configurações</span>
-        </button>
+        <div><?= component('button', ['label' => 'Salvar configurações', 'icon' => 'save', 'type' => 'submit', 'class' => 'min-h-11']) ?></div>
     </form>
 </div>

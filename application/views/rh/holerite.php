@@ -1,120 +1,108 @@
 <?php
-$this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'folha']);
-$lblTipo = ['hora_extra'=>'Horas extras','adicional'=>'Adicional','comissao'=>'Comissão','bonus'=>'Bônus','adiantamento'=>'Adiantamento','desconto'=>'Desconto','falta'=>'Falta','vale'=>'Vale','inss'=>'INSS','irrf'=>'IRRF','vale_transporte'=>'Vale-transporte','salario'=>'Salário base'];
+/**
+ * Holerite de um colaborador (RH): demonstrativo da competência, PDF oficial
+ * anexado, liberação para o colaborador e remoção. Confirmações por modal-confirm.
+ *
+ * @var object      $colaborador
+ * @var string      $competencia
+ * @var object|null $holerite
+ * @var array       $resumo
+ */
+$lblTipo = ['hora_extra' => 'Horas extras', 'adicional' => 'Adicional', 'comissao' => 'Comissão', 'bonus' => 'Bônus', 'adiantamento' => 'Adiantamento', 'desconto' => 'Desconto', 'falta' => 'Falta', 'vale' => 'Vale', 'inss' => 'INSS', 'irrf' => 'IRRF', 'vale_transporte' => 'Vale-transporte', 'salario' => 'Salário base'];
 $liberado = $holerite && ! empty($holerite->liberado_colaborador);
 $temArquivo = $holerite && ! empty($holerite->arquivo_base64);
+$brl = static fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+$csrf = new HtmlSeguro('<input type="hidden" name="' . e($this->security->get_csrf_token_name()) . '" value="' . e($this->security->get_csrf_hash()) . '">');
+$ocultos = new HtmlSeguro('<input type="hidden" name="colaborador_id" value="' . (int) $colaborador->id . '"><input type="hidden" name="competencia" value="' . e($competencia) . '">');
+$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
 ?>
-<div class="new122">
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('colaborador/competencia') ?> data-url-base="<?= e(site_url('rh/holerite/' . (int) $colaborador->id)) ?>">
+    <?php $this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'folha']); ?>
     <?php $this->load->view('rh/_migalha', ['atual' => 'Holerite de ' . $colaborador->nome]); ?>
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-receipt"></i> Holerite — <?= html_escape($colaborador->nome) ?></h1>
-            <p class="ui-subtitulo">Competência <?= html_escape(date('m/Y', strtotime($competencia . '-01'))) ?>. Gere o holerite pelo sistema ou anexe o PDF da contabilidade e libere para o colaborador.</p>
+
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Holerite: <?= e($colaborador->nome) ?></h1>
+        <p class="text-caption text-muted">Competência <?= e(date('m/Y', strtotime($competencia . '-01'))) ?>. Gere o holerite pelo sistema ou anexe o PDF da contabilidade e libere para o colaborador.</p>
+    </header>
+
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <?= component('input', ['name' => 'competencia_nav', 'id' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-competencia' => '']]) ?>
+        <div class="flex flex-wrap gap-2">
+            <?= component('button', ['label' => 'Pré-visualizar PDF', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?= component('button', ['label' => 'Gerar e liberar para o colaborador', 'icon' => 'send', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'gerar-liberar']]) ?>
         </div>
     </div>
 
-    <div style="margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
-        <div>
-            <label style="display:inline">Competência: </label>
-            <input class="form-control" type="month" value="<?= $competencia ?>" data-ao-mudar-ir="<?= site_url('rh/holerite/'.$colaborador->id) ?>/">
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <a href="<?= site_url("rh/holeritePdf/{$colaborador->id}/{$competencia}") ?>" target="_blank" class="button btn btn-sm btn-dark">
-                <span class="button__icon"><i class='bx bx-printer'></i></span><span class="button__text2"> Pré-visualizar PDF</span></a>
-            <a href="<?= site_url("rh/holeritePdf/{$colaborador->id}/{$competencia}?liberar=1") ?>" class="button btn btn-sm btn-success"
-               data-confirmar="Gerar o holerite e liberar para o colaborador ver na área dele?">
-                <span class="button__icon"><i class='bx bx-send'></i></span><span class="button__text2"> Gerar e liberar para o colaborador</span></a>
-        </div>
-    </div>
+    <?php if ($liberado) { ?>
+        <?= component('alert', ['variant' => 'success', 'message' => [new HtmlSeguro('Holerite <strong>liberado</strong> para o colaborador'), ! empty($holerite->liberado_em) ? ' em ' . date('d/m/Y H:i', strtotime($holerite->liberado_em)) : '', '.']]) ?>
+    <?php } elseif ($temArquivo) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => new HtmlSeguro('Arquivo anexado, mas <strong>ainda não liberado</strong> para o colaborador.')]) ?>
+    <?php } ?>
 
-    <?php if ($liberado): ?>
-        <div class="alert alert-success"><i class='bx bx-check-circle'></i> Holerite <strong>liberado</strong> para o colaborador
-            <?= ! empty($holerite->liberado_em) ? ' em ' . date('d/m/Y H:i', strtotime($holerite->liberado_em)) : '' ?>.</div>
-    <?php elseif ($temArquivo): ?>
-        <div class="alert alert-warning"><i class='bx bx-hide'></i> Arquivo anexado, mas <strong>ainda não liberado</strong> para o colaborador.</div>
-    <?php endif; ?>
-
-    <div class="row">
-        <div class="col-md-6">
-            <div class="widget-box">
-                <div class="widget-title"><span class="icon"><i class="fas fa-list"></i></span><h5>Demonstrativo (lançamentos + CLT)</h5>
-                    <a href="<?= site_url('rh/lancamentos?competencia='.$competencia.'&colaborador_id='.$colaborador->id) ?>" class="btn btn-sm btn-outline-secondary" style="float:right;margin:8px">Editar lançamentos</a>
-                </div>
-                <div class="widget-content">
-                    <?php
-                    // Monta preview com dados da folha se disponíveis via resumo simples
-                    if (empty($resumo['itens'])): ?>
-                        <p style="color:#888">Nenhum lançamento aprovado nesta competência.</p>
-                    <?php else: ?>
-                        <table style="width:100%;font-size:13px">
-                            <?php foreach ($resumo['itens'] as $it): ?>
-                                <tr>
-                                    <td style="padding:3px 0"><?= htmlspecialchars($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                                    <td style="text-align:right;color:<?= $it->natureza==='desconto'?'#dc2626':'#16a34a' ?>"><?= $it->natureza==='desconto'?'-':'+' ?> R$ <?= number_format($it->valor,2,',','.') ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </table>
-                        <hr style="margin:8px 0">
-                        <div style="display:flex;justify-content:space-between"><span>Proventos</span><strong style="color:#16a34a">R$ <?= number_format($resumo['proventos'],2,',','.') ?></strong></div>
-                        <div style="display:flex;justify-content:space-between"><span>Descontos</span><strong style="color:#dc2626">R$ <?= number_format($resumo['descontos'],2,',','.') ?></strong></div>
-                        <div style="display:flex;justify-content:space-between;font-size:16px;margin-top:4px"><span><strong>Líquido</strong></span><strong>R$ <?= number_format($resumo['liquido'],2,',','.') ?></strong></div>
-                    <?php endif; ?>
-                    <p style="font-size:12px;color:#9ca3af;margin-top:10px">
-                        Descontos legais em <a href="<?= site_url('rh/descontosClt') ?>">Descontos CLT</a>.
-                        Use <strong>Gerar e liberar</strong> para o colaborador ver o holerite.
-                    </p>
-                </div>
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-demo">
+            <div class="flex items-center justify-between gap-2">
+                <h2 id="sec-demo" class="text-heading-sm text-text">Demonstrativo (lançamentos + CLT)</h2>
+                <?= component('button', ['label' => 'Editar lançamentos', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('rh/lancamentos') . '?competencia=' . rawurlencode($competencia) . '&colaborador_id=' . (int) $colaborador->id]) ?>
             </div>
-        </div>
+            <?php if (empty($resumo['itens'])) { ?>
+                <p class="text-body-md text-muted">Nenhum lançamento aprovado nesta competência.</p>
+            <?php } else { ?>
+                <table class="w-full text-body-md">
+                    <caption class="sr-only">Lançamentos da competência</caption>
+                    <tbody>
+                        <?php foreach ($resumo['itens'] as $it) { ?>
+                            <tr class="border-b border-border last:border-b-0">
+                                <td class="py-1.5 text-text"><?= e($it->descricao ?: ($lblTipo[$it->tipo] ?? $it->tipo)) ?></td>
+                                <td class="py-1.5 text-right whitespace-nowrap <?= $it->natureza === 'desconto' ? 'text-danger-ink' : 'text-success-ink' ?>"><?= $it->natureza === 'desconto' ? '−' : '+' ?> <?= e($brl($it->valor)) ?></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+                <dl class="flex flex-col gap-1 border-t border-border pt-3 text-body-md">
+                    <div class="flex justify-between"><dt class="text-muted">Proventos</dt><dd class="font-medium text-success-ink"><?= e($brl($resumo['proventos'])) ?></dd></div>
+                    <div class="flex justify-between"><dt class="text-muted">Descontos</dt><dd class="font-medium text-danger-ink"><?= e($brl($resumo['descontos'])) ?></dd></div>
+                    <div class="flex justify-between text-heading-sm"><dt class="text-text">Líquido</dt><dd class="font-semibold text-text"><?= e($brl($resumo['liquido'])) ?></dd></div>
+                </dl>
+            <?php } ?>
+            <p class="text-caption text-muted">Descontos legais em <?= component('link', ['label' => 'Descontos CLT', 'href' => site_url('rh/descontosClt')]) ?>. Use <strong class="font-semibold text-text">Gerar e liberar</strong> para o colaborador ver o holerite.</p>
+        </section>
 
-        <div class="col-md-6">
-            <div class="widget-box">
-                <div class="widget-title"><span class="icon"><i class="fas fa-file-pdf"></i></span><h5>Holerite oficial (PDF)</h5></div>
-                <div class="widget-content">
-                    <?php if ($temArquivo): ?>
-                        <div class="alert alert-success" style="margin-bottom:10px">
-                            <i class='bx bx-check-circle'></i> Anexado: <strong><?= htmlspecialchars($holerite->arquivo_nome) ?></strong>
-                            <a href="<?= site_url('rh/baixarHolerite/'.$colaborador->id.'/'.$competencia) ?>" target="_blank" style="margin-left:6px">abrir</a>
-                        </div>
-                        <form method="post" action="<?= site_url('rh/liberarHolerite') ?>" style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
-                            <input type="hidden" name="colaborador_id" value="<?= $colaborador->id ?>">
-                            <input type="hidden" name="competencia" value="<?= $competencia ?>">
-                            <?php if ($liberado): ?>
-                                <input type="hidden" name="liberar" value="0">
-                                <button class="button btn btn-sm btn-warning"><span class="button__text2">Ocultar do colaborador</span></button>
-                            <?php else: ?>
-                                <input type="hidden" name="liberar" value="1">
-                                <button class="button btn btn-sm btn-success"><span class="button__text2">Liberar para o colaborador</span></button>
-                            <?php endif; ?>
-                        </form>
-                    <?php else: ?>
-                        <p style="color:#888">Nenhum holerite oficial anexado. Gere pelo botão acima ou anexe o PDF da contabilidade.</p>
-                    <?php endif; ?>
+        <section class="<?= e($cartao) ?>" aria-labelledby="sec-pdf">
+            <h2 id="sec-pdf" class="text-heading-sm text-text">Holerite oficial (PDF)</h2>
+            <?php if ($temArquivo) { ?>
+                <p class="inline-flex flex-wrap items-center gap-2 rounded-lg bg-success-soft p-3 text-body-md text-success-ink"><?= icon('circle-check', ['class' => 'size-5']) ?>Anexado: <strong><?= e($holerite->arquivo_nome) ?></strong> <?= component('link', ['label' => 'abrir', 'href' => site_url('rh/baixarHolerite/' . (int) $colaborador->id . '/' . $competencia), 'external' => true]) ?></p>
+                <form method="post" action="<?= e(site_url('rh/liberarHolerite')) ?>" class="flex gap-2">
+                    <?= componenteConteudo($csrf) ?><?= componenteConteudo($ocultos) ?>
+                    <input type="hidden" name="liberar" value="<?= $liberado ? '0' : '1' ?>">
+                    <?= component('button', ['label' => $liberado ? 'Ocultar do colaborador' : 'Liberar para o colaborador', 'variant' => 'outline', 'type' => 'submit']) ?>
+                </form>
+            <?php } else { ?>
+                <p class="text-body-md text-muted">Nenhum holerite oficial anexado. Gere pelo botão acima ou anexe o PDF da contabilidade.</p>
+            <?php } ?>
 
-                    <form method="post" action="<?= site_url('rh/salvarHolerite') ?>" enctype="multipart/form-data">
-                        <input type="hidden" name="colaborador_id" value="<?= $colaborador->id ?>">
-                        <input type="hidden" name="competencia" value="<?= $competencia ?>">
-                        <label>Arquivo PDF <?= $temArquivo ? '(enviar substitui o atual)' : '' ?></label>
-                        <input type="file" name="arquivo" accept="application/pdf,image/*" class="w-100 form-control">
-                        <label style="margin-top:8px">Valor líquido (opcional)</label>
-                        <input type="text" name="valor_liquido" class="w-100 form-control" value="<?= $holerite && $holerite->valor_liquido ? number_format($holerite->valor_liquido,2,',','.') : '' ?>" placeholder="0,00">
-                        <label style="margin-top:8px">Observação</label>
-                        <textarea name="observacao" rows="2" class="w-100 form-control"><?= $holerite ? htmlspecialchars($holerite->observacao) : '' ?></textarea>
-                        <label style="font-weight:normal;margin-top:8px">
-                            <input class="form-check-input" type="checkbox" name="liberar_colaborador" value="1" <?= $liberado ? 'checked' : '' ?>>
-                            Liberar para o colaborador ao salvar
-                        </label>
-                        <small style="display:block;color:#6b7280;margin-top:2px">Marcado: o colaborador passa a ver este holerite na área dele. Desmarcado: fica guardado só para o RH.</small>
-                        <div style="margin-top:10px;display:flex;gap:8px">
-                            <button class="button btn btn-success"><span class="button__icon"><i class='bx bx-save'></i></span><span class="button__text2"> Salvar</span></button>
-                            <?php if ($holerite): ?>
-                                <button formaction="<?= site_url('rh/excluirHolerite') ?>" class="button btn btn-danger" data-confirmar="Remover o holerite desta competência?"><span class="button__text2">Remover</span></button>
-                            <?php endif; ?>
-                        </div>
-                    </form>
+            <form id="form-holerite" method="post" action="<?= e(site_url('rh/salvarHolerite')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-3" <?= js_module('formulario/padrao') ?>>
+                <?= componenteConteudo($csrf) ?><?= componenteConteudo($ocultos) ?>
+                <?= component('input', ['name' => 'arquivo', 'id' => 'hol-arquivo', 'label' => 'Arquivo PDF' . ($temArquivo ? ' (enviar substitui o atual)' : ''), 'type' => 'file', 'attrs' => ['accept' => 'application/pdf,image/*']]) ?>
+                <?= component('input', ['name' => 'valor_liquido', 'id' => 'hol-liquido', 'label' => 'Valor líquido (opcional)', 'value' => $holerite && $holerite->valor_liquido ? number_format($holerite->valor_liquido, 2, ',', '.') : '', 'placeholder' => '0,00', 'attrs' => ['inputmode' => 'decimal', 'data-mascara' => 'dinheiro']]) ?>
+                <?= component('textarea', ['name' => 'observacao', 'id' => 'hol-obs', 'label' => 'Observação', 'rows' => 2, 'value' => $holerite ? (string) $holerite->observacao : '']) ?>
+                <?= component('checkbox', ['name' => 'liberar_colaborador', 'id' => 'hol-liberar', 'label' => 'Liberar para o colaborador ao salvar', 'value' => '1', 'checked' => $liberado, 'help' => 'Marcado: o colaborador passa a ver este holerite na área dele. Desmarcado: fica guardado só para o RH.']) ?>
+                <div class="flex flex-wrap gap-2">
+                    <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit']) ?>
+                    <?php if ($holerite) { ?><?= component('button', ['label' => 'Remover', 'variant' => 'danger', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'remover-holerite']]) ?><?php } ?>
                 </div>
-            </div>
-        </div>
+            </form>
+        </section>
     </div>
-    <a href="<?= html_escape($rh_voltar_url ?? site_url('rh/ficha/'.$colaborador->id)) ?>" class="button btn btn-warning"><span class="button__text2"><?= html_escape($rh_voltar_rotulo ?? 'Voltar à ficha') ?></span></a>
+
+    <div><?= component('button', ['label' => $rh_voltar_rotulo ?? 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => (string) ($rh_voltar_url ?? site_url('rh/ficha/' . (int) $colaborador->id))]) ?></div>
 </div>
+
+<?= component('modal-confirm', ['id' => 'gerar-liberar', 'title' => 'Gerar e liberar?', 'message' => 'Gera o holerite e libera para o colaborador ver na área dele.', 'confirm_label' => 'Gerar e liberar', 'confirm_attrs' => ['form' => 'form-gerar-liberar']]) ?>
+<form id="form-gerar-liberar" method="post" action="<?= e(site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia)) ?>">
+    <?= componenteConteudo($csrf) ?>
+    <input type="hidden" name="liberar" value="1">
+</form>
+<?php if ($holerite) { ?>
+    <?= component('modal-confirm', ['id' => 'remover-holerite', 'title' => 'Remover holerite?', 'message' => 'Remove o holerite desta competência.', 'confirm_label' => 'Remover', 'confirm_attrs' => ['form' => 'form-holerite', 'formaction' => site_url('rh/excluirHolerite')]]) ?>
+<?php } ?>

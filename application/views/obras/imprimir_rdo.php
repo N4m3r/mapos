@@ -34,14 +34,14 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
         .btn-print { position: fixed; top: 12px; right: 12px; padding: 8px 16px; background: #2b7; color: #fff; border: 0; border-radius: 4px; cursor: pointer; font-size: 14px; }
         @media print { .btn-print { display: none; } body { margin: 0; } }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <button class="btn-print" data-acao="imprimir">🖨 Imprimir</button>
 
     <div class="rdo-head">
         <div class="emit">
-            <?php if (! empty($emitente->url_logo)): ?><img src="<?= $emitente->url_logo ?>"><br><?php endif; ?>
+            <?php if (! empty($emitente->url_logo)): ?><img src="<?= e($emitente->url_logo) ?>"><br><?php endif; ?>
             <b><?= html_escape($emitente->nome ?? '') ?></b><br>
             <?php if (! empty($emitente->cnpj) && $emitente->cnpj !== '00.000.000/0000-00'): ?>CNPJ: <?= html_escape($emitente->cnpj) ?><br><?php endif; ?>
             <?php if (! empty($emitente->telefone)): ?>Tel: <?= html_escape($emitente->telefone) ?><br><?php endif; ?>
@@ -49,7 +49,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
         <div class="rdo-title">
             <h1>Registro de execução</h1>
             <div class="num">Nº <?= (int) $rdo->numero ?></div>
-            <div><?= $dataBr($rdo->data) ?></div>
+            <div><?= e($dataBr($rdo->data)) ?></div>
         </div>
     </div>
 
@@ -62,7 +62,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
 
     <h2>Condições do dia</h2>
     <div class="grid">
-        <div><span class="lbl">Data</span><br><?= $dataBr($rdo->data) ?></div>
+        <div><span class="lbl">Data</span><br><?= e($dataBr($rdo->data)) ?></div>
         <div><span class="lbl">Condição</span><br><?= html_escape($condicoes[$rdo->condicao] ?? ucfirst((string) $rdo->condicao)) ?></div>
         <div><span class="lbl">Técnicos no local</span><br><?= (int) $rdo->efetivo_total ?> técnico(s)</div>
         <div><span class="lbl">Responsável</span><br><?= html_escape($responsavel ?: '—') ?></div>
@@ -93,7 +93,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
     <?php $temAssinatura = ! empty($rdo->assinatura) && strpos((string) $rdo->assinatura, 'base64') !== false; ?>
     <div class="assinatura">
         <?php if ($temAssinatura): ?>
-            <img src="<?= $rdo->assinatura ?>" alt="Assinatura do cliente">
+            <img src="<?= e($rdo->assinatura) ?>" alt="Assinatura do cliente">
             <div class="linha">Assinatura do cliente</div>
         <?php else: ?>
             <div class="linha"><?= html_escape($responsavel ?: 'Responsável') ?></div>
@@ -102,6 +102,6 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
 
     <div class="rodape">Emitido em <?= date('d/m/Y H:i') ?></div>
 
-    <script nonce="<?= csp_nonce() ?>">window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });</script>
+    <script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
 </body>
 </html>

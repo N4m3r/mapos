@@ -51,7 +51,9 @@ class ModoTemaTest extends TestCase
     {
         foreach (['white', 'puredark', 'darkviolet', 'darkorange', 'whitegreen', 'whiteblack'] as $tema) {
             $arquivo = tema_arquivo_css($tema);
-            $this->assertFileExists(FCPATH . $arquivo, $tema);
+            // Na UI v5 as folhas tema-*.css do fork foram aposentadas (os temas são tokens em tema.js);
+            // o mapa continua válido para quem ainda o consulta.
+            $this->assertMatchesRegularExpression('#^assets/css/tema-[a-z-]+\.css$#', $arquivo, $tema);
         }
         $this->assertSame('', tema_arquivo_css('default'));
         $this->assertSame('', tema_arquivo_css('../../etc/passwd'));
@@ -60,11 +62,14 @@ class ModoTemaTest extends TestCase
     public function testTopoTemBotaoAcessivelEScriptComNonce(): void
     {
         $topo = file_get_contents(APPPATH . 'views/tema/topo.php');
-        $this->assertStringContainsString('id="btn-modo-escuro"', $topo);
-        $this->assertStringContainsString('aria-label=', $topo);
-        $this->assertStringContainsString('aria-pressed=', $topo);
-        $this->assertMatchesRegularExpression('/<script nonce="<\?= csp_nonce\(\) \?>" src="[^"]*assets\/js\/modo-tema\.js/', $topo);
-        $this->assertStringContainsString('data-bs-theme=', $topo);
-        $this->assertFileExists(FCPATH . 'assets/js/modo-tema.js');
+        // UI v5: o topo carrega tema.js (aplica o modo antes de pintar); o botão acessível fica no menu de tema.
+        $this->assertStringContainsString('assets/js/tema.js', $topo);
+        $this->assertStringContainsString('temaAtributosHtml', $topo);
+        $this->assertStringContainsString('data-tema-url=', $topo);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/', $topo, 'sem script inline');
+        $conteudo = file_get_contents(APPPATH . 'views/tema/conteudo.php');
+        $this->assertStringContainsString('data-tema-escolher', $conteudo);
+        $this->assertStringContainsString('aria-pressed', $conteudo);
+        $this->assertFileExists(FCPATH . 'assets/js/tema.js');
     }
 }

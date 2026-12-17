@@ -1,127 +1,79 @@
 <?php
+/**
+ * Visitas que o técnico não conseguiu fazer: reagendar ou tentar de novo.
+ * O módulo tecnico/nao-realizadas liga os dois modais (JSON, com CSRF).
+ *
+ * @var list<object> $ocorrencias
+ * @var bool         $pode_gerenciar_motivos
+ */
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Não deu para fazer',
-    'header_icone' => 'bx-x-circle',
-    'voltar_url'   => site_url('tecnico'),
+    'titulo' => 'Não deu para fazer',
+    'voltar_url' => site_url('tecnico'),
 ]);
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/tecnico-inicio.css') ?>?v=<?= asset_versao('assets/css/tecnico-inicio.css', '1') ?>">
-
-<div class="tec-container ti">
-
-    <p class="ti-dica">
-        Visitas que não foi possível fazer. Escolha <strong>Reagendar</strong> para marcar outra data
-        ou <strong>Tentar de novo</strong> para fazer o serviço agora. Nada se perde.
+<div class="flex flex-col gap-4" <?= js_module('tecnico/nao-realizadas') ?> data-url-base="<?= e(site_url('tecnico')) ?>">
+    <p class="text-body-md text-muted">
+        Visitas que não foi possível fazer. Escolha <strong class="font-semibold text-text">Reagendar</strong> para marcar outra data
+        ou <strong class="font-semibold text-text">Tentar de novo</strong> para fazer o serviço agora. Nada se perde.
     </p>
 
-    <?php if (!empty($pode_gerenciar_motivos)): ?>
-        <a href="<?= site_url('tecnico/motivos_nao_realizado') ?>" class="ti-btn soft" style="margin-bottom:16px;">
-            <i class='bx bx-cog'></i> Gerenciar motivos
-        </a>
-    <?php endif; ?>
+    <?php if (! empty($pode_gerenciar_motivos)) { ?>
+        <?= component('button', ['label' => 'Gerenciar motivos', 'icon' => 'settings', 'variant' => 'outline', 'href' => site_url('tecnico/motivos_nao_realizado'), 'class' => 'min-h-11 self-start']) ?>
+    <?php } ?>
 
-    <?php if (empty($ocorrencias)): ?>
-        <div class="ti-vazio">
-            <i class='bx bx-check-circle'></i>
-            <p>Nada pendente. Tudo certo por aqui!</p>
-        </div>
-    <?php else: ?>
-        <?php foreach ($ocorrencias as $oc): ?>
-            <article class="ti-os nao-feita">
-                <div class="ti-os-topo">
-                    <a class="ti-os-hora" href="<?= site_url('tecnico/visualizar/' . (int) $oc->os_id) ?>">OS <?= sprintf('%04d', $oc->os_id) ?></a>
-                    <span class="ti-selo nao-feita"><i class='bx bx-x-circle'></i> Não deu para fazer</span>
-                </div>
-                <h3 class="ti-os-cli"><?= html_escape($oc->nomeCliente ?: 'Cliente') ?></h3>
-                <?php if (!empty($oc->motivo_texto)): ?>
-                    <div class="ti-nr-motivo"><strong>Motivo:</strong> <?= html_escape($oc->motivo_texto) ?></div>
-                <?php endif; ?>
-                <?php if (!empty($oc->observacao)): ?>
-                    <div class="ti-nr-motivo"><?= html_escape(character_limiter(strip_tags($oc->observacao), 120)) ?></div>
-                <?php endif; ?>
-                <div class="ti-os-lin"><i class='bx bx-time'></i> <span>Registrado em <?= !empty($oc->data_registro) ? date('d/m/Y H:i', strtotime($oc->data_registro)) : '--' ?></span></div>
-                <div class="ti-os-acoes">
-                    <button type="button" class="ti-btn warn"
-                        data-chamar="abrirReagendar" data-args="[<?= (int) $oc->idOcorrencia ?>]">
-                        <i class='bx bx-calendar-plus'></i> Reagendar
-                    </button>
-                    <button type="button" class="ti-btn main"
-                        data-ocorrencia="<?= (int) $oc->idOcorrencia ?>" data-chamar="reabrirAtividade" data-args='["@this"]'>
-                        <i class='bx bx-revision'></i> Tentar de novo
-                    </button>
-                </div>
-            </article>
-        <?php endforeach; ?>
-    <?php endif; ?>
+    <?php if (empty($ocorrencias)) { ?>
+        <?= component('empty-state', ['title' => 'Nada pendente', 'message' => 'Tudo certo por aqui!', 'icon' => 'circle-check']) ?>
+    <?php } else { ?>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($ocorrencias as $oc) { ?>
+                <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <?= component('link', ['label' => 'OS ' . sprintf('%04d', (int) $oc->os_id), 'href' => site_url('tecnico/visualizar/' . (int) $oc->os_id), 'class' => 'text-label-md']) ?>
+                        <?= component('pill-status', ['label' => 'Não deu para fazer', 'variant' => 'danger']) ?>
+                    </div>
+                    <h2 class="text-heading-sm text-text"><?= e($oc->nomeCliente ?: 'Cliente') ?></h2>
+                    <?php if (! empty($oc->motivo_texto)) { ?>
+                        <p class="text-body-md text-text"><span class="font-medium">Motivo:</span> <?= e($oc->motivo_texto) ?></p>
+                    <?php } ?>
+                    <?php if (! empty($oc->observacao)) { ?>
+                        <p class="text-body-md text-muted"><?= e(character_limiter(strip_tags($oc->observacao), 120)) ?></p>
+                    <?php } ?>
+                    <p class="inline-flex items-center gap-2 text-caption text-muted"><?= icon('clock', ['class' => 'size-4']) ?>Registrado em <?= e(! empty($oc->data_registro) ? date('d/m/Y H:i', strtotime($oc->data_registro)) : '--') ?></p>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <?= component('button', ['label' => 'Reagendar', 'icon' => 'calendar', 'variant' => 'outline', 'class' => 'min-h-11 flex-1', 'attrs' => ['data-modal-abrir' => 'reagendar-visita', 'data-valor-ocorrencia' => (string) (int) $oc->idOcorrencia]]) ?>
+                        <?= component('button', ['label' => 'Tentar de novo', 'icon' => 'rotate-ccw', 'class' => 'min-h-11 flex-1', 'attrs' => ['data-modal-abrir' => 'reabrir-visita', 'data-valor-ocorrencia' => (string) (int) $oc->idOcorrencia]]) ?>
+                    </div>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } ?>
 </div>
 
-<!-- Modal: reagendar -->
-<div id="reagendarModal" class="nr-modal" style="display:none;">
-    <div class="nr-modal-box">
-        <h3><i class='bx bx-calendar-plus'></i> Reagendar visita</h3>
-        <p class="nr-modal-sub">Escolha a nova data. A visita volta para a sua agenda.</p>
-        <input type="hidden" id="reag-ocorrencia" value="">
-        <label class="nr-label">Nova data</label>
-        <input type="date" id="reag-data" class="atv-input form-control" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>">
-        <div class="nr-modal-actions">
-            <button type="button" class="btn-tec ghost" data-chamar="fecharReagendar">Cancelar</button>
-            <button type="button" class="btn-tec warning" data-chamar="confirmarReagendar"><i class='bx bx-check'></i> Reagendar</button>
-        </div>
-    </div>
-</div>
+<?= component('modal', [
+    'id' => 'reagendar-visita',
+    'title' => 'Reagendar visita',
+    'size' => 'sm',
+    'body' => [
+        new HtmlSeguro('<input type="hidden" id="reag-ocorrencia" data-modal-valor="ocorrencia">'),
+        new HtmlSeguro('<p class="mb-3 text-body-md text-muted">Escolha a nova data. A visita volta para a sua agenda.</p>'),
+        component('input', ['name' => 'reag-data', 'id' => 'reag-data', 'label' => 'Nova data', 'type' => 'date', 'value' => date('Y-m-d'), 'attrs' => ['min' => date('Y-m-d')]]),
+        new HtmlSeguro('<p class="mt-2 text-caption text-danger-ink" data-nr-erro hidden role="alert"></p>'),
+    ],
+    'footer' => [
+        component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'type' => 'button', 'attrs' => ['data-modal-fechar' => '']]),
+        component('button', ['label' => 'Reagendar', 'icon' => 'check', 'type' => 'button', 'attrs' => ['data-nr-confirmar' => '']]),
+    ],
+]) ?>
 
-<style>
-.nr-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2100;display:flex;align-items:flex-end;justify-content:center;padding:0;}
-.nr-modal-box{background:var(--tec-card,#fff);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);}
-.nr-modal-box h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px;}
-.nr-modal-sub{margin:0 0 14px;font-size:16px;color:var(--tec-muted, #4d5166);}
-.nr-label{display:block;font-size:16px;font-weight:600;color:var(--tec-muted, #4d5166);margin:10px 0 5px;}
-.nr-modal-box .atv-input{width:100%;padding:11px 12px;min-height:48px;border:1px solid var(--tec-input-line,rgba(0,0,0,.3));border-radius:10px;font-size:16px;background:var(--tec-input-bg,transparent);color:inherit;box-sizing:border-box;}
-.nr-modal-actions{display:flex;gap:10px;margin-top:18px;}
-.nr-modal-actions .btn-tec{flex:1;justify-content:center;}
-@media (min-width:600px){.nr-modal{align-items:center;}.nr-modal-box{border-radius:16px;}}
-</style>
+<?= component('modal-confirm', [
+    'id' => 'reabrir-visita',
+    'title' => 'Tentar de novo?',
+    'message' => [
+        'A visita volta para atendimento para você fazer o serviço agora.',
+        new HtmlSeguro('<input type="hidden" id="reabrir-ocorrencia" data-modal-valor="ocorrencia"><span class="mt-2 block text-danger-ink" data-nr-erro hidden role="alert"></span>'),
+    ],
+    'confirm_label' => 'Tentar de novo',
+    'confirm_attrs' => ['type' => 'button', 'data-nr-confirmar' => ''],
+]) ?>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'os', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-
-<script nonce="<?= csp_nonce() ?>">
-    var NR_BASE = '<?= site_url('tecnico') ?>';
-
-    function abrirReagendar(ocorrenciaId) {
-        document.getElementById('reag-ocorrencia').value = ocorrenciaId;
-        document.getElementById('reagendarModal').style.display = 'flex';
-    }
-    function fecharReagendar() {
-        document.getElementById('reagendarModal').style.display = 'none';
-    }
-    function confirmarReagendar() {
-        var oc = document.getElementById('reag-ocorrencia').value;
-        var data = document.getElementById('reag-data').value;
-        if (!data) { alert('Escolha uma data.'); return; }
-        $.ajax({
-            url: NR_BASE + '/reagendar_atividade',
-            type: 'POST',
-            dataType: 'json',
-            data: { ocorrencia_id: oc, nova_data: data }
-        }).done(function (r) {
-            alert((r && r.message) || (r && r.success ? 'Reagendado.' : 'Falha.'));
-            if (r && r.success) { window.location.reload(); }
-        }).fail(function () { alert('Erro de conexão.'); });
-    }
-    function reabrirAtividade(btn) {
-        if (!confirm('Tentar fazer este serviço de novo?')) { return; }
-        var oc = btn.getAttribute('data-ocorrencia');
-        btn.disabled = true;
-        $.ajax({
-            url: NR_BASE + '/reabrir_atividade',
-            type: 'POST',
-            dataType: 'json',
-            data: { ocorrencia_id: oc }
-        }).done(function (r) {
-            alert((r && r.message) || (r && r.success ? 'Reaberta.' : 'Falha.'));
-            if (r && r.success) { window.location.reload(); } else { btn.disabled = false; }
-        }).fail(function () { alert('Erro de conexão.'); btn.disabled = false; });
-    }
-</script>
-</body>
-</html>

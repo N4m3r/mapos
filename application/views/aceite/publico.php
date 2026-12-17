@@ -1,350 +1,203 @@
 <?php
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Página pública de ACEITE DO SERVIÇO REALIZADO (link temporário ao cliente).
- * Página independente (não usa o layout administrativo). Espelha aprovacao/publico.
+ * Página pública de aceite do serviço realizado, aberta pelo cliente no link
+ * temporário (sem login). Visual da área do cliente, mobile-first
+ * (publico/inicio.php). Espelha aprovacao/publico.php.
+ *
+ * A assinatura é desenhada num canvas (assets/js/lib/assinatura.js, sem
+ * dependências) e vai no campo oculto "assinatura" em base64; o módulo
+ * aceite/formulario.js confere os campos e pede a confirmação. Os botões de
+ * decisão são de envio (name="decisao"), então Recusar funciona sem
+ * JavaScript; o servidor valida tudo de novo (Aceite::confirmar).
+ *
+ * @var string      $situacao  invalido | expirado | pendente | aceito | recusado
+ * @var object|null $os
+ * @var string|null $erro
+ * @var string      $token
+ * @var object|null $emitente
+ * @var array       $fotos_etapa  ['entrada'|'durante'|'saida' => list<object>]
+ * @var list<object> $assinaturas
+ * @var bool        $exigeChamado
  */
-function ac_money($v)
-{
-    return 'R$ ' . number_format((float) $v, 2, ',', '.');
-}
+$publico = ['titulo' => 'Aceite do serviço', 'emitente' => $emitente ?? null];
+include APPPATH . 'views/publico/inicio.php';
 
-function ac_data($d)
-{
-    return $d ? date('d/m/Y', strtotime($d)) : '--';
-}
-
-$appName = $this->config->item('app_name') ?: 'Map-OS';
-$emitente = isset($emitente) ? $emitente : null;
+$dataHora = static fn ($d) => $d ? date('d/m/Y H:i', strtotime((string) $d)) : '';
+$variantes = ['pendente' => 'warning', 'aceito' => 'success', 'recusado' => 'danger'];
+$rotulos = ['pendente' => 'Aguardando seu aceite', 'aceito' => 'Aceito', 'recusado' => 'Recusado'];
+$caixa = 'rounded-xl border border-border bg-surface p-5 sm:p-6';
 $totalFotos = count($fotos_etapa['entrada']) + count($fotos_etapa['durante']) + count($fotos_etapa['saida']);
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
+<?php if ($situacao === 'invalido') { ?>
+    <?= component('empty-state', [
+        'title' => 'Link inválido',
+        'message' => 'Este link de aceite não existe ou foi revogado. Entre em contato com a empresa.',
+        'icon' => 'circle-alert',
+        'class' => 'bg-surface',
+    ]) ?>
 
-<head>
-    <title>Aceite do Serviço - <?= html_escape($appName) ?></title>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    <link href="<?= base_url() ?>assets/font-awesome/css/font-awesome.css" rel="stylesheet" />
-    <link rel="shortcut icon" type="image/png" href="<?= base_url() ?>assets/img/favicon.png" />
-    <style>
-        body { background:#eef1f6; color:#33373d; padding:0 0 50px; font-family:'Segoe UI',Tahoma,Arial,sans-serif; }
-        .ac-wrap { max-width:820px; margin:0 auto; padding:15px; }
-        .ac-card { background:#fff; border-radius:10px; box-shadow:0 2px 12px rgba(0,0,0,.08); overflow:hidden; margin-top:20px; }
-        .ac-head { background:#1c7a4d; color:#fff; padding:22px 26px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
-        .ac-head h1 { font-size:20px; margin:0; line-height:1.3; }
-        .ac-head small { color:#cdeadd; }
-        .ac-head img { max-height:46px; }
-        .ac-body { padding:24px 26px; }
-        .ac-badge { display:inline-block; padding:5px 14px; border-radius:20px; font-weight:bold; font-size:13px; }
-        .ac-badge.pendente { background:#fff3cd; color:#8a6d3b; }
-        .ac-badge.aceito { background:#d4edda; color:#256029; }
-        .ac-badge.recusado { background:#f8d7da; color:#a2434b; }
-        .ac-section-title { font-size:15px; font-weight:bold; color:#1c7a4d; border-bottom:2px solid #eef1f6; padding-bottom:8px; margin:26px 0 14px; }
-        .ac-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; }
-        @media (max-width:600px){ .ac-grid{ grid-template-columns:1fr; } }
-        .ac-field label { display:block; font-size:11px; text-transform:uppercase; color:#98a0ad; letter-spacing:.3px; margin:0; }
-        .ac-field span { font-size:14px; }
-        table.ac-items { width:100%; border-collapse:collapse; margin-bottom:6px; }
-        table.ac-items th, table.ac-items td { padding:8px 10px; border-bottom:1px solid #eef1f6; font-size:13px; text-align:left; }
-        table.ac-items th { background:#f7f8fb; color:#6b7280; text-transform:uppercase; font-size:11px; }
-        table.ac-items td.num, table.ac-items th.num { text-align:right; }
-        .ac-total { text-align:right; font-size:15px; margin-top:4px; }
-        .ac-total strong { font-size:22px; color:#1c7a4d; }
-        .ac-fotos { display:flex; flex-wrap:wrap; gap:8px; }
-        .ac-fotos a { display:block; width:100px; height:100px; border-radius:8px; overflow:hidden; border:1px solid #e2e6ee; }
-        .ac-fotos img { width:100%; height:100%; object-fit:cover; }
-        .ac-etapa-tit { font-size:12px; text-transform:uppercase; color:#98a0ad; margin:12px 0 6px; }
-        .ac-actions { margin-top:26px; padding:22px; background:#f7f8fb; border-radius:10px; }
-        .ac-actions input[type=text], .ac-actions textarea { width:100%; box-sizing:border-box; }
-        .ac-canvas-box { background:#fff; border:2px dashed #b9c2d0; border-radius:8px; margin-top:6px; }
-        #canvasAssinatura { width:100%; height:auto; touch-action:none; display:block; }
-        .ac-btns { margin-top:16px; display:flex; gap:12px; flex-wrap:wrap; }
-        .ac-btns .btn { flex:1; min-width:160px; padding:12px; font-size:15px; font-weight:bold; }
-        .ac-note { font-size:12px; color:#98a0ad; margin-top:14px; text-align:center; }
-        .ac-state { text-align:center; padding:40px 20px; }
-        .ac-state i { font-size:54px; }
-        .ac-state h2 { margin:14px 0 6px; }
-        #obsBox { display:none; margin-top:12px; }
-        .ac-assinaturas img { max-height:90px; border:1px solid #e2e6ee; border-radius:6px; background:#fff; margin:4px 8px 4px 0; }
-    </style>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= base_url('assets/css/moderno.css') ?>?v=<?= asset_versao('assets/css/moderno.css', '1') ?>" />
-</head>
+<?php } elseif ($situacao === 'expirado') { ?>
+    <?= component('empty-state', [
+        'title' => 'Link expirado',
+        'message' => 'O prazo para confirmar o aceite da OS nº ' . (int) $os->idOs . ' expirou em ' . (dataBr($os->aceite_expira) ?: '--') . '. Solicite um novo link à empresa.',
+        'icon' => 'history',
+        'class' => 'bg-surface',
+    ]) ?>
 
-<body>
-    <div class="ac-wrap">
-        <div class="ac-card">
-            <div class="ac-head">
-                <div>
-                    <h1>Aceite do Serviço Realizado</h1>
-                    <small><?= html_escape($emitente->nome ?? $appName) ?></small>
-                </div>
-                <?php if ($emitente && ! empty($emitente->logo)) { ?>
-                    <img src="<?= base_url('assets/img/' . $emitente->logo) ?>" alt="<?= html_escape($emitente->nome) ?>">
-                <?php } ?>
-            </div>
-
-            <div class="ac-body">
-
-                <?php if ($situacao === 'invalido') { ?>
-                    <div class="ac-state">
-                        <i class="fa fa-unlink" style="color:#c0392b"></i>
-                        <h2>Link inválido</h2>
-                        <p class="text-muted">Este link de aceite não existe ou foi revogado. Entre em contato com a empresa.</p>
-                    </div>
-
-                <?php } elseif ($situacao === 'expirado') { ?>
-                    <div class="ac-state">
-                        <i class="fa fa-clock-o" style="color:#e67e22"></i>
-                        <h2>Link expirado</h2>
-                        <p class="text-muted">O prazo para confirmar o aceite da OS nº <?= (int) $os->idOs ?> expirou em <?= ac_data($os->aceite_expira) ?>. Solicite um novo link à empresa.</p>
-                    </div>
-
-                <?php } else { ?>
-
-                    <?php if ($erro) { ?>
-                        <div class="alert alert-danger"><?= html_escape($erro) ?></div>
-                    <?php } ?>
-
-                    <?php if ($situacao === 'aceito') { ?>
-                        <div class="alert alert-success" style="text-align:center">
-                            <i class="fa fa-check-circle"></i>
-                            <strong>Serviço aceito</strong> por <?= html_escape($os->aceite_nome) ?> em <?= $os->aceite_data ? date('d/m/Y H:i', strtotime($os->aceite_data)) : '' ?>.
-                        </div>
-                    <?php } elseif ($situacao === 'recusado') { ?>
-                        <div class="alert alert-danger" style="text-align:center">
-                            <i class="fa fa-times-circle"></i>
-                            <strong>Serviço recusado</strong> por <?= html_escape($os->aceite_nome) ?> em <?= $os->aceite_data ? date('d/m/Y H:i', strtotime($os->aceite_data)) : '' ?>.
-                            <?php if (! empty($os->aceite_obs)) { ?><br><em>Motivo: <?= html_escape($os->aceite_obs) ?></em><?php } ?>
-                        </div>
-                    <?php } ?>
-
-                    <div style="margin-bottom:6px">
-                        <span class="ac-badge <?= $situacao ?>">
-                            OS Nº <?= (int) $os->idOs ?> &middot;
-                            <?= $situacao === 'pendente' ? 'Aguardando seu aceite' : ($situacao === 'aceito' ? 'Aceito' : 'Recusado') ?>
-                        </span>
-                    </div>
-
-                    <div class="ac-section-title">Dados do atendimento</div>
-                    <div class="ac-grid">
-                        <div class="ac-field"><label>Cliente</label><span><?= html_escape($os->nomeCliente) ?></span></div>
-                        <div class="ac-field"><label>Responsável</label><span><?= html_escape($os->nome_responsavel ?? '--') ?></span></div>
-                        <div class="ac-field"><label>Abertura</label><span><?= ac_data($os->dataInicial) ?></span></div>
-                        <div class="ac-field"><label>Encerramento</label><span><?= ac_data($os->dataFinal) ?></span></div>
-                    </div>
-
-                    <?php if (! empty($os->defeito) || ! empty($os->laudoTecnico)) { ?>
-                        <div class="ac-section-title">Serviço executado</div>
-                        <?php if (! empty($os->defeito)) { ?>
-                            <div class="ac-field" style="margin-bottom:10px"><label>Defeito relatado</label><span><?= nl2br(html_escape(strip_tags($os->defeito))) ?></span></div>
-                        <?php } ?>
-                        <?php if (! empty($os->laudoTecnico)) { ?>
-                            <div class="ac-field"><label>Laudo técnico</label><span><?= nl2br(html_escape(strip_tags($os->laudoTecnico))) ?></span></div>
-                        <?php } ?>
-                    <?php } ?>
-
-                    <?php if (! empty($servicos)) { ?>
-                        <div class="ac-section-title">Serviços</div>
-                        <table class="ac-items">
-                            <thead>
-                                <tr><th>Serviço</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($servicos as $s) {
-                                    $preco = $s->preco ?: $s->precoVenda;
-                                    $qtd = $s->quantidade ?: 1; ?>
-                                    <tr>
-                                        <td><?= html_escape($s->nome) ?></td>
-                                        <td class="num"><?= (int) $qtd ?></td>
-                                        <td class="num"><?= ac_money($preco * $qtd) ?></td>
-                                    </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
-                    <?php } ?>
-
-                    <?php if (! empty($produtos)) { ?>
-                        <div class="ac-section-title">Produtos / Peças</div>
-                        <table class="ac-items">
-                            <thead>
-                                <tr><th>Produto</th><th class="num">Qtd.</th><th class="num">Subtotal</th></tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($produtos as $p) { ?>
-                                    <tr>
-                                        <td><?= html_escape($p->descricao) ?></td>
-                                        <td class="num"><?= (int) $p->quantidade ?></td>
-                                        <td class="num"><?= ac_money($p->subTotal) ?></td>
-                                    </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
-                    <?php } ?>
-
-                    <?php
-                    $subtotalGeral = (float) $totalProdutos + (float) $totalServico;
-                    $temDesconto = isset($valorDesconto) && $valorDesconto > 0;
-                    $totalFinal = $temDesconto ? $valorDesconto : $subtotalGeral;
-                    ?>
-                    <div class="ac-total">
-                        <?php if ($temDesconto) { ?><div>Subtotal: <?= ac_money($subtotalGeral) ?></div><?php } ?>
-                        <div>Total: <strong><?= ac_money($totalFinal) ?></strong></div>
-                    </div>
-
-                    <?php if ($totalFotos > 0) { ?>
-                        <div class="ac-section-title">Registro fotográfico do atendimento</div>
-                        <?php
-                        $rotulos = ['entrada' => 'Entrada', 'durante' => 'Durante', 'saida' => 'Saída'];
-                        foreach ($rotulos as $etapa => $rot) {
-                            if (empty($fotos_etapa[$etapa])) {
-                                continue;
-                            } ?>
-                            <div class="ac-etapa-tit"><?= $rot ?></div>
-                            <div class="ac-fotos">
-                                <?php foreach ($fotos_etapa[$etapa] as $foto) { ?>
-                                    <a href="<?= site_url('aceite/foto/' . $token . '/' . $foto->idFoto) ?>" target="_blank">
-                                        <img src="<?= site_url('aceite/foto/' . $token . '/' . $foto->idFoto) ?>" alt="Foto <?= $rot ?>">
-                                    </a>
-                                <?php } ?>
-                            </div>
-                        <?php } ?>
-                    <?php } ?>
-
-                    <?php if (! empty($assinaturas)) { ?>
-                        <div class="ac-section-title">Assinaturas do atendimento</div>
-                        <div class="ac-assinaturas">
-                            <?php foreach ($assinaturas as $a) { ?>
-                                <img src="<?= site_url('aceite/assinatura/' . $token . '/' . $a->idAssinatura) ?>" alt="Assinatura">
-                            <?php } ?>
-                        </div>
-                    <?php } ?>
-
-                    <?php if ($situacao === 'pendente') { ?>
-                        <div class="ac-actions">
-                            <div class="ui-dica"><i class="bx bx-info-circle"></i><div><strong>Falta só 1 passo:</strong> confira o serviço, assine no quadro e toque em confirmar.</div></div>
-                            <h4 style="margin-top:0">Confirme o aceite do serviço</h4>
-                            <p class="text-muted">Confirme que o serviço foi realizado a contento. Ao aceitar, assine no quadro abaixo.</p>
-
-                            <form method="post" action="<?= site_url('aceite/confirmar') ?>" id="formAceite">
-                                <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
-                                <input type="hidden" name="token" value="<?= html_escape($token) ?>">
-                                <input type="hidden" name="decisao" id="decisao" value="">
-                                <input type="hidden" name="assinatura" id="assinatura" value="">
-
-                                <div class="mb-3">
-                                    <label class="form-label" for="nome"><strong>Seu nome *</strong></label>
-                                    <div class="">
-                                        <input class="form-control" type="text" name="nome" id="nome" maxlength="150" placeholder="Nome de quem confirma o aceite" required>
-                                    </div>
-                                </div>
-
-                                <?php if (! empty($exigeChamado)) { ?>
-                                <div class="mb-3">
-                                    <label class="form-label" for="chamado_id"><strong>N&ordm; do chamado *</strong></label>
-                                    <div class="">
-                                        <input class="form-control" type="text" name="chamado_id" id="chamado_id" maxlength="60" required
-                                            value="<?= html_escape((string) ($os->chamado_id ?? '')) ?>"
-                                            placeholder="N&uacute;mero do chamado aberto para este servi&ccedil;o">
-                                        <span class="form-text">Obrigat&oacute;rio para aprovar este atendimento.</span>
-                                    </div>
-                                </div>
-                                <?php } ?>
-
-                                <div class="mb-3" id="assinaturaBox">
-                                    <label class="form-label"><strong>Assinatura *</strong></label>
-                                    <div class="ac-canvas-box">
-                                        <canvas id="canvasAssinatura"></canvas>
-                                    </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnLimparAssinatura" style="margin-top:6px"><i class="fa fa-eraser"></i> Limpar</button>
-                                </div>
-
-                                <div class="mb-3" id="obsBox">
-                                    <label class="form-label" for="obs"><strong>Motivo da recusa *</strong></label>
-                                    <div class="">
-                                        <textarea class="form-control" name="obs" id="obs" rows="3" placeholder="Descreva o motivo da recusa"></textarea>
-                                    </div>
-                                </div>
-
-                                <div class="ac-btns">
-                                    <button type="submit" class="btn btn-success" id="btnAceitar"><i class="fa fa-check"></i> Aceitar serviço</button>
-                                    <button type="submit" class="btn btn-danger" id="btnRecusar"><i class="fa fa-times"></i> Recusar</button>
-                                </div>
-                            </form>
-
-                            <p class="ac-note">Válido até <?= ac_data($os->aceite_expira) ?>. Este link é pessoal e deixa de funcionar após a sua decisão.</p>
-                        </div>
-                    <?php } ?>
-
-                    <?php if ($emitente && ! empty($emitente->telefone)) { ?>
-                        <p class="ac-note">Dúvidas? Fale com <?= html_escape($emitente->nome) ?> &middot; <?= html_escape($emitente->telefone) ?></p>
-                    <?php } ?>
-
-                <?php } ?>
-
-            </div>
-        </div>
-    </div>
-
-    <?= jquery_tags() ?>
-    <?php if ($situacao === 'pendente') { ?>
-        <script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/assinatura-canvas.js"></script>
-        <script nonce="<?= csp_nonce() ?>">
-            $(function() {
-                var $form = $('#formAceite');
-                var assinatura = new AssinaturaCanvas('canvasAssinatura', { altura: 180 });
-
-                $('#btnLimparAssinatura').on('click', function() { assinatura.limpar(); });
-
-                $('#btnAceitar').on('click', function(e) {
-                    e.preventDefault();
-                    if (!$.trim($('#nome').val())) {
-                        alert('Por favor, informe seu nome.');
-                        $('#nome').focus();
-                        return;
-                    }
-                    if ($('#chamado_id').length && !$.trim($('#chamado_id').val())) {
-                        alert('Informe o N\u00ba do chamado para aprovar o servi\u00e7o.');
-                        $('#chamado_id').focus();
-                        return;
-                    }
-                    if (assinatura.estaVazio()) {
-                        alert('Por favor, assine no quadro para confirmar o aceite.');
-                        return;
-                    }
-                    if (!confirm('Confirma o ACEITE do serviço realizado?')) return;
-                    $('#decisao').val('aceito');
-                    $('#assinatura').val(assinatura.obterImagem());
-                    $form.get(0).submit();
-                });
-
-                $('#btnRecusar').on('click', function(e) {
-                    e.preventDefault();
-                    $('#obsBox').show();
-                    $('#decisao').val('recusado');
-                    if (!$.trim($('#nome').val())) {
-                        alert('Por favor, informe seu nome.');
-                        $('#nome').focus();
-                        return;
-                    }
-                    if (!$.trim($('#obs').val())) {
-                        alert('Descreva o motivo da recusa.');
-                        $('#obs').focus();
-                        return;
-                    }
-                    if (confirm('Confirma a RECUSA do serviço?')) {
-                        $form.get(0).submit();
-                    }
-                });
-            });
-        </script>
+<?php } else { ?>
+    <?php if (! empty($erro)) { ?>
+        <?= component('alert', ['message' => (string) $erro, 'variant' => 'danger']) ?>
     <?php } ?>
-</body>
 
-</html>
+    <?php if ($situacao === 'aceito') { ?>
+        <?= component('alert', ['variant' => 'success', 'title' => 'Serviço aceito', 'message' => 'Por ' . $os->aceite_nome . ' em ' . $dataHora($os->aceite_data) . '.']) ?>
+    <?php } elseif ($situacao === 'recusado') { ?>
+        <?= component('alert', ['variant' => 'danger', 'title' => 'Serviço recusado', 'message' => 'Por ' . $os->aceite_nome . ' em ' . $dataHora($os->aceite_data) . (! empty($os->aceite_obs) ? '. Motivo: ' . $os->aceite_obs : '.')]) ?>
+    <?php } ?>
+
+    <section class="<?= e($caixa) ?>" aria-labelledby="titulo-os">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 id="titulo-os" class="font-display text-heading-md text-text">OS nº <?= (int) $os->idOs ?></h1>
+            <?= component('pill-status', ['label' => $rotulos[$situacao] ?? $situacao, 'variant' => $variantes[$situacao] ?? 'neutral']) ?>
+        </div>
+
+        <dl class="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <?php foreach ([
+                'Cliente' => (string) $os->nomeCliente,
+                'Responsável' => (string) ($os->nome_responsavel ?? '--'),
+                'Abertura' => dataBr($os->dataInicial) ?: '--',
+                'Encerramento' => dataBr($os->dataFinal) ?: '--',
+            ] as $rotulo => $valor) { ?>
+                <div>
+                    <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
+                    <dd class="text-body-md text-text [overflow-wrap:anywhere]"><?= e($valor) ?></dd>
+                </div>
+            <?php } ?>
+        </dl>
+
+        <?php if (! empty($os->defeito) || ! empty($os->laudoTecnico)) { ?>
+            <dl class="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+                <?php if (! empty($os->defeito)) { ?>
+                    <div>
+                        <dt class="text-caption text-muted">Defeito relatado</dt>
+                        <dd class="text-body-md text-text [overflow-wrap:anywhere]"><?= nl2br(e(strip_tags((string) $os->defeito))) ?></dd>
+                    </div>
+                <?php } ?>
+                <?php if (! empty($os->laudoTecnico)) { ?>
+                    <div>
+                        <dt class="text-caption text-muted">Laudo técnico</dt>
+                        <dd class="text-body-md text-text [overflow-wrap:anywhere]"><?= nl2br(e(strip_tags((string) $os->laudoTecnico))) ?></dd>
+                    </div>
+                <?php } ?>
+            </dl>
+        <?php } ?>
+    </section>
+
+    <?php
+    $mostrarPreco = false;
+    include APPPATH . 'views/publico/_itens_os.php';
+    ?>
+
+    <?php if ($totalFotos > 0) { ?>
+        <section class="<?= e($caixa) ?> flex flex-col gap-4" aria-labelledby="titulo-fotos">
+            <h2 id="titulo-fotos" class="flex items-center gap-2 text-heading-sm text-text"><?= icon('camera', ['class' => 'size-5 text-muted']) ?> Registro fotográfico do atendimento</h2>
+            <?php foreach (['entrada' => 'Entrada', 'durante' => 'Durante', 'saida' => 'Saída'] as $etapa => $rotulo) { ?>
+                <?php if (! empty($fotos_etapa[$etapa])) { ?>
+                    <div>
+                        <h3 class="mb-2 text-label-md text-text"><?= e($rotulo) ?></h3>
+                        <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            <?php foreach ($fotos_etapa[$etapa] as $foto) { ?>
+                                <?php $urlFoto = site_url('aceite/foto/' . $token . '/' . (int) $foto->idFoto); ?>
+                                <li>
+                                    <a href="<?= e($urlFoto) ?>" target="_blank" rel="noopener" class="block rounded-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                                        <img src="<?= e($urlFoto) ?>" alt="<?= e('Foto de ' . mb_strtolower($rotulo)) ?>" loading="lazy" class="aspect-4/3 w-full rounded-md border border-border object-cover">
+                                    </a>
+                                </li>
+                            <?php } ?>
+                        </ul>
+                    </div>
+                <?php } ?>
+            <?php } ?>
+        </section>
+    <?php } ?>
+
+    <?php if (! empty($assinaturas)) { ?>
+        <section class="<?= e($caixa) ?> flex flex-col gap-3" aria-labelledby="titulo-assinaturas">
+            <h2 id="titulo-assinaturas" class="flex items-center gap-2 text-heading-sm text-text"><?= icon('pencil', ['class' => 'size-5 text-muted']) ?> Assinaturas do atendimento</h2>
+            <ul class="grid gap-3 sm:grid-cols-2">
+                <?php foreach ($assinaturas as $a) { ?>
+                    <li><img src="<?= e(site_url('aceite/assinatura/' . $token . '/' . (int) $a->idAssinatura)) ?>" alt="Assinatura do atendimento" loading="lazy" class="h-28 w-full rounded-md border border-border bg-surface object-contain p-1"></li>
+                <?php } ?>
+            </ul>
+        </section>
+    <?php } ?>
+
+    <?php if ($situacao === 'pendente') { ?>
+        <section class="<?= e($caixa) ?> flex flex-col gap-4" aria-labelledby="titulo-aceite">
+            <div>
+                <p class="text-caption text-muted">Falta só 1 passo: confira o serviço, assine no quadro e toque em confirmar.</p>
+                <h2 id="titulo-aceite" class="text-heading-sm text-text">Confirme o aceite do serviço</h2>
+                <p class="mt-1 text-body-md text-muted">Confirme que o serviço foi realizado a contento. Ao aceitar, assine no quadro abaixo.</p>
+            </div>
+
+            <form method="post" action="<?= e(site_url('aceite/confirmar')) ?>" novalidate class="flex flex-col gap-4" <?= js_module('aceite/formulario') ?>>
+                <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+                <input type="hidden" name="token" value="<?= e($token) ?>">
+                <input type="hidden" name="assinatura" value="" data-assinatura-dados>
+
+                <?= component('input', [
+                    'name' => 'nome',
+                    'id' => 'nome',
+                    'label' => 'Seu nome',
+                    'placeholder' => 'Nome de quem confirma o aceite',
+                    'required' => true,
+                    'autocomplete' => 'name',
+                    'attrs' => ['maxlength' => 150, 'data-msg-vazio' => 'Informe seu nome.'],
+                ]) ?>
+
+                <?php if (! empty($exigeChamado)) { ?>
+                    <?= component('input', [
+                        'name' => 'chamado_id',
+                        'id' => 'chamado_id',
+                        'label' => 'Nº do chamado',
+                        'value' => (string) ($os->chamado_id ?? '') !== '' ? (string) $os->chamado_id : null,
+                        'placeholder' => 'Número do chamado aberto para este serviço',
+                        'help' => 'Obrigatório para aprovar este atendimento.',
+                        'required' => true,
+                        'autocomplete' => 'off',
+                        'attrs' => ['maxlength' => 60, 'data-msg-vazio' => 'Informe o Nº do chamado para aprovar o serviço.', 'data-exige-aceite' => true],
+                    ]) ?>
+                <?php } ?>
+
+                <div class="flex flex-col gap-1.5">
+                    <span id="rotulo-assinatura" class="text-label-md text-text">Assinatura <span class="text-danger-ink" aria-hidden="true">*</span></span>
+                    <div class="overflow-hidden rounded-md border border-input bg-surface" data-assinatura-caixa>
+                        <canvas id="canvasAssinatura" class="block w-full touch-none" aria-labelledby="rotulo-assinatura" role="img"></canvas>
+                    </div>
+                    <p id="canvasAssinatura-ajuda" class="text-caption text-muted">Desenhe com o dedo ou o mouse. Só é exigida para aceitar o serviço.</p>
+                    <div>
+                        <?= component('button', ['label' => 'Limpar assinatura', 'variant' => 'ghost', 'size' => 'sm', 'icon' => 'trash-2', 'attrs' => ['data-assinatura-limpar' => true]]) ?>
+                    </div>
+                </div>
+
+                <?= component('textarea', [
+                    'name' => 'obs',
+                    'id' => 'obs',
+                    'label' => 'Motivo da recusa (obrigatório para recusar)',
+                    'rows' => 3,
+                    'placeholder' => 'Descreva o motivo, se for recusar',
+                    'attrs' => ['data-msg-vazio' => 'Descreva o motivo da recusa.'],
+                ]) ?>
+
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <?= component('button', ['label' => 'Aceitar serviço', 'type' => 'submit', 'size' => 'lg', 'icon' => 'check', 'name' => 'decisao', 'value' => 'aceito', 'class' => 'sm:flex-1', 'attrs' => ['data-confirmar' => 'Confirma o ACEITE do serviço realizado?', 'data-decisao' => 'aceito']]) ?>
+                    <?= component('button', ['label' => 'Recusar', 'type' => 'submit', 'size' => 'lg', 'variant' => 'outline', 'icon' => 'x', 'name' => 'decisao', 'value' => 'recusado', 'class' => 'sm:flex-1', 'attrs' => ['data-confirmar' => 'Confirma a RECUSA do serviço?', 'data-decisao' => 'recusado']]) ?>
+                </div>
+            </form>
+
+            <p class="text-center text-caption text-muted">Válido até <?= e(dataBr($os->aceite_expira) ?: '--') ?>. Este link é pessoal e deixa de funcionar após a sua decisão.</p>
+        </section>
+
+    <?php } ?>
+<?php } ?>
+<?php include APPPATH . 'views/publico/fim.php'; ?>

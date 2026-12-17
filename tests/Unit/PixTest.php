@@ -1,9 +1,9 @@
 <?php
 
-use Piggly\Pix\Parser;
-use Piggly\Pix\StaticPayload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Piggly\Pix\Parser;
+use Piggly\Pix\StaticPayload;
 
 /**
  * Chave PIX (getPixKeyType) e codigo "copia e cola" gerado como em Os_model/Vendas_model::getQrCode.

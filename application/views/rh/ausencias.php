@@ -1,104 +1,82 @@
 <?php
-$tipos = ['ferias'=>'Férias','folga'=>'Folga','atestado'=>'Atestado','licenca'=>'Licença'];
-$rotStatus = ['pendente'=>'Pendente','aprovado'=>'Aprovada','recusado'=>'Recusada'];
-$corStatus = ['pendente'=>'alerta','aprovado'=>'sucesso','recusado'=>'perigo'];
+/**
+ * Folgas, férias e atestados: filtro por situação (padrão: pendentes) e análise em modal.
+ * Recusar exige a justificativa (módulo rh/analise); aprovar e recusar são
+ * dois botões de envio com name="status".
+ *
+ * @var list<object> $ausencias
+ * @var string       $status
+ */
+$tipos = rhTiposAusencia();
+$rotStatus = ['pendente' => 'Pendente', 'aprovado' => 'Aprovada', 'recusado' => 'Recusada'];
 $podeAprovar = $this->permission->checkPermission($this->session->userdata('permissao'), 'aprovarRh');
+$f = fn (array $a = []) => ['form' => 'form-analise'] + $a;
+$anexo = fn ($x) => ! empty($x->anexo_base64) ? site_url('rh/anexo/ausencia/' . (int) $x->id) : '';
+$colunas = [
+    ['label' => 'Colaborador', 'render' => fn ($x) => $x->nome_colaborador ?: '#' . $x->colaborador_id],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($x) => $tipos[$x->tipo] ?? $x->tipo],
+    ['label' => 'Período', 'nowrap' => true, 'render' => fn ($x) => rhDataBr($x->data_inicio) . ' a ' . rhDataBr($x->data_fim) . ' (' . (int) $x->dias . ' d)'],
+    ['label' => 'Motivo', 'hide_until' => 'lg', 'render' => fn ($x) => (string) $x->motivo],
+    ['label' => 'Anexo', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($x) => $anexo($x) !== '' ? component('link', ['label' => 'Ver anexo', 'href' => $anexo($x), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) : '-'],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($x) => component('pill-status', rhStatusPill($x->status))],
+    ['label' => 'Ações', 'align' => 'right', 'render' => fn ($x) => $x->status === 'pendente' && $podeAprovar
+        ? component('button', ['label' => 'Analisar', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'modal-analise', 'data-rh-dados' => rhJson([
+            'id' => (int) $x->id, 'colaborador' => $x->nome_colaborador ?: '#' . $x->colaborador_id, 'tipo' => $tipos[$x->tipo] ?? $x->tipo,
+            'periodo' => rhDataBr($x->data_inicio) . ' a ' . rhDataBr($x->data_fim) . ' (' . (int) $x->dias . ' dia' . ((int) $x->dias === 1 ? '' : 's') . ')',
+            'motivo' => (string) $x->motivo, 'anexo' => $anexo($x),
+        ])]])
+        : ($x->resposta ?: '-')],
+];
 ?>
-<div class="new122">
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'ausencias']); ?>
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-calendar"></i> Folgas, férias e atestados</h1>
-            <p class="ui-subtitulo">Afastamentos e ausências dos colaboradores. Por padrão aparecem só as pendentes de análise.</p>
-        </div>
-    </div>
-    <form method="get" action="<?= site_url('rh/ausencias') ?>" class="ui-filtros">
-        <div class="ui-campo">
-            <label for="filtro-status">Situação</label>
-            <select class="form-select" name="status" id="filtro-status" data-ao-mudar="enviar">
-                <option value="" <?= $status===''?'selected':'' ?>>Todas</option>
-                <option value="pendente" <?= $status==='pendente'?'selected':'' ?>>Pendentes</option>
-                <option value="aprovado" <?= $status==='aprovado'?'selected':'' ?>>Aprovadas</option>
-                <option value="recusado" <?= $status==='recusado'?'selected':'' ?>>Recusadas</option>
-            </select>
-        </div>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Folgas, férias e atestados</h1>
+        <p class="text-caption text-muted">Afastamentos e ausências dos colaboradores. Por padrão aparecem só as pendentes de análise.</p>
+    </header>
+
+    <form method="get" action="<?= e(site_url('rh/ausencias')) ?>" aria-label="Filtrar por situação" class="max-w-xs" <?= js_module('rh/navegacao') ?>>
+        <?= component('select', ['name' => 'status', 'label' => 'Situação', 'options' => ['' => 'Todas', 'pendente' => 'Pendentes', 'aprovado' => 'Aprovadas', 'recusado' => 'Recusadas'], 'selected' => $status, 'attrs' => ['data-rh-enviar' => true]]) ?>
+        <noscript><?= component('button', ['label' => 'Filtrar', 'type' => 'submit', 'variant' => 'outline']) ?></noscript>
     </form>
-    <div class="widget-box"><div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="table table-bordered">
-            <thead><tr><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Dias</th><th>Motivo</th><th>Anexo</th><th>Status</th><th>Ações</th></tr></thead>
-            <tbody>
-            <?php if (empty($ausencias)): ?>
-                <tr><td colspan="8"><div class="ui-vazio">
-                    <i class='bx bx-calendar-check'></i>
-                    <strong><?= $status === 'pendente' ? 'Nenhuma solicitação pendente' : 'Nenhuma solicitação encontrada' ?></strong>
-                    <?php if ($status !== ''): ?>
-                        <a href="<?= site_url('rh/ausencias?status=') ?>" class="button btn btn-sm btn-warning"><span class="button__text2">Ver todas as solicitações</span></a>
-                    <?php endif; ?>
-                </div></td></tr>
-            <?php else: foreach ($ausencias as $a):
-                $periodo = date('d/m/Y', strtotime($a->data_inicio)) . ' a ' . date('d/m/Y', strtotime($a->data_fim));
-                $dadosModal = [
-                    'id' => (int) $a->id,
-                    'colaborador' => $a->nome_colaborador ?: '#' . $a->colaborador_id,
-                    'tipo' => $tipos[$a->tipo] ?? $a->tipo,
-                    'periodo' => $periodo . ' (' . (int) $a->dias . ' dia' . ((int) $a->dias === 1 ? '' : 's') . ')',
-                    'motivo' => (string) $a->motivo,
-                    'anexo' => ! empty($a->anexo_base64) ? site_url('rh/anexo/ausencia/' . (int) $a->id) : '',
-                ]; ?>
-                <tr>
-                    <td><?= html_escape($a->nome_colaborador ?: '#'.$a->colaborador_id) ?></td>
-                    <td><?= html_escape($tipos[$a->tipo] ?? $a->tipo) ?></td>
-                    <td><?= $periodo ?></td>
-                    <td><?= (int) $a->dias ?></td>
-                    <td><?= html_escape($a->motivo) ?></td>
-                    <td><?= ! empty($a->anexo_base64) ? '<a href="'.site_url('rh/anexo/ausencia/'.(int) $a->id).'" target="_blank" rel="noopener">ver anexo</a>' : '-' ?></td>
-                    <td><span class="ui-selo <?= $corStatus[$a->status] ?? 'neutro' ?>"><?= html_escape($rotStatus[$a->status] ?? ucfirst($a->status)) ?></span></td>
-                    <td><?php if ($a->status==='pendente' && $podeAprovar): ?>
-                        <a href="#modal-analise-a" role="button" data-bs-toggle="modal" class="btn btn-sm btn-success" data-chamar="analisarA" data-args="<?= html_escape(json_encode([$dadosModal])) ?>">Analisar</a>
-                    <?php else: echo $a->resposta ? html_escape($a->resposta) : '-'; endif; ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div></div>
+
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $ausencias,
+        'caption' => 'Folgas, férias e atestados',
+        'empty' => component('empty-state', [
+            'title' => $status === 'pendente' ? 'Nenhuma solicitação pendente' : 'Nenhuma solicitação encontrada',
+            'icon' => 'circle-check',
+            'action' => $status !== '' ? component('button', ['label' => 'Ver todas', 'variant' => 'outline', 'href' => site_url('rh/ausencias?status=')]) : null,
+            'class' => 'border-0',
+        ]),
+    ]) ?>
 </div>
 
-<?php if ($podeAprovar): ?>
-<div id="modal-analise-a" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('rh/analisarAusencia') ?>" method="post" id="form-analise-a">
-        <div class="modal-header"><h5>Analisar solicitação</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body">
-            <input type="hidden" name="id" id="ana-id">
-            <div class="rh-resumo-solicitacao">
-                <div><span>Colaborador</span><strong id="ana-colab"></strong></div>
-                <div><span>Tipo</span><strong id="ana-tipo"></strong></div>
-                <div><span>Período</span><strong id="ana-periodo"></strong></div>
-                <div><span>Motivo</span><strong id="ana-motivo" class="rh-texto-livre"></strong></div>
-                <div id="ana-anexo-box"><span>Anexo</span><a id="ana-anexo" href="#" target="_blank" rel="noopener">Abrir anexo</a></div>
-            </div>
-            <label for="ana-resposta">Resposta ao colaborador <small>(obrigatória para recusar)</small></label>
-            <textarea name="resposta" id="ana-resposta" rows="2" class="w-100 form-control"></textarea>
-            <small id="ana-erro" class="rh-erro-campo" hidden>Informe a justificativa para recusar.</small>
-            <input type="hidden" name="status" id="ana-status">
-        </div>
-        <div class="modal-footer" style="display:flex;justify-content:center;gap:8px">
-            <button class="button btn btn-danger" data-definir="#ana-status" data-valor="recusado"><span class="button__text2">Recusar</span></button>
-            <button class="button btn btn-success" data-definir="#ana-status" data-valor="aprovado"><span class="button__text2">Aprovar</span></button>
-        </div>
+<?php if ($podeAprovar) { ?>
+    <form id="form-analise" method="post" action="<?= e(site_url('rh/analisarAusencia')) ?>" hidden <?= js_module('rh/analise') ?> data-rh-campo="analise-resposta" data-rh-erro="analise-erro">
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="id" value="">
     </form>
-</div></div></div>
-<script nonce="<?= csp_nonce() ?>">
-function analisarA(a){
-    $('#ana-id').val(a.id); $('#ana-resposta').val(''); $('#ana-erro').prop('hidden', true);
-    $('#ana-colab').text(a.colaborador); $('#ana-tipo').text(a.tipo); $('#ana-periodo').text(a.periodo);
-    $('#ana-motivo').text(a.motivo || '-');
-    $('#ana-anexo').attr('href', a.anexo || '#'); $('#ana-anexo-box').toggle(!!a.anexo);
-}
-$('#form-analise-a').on('submit', function(e){
-    if ($('#ana-status').val() === 'recusado' && $.trim($('#ana-resposta').val()) === '') {
-        e.preventDefault(); e.stopImmediatePropagation();
-        $('#ana-erro').prop('hidden', false); $('#ana-resposta').focus();
-    }
-});
-</script>
-<?php endif; ?>
+    <?= component('modal', [
+        'id' => 'modal-analise',
+        'title' => 'Analisar solicitação',
+        'attrs' => ['data-rh-formulario' => 'form-analise'],
+        'body' => [rhBloco('flex flex-col gap-4', [
+            rhBloco('grid gap-3 rounded-md bg-surface-subtle p-3 sm:grid-cols-2', [
+                rhBloco('flex flex-col', [rhBloco('text-caption text-muted', ['Colaborador'], 'span'), rhBloco('text-body-md text-text break-words', [''], 'span', ['data-rh-texto' => 'colaborador'])], 'div'),
+                rhBloco('flex flex-col', [rhBloco('text-caption text-muted', ['Tipo'], 'span'), rhBloco('text-body-md text-text break-words', [''], 'span', ['data-rh-texto' => 'tipo'])], 'div'),
+                rhBloco('flex flex-col', [rhBloco('text-caption text-muted', ['Período'], 'span'), rhBloco('text-body-md text-text break-words', [''], 'span', ['data-rh-texto' => 'periodo'])], 'div'),
+                rhBloco('flex flex-col', [rhBloco('text-caption text-muted', ['Motivo'], 'span'), rhBloco('text-body-md text-text break-words', [''], 'span', ['data-rh-texto' => 'motivo'])], 'div'),
+                rhBloco('flex flex-col sm:col-span-2', [rhBloco('text-caption text-muted', ['Anexo'], 'span'), new HtmlSeguro('<a data-rh-mostrar="anexo" data-rh-href="anexo" href="#" target="_blank" rel="noopener" class="text-primary-strong underline">Abrir anexo</a>')], 'div'),
+            ]),
+            component('textarea', ['name' => 'resposta', 'id' => 'analise-resposta', 'label' => 'Resposta ao colaborador', 'help' => 'Obrigatória para recusar.', 'rows' => 3, 'attrs' => $f()]),
+            new HtmlSeguro('<p id="analise-erro" class="text-caption text-danger-ink" role="alert" hidden data-rh-erro>Informe a justificativa para recusar.</p>'),
+        ])],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Recusar', 'type' => 'submit', 'variant' => 'danger', 'attrs' => ['form' => 'form-analise', 'name' => 'status', 'value' => 'recusado']]),
+            component('button', ['label' => 'Aprovar', 'type' => 'submit', 'variant' => 'outline', 'attrs' => ['form' => 'form-analise', 'name' => 'status', 'value' => 'aprovado']]),
+        ],
+    ]) ?>
+<?php } ?>

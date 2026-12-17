@@ -161,6 +161,17 @@ class Tecnico extends MY_Controller
         $data['executores'] = $this->obra_pontos_model->executores($id);
         $data['fotos_pontos'] = $this->obra_pontos_model->getFotosObra($id);
         $data['uid'] = (int) $uid;
+        // Configurar câmera pelo QR (ADR-016): só com a permissão e a rede/gravador cadastrados
+        $data['cftv_pronto'] = false;
+        $this->load->model('cftv_model');
+        $cftvAtivo = ($this->data['configuration']['cftv_qr_ativo'] ?? '0') === '1';
+        if ($cftvAtivo && $this->cftv_model->disponivel() && $this->permission->checkPermission($this->session->userdata('permissao'), 'eProvisionarCftv')) {
+            $data['cftv_rede'] = $this->cftv_model->getRedeTela($id);
+            $data['cftv_nvrs'] = array_values(array_filter($this->cftv_model->getNvrs($id), function ($n) {
+                return $n->pronto;
+            }));
+            $data['cftv_pronto'] = $data['cftv_rede'] && ! empty($data['cftv_rede']->tem_senha) && $data['cftv_nvrs'];
+        }
         $data['pode_ver_sistema'] = $this->permission->checkPermission($this->session->userdata('permissao'), 'vOs');
         $data['titulo'] = $obra->nome;
         $this->load->view('tecnico/projeto', $data);
@@ -1382,6 +1393,11 @@ class Tecnico extends MY_Controller
 
     public function remover_motivo_nao_realizado($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('tecnico/motivos_nao_realizado');
+        }
+
         if (!$this->podeGerenciarMotivos()) {
             $this->session->set_flashdata('error', 'Você não tem permissão para gerenciar motivos.');
             redirect('tecnico/nao_realizadas');
@@ -1398,6 +1414,11 @@ class Tecnico extends MY_Controller
 
     public function reativar_motivo_nao_realizado($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('tecnico/motivos_nao_realizado');
+        }
+
         if (!$this->podeGerenciarMotivos()) {
             $this->session->set_flashdata('error', 'Você não tem permissão para gerenciar motivos.');
             redirect('tecnico/nao_realizadas');

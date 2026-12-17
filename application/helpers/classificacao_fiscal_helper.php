@@ -102,6 +102,32 @@ if (! function_exists('classificacao_dados_post')) {
     }
 }
 
+if (! function_exists('classificacao_valores')) {
+    /**
+     * Valores dos campos da reforma tributaria na tela: o que foi enviado
+     * (quando a tela volta com erro), senao o item em edicao, senao vazio.
+     * Alimenta o partial tributacao/_classificacao_item.
+     *
+     * @param  object|null  $item  produto ou servico em edicao
+     * @param  array|null   $post  $this->input->post(), ou null fora de um POST
+     * @return array<string, string>
+     */
+    function classificacao_valores($item, ?array $post, string $tipo): array
+    {
+        $campos = ['ibscbs_cst', 'ibscbs_cclasstrib'];
+        $campos = array_merge($campos, $tipo === 'servico' ? ['nbs', 'cindop'] : ['origem', 'icms_cst', 'icms_aliquota', 'p_red_ibscbs']);
+
+        $valores = [];
+        foreach ($campos as $campo) {
+            $valores[$campo] = $post !== null
+                ? (is_string($post[$campo] ?? null) ? $post[$campo] : '')
+                : classificacao_prop($item, $campo);
+        }
+
+        return $valores;
+    }
+}
+
 if (! function_exists('classificacao_aplicar_post')) {
     /** Junta ao $data os campos da reforma vindos do POST (so colunas existentes); avisa por flashdata se algo foi descartado. */
     function classificacao_aplicar_post(array $data, $tipo, $tabela)

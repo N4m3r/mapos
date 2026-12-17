@@ -1,243 +1,320 @@
 <?php
-$perm = function ($p) {
-    return $this->permission->checkPermission($this->session->userdata('permissao'), $p);
-};
-$brl = function ($v) {
-    return 'R$ ' . number_format((float) $v, 2, ',', '.');
-};
-$kpis = $kpis ?? [];
-$formaNome = function ($r) {
-    $m = strtolower((string) $r->payment_method);
-    $mapa = ['boleto' => 'Boleto', 'pix' => 'PIX', 'link' => 'Link de pagamento', 'bolix' => 'Boleto + PIX'];
+/**
+ * Listagem de cobranças (#2844), no padrão das listagens da v5 (#2852, ver
+ * views/clientes/clientes.php): filtros em GET (busca, status do gateway e
+ * tipo), data-table que vira cartões abaixo de 640px, empty-state para "nada
+ * ainda" e "nada encontrado" e paginação que mantém os filtros.
+ *
+ * As ações da linha mudam dados no gateway, então são POST com o token CSRF
+ * (na v4, atualizar e e-mail eram links GET):
+ *
+ * - atualizar e enviar por e-mail: botões de envio do formulário oculto
+ *   form-acao-cobranca, com formaction apontando para a cobrança;
+ * - confirmar pagamento, cancelar e excluir: um modal por ação, preenchido
+ *   pelo botão da linha (data-valor-*), com o id num formulário oculto.
+ *
+ * @var list<object>          $results
+ * @var array<string, string> $filtros
+ * @var int                   $total
+ * @var array                 $paginacao
+ * @var array<string, string> $status_opcoes
+ * @var array                 $gateways
+ * @var array{editar: bool, excluir: bool, cobrar: bool, config_cora: bool} $pode
+ * @var string                $aba      cobrancas | acobrar (fila do que ainda falta cobrar)
+ * @var array                 $kpis     cobranca_kpis(): a_receber, vencidas, pagas_mes
+ * @var int                   $totalACobrar
+ * @var string                $hoje     Y-m-d
+ */
+$naAbaACobrar = $aba === 'acobrar';
+$temFiltro = array_diff_key($filtros, ['aba' => 1]) !== [];
+$query = listagemQuery($filtros);
+$urlBase = site_url('cobrancas/cobrancas');
+$urlSemFiltros = $urlBase . ($naAbaACobrar ? '?aba=acobrar' : '');
 
-    return $mapa[$m] ?? ($r->payment_method !== '' ? ucfirst($r->payment_method) : '-');
-};
-$badge = ['pendente' => ['text-bg-warning', 'A receber'], 'vencida' => ['text-bg-danger', 'Vencida'], 'paga' => ['text-bg-success', 'Paga'], 'cancelada' => ['text-bg-secondary', 'Cancelada']];
-$qs = function ($extra) use ($busca, $filtroStatus, $aba) {
-    return site_url('cobrancas/cobrancas') . '?' . http_build_query(array_filter(array_merge(['q' => $busca], $extra)));
-};
+$colunas = [
+    ['key' => 'idCobranca', 'label' => 'Nº', 'align' => 'right', 'nowrap' => true],
+    ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($c) => (string) ($c->nomeCliente ?? '')],
+    ['label' => 'Referência', 'nowrap' => true, 'render' => function ($c) {
+        if (! empty($c->os_id)) {
+            return component('link', ['label' => 'OS #' . (int) $c->os_id, 'href' => site_url('os/visualizar/' . (int) $c->os_id)]);
+        }
+        if (! empty($c->vendas_id)) {
+            return component('link', ['label' => 'Venda #' . (int) $c->vendas_id, 'href' => site_url('vendas/visualizar/' . (int) $c->vendas_id)]);
+        }
+
+        return '—';
+    }],
+    ['label' => 'Gateway', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($c) => (string) $c->payment_gateway],
+    ['label' => 'Método', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($c) => (string) $c->payment_method],
+    ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) use ($hoje) {
+        $data = e(dataBr($c->expire_at));
+        $prazo = in_array($c->classe ?? '', ['pendente', 'vencida'], true) ? cobranca_prazo_texto($c->expire_at, $hoje) : '';
+
+        return new HtmlSeguro($data . ($prazo !== '' ? '<small class="block text-caption text-muted">' . e($prazo) . '</small>' : ''));
+    }],
+    ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', cobrancaStatusPill($c->status) + [
+        'attrs' => ['title' => cobrancaDescricaoDoStatus($gateways, $c->payment_gateway, $c->status)],
+    ])],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => dinheiro((float) $c->total / 100)],
+    ['label' => 'Ações', 'align' => 'right', 'class' => 'max-w-44 sm:min-w-44', 'render' => function ($c) use ($pode, $query) {
+        $nome = 'cobrança ' . $c->idCobranca;
+        $acoes = [
+            component('button', ['label' => 'Ver ' . $nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('cobrancas/visualizar/' . $c->idCobranca)]),
+        ];
+        $link = cobrancaUrlSegura($c->link);
+        if ($link !== null && $c->barcode !== null && $c->barcode !== '') {
+            $acoes[] = component('button', ['label' => 'Abrir boleto da ' . $nome, 'icon' => 'barcode', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => $link, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+        }
+        if ($pode['editar']) {
+            $acoes[] = component('button', ['label' => 'Enviar ' . $nome . ' por e-mail', 'icon' => 'mail', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit', 'attrs' => [
+                'form' => 'form-acao-cobranca',
+                'formaction' => site_url('cobrancas/enviarEmail/' . $c->idCobranca) . $query,
+            ]]);
+            $acoes[] = component('button', ['label' => 'Atualizar status da ' . $nome, 'icon' => 'history', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit', 'attrs' => [
+                'form' => 'form-acao-cobranca',
+                'formaction' => site_url('cobrancas/atualizar/' . $c->idCobranca) . $query,
+            ]]);
+            $acoes[] = component('button', ['label' => 'Confirmar pagamento da ' . $nome, 'icon' => 'circle-check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+                'data-modal-abrir' => 'confirmar-pagamento',
+                'data-valor-id' => (string) $c->idCobranca,
+                'data-valor-nome' => '#' . $c->idCobranca,
+            ]]);
+            $acoes[] = component('button', ['label' => 'Cancelar ' . $nome, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'cancelar-cobranca',
+                'data-valor-id' => (string) $c->idCobranca,
+                'data-valor-nome' => '#' . $c->idCobranca,
+            ]]);
+        }
+        if ($pode['excluir']) {
+            $acoes[] = component('button', ['label' => 'Excluir ' . $nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'excluir-cobranca',
+                'data-valor-id' => (string) $c->idCobranca,
+                'data-valor-nome' => '#' . $c->idCobranca,
+            ]]);
+        }
+
+        return $acoes;
+    }],
+];
+
+$colunasACobrar = [
+    ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($c) => (string) ($c->nomeCliente ?? '')],
+    ['label' => 'Referência', 'nowrap' => true, 'render' => function ($c) {
+        $ehOs = $c->tipo === 'os';
+
+        return component('link', [
+            'label' => ($ehOs ? 'Ordem de Serviço #' : 'Venda #') . (int) $c->ref_id,
+            'href' => site_url(($ehOs ? 'os/visualizar/' : 'vendas/visualizar/') . (int) $c->ref_id),
+        ]);
+    }],
+    ['label' => 'Data', 'align' => 'right', 'nowrap' => true, 'render' => fn ($c) => $c->data_ref ? dataBr($c->data_ref) : '—'],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) {
+        $valor = e(dinheiro((float) $c->valor));
+
+        return new HtmlSeguro('<strong class="font-semibold">' . $valor . '</strong>' . (! empty($c->parcial) ? '<small class="block text-caption text-muted">falta cobrar</small>' : ''));
+    }],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) use ($pode) {
+        if (! $pode['cobrar']) {
+            return '';
+        }
+        $rota = $c->tipo === 'os' ? 'os/visualizar/' : 'vendas/visualizar/';
+
+        return component('button', ['label' => 'Cobrar', 'icon' => 'banknote', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url($rota . (int) $c->ref_id . '?cobrar=1')]);
+    }],
+];
+
+$vazioACobrar = $temFiltro
+    ? component('empty-state', [
+        'title' => 'Nada encontrado',
+        'message' => 'Nenhuma OS finalizada ou venda faturada a cobrar corresponde à busca.',
+        'icon' => 'search-x',
+        'action' => component('button', ['label' => 'Limpar busca', 'variant' => 'outline', 'href' => $urlSemFiltros]),
+        'class' => 'border-0',
+    ])
+    : component('empty-state', [
+        'title' => 'Nada a cobrar',
+        'message' => 'Todas as OS finalizadas e vendas faturadas já têm cobrança.',
+        'icon' => 'circle-check',
+        'class' => 'border-0',
+    ]);
+
+$vazio = $temFiltro
+    ? component('empty-state', [
+        'title' => 'Nenhuma cobrança encontrada',
+        'message' => 'Nada corresponde aos filtros. Confira a busca ou limpe os filtros.',
+        'icon' => 'search-x',
+        'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => $urlSemFiltros]),
+        'class' => 'border-0',
+    ])
+    : component('empty-state', [
+        'title' => 'Nenhuma cobrança gerada',
+        'message' => 'As cobranças são geradas na tela de uma OS ou de uma venda (ou na aba "A cobrar") e aparecem aqui.',
+        'icon' => 'banknote',
+        'class' => 'border-0',
+    ]);
+
+$unidade = $naAbaACobrar ? ['1 documento a cobrar', ' documentos a cobrar'] : ['1 cobrança', ' cobranças'];
+$resumo = ($total === 1 ? $unidade[0] : number_format($total, 0, ',', '.') . $unidade[1])
+    . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : '');
 ?>
-<style>
-    .cb-abas { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
-    .cb-abas a { padding: 8px 14px; border: 1px solid rgba(128,128,128,.4); border-radius: 6px; text-decoration: none; font-weight: 600; }
-    .cb-abas a.ativa { background: #2d8cf0; color: #fff; border-color: #2d8cf0; }
-    .cb-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
-    .cb-filtros input[type=text] { margin: 0; }
-    .cb-filtros select { width: auto; margin: 0; }
-    .cb-venc small { display: block; opacity: .75; }
-</style>
-<div class="new122">
-    <div class="ui-cabecalho">
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h1><i class="fas fa-cash-register"></i> Cobranças</h1>
-            <p>Veja o que falta cobrar, o que está a receber e o que já foi pago.</p>
+            <h1 class="font-display text-heading-xl text-text">Cobranças</h1>
+            <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
         </div>
-        <?php if ($perm('cNfe')) { ?>
-            <div class="ui-acoes">
-                <a href="<?= site_url('cobrancas/configCora') ?>" class="button btn btn-success" title="Configurar Cobrança Cora" aria-label="Configurar Cobrança Cora">
-                    <span class="button__icon"><i class='bx bx-dollar-circle'></i></span>
-                    <span class="button__text2">Configurar Cobrança Cora</span>
-                </a>
-            </div>
+        <?php if ($pode['config_cora']) { ?>
+            <?= component('button', ['label' => 'Configurar Cobrança Cora', 'icon' => 'settings', 'variant' => 'outline', 'href' => site_url('cobrancas/configCora')]) ?>
         <?php } ?>
+    </header>
+
+    <div class="grid gap-3 sm:grid-cols-3">
+        <?= component('kpi-card', [
+            'label' => 'A receber',
+            'value' => dinheiro((float) ($kpis['a_receber']['total'] ?? 0)),
+            'icon' => 'history',
+            'accent' => 'warning',
+            'caption' => (int) ($kpis['a_receber']['qtd'] ?? 0) . ' cobrança(s) no prazo',
+            'sensitive' => true,
+        ]) ?>
+        <?= component('kpi-card', [
+            'label' => 'Vencidas',
+            'value' => dinheiro((float) ($kpis['vencidas']['total'] ?? 0)),
+            'icon' => 'triangle-alert',
+            'accent' => 'warning',
+            'caption' => (int) ($kpis['vencidas']['qtd'] ?? 0) . ' cobrança(s) em atraso',
+            'href' => $urlBase . '?situacao=vencida',
+            'sensitive' => true,
+        ]) ?>
+        <?= component('kpi-card', [
+            'label' => 'Pagas no mês',
+            'value' => dinheiro((float) ($kpis['pagas_mes']['total'] ?? 0)),
+            'icon' => 'circle-check',
+            'accent' => 'success',
+            'caption' => (int) ($kpis['pagas_mes']['qtd'] ?? 0) . ' cobrança(s) recebida(s)',
+            'href' => $urlBase . '?situacao=paga',
+            'sensitive' => true,
+        ]) ?>
     </div>
 
-    <div class="ui-kpis">
-        <div class="ui-kpi"><div class="ui-kpi-rotulo">A receber</div><div class="ui-kpi-valor"><?= $brl($kpis['a_receber']['total'] ?? 0) ?></div><div class="ui-kpi-extra"><?= (int) ($kpis['a_receber']['qtd'] ?? 0) ?> cobrança(s) no prazo</div></div>
-        <div class="ui-kpi"><div class="ui-kpi-rotulo">Vencidas</div><div class="ui-kpi-valor"><?= $brl($kpis['vencidas']['total'] ?? 0) ?></div><div class="ui-kpi-extra"><?= (int) ($kpis['vencidas']['qtd'] ?? 0) ?> cobrança(s) em atraso</div></div>
-        <div class="ui-kpi"><div class="ui-kpi-rotulo">Pagas no mês</div><div class="ui-kpi-valor"><?= $brl($kpis['pagas_mes']['total'] ?? 0) ?></div><div class="ui-kpi-extra"><?= (int) ($kpis['pagas_mes']['qtd'] ?? 0) ?> cobrança(s) recebida(s)</div></div>
-    </div>
+    <?= component('tabs', [
+        'label' => 'Seções das cobranças',
+        'items' => [
+            ['label' => 'Cobranças', 'url' => $urlBase, 'active' => ! $naAbaACobrar],
+            ['label' => 'A cobrar (' . (int) $totalACobrar . ')', 'url' => $urlBase . '?aba=acobrar', 'active' => $naAbaACobrar],
+            ['label' => 'Painel dos chamados', 'url' => site_url('chamadoscobranca')],
+        ],
+    ]) ?>
 
-    <div class="cb-abas">
-        <a href="<?= $qs([]) ?>" class="<?= $aba === 'cobrancas' ? 'ativa' : '' ?>">Cobranças</a>
-        <a href="<?= $qs(['aba' => 'acobrar']) ?>" class="<?= $aba === 'acobrar' ? 'ativa' : '' ?>">A cobrar (<?= (int) $totalACobrar ?>)</a>
-        <a href="<?= site_url('chamadoscobranca') ?>">Painel dos chamados</a>
-    </div>
-
-    <form method="get" action="<?= site_url('cobrancas/cobrancas') ?>" class="cb-filtros">
-        <?php if ($aba === 'acobrar') { ?><input type="hidden" name="aba" value="acobrar"><?php } ?>
-        <input class="form-control" type="text" name="q" value="<?= html_escape($busca) ?>" placeholder="Buscar por cliente" aria-label="Buscar por cliente">
-        <?php if ($aba === 'cobrancas') { ?>
-            <select class="form-select" name="status" aria-label="Filtrar por status">
-                <option value="">Todos os status</option>
-                <?php foreach (['pendente' => 'A receber', 'vencida' => 'Vencidas', 'paga' => 'Pagas', 'cancelada' => 'Canceladas'] as $k => $n) { ?>
-                    <option value="<?= $k ?>" <?= $filtroStatus === $k ? 'selected' : '' ?>><?= $n ?></option>
-                <?php } ?>
-            </select>
+    <form method="get" action="<?= e($urlBase) ?>" role="search" aria-label="Filtrar cobranças" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 <?= $naAbaACobrar ? 'xl:grid-cols-[minmax(0,1fr)_auto]' : 'xl:grid-cols-[minmax(0,1fr)_12rem_14rem_10rem_auto]' ?>">
+        <?php if ($naAbaACobrar) { ?>
+            <input type="hidden" name="aba" value="acobrar">
         <?php } ?>
-        <button class="button btn btn-sm btn-info" type="submit"><span class="button__icon"><i class="bx bx-search"></i></span><span class="button__text2">Filtrar</span></button>
-    </form>
-
-    <div class="widget-box">
-        <div class="widget-content nopadding tab-content ui-tabela-rolagem">
-            <?php if ($aba === 'acobrar') { ?>
-            <table id="tabela" class="table table-bordered ">
-                <thead>
-                    <tr>
-                        <th>Cliente</th>
-                        <th>Referência</th>
-                        <th>Data</th>
-                        <th>Valor</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (! $results) { ?>
-                        <tr><td colspan="5"><div class="ui-vazio"><i class="bx bx-check-circle"></i><strong>Nada a cobrar</strong><br>Todas as OS finalizadas e vendas faturadas já têm cobrança.</div></td></tr>
-                    <?php } ?>
-                    <?php foreach ($results as $r) {
-                        $rota = $r->tipo === 'os' ? 'os/visualizar/' : 'vendas/visualizar/';
-                        $nome = ($r->tipo === 'os' ? 'Ordem de Serviço #' : 'Venda #') . $r->ref_id; ?>
-                        <tr>
-                            <td><?= html_escape($r->nomeCliente) ?></td>
-                            <td><a href="<?= site_url($rota . $r->ref_id) ?>"><?= $nome ?></a></td>
-                            <td><?= $r->data_ref ? date('d/m/Y', strtotime($r->data_ref)) : '-' ?></td>
-                            <td><strong><?= $brl($r->valor) ?></strong></td>
-                            <td>
-                                <?php if ($perm('aCobranca')) { ?>
-                                    <a href="<?= site_url($rota . $r->ref_id . '?cobrar=1') ?>" class="button btn btn-sm btn-primary" title="Cobrar">
-                                        <span class="button__icon"><i class="bx bx-dollar"></i></span><span class="button__text2">Cobrar</span>
-                                    </a>
-                                <?php } ?>
-                            </td>
-                        </tr>
-                    <?php } ?>
-                </tbody>
-            </table>
-            <?php } else { ?>
-            <table id="tabela" class="table table-bordered ">
-                <thead>
-                    <tr>
-                        <th>Cliente</th>
-                        <th>Referência</th>
-                        <th>Forma</th>
-                        <th>Vencimento</th>
-                        <th>Valor</th>
-                        <th>Status</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php
-                    if (!$results) {
-                        echo '<tr>
-                                <td colspan="7"><div class="ui-vazio"><i class="bx bx-receipt"></i><strong>Nenhuma cobrança encontrada</strong><br>Veja a aba "A cobrar" para gerar novas cobranças.</div></td>
-                            </tr>';
-                    }
-                    foreach ($results as $r) {
-                        try {
-                            $descStatus = getCobrancaTransactionStatus($this->config->item('payment_gateways'), $r->payment_gateway, $r->status);
-                        } catch (\Throwable $e) {
-                            $descStatus = $r->status;
-                        }
-                        [$bcls, $btxt] = $badge[$r->classe];
-                        $prazo = in_array($r->classe, ['pendente', 'vencida'], true) ? cobranca_prazo_texto($r->expire_at, $hoje) : '';
-
-                        echo '<tr>';
-                        echo '<td>' . html_escape($r->nomeCliente) . '</td>';
-                        if ($r->os_id != '') {
-                            echo '<td><a href="' . base_url() . 'index.php/os/visualizar/' . (int) $r->os_id . '">OS #' . (int) $r->os_id . '</a></td>';
-                        } elseif ($r->vendas_id != '') {
-                            echo '<td><a href="' . base_url() . 'index.php/vendas/visualizar/' . (int) $r->vendas_id . '">Venda #' . (int) $r->vendas_id . '</a></td>';
-                        } else {
-                            echo '<td>-</td>';
-                        }
-                        echo '<td>' . html_escape($formaNome($r)) . '</td>';
-                        echo '<td class="cb-venc">' . ($r->expire_at ? date('d/m/Y', strtotime($r->expire_at)) : '-') . ($prazo ? '<small>' . $prazo . '</small>' : '') . '</td>';
-                        echo '<td><strong>' . $brl($r->total / 100) . '</strong></td>';
-                        echo '<td><span class="badge ' . $bcls . '" title="' . html_escape($descStatus) . '">' . $btxt . '</span></td>';
-                        echo '<td><span class="ui-acoes-linha">';
-                        if ($perm('vCobranca')) {
-                            echo '<a href="#modal-cancelar" role="button" data-bs-toggle="modal" cancela_id="' . $r->idCobranca . '" class="btn-nwe4" title="Cancelar Cobrança" aria-label="Cancelar Cobrança"><i class="bx bx-x" ></i></a>';
-                            echo '<a href="' . base_url() . 'index.php/cobrancas/atualizar/' . $r->idCobranca . '" class="btn-nwe" title="Atualizar Cobrança" aria-label="Atualizar Cobrança"><i class="bx bx-refresh"></i></a>';
-                            echo '<a href="#modal-confirmar" role="button" data-bs-toggle="modal" confirma_id="' . $r->idCobranca . '" class="btn-nwe3" title="Confirmar pagamento" aria-label="Confirmar pagamento"><i class="bx bx-check"></i></a>';
-                            echo '<a href="' . base_url() . 'index.php/cobrancas/visualizar/' . $r->idCobranca . '" class="btn-nwe2" title="Ver mais detalhes" aria-label="Ver mais detalhes"><i class="bx bx-show" ></i></a>';
-                            echo '<a href="' . base_url() . 'index.php/cobrancas/enviarEmail/' . $r->idCobranca . '" class="btn-nwe5" title="Enviar por E-mail" aria-label="Enviar por E-mail"><i class="bx bx-envelope" ></i></a>';
-                        }
-                        if ($perm('eCobranca') && $r->barcode != '') {
-                            echo '<a href="' . html_escape($r->link) . '" target="_blank" class="btn-nwe" title="Visualizar boleto" aria-label="Visualizar boleto"><i class="bx bx-barcode" ></i></a>';
-                        }
-                        if ($perm('dCobranca')) {
-                            echo '<a href="#modal-excluir" role="button" data-bs-toggle="modal" excluir_id="' . $r->idCobranca . '" class="btn-nwe4" title="Excluir Cobrança" aria-label="Excluir Cobrança"><i class="bx bx-trash-alt"></i></a>';
-                        }
-                        echo '</span></td>';
-                        echo '</tr>';
-                    } ?>
-                </tbody>
-            </table>
+        <?= component('input', [
+            'name' => 'pesquisa',
+            'label' => 'Buscar',
+            'type' => 'search',
+            'value' => $filtros['pesquisa'] ?? null,
+            'placeholder' => $naAbaACobrar ? 'Cliente' : 'Nº da cobrança, id no gateway ou cliente',
+            'attrs' => ['maxlength' => 100],
+        ]) ?>
+        <?php if (! $naAbaACobrar) { ?>
+        <?= component('select', [
+            'name' => 'situacao',
+            'label' => 'Situação',
+            'placeholder' => 'Todas',
+            'options' => ['pendente' => 'A receber', 'vencida' => 'Vencidas', 'paga' => 'Pagas', 'cancelada' => 'Canceladas'],
+            'selected' => $filtros['situacao'] ?? null,
+        ]) ?>
+        <?= component('select', [
+            'name' => 'status',
+            'label' => 'Status no gateway',
+            'placeholder' => 'Todas',
+            'options' => $status_opcoes,
+            'selected' => $filtros['status'] ?? null,
+        ]) ?>
+        <?= component('select', [
+            'name' => 'tipo',
+            'label' => 'Origem',
+            'placeholder' => 'Todas',
+            'options' => ['os' => 'Ordem de serviço', 'venda' => 'Venda'],
+            'selected' => $filtros['tipo'] ?? null,
+        ]) ?>
+        <?php } ?>
+        <div class="flex gap-2">
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?php if ($temFiltro) { ?>
+                <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => $urlSemFiltros]) ?>
             <?php } ?>
         </div>
-    </div>
-    <?php echo $this->pagination->create_links(); ?>
+    </form>
 
+    <?= component('data-table', [
+        'columns' => $naAbaACobrar ? $colunasACobrar : $colunas,
+        'rows' => $results,
+        'empty' => $naAbaACobrar ? $vazioACobrar : $vazio,
+        'caption' => $naAbaACobrar ? 'OS e vendas a cobrar' : 'Cobranças',
+    ]) ?>
 
-    <!-- Modal -->
-    <div id="modal-excluir" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-        <form action="<?php echo base_url() ?>index.php/cobrancas/excluir" method="post">
-            <div class="modal-header">
-                
-                <h5 id="myModalLabel">Excluir cobrança</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-hidden="true" aria-label="Fechar"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="excluir_id" name="excluir_id" value="" />
-                <h5 style="text-align: center">Deseja realmente excluir esta cobrança? A cobrança será cancelada.</h5>
-            </div>
-            <div class="modal-footer" style="display:flex;justify-content: center">
-                <button class="button btn btn-warning" data-bs-dismiss="modal" aria-hidden="true"><span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span></button>
-                <button class="button btn btn-danger"><span class="button__icon"><i class='bx bx-trash'></i></span> <span class="button__text2">Excluir</span></button>
-            </div>
-        </form>
-    </div></div></div>
-
-    <div id="modal-confirmar" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-        <form action="<?php echo base_url() ?>index.php/cobrancas/confirmarpagamento" method="post">
-            <div class="modal-header">
-                
-                <h5 id="myModalLabel">Confirmar pagamento</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-hidden="true" aria-label="Fechar"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="confirma_id" name="confirma_id" value="" />
-                <h5 style="text-align: center">Deseja realmente confirmar pagamento desta cobrança?</h5>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Cancelar</button>
-                <button class="btn btn-success">Confirmar</button>
-            </div>
-        </form>
-    </div></div></div>
-
-    <div id="modal-cancelar" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-        <form action="<?php echo base_url() ?>index.php/cobrancas/cancelar" method="post">
-            <div class="modal-header">
-                
-                <h5 id="myModalLabel">Cancelar cobrança</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-hidden="true" aria-label="Fechar"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="cancela_id" name="cancela_id" value="" />
-                <h5 style="text-align: center">Deseja realmente Cancelar esta cobrança?</h5>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Cancelar</button>
-                <button class="btn btn-danger">Confirmar</button>
-            </div>
-        </form>
-    </div></div></div>
+    <?= component('pagination', $paginacao) ?>
 </div>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript">
-        $(document).ready(function() {
-            $(document).on('click', 'a', function(event) {
-                var cobranca = $(this).attr('excluir_id');
-                $('#excluir_id').val(cobranca);
-            });
 
-            $(document).on('click', 'a', function(event) {
-                var cobranca = $(this).attr('confirma_id');
-                $('#confirma_id').val(cobranca);
-            });
+<form id="form-acao-cobranca" method="post" action="<?= e(site_url('cobrancas/cobrancas')) ?>" hidden>
+    <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+</form>
 
-            $(document).on('click', 'a', function(event) {
-                var cobranca = $(this).attr('cancela_id');
-                $('#cancela_id').val(cobranca);
-            });
-        });
-    </script>
+<?php if ($pode['editar']) { ?>
+    <form id="form-confirmar-pagamento" method="post" action="<?= e(site_url('cobrancas/confirmarPagamento') . $query) ?>" hidden>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="confirmar-pagamento" data-modal-valor="id">
+    </form>
+    <?= component('modal', [
+        'id' => 'confirmar-pagamento',
+        'title' => 'Confirmar pagamento?',
+        'size' => 'sm',
+        'body' => [
+            'A cobrança ',
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+            ' será marcada como paga no gateway.',
+        ],
+        'footer' => [
+            component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Confirmar', 'icon' => 'circle-check', 'type' => 'submit', 'attrs' => ['form' => 'form-confirmar-pagamento', 'data-rotulo-carregando' => 'Confirmando…']]),
+        ],
+    ]) ?>
+
+    <form id="form-cancelar-cobranca" method="post" action="<?= e(site_url('cobrancas/cancelar') . $query) ?>" hidden>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="cancelar-cobranca" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'cancelar-cobranca',
+        'title' => 'Cancelar cobrança?',
+        'message' => [
+            'A cobrança ',
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+            ' será cancelada no gateway e o cliente não poderá mais pagá-la.',
+        ],
+        'confirm_label' => 'Cancelar cobrança',
+        'cancel_label' => 'Voltar',
+        'confirm_attrs' => ['form' => 'form-cancelar-cobranca'],
+    ]) ?>
+<?php } ?>
+
+<?php if ($pode['excluir']) { ?>
+    <form id="form-excluir-cobranca" method="post" action="<?= e(site_url('cobrancas/excluir') . $query) ?>" hidden>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="id" value="" data-modal-de="excluir-cobranca" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'excluir-cobranca',
+        'title' => 'Excluir cobrança?',
+        'message' => [
+            'A cobrança ',
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+            ' será cancelada no gateway e removida do Map-OS. Essa ação não pode ser desfeita.',
+        ],
+        'confirm_label' => 'Excluir',
+        'confirm_attrs' => ['form' => 'form-excluir-cobranca'],
+    ]) ?>
+<?php } ?>

@@ -1,267 +1,147 @@
 <?php
-
-if (! defined('BASEPATH')) {
-    exit('No direct script access allowed');
-}
-
 /**
- * Formulario de perfil de permissao, usado por adicionar e editar.
+ * Grupo de permissão, para criar e editar (#2846): nome, situação e as
+ * permissões em três blocos.
  *
- * Antes eram duas views de 63 KB e 82 KB, quase identicas, e a copia de "editar"
- * deixava de salvar as permissoes de Contrato que a de "adicionar" tinha. Agora
- * as duas telas desenham o mesmo catalogo (helpers/permissoes_helper.php) e o
- * controller grava exatamente as chaves que estao nele.
+ * - Matriz dos módulos: uma linha por módulo e as colunas Ver, Adicionar,
+ *   Editar e Excluir (permissoes[] com o código, ex. vCliente). Abaixo de
+ *   640px a tabela rola na horizontal dentro do cartão.
+ * - Relatórios, Sistema e as seções do fork (permissoesExtras()): caixas com o nome e uma linha de ajuda.
+ * - O módulo permissoes/formulario marca "Ver" ao marcar outra ação do
+ *   módulo e tem os botões de marcar e desmarcar tudo.
  *
- * Variaveis esperadas:
- *  - $secoes       catalogo de permissoes_catalogo()
- *  - $salvas       permissoes_normalizar() do perfil (array chave => 0|1)
- *  - $nome         nome do perfil
- *  - $situacao     1 ativo, 0 inativo
- *  - $idPermissao  ausente ao criar
- *  - $acao         URL do formulario
- *  - $titulo       titulo da tela
- *  - $subtitulo    linha de apoio
- *  - $tokenName, $tokenHash  CSRF
+ * @var object|null $grupo     null ao criar
+ * @var array{nome: string, situacao: bool, marcadas: list<string>} $valores
+ * @var array<string, string> $erros
+ * @var bool        $do_logado Grupo do usuário logado
+ * @var bool        $protegido Grupo do logado ou o Administrador: não pode ser desativado
  */
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$totalChaves = 0;
-foreach ($secoes as $secao) {
-    $totalChaves += count($secao['chaves']);
-}
-$marcadas = 0;
-foreach ($salvas as $valor) {
-    $marcadas += (int) $valor;
-}
+$editando = $grupo !== null;
+$erroGeral = $erros['_geral'] ?? null;
+$errosDeCampo = array_diff_key($erros, ['_geral' => true]);
+$marcada = static fn (string $codigo) => in_array($codigo, $valores['marcadas'], true);
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 ?>
-<div class="new122 perfil-tela">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-lock-alt"></i> <?= $e($titulo) ?></h1>
-            <p class="ui-subtitulo"><?= $e($subtitulo) ?></p>
-        </div>
-        <div class="ui-acoes">
-            <a href="<?= site_url('permissoes') ?>" class="button btn btn-warning">
-                <span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Voltar</span>
-            </a>
-        </div>
-    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('permissoes/formulario') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar grupo' : 'Novo grupo de permissão') ?></h1>
+        <p class="text-caption text-muted"><?= e($editando ? $grupo->nome : 'Marque o que os usuários deste grupo podem ver e fazer.') ?></p>
+    </header>
 
-    <form action="<?= $e($acao) ?>" id="formPermissao" method="post">
-        <input type="hidden" name="<?= $e($tokenName) ?>" value="<?= $e($tokenHash) ?>">
-        <?php if (! empty($idPermissao)) { ?>
-            <input type="hidden" name="idPermissao" value="<?= (int) $idPermissao ?>">
-        <?php } ?>
+    <?php if ($erroGeral !== null) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
+    <?php } elseif ($errosDeCampo !== []) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
+    <?php } ?>
 
-        <div class="widget-box">
-            <div class="widget-content">
-                <div class="perfil-topo">
-                    <div class="ui-grade">
-                        <div class="mb-3">
-                            <label for="nome" class="form-label">Nome do perfil<span class="required">*</span></label>
-                            <div class="">
-                                <input class="form-control" type="text" id="nome" name="nome" value="<?= $e($nome) ?>" maxlength="80" required>
-                                <span class="form-text">Ex.: Técnico externo, Financeiro, Atendimento.</span>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="situacao" class="form-label">Situação</label>
-                            <div class="">
-                                <select class="form-select" name="situacao" id="situacao">
-                                    <option value="1" <?= (int) $situacao === 1 ? 'selected' : '' ?>>Ativo</option>
-                                    <option value="0" <?= (int) $situacao === 0 ? 'selected' : '' ?>>Inativo</option>
-                                </select>
-                                <span class="form-text">Perfil inativo não pode ser atribuído a um usuário novo.</span>
-                            </div>
-                        </div>
+    <?php if ($do_logado) { ?>
+        <?= component('alert', ['variant' => 'info', 'message' => 'Este é o grupo do seu usuário: as mudanças valem também para você.']) ?>
+    <?php } ?>
+
+    <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-grupo">
+            <h2 id="secao-grupo" class="text-heading-sm text-text">Grupo</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2 sm:items-end">
+                <?= component('input', ['name' => 'nome', 'label' => 'Nome do grupo', 'required' => true, 'value' => $valores['nome'] !== '' ? $valores['nome'] : null, 'error' => $errosDeCampo['nome'] ?? null, 'attrs' => ['maxlength' => 80, 'autofocus' => ! $editando, 'data-msg-vazio' => 'Informe o nome do grupo.']]) ?>
+                <?php if ($editando) { ?>
+                    <div class="sm:pb-2">
+                        <?= component('switch', ['name' => 'situacao', 'value' => '1', 'label' => 'Grupo ativo', 'checked' => $valores['situacao'], 'disabled' => $protegido, 'help' => $protegido ? 'Este grupo não pode ser desativado.' : 'Inativo: os usuários do grupo não entram no painel.']) ?>
+                        <?php if ($protegido) { ?><input type="hidden" name="situacao" value="1"><?php } ?>
+                        <?php if (isset($errosDeCampo['situacao'])) { ?><p class="mt-1 text-caption text-danger-ink"><?= e($errosDeCampo['situacao']) ?></p><?php } ?>
                     </div>
+                <?php } ?>
+            </div>
+            <div class="mt-4">
+                <?= component('switch', ['name' => 'exigir_2fa', 'value' => '1', 'label' => 'Exigir autenticação em dois fatores', 'checked' => (bool) ($valores['exigir_2fa'] ?? false), 'help' => 'Quem é deste grupo só usa o sistema depois de ativar o 2FA no próprio perfil. O login pela API também passa a exigir o código.']) ?>
+            </div>
+        </section>
 
-                    <div class="perfil-busca">
-                        <label for="filtro-permissoes">Buscar permissão</label>
-                        <input class="form-control" type="search" id="filtro-permissoes" placeholder="Digite parte do nome (ex.: excluir, nota, folha)" autocomplete="off">
-                        <span class="perfil-contagem" id="perfil-contagem" aria-live="polite">
-                            <?= (int) $marcadas ?> de <?= (int) $totalChaves ?> permissões
-                        </span>
-                    </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-modulos">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 id="secao-modulos" class="text-heading-sm text-text">Módulos</h2>
+                    <p class="text-caption text-muted">Marcar adicionar, editar ou excluir marca também ver.</p>
                 </div>
-
-                <div class="perfil-acoes-rapidas">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-marcar="todas">
-                        <i class="bx bx-check-square"></i> Marcar todas
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-marcar="visiveis">
-                        <i class="bx bx-filter"></i> Marcar as visíveis
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-marcar="nenhuma">
-                        <i class="bx bx-square"></i> Desmarcar todas
-                    </button>
-                </div>
-
-                <div class="perfil-secoes">
-                    <?php foreach ($secoes as $chaveSecao => $secao) { ?>
-                        <?php
-                        $quantas = 0;
-                        foreach ($secao['chaves'] as $item) {
-                            $quantas += (int) ($salvas[$item['chave']] ?? 0);
-                        }
-                        ?>
-                        <section class="perfil-secao" data-secao="<?= $e($chaveSecao) ?>">
-                            <header class="perfil-secao-topo">
-                                <div class="perfil-secao-titulo">
-                                    <i class="bx <?= $e($secao['icone']) ?>" aria-hidden="true"></i>
-                                    <div>
-                                        <h4><?= $e($secao['titulo']) ?></h4>
-                                        <p><?= $e($secao['descricao']) ?></p>
-                                    </div>
-                                </div>
-                                <span class="ui-selo" data-secao-contagem><?= (int) $quantas ?>/<?= count($secao['chaves']) ?></span>
-                            </header>
-
-                            <div class="perfil-chaves">
-                                <?php foreach ($secao['chaves'] as $item) { ?>
-                                    <?php $marcada = (int) ($salvas[$item['chave']] ?? 0) === 1; ?>
-                                    <label class="perfil-chave" data-busca="<?= $e(mb_strtolower($secao['titulo'] . ' ' . $item['rotulo'] . ' ' . $item['descricao'] . ' ' . $item['chave'])) ?>">
-                                        <input type="checkbox" name="<?= $e($item['chave']) ?>" value="1" class="marcar" <?= $marcada ? 'checked' : '' ?>>
-                                        <span class="perfil-chave-texto">
-                                            <strong><?= $e($item['rotulo']) ?></strong>
-                                            <?php if ($item['descricao'] !== '') { ?>
-                                                <small><?= $e($item['descricao']) ?></small>
-                                            <?php } ?>
-                                            <code><?= $e($item['chave']) ?></code>
-                                        </span>
-                                    </label>
-                                <?php } ?>
-                            </div>
-
-                            <p class="perfil-vazio" hidden>Nenhuma permissão desta seção corresponde à busca.</p>
-                        </section>
-                    <?php } ?>
-                </div>
-
-                <p class="perfil-sem-resultado" id="perfil-sem-resultado" hidden>
-                    Nenhuma permissão corresponde à busca.
-                </p>
-
-                <div class="ui-rodape-form">
-                    <a href="<?= site_url('permissoes') ?>" class="button btn btn-warning">
-                        <span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span>
-                    </a>
-                    <button type="submit" class="button btn btn-primary">
-                        <span class="button__icon"><i class="bx bx-save"></i></span><span class="button__text2">Salvar perfil</span>
-                    </button>
+                <div class="flex gap-2">
+                    <?= component('button', ['label' => 'Marcar tudo', 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-permissoes-todas' => '1']]) ?>
+                    <?= component('button', ['label' => 'Desmarcar tudo', 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-permissoes-todas' => '0']]) ?>
                 </div>
             </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full min-w-120 text-body-md">
+                    <caption class="sr-only">Permissões por módulo</caption>
+                    <thead>
+                        <tr class="border-b border-border text-left text-caption text-muted">
+                            <th scope="col" class="py-2 pr-4 font-medium">Módulo</th>
+                            <?php foreach (PERMISSOES_ACOES as $acao => $rotulo) { ?>
+                                <th scope="col" class="px-2 py-2 text-center font-medium"><?= e($rotulo) ?></th>
+                            <?php } ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach (PERMISSOES_MODULOS as $modulo => $nomeModulo) { ?>
+                            <tr class="border-b border-border last:border-0" data-permissoes-modulo>
+                                <th scope="row" class="relative py-2.5 pr-4 text-left font-medium text-text"><?= e($nomeModulo) ?></th>
+                                <?php foreach (PERMISSOES_ACOES as $acao => $rotulo) { ?>
+                                    <?php $codigo = $acao . $modulo; ?>
+                                    <td class="relative px-2 py-2.5">
+                                        <div class="flex justify-center">
+                                            <?= component('checkbox', [
+                                                'name' => 'permissoes[]',
+                                                'id' => 'permissao-' . $codigo,
+                                                'value' => $codigo,
+                                                'label' => $rotulo . ' — ' . $nomeModulo,
+                                                'checked' => $marcada($codigo),
+                                                'class' => '[&>span:last-child]:sr-only',
+                                                'attrs' => ['data-permissao-acao' => $acao],
+                                            ]) ?>
+                                        </div>
+                                    </td>
+                                <?php } ?>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-relatorios">
+            <h2 id="secao-relatorios" class="text-heading-sm text-text">Relatórios</h2>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <?php foreach (PERMISSOES_RELATORIOS as $codigo => $rotulo) { ?>
+                    <?= component('checkbox', ['name' => 'permissoes[]', 'id' => 'permissao-' . $codigo, 'value' => $codigo, 'label' => $rotulo, 'checked' => $marcada($codigo)]) ?>
+                <?php } ?>
+            </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-sistema">
+            <h2 id="secao-sistema" class="text-heading-sm text-text">Sistema</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <?php foreach (PERMISSOES_SISTEMA as $codigo => [$rotulo, $ajuda]) { ?>
+                    <?= component('checkbox', ['name' => 'permissoes[]', 'id' => 'permissao-' . $codigo, 'value' => $codigo, 'label' => $rotulo, 'help' => $ajuda, 'checked' => $marcada($codigo)]) ?>
+                <?php } ?>
+            </div>
+        </section>
+
+        <?php foreach (permissoesExtras() as $indice => $secao) { ?>
+            <section class="<?= e($caixa) ?>" aria-labelledby="secao-extra-<?= (int) $indice ?>">
+                <h2 id="secao-extra-<?= (int) $indice ?>" class="text-heading-sm text-text"><?= e($secao['titulo']) ?></h2>
+                <?php if ($secao['descricao'] !== '') { ?>
+                    <p class="mt-0.5 text-caption text-muted"><?= e($secao['descricao']) ?></p>
+                <?php } ?>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <?php foreach ($secao['chaves'] as $item) { ?>
+                        <?= component('checkbox', ['name' => 'permissoes[]', 'id' => 'permissao-' . $item['chave'], 'value' => $item['chave'], 'label' => $item['rotulo'], 'help' => $item['descricao'] !== '' ? $item['descricao'] : null, 'checked' => $marcada($item['chave'])]) ?>
+                    <?php } ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('permissoes')]) ?>
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Criar grupo', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
     </form>
 </div>
-
-<style>
-    .perfil-topo { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
-    .perfil-topo .ui-grade { flex: 1 1 420px; }
-    .perfil-busca { flex: 0 1 280px; display: flex; flex-direction: column; gap: 4px; }
-    .perfil-busca input { width: 100%; }
-    .perfil-contagem { font-size: 12px; color: var(--ui-texto-2); }
-    .perfil-acoes-rapidas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
-    .perfil-secoes { display: flex; flex-direction: column; gap: 14px; }
-    .perfil-secao { border: 1px solid var(--ui-borda); border-radius: var(--ui-raio); overflow: hidden; }
-    .perfil-secao-topo { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; background: var(--ui-suave); border-bottom: 1px solid var(--ui-borda); }
-    .perfil-secao-titulo { display: flex; gap: 10px; align-items: flex-start; }
-    .perfil-secao-titulo i { font-size: 20px; margin-top: 2px; opacity: .85; }
-    .perfil-secao-titulo h4 { margin: 0; font-size: 15px; font-weight: 700; }
-    .perfil-secao-titulo p { margin: 2px 0 0; font-size: 12px; color: var(--ui-texto-2); }
-    .perfil-chaves { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; padding: 12px 14px; }
-    .perfil-chave { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--ui-raio-p); cursor: pointer; }
-    .perfil-chave:hover { background: var(--ui-suave); border-color: var(--ui-borda); }
-    .perfil-chave:focus-within { outline: 2px solid var(--ui-primaria); outline-offset: 1px; }
-    .perfil-chave input { margin: 2px 0 0; flex: 0 0 auto; }
-    .perfil-chave-texto { display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
-    .perfil-chave-texto strong { font-size: 13px; font-weight: 600; }
-    .perfil-chave-texto small { font-size: 12px; color: var(--ui-texto-2); }
-    .perfil-chave-texto code { font-size: 10px; opacity: .55; }
-    .perfil-chave[hidden], .perfil-secao[hidden] { display: none !important; }
-    .perfil-vazio, .perfil-sem-resultado { margin: 0; padding: 10px 14px; font-size: 13px; color: var(--ui-texto-2); }
-    @media (max-width: 767px) {
-        .perfil-chaves { grid-template-columns: 1fr; }
-    }
-</style>
-
-<script nonce="<?= csp_nonce() ?>">
-    (function () {
-        'use strict';
-
-        var form = document.getElementById('formPermissao');
-        var filtro = document.getElementById('filtro-permissoes');
-        var contagem = document.getElementById('perfil-contagem');
-        var semResultado = document.getElementById('perfil-sem-resultado');
-        if (!form) { return; }
-
-        var caixas = Array.prototype.slice.call(form.querySelectorAll('input.marcar'));
-
-        function normalizar(texto) {
-            return (texto || '').toString().toLowerCase()
-                .normalize ? (texto || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-                : (texto || '').toString().toLowerCase();
-        }
-
-        function atualizarContagem() {
-            var marcadas = 0;
-            caixas.forEach(function (c) { if (c.checked) { marcadas++; } });
-            if (contagem) {
-                contagem.textContent = marcadas + ' de ' + caixas.length + ' permissões';
-            }
-
-            Array.prototype.forEach.call(form.querySelectorAll('.perfil-secao'), function (secao) {
-                var selo = secao.querySelector('[data-secao-contagem]');
-                if (!selo) { return; }
-                var doSecao = secao.querySelectorAll('input.marcar');
-                var n = 0;
-                Array.prototype.forEach.call(doSecao, function (c) { if (c.checked) { n++; } });
-                selo.textContent = n + '/' + doSecao.length;
-            });
-        }
-
-        function aplicarFiltro() {
-            var termo = normalizar(filtro ? filtro.value.trim() : '');
-            var visiveis = 0;
-
-            Array.prototype.forEach.call(form.querySelectorAll('.perfil-secao'), function (secao) {
-                var temVisivel = false;
-                Array.prototype.forEach.call(secao.querySelectorAll('.perfil-chave'), function (linha) {
-                    var casa = termo === '' || normalizar(linha.getAttribute('data-busca')).indexOf(termo) !== -1;
-                    linha.hidden = !casa;
-                    if (casa) { temVisivel = true; }
-                });
-                secao.hidden = !temVisivel;
-                var vazio = secao.querySelector('.perfil-vazio');
-                if (vazio) { vazio.hidden = temVisivel; }
-                if (temVisivel) { visiveis++; }
-            });
-
-            if (semResultado) { semResultado.hidden = visiveis !== 0; }
-        }
-
-        form.addEventListener('change', function (evento) {
-            if (evento.target && evento.target.classList.contains('marcar')) {
-                atualizarContagem();
-            }
-        });
-
-        if (filtro) { filtro.addEventListener('input', aplicarFiltro); }
-
-        Array.prototype.forEach.call(form.querySelectorAll('[data-marcar]'), function (botao) {
-            botao.addEventListener('click', function () {
-                var modo = botao.getAttribute('data-marcar');
-                caixas.forEach(function (c) {
-                    var visivel = !c.closest('.perfil-chave').hidden;
-                    if (modo === 'todas') { c.checked = true; }
-                    if (modo === 'nenhuma') { c.checked = false; }
-                    if (modo === 'visiveis' && visivel) { c.checked = true; }
-                });
-                atualizarContagem();
-            });
-        });
-
-        atualizarContagem();
-    })();
-</script>

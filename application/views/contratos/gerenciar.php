@@ -1,103 +1,98 @@
 <?php
-$fmt = function ($v, $d = 2) { return number_format((float) $v, $d, ',', '.'); };
-$perm = function ($p) { return $this->permission->checkPermission($this->session->userdata('permissao'), $p); };
+/**
+ * Lista de contratos (padrão das listagens da v5: Clientes::gerenciar()).
+ *
+ * @var list<object>          $results
+ * @var array<string, string> $filtros
+ * @var int                   $total
+ * @var array                 $paginacao
+ * @var array{editar: bool, excluir: bool} $pode
+ */
+$temFiltro = $filtros !== [];
 $tipos = ['mensal' => 'Mensal', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'];
-$statusLabels = ['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'];
-$statusCor = ['ativo' => 'sucesso', 'suspenso' => 'alerta', 'encerrado' => 'perigo'];
-$f = isset($filtros) ? $filtros : ['pesquisa' => '', 'status' => ''];
+$statusRotulos = ['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'];
+$statusVariante = ['ativo' => 'success', 'suspenso' => 'warning', 'encerrado' => 'danger'];
+
+$colunas = [
+    ['label' => 'Código', 'nowrap' => true, 'render' => fn ($c) => $c->codigo ?: '#' . $c->idContrato],
+    ['label' => 'Descrição', 'class' => 'min-w-40', 'render' => fn ($c) => component('link', ['label' => $c->descricao, 'href' => site_url('contratos/visualizar/' . $c->idContrato), 'class' => 'font-medium'])],
+    ['label' => 'Cliente', 'hide_until' => 'md', 'render' => fn ($c) => $c->nomeCliente ?: '—'],
+    ['label' => 'Tipo', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($c) => $tipos[$c->tipo] ?? $c->tipo],
+    ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($c) => 'R$ ' . obraNumero($c->valor)],
+    ['label' => 'Venc.', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($c) => 'Dia ' . (int) $c->dia_vencimento],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', ['label' => $statusRotulos[$c->status] ?? (string) $c->status, 'variant' => $statusVariante[$c->status] ?? 'neutral'])],
+    ['label' => 'OS', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($c) => (string) (int) $c->total_os],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) use ($pode) {
+        $acoes = [component('button', ['label' => 'Ver contrato ' . $c->descricao, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('contratos/visualizar/' . $c->idContrato)])];
+        if ($pode['editar']) {
+            $acoes[] = component('button', ['label' => 'Editar contrato ' . $c->descricao, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('contratos/editar/' . $c->idContrato)]);
+        }
+        if ($pode['excluir']) {
+            $acoes[] = component('button', ['label' => 'Excluir contrato ' . $c->descricao, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+                'data-modal-abrir' => 'excluir-contrato',
+                'data-valor-id' => (string) $c->idContrato,
+                'data-valor-nome' => $c->descricao,
+            ]]);
+        }
+
+        return $acoes;
+    }],
+];
+
+$vazio = $temFiltro
+    ? component('empty-state', [
+        'title' => 'Nenhum contrato encontrado',
+        'message' => 'Nada corresponde aos filtros. Ajuste a busca ou limpe os filtros.',
+        'icon' => 'search-x',
+        'action' => component('button', ['label' => 'Limpar filtros', 'variant' => 'outline', 'href' => site_url('contratos/gerenciar')]),
+        'class' => 'border-0',
+    ])
+    : component('empty-state', [
+        'title' => 'Nenhum contrato cadastrado',
+        'message' => 'Os contratos de manutenção, com valor, vigência e SLA, aparecem aqui.',
+        'icon' => 'file-text',
+        'class' => 'border-0',
+    ]);
 ?>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Contratos</h1>
+        <p class="text-caption text-muted" aria-live="polite">
+            <?= e(($total === 1 ? '1 contrato' : number_format($total, 0, ',', '.') . ' contratos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '')) ?>
+        </p>
+    </header>
 
-<div class="new122" style="margin-top:0">
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-file"></i> Contratos</h1>
-            <p class="ui-subtitulo">Contratos de manutenção, valores, vigência e SLA. Filtre por descrição, código ou cliente.</p>
-        </div>
-    </div>
+    <?php $this->load->view('contratos/_nav'); ?>
 
-    <?php $this->load->view('contratos/_nav', ['contrato_menu' => 'contratos']); ?>
-
-    <div class="widget-box">
-        <div class="widget-content">
-            <form action="<?= site_url('contratos/gerenciar') ?>" method="get" class="ui-filtros">
-                <div class="ui-campo">
-                    <label for="filtro-pesquisa">Buscar</label>
-                    <input class="form-control" type="text" id="filtro-pesquisa" name="pesquisa" value="<?= html_escape($f['pesquisa']) ?>" placeholder="Descrição, código ou cliente">
-                </div>
-                <div class="ui-campo">
-                    <label for="filtro-status">Status</label>
-                    <select class="form-select" id="filtro-status" name="status">
-                        <option value="">Todos os status</option>
-                        <?php foreach ($statusLabels as $k => $v): ?>
-                            <option value="<?= $k ?>" <?= $f['status'] === $k ? 'selected' : '' ?>><?= $v ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="ui-campo-acao">
-                    <button class="button btn btn-sm btn-primary"><span class="button__icon"><i class='bx bx-search'></i></span><span class="button__text2">Filtrar</span></button>
-                </div>
-            </form>
-
-            <div class="ui-tabela-rolagem">
-            <table id="tabela" class="table table-bordered">
-                <thead>
-                    <tr><th>Código</th><th>Descrição</th><th>Cliente</th><th>Tipo</th><th>Valor</th><th>Venc.</th><th>Status</th><th>OS</th><th></th></tr>
-                </thead>
-                <tbody>
-                    <?php if (! $results) echo '<tr><td colspan="9"><div class="ui-vazio"><i class="bx bx-file"></i><strong>Nenhum contrato encontrado.</strong>Ajuste os filtros ou cadastre um novo contrato.</div></td></tr>'; ?>
-                    <?php foreach ($results as $c): ?>
-                        <tr>
-                            <td><?= html_escape($c->codigo ?: '#' . $c->idContrato) ?></td>
-                            <td><?= html_escape($c->descricao) ?></td>
-                            <td><?= html_escape($c->nomeCliente ?: '—') ?></td>
-                            <td><?= $tipos[$c->tipo] ?? html_escape($c->tipo) ?></td>
-                            <td>R$ <?= $fmt($c->valor) ?></td>
-                            <td>Dia <?= (int) $c->dia_vencimento ?></td>
-                            <td><span class="ui-selo <?= $statusCor[$c->status] ?? '' ?>"><?= $statusLabels[$c->status] ?? html_escape($c->status) ?></span></td>
-                            <td><?= (int) $c->total_os ?></td>
-                            <td>
-                                <div class="ui-acoes-linha">
-                                <a href="<?= site_url('contratos/visualizar/' . $c->idContrato) ?>" class="btn-nwe" title="Visualizar" aria-label="Visualizar contrato"><i class="bx bx-show"></i></a>
-                                <?php if ($perm('eContrato')): ?>
-                                    <a href="<?= site_url('contratos/editar/' . $c->idContrato) ?>" class="btn-nwe3" title="Editar" aria-label="Editar contrato"><i class="bx bx-edit"></i></a>
-                                <?php endif; ?>
-                                <?php if ($perm('dContrato')): ?>
-                                    <a href="#modal-excluir" role="button" data-bs-toggle="modal" data-id="<?= $c->idContrato ?>" class="btn-nwe4 btn-excluir" title="Excluir" aria-label="Excluir contrato"><i class="bx bx-trash"></i></a>
-                                <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            </div>
-            <?= $this->pagination->create_links(); ?>
-        </div>
-    </div>
-</div>
-
-<!-- Modal excluir -->
-<div id="modal-excluir" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('contratos/excluir') ?>" method="post">
-        <div class="modal-header">
-            
-            <h5>Excluir Contrato</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-hidden="true" aria-label="Fechar"></button></div>
-        <div class="modal-body">
-            <input type="hidden" id="idContrato" name="idContrato" value="">
-            <p style="text-align:center">Deseja realmente excluir este contrato? As OS vinculadas serão apenas desvinculadas.</p>
-        </div>
-        <div class="modal-footer" style="display:flex;justify-content:center">
-            <button type="button" class="button btn btn-warning" data-bs-dismiss="modal"><span class="button__icon"><i class="bx bx-x"></i></span><span class="button__text2">Cancelar</span></button>
-            <button class="button btn btn-danger"><span class="button__icon"><i class='bx bx-trash'></i></span><span class="button__text2">Excluir</span></button>
+    <form method="get" action="<?= e(site_url('contratos/gerenciar')) ?>" role="search" aria-label="Filtrar contratos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+        <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $filtros['pesquisa'] ?? null, 'placeholder' => 'Descrição, código ou cliente', 'attrs' => ['maxlength' => 100]]) ?>
+        <?= component('select', ['name' => 'status', 'label' => 'Status', 'placeholder' => 'Todos os status', 'options' => $statusRotulos, 'selected' => $filtros['status'] ?? null]) ?>
+        <div class="flex gap-2">
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?php if ($temFiltro) { ?>
+                <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('contratos/gerenciar')]) ?>
+            <?php } ?>
         </div>
     </form>
-</div></div></div>
 
-<script nonce="<?= csp_nonce() ?>">
-    $(function () {
-        $(document).on('click', '.btn-excluir', function () {
-            $('#idContrato').val($(this).data('id'));
-        });
-    });
-</script>
+    <?= component('data-table', ['columns' => $colunas, 'rows' => $results, 'empty' => $vazio, 'caption' => 'Contratos']) ?>
+
+    <?= component('pagination', $paginacao) ?>
+</div>
+
+<?php if ($pode['excluir']) { ?>
+    <form id="form-excluir-contrato" method="post" action="<?= e(site_url('contratos/excluir')) ?>" hidden>
+        <?= componenteConteudo(obraCampoCsrf()) ?>
+        <input type="hidden" name="idContrato" value="" data-modal-de="excluir-contrato" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'excluir-contrato',
+        'title' => 'Excluir contrato?',
+        'message' => [
+            new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'),
+            ' será removido. As OS vinculadas são apenas desvinculadas. Essa ação não pode ser desfeita.',
+        ],
+        'confirm_label' => 'Excluir',
+        'confirm_attrs' => ['form' => 'form-excluir-contrato'],
+    ]) ?>
+<?php } ?>

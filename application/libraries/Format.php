@@ -471,7 +471,6 @@ class Format
      */
     protected function _from_serialize($data)
     {
-        // Corpo vindo da requisicao: nunca instanciar objetos (injecao de objeto PHP).
         return unserialize(trim($data), ['allowed_classes' => false]);
     }
 

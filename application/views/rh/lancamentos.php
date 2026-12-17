@@ -1,98 +1,111 @@
 <?php
+/**
+ * Lançamentos e extras: filtro por competência e colaborador, lista, aprovação
+ * e cadastro em modal. "Novo lançamento" é a ação principal da topbar.
+ *
+ * @var list<object> $lancamentos
+ * @var list<object> $colaboradores
+ */
 $somente_pendentes = ! empty($somente_pendentes);
-$tipos = ['hora_extra'=>'Hora extra','adicional'=>'Adicional','comissao'=>'Comissão','bonus'=>'Bônus',
-    'adiantamento'=>'Adiantamento','desconto'=>'Desconto','falta'=>'Falta','vale'=>'Vale'];
+$tipos = rhTiposLancamento();
+$f = fn (array $a = []) => ['form' => 'form-lancamento'] + $a;
+$opcColab = [];
+foreach ($colaboradores as $c) {
+    $opcColab[(string) $c->id] = (string) $c->nome;
+}
+$csrfN = $this->security->get_csrf_token_name();
+$csrfH = $this->security->get_csrf_hash();
+$colunas = [
+    ['label' => 'Colaborador', 'render' => fn ($l) => $l->nome_colaborador ?: '#' . $l->colaborador_id],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($l) => $tipos[$l->tipo] ?? $l->tipo],
+    ['label' => 'Descrição', 'hide_until' => 'md', 'render' => fn ($l) => (string) $l->descricao],
+    ['label' => 'Qtd', 'align' => 'right', 'hide_until' => 'lg', 'render' => fn ($l) => $l->quantidade !== null ? rtrim(rtrim(number_format($l->quantidade, 2, ',', '.'), '0'), ',') : '-'],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => rhBloco($l->natureza === 'desconto' ? 'text-danger-ink' : 'text-success-ink', [($l->natureza === 'desconto' ? '- ' : '+ ') . rhBrl($l->valor)], 'span')],
+    ['label' => 'Aprovação', 'nowrap' => true, 'render' => function ($l) use ($csrfN, $csrfH) {
+        if ($l->aprovado) {
+            return component('pill-status', ['label' => 'Aprovado', 'variant' => 'success']);
+        }
+
+        return [
+            component('pill-status', ['label' => 'Pendente', 'variant' => 'warning']),
+            new HtmlSeguro('<form method="post" action="' . e(site_url('rh/aprovarLancamento')) . '" class="inline"><input type="hidden" name="' . e($csrfN) . '" value="' . e($csrfH) . '"><input type="hidden" name="id" value="' . (int) $l->id . '">'
+                . component('button', ['label' => 'Aprovar', 'type' => 'submit', 'variant' => 'outline', 'size' => 'sm']) . '</form>'),
+        ];
+    }],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => [
+        component('button', ['label' => 'Editar lançamento', 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+            'data-modal-abrir' => 'modal-lancamento',
+            'data-rh-dados' => rhJson(['id' => $l->id, 'colaborador_id' => (string) $l->colaborador_id, 'competencia' => $l->competencia, 'tipo' => $l->tipo, 'descricao' => $l->descricao, 'quantidade' => $l->quantidade, 'valor' => $l->valor, 'aprovado' => (int) $l->aprovado, '_titulo' => 'Editar lançamento']),
+        ]]),
+        component('button', ['label' => 'Excluir lançamento', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            'data-modal-abrir' => 'excluir-lancamento', 'data-valor-id' => (string) $l->id,
+            'data-valor-nome' => ($l->nome_colaborador ?: '#' . $l->colaborador_id) . ' - ' . ($tipos[$l->tipo] ?? $l->tipo) . ' (' . rhBrl($l->valor) . ')',
+        ]]),
+    ]],
+];
 ?>
-<div class="new122 row">
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'lancamentos']); ?>
-    <div class="ui-cabecalho">
-        <div>
-            <h1 class="ui-titulo"><i class="bx bx-money"></i> Lançamentos e extras</h1>
-            <p class="ui-subtitulo"><?= $somente_pendentes ? 'Mostrando só as horas extras aguardando aprovação (todas as competências).' : 'Valores extras e descontos lançados por colaborador.' ?></p>
-        </div>
-    </div>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Lançamentos e extras</h1>
+        <p class="text-caption text-muted"><?= e($somente_pendentes ? 'Mostrando só as horas extras aguardando aprovação (todas as competências).' : 'Valores extras e descontos lançados por colaborador.') ?></p>
+    </header>
 
-    <div class="col-md-12" style="margin-left:0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <form method="get" action="<?= site_url('rh/lancamentos') ?>" style="display:flex;gap:6px;align-items:center">
-            <input class="form-control" type="month" name="competencia" value="<?= $competencia ?>">
-            <select class="form-select" name="colaborador_id">
-                <option value="">Todos os colaboradores</option>
-                <?php foreach ($colaboradores as $c): ?>
-                    <option value="<?= $c->id ?>" <?= $colaborador_id==$c->id?'selected':'' ?>><?= htmlspecialchars($c->nome) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <button class="button btn btn-sm btn-warning"><span class="button__text2">Filtrar</span></button>
-        </form>
-        <a href="#modal-lanc" role="button" data-bs-toggle="modal" class="button btn btn-sm btn-success" data-chamar="novoLanc">
-            <span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2"> Lançamento</span>
-        </a>
-    </div>
+    <form method="get" action="<?= e(site_url('rh/lancamentos')) ?>" aria-label="Filtrar lançamentos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
+        <?= component('input', ['name' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia]) ?>
+        <?= component('select', ['name' => 'colaborador_id', 'label' => 'Colaborador', 'placeholder' => 'Todos os colaboradores', 'options' => $opcColab, 'selected' => (string) $colaborador_id]) ?>
+        <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+    </form>
 
-    <div class="widget-box"><div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="table table-bordered">
-            <thead><tr><th>Colaborador</th><th>Tipo</th><th>Descrição</th><th>Qtd</th><th>Valor</th><th>Aprovado</th><th>Ações</th></tr></thead>
-            <tbody>
-            <?php if (empty($lancamentos)): ?>
-                <tr><td colspan="7"><div class="ui-vazio"><i class='bx bx-money'></i><strong><?= $somente_pendentes ? 'Nenhuma hora extra pendente' : 'Nenhum lançamento na competência' ?></strong><?= $somente_pendentes ? '' : 'Registre extras, bônus, adiantamentos e descontos do mês.' ?><div style="margin-top:10px"><?php if ($somente_pendentes): ?><a href="<?= site_url('rh/lancamentos') ?>" class="button btn btn-warning"><span class="button__text2">Ver lançamentos do mês</span></a><?php else: ?><a href="#modal-lanc" role="button" data-bs-toggle="modal" class="button btn btn-success" data-chamar="novoLanc"><span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2"> Novo lançamento</span></a><?php endif; ?></div></div></td></tr>
-            <?php else: foreach ($lancamentos as $l): ?>
-                <tr>
-                    <td><?= htmlspecialchars($l->nome_colaborador ?: '#'.$l->colaborador_id) ?></td>
-                    <td><?= html_escape($tipos[$l->tipo] ?? $l->tipo) ?></td>
-                    <td><?= htmlspecialchars($l->descricao) ?></td>
-                    <td><?= $l->quantidade !== null ? rtrim(rtrim(number_format($l->quantidade,2,',','.'),'0'),',') : '-' ?></td>
-                    <td style="color:<?= $l->natureza==='desconto'?'#dc2626':'#16a34a' ?>"><?= $l->natureza==='desconto'?'-':'+' ?> R$ <?= number_format($l->valor,2,',','.') ?></td>
-                    <td><?php if ($l->aprovado): ?><span class="ui-selo sucesso">Aprovado</span><?php else: ?><span class="ui-selo alerta">Pendente</span>
-                        <form method="post" action="<?= site_url('rh/aprovarLancamento') ?>" style="display:inline">
-                            <input type="hidden" name="id" value="<?= $l->id ?>">
-                            <button class="btn btn-sm btn-success">Aprovar</button>
-                        </form><?php endif; ?></td>
-                    <td>
-                        <a href="#modal-lanc" role="button" data-bs-toggle="modal" class="btn-nwe3" data-chamar="editarLanc" data-args="<?= html_escape(json_encode([$l])) ?>"><i class="bx bx-edit bx-xs"></i></a>
-                        <a href="#modal-excluir-l" role="button" data-bs-toggle="modal" reg="<?= (int) $l->id ?>" data-nome="<?= html_escape(($l->nome_colaborador ?: '#' . $l->colaborador_id) . ' - ' . ($tipos[$l->tipo] ?? $l->tipo) . ' (R$ ' . number_format($l->valor, 2, ',', '.') . ')') ?>" class="btn-nwe4" title="Excluir" aria-label="Excluir"><i class="bx bx-trash-alt bx-xs"></i></a>
-                    </td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div></div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $lancamentos,
+        'caption' => 'Lançamentos',
+        'empty' => component('empty-state', [
+            'title' => $somente_pendentes ? 'Nenhuma hora extra pendente' : 'Nenhum lançamento na competência',
+            'message' => $somente_pendentes ? null : 'Registre extras, bônus, adiantamentos e descontos do mês.',
+            'icon' => 'banknote',
+            'action' => $somente_pendentes
+                ? component('button', ['label' => 'Ver lançamentos do mês', 'variant' => 'outline', 'href' => site_url('rh/lancamentos')])
+                : component('button', ['label' => 'Novo lançamento', 'icon' => 'plus', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'modal-lancamento', 'data-rh-novo' => true]]),
+            'class' => 'border-0',
+        ]),
+    ]) ?>
 </div>
 
-<div id="modal-lanc" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('rh/salvarLancamento') ?>" method="post">
-        <div class="modal-header"><h5 id="l-titulo">Lançamento</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body">
-            <input type="hidden" name="id" id="l-id">
-            <label>Colaborador</label>
-            <select name="colaborador_id" id="l-colab" class="w-100 form-select">
-                <?php foreach ($colaboradores as $c): ?><option value="<?= $c->id ?>"><?= htmlspecialchars($c->nome) ?></option><?php endforeach; ?>
-            </select>
-            <div style="display:flex;gap:8px">
-                <div style="flex:1"><label>Competência</label><input type="month" name="competencia" id="l-comp" class="w-100 form-control" value="<?= $competencia ?>"></div>
-                <div style="flex:1"><label>Tipo</label>
-                    <select name="tipo" id="l-tipo" class="w-100 form-select"><?php foreach ($tipos as $k=>$v): ?><option value="<?= $k ?>"><?= $v ?></option><?php endforeach; ?></select>
-                </div>
-            </div>
-            <label>Descrição</label><input type="text" name="descricao" id="l-desc" class="w-100 form-control">
-            <div style="display:flex;gap:8px">
-                <div style="flex:1"><label>Quantidade</label><input type="text" name="quantidade" id="l-qtd" class="w-100 form-control"></div>
-                <div style="flex:1"><label>Valor (R$)</label><input type="text" name="valor" id="l-valor" class="w-100 form-control"></div>
-            </div>
-            <label style="font-weight:normal;margin-top:6px"><input class="form-check-input" type="checkbox" name="aprovado" id="l-aprov" value="1"> Já aprovado</label>
-            <p style="font-size:11px;color:#9ca3af;margin:4px 0 0">Horas extras ficam pendentes de aprovação do administrativo (conforme config CLT).</p>
-        </div>
-        <div class="modal-footer"><button class="button btn btn-success"><span class="button__text2">Salvar</span></button></div>
-    </form>
-</div></div></div>
+<form id="form-lancamento" method="post" action="<?= e(site_url('rh/salvarLancamento')) ?>" hidden>
+    <input type="hidden" name="<?= e($csrfN) ?>" value="<?= e($csrfH) ?>">
+    <input type="hidden" name="id" value="">
+</form>
+<?= component('modal', [
+    'id' => 'modal-lancamento',
+    'title' => 'Novo lançamento',
+    'attrs' => ['data-rh-formulario' => 'form-lancamento'],
+    'body' => [rhBloco('grid gap-4 sm:grid-cols-2', [
+        rhBloco('sm:col-span-2', [component('select', ['name' => 'colaborador_id', 'id' => 'l-colab', 'label' => 'Colaborador', 'options' => $opcColab, 'selected' => (string) $colaborador_id, 'attrs' => $f()])]),
+        component('input', ['name' => 'competencia', 'id' => 'l-comp', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => $f()]),
+        component('select', ['name' => 'tipo', 'id' => 'l-tipo', 'label' => 'Tipo', 'options' => $tipos, 'attrs' => $f()]),
+        rhBloco('sm:col-span-2', [component('input', ['name' => 'descricao', 'id' => 'l-desc', 'label' => 'Descrição', 'attrs' => $f(['maxlength' => 255])])]),
+        component('input', ['name' => 'quantidade', 'id' => 'l-qtd', 'label' => 'Quantidade', 'attrs' => $f(['inputmode' => 'decimal'])]),
+        component('input', ['name' => 'valor', 'id' => 'l-valor', 'label' => 'Valor (R$)', 'attrs' => $f(['inputmode' => 'decimal'])]),
+        rhBloco('sm:col-span-2', [
+            component('checkbox', ['name' => 'aprovado', 'id' => 'l-aprov', 'value' => '1', 'label' => 'Já aprovado', 'help' => 'Horas extras ficam pendentes de aprovação do administrativo (conforme a configuração CLT).', 'attrs' => $f()]),
+        ]),
+    ])],
+    'footer' => [
+        component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+        component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['form' => 'form-lancamento']]),
+    ],
+]) ?>
 
-<div id="modal-excluir-l" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('rh/excluirLancamento') ?>" method="post">
-        <div class="modal-header"><h5>Excluir lançamento</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body"><input type="hidden" id="l-del-id" name="id"><h5 style="text-align:center">Deseja excluir o lançamento <strong id="l-del-nome"></strong>?</h5></div>
-        <div class="modal-footer"><button class="button btn btn-danger"><span class="button__text2">Excluir</span></button></div>
-    </form>
-</div></div></div>
-<script nonce="<?= csp_nonce() ?>">
-function novoLanc(){ $('#l-titulo').text('Novo lançamento'); $('#l-id').val(''); $('#l-desc').val(''); $('#l-qtd').val(''); $('#l-valor').val(''); $('#l-aprov').prop('checked',false); }
-function editarLanc(l){ $('#l-titulo').text('Editar'); $('#l-id').val(l.id); $('#l-colab').val(l.colaborador_id); $('#l-comp').val(l.competencia); $('#l-tipo').val(l.tipo); $('#l-desc').val(l.descricao); $('#l-qtd').val(l.quantidade); $('#l-valor').val(l.valor); $('#l-aprov').prop('checked', l.aprovado==1); }
-$(document).on('click','a[reg]',function(){ $('#l-del-id').val($(this).attr('reg')); $('#l-del-nome').text($(this).attr('data-nome') || ''); });
-</script>
+<form id="form-excluir-lancamento" method="post" action="<?= e(site_url('rh/excluirLancamento')) ?>" hidden>
+    <input type="hidden" name="<?= e($csrfN) ?>" value="<?= e($csrfH) ?>">
+    <input type="hidden" name="id" value="" data-modal-de="excluir-lancamento" data-modal-valor="id">
+</form>
+<?= component('modal-confirm', [
+    'id' => 'excluir-lancamento',
+    'title' => 'Excluir lançamento?',
+    'message' => [new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'), ' será removido.'],
+    'confirm_label' => 'Excluir',
+    'confirm_attrs' => ['form' => 'form-excluir-lancamento'],
+]) ?>

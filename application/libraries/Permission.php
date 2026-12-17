@@ -20,6 +20,9 @@ if (! defined('BASEPATH')) {
  */
 class Permission
 {
+    /** @var object Instância do CodeIgniter, preenchida no construtor */
+    private $CI;
+
     private $permissions = [];
 
     private $table = 'permissoes'; //Nome tabela onde ficam armazenadas as permissões
@@ -65,35 +68,35 @@ class Permission
         if ($id != null) {
             $this->CI->db->select($this->table . '.' . $this->select);
             $this->CI->db->where($this->pk, $id);
+            // Grupo desativado não concede nada (#2846): até a v4 a situação
+            // do grupo era só informativa.
+            $this->CI->db->where('situacao', 1);
             $this->CI->db->limit(1);
+            // row_array() devolve null quando a consulta não traz linha, e
+            // count(null) é TypeError fatal no PHP 8. Um usuário cujo
+            // permissoes_id aponta para uma linha removida derrubava a tela
+            // em vez de receber a negação de acesso.
             $array = $this->CI->db->get($this->table)->row_array();
 
             if (is_array($array) && count($array) > 0) {
                 $raw = isset($array[$this->select]) ? (string) $array[$this->select] : '';
 
-                // Desserializa de forma resiliente: blobs de permissão podem estar
-                // corrompidos (ex.: "Extra data" ao final). O unserialize retorna
-                // o array válido do início mesmo assim; suprimimos o warning para
-                // não derrubar a página (o Whoops o converteria em fatal).
+                // Resiliente: JSON (v5) ou serialize legado; blobs corrompidos
+                // (ex.: "Extra data" ao final) nao derrubam a pagina (o Whoops
+                // converteria o warning em fatal). Registro ilegivel = sem permissao.
                 set_error_handler(static function () {
                     return true;
                 });
-                $permissoes = unserialize($raw, ['allowed_classes' => false]);
-                restore_error_handler();
+                try {
+                    $permissoes = json_decode_legacy($raw);
+                } catch (Throwable $e) {
+                    $permissoes = null;
+                } finally {
+                    restore_error_handler();
+                }
 
                 if (! is_array($permissoes)) {
                     $permissoes = [];
-                }
-
-                // Auto-corrige o registro no banco quando o valor salvo estava
-                // corrompido mas foi possível recuperar as permissões (não sobrescreve
-                // com vazio para não perder dados de um blob ilegível).
-                if (! empty($permissoes)) {
-                    $limpo = serialize($permissoes);
-                    if ($limpo !== $raw) {
-                        $this->CI->db->where($this->pk, $id);
-                        $this->CI->db->update($this->table, [$this->select => $limpo]);
-                    }
                 }
 
                 $this->permissions = [$permissoes];

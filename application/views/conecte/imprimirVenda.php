@@ -1,33 +1,31 @@
 <?php
-    $totalProdutos = 0;
+$totalProdutos = 0;
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
-    <title><?= $this->config->item('app_name') ?> - Venda Nº#<?= $result->idVendas ?> - <?= html_escape($result->nomeCliente) ?></title>
+    <title><?= e($this->config->item('app_name')) ?> - Venda Nº#<?= e($result->idVendas) ?> - <?= e($result->nomeCliente) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/font-awesome/css/font-awesome.css" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/imprimir.css">
+    <link rel="stylesheet" href="<?= base_url() ?>assets/dist/imprimir.css">
 </head>
 <body>
-    <div class="main-page">
-        <div class="sub-page">
-            <header>
+    <div class="doc-folha">
+        <div>
+            <header class="doc-cabecalho">
                 <?php $this->load->view('comum/_emitente_cabecalho', ['emitente' => $emitente, 'quem' => $result->nome ?? '', 'rotulo_quem' => 'Vendedor']); ?>
             </header>
-            <section>
-                <div class="title">
-                    VENDA Nº#<?= str_pad($result->idVendas, 4, 0, STR_PAD_LEFT) ?>
-                    <span class="emissao">Emissão: <?= date('d/m/Y') ?></span>
+            <section class="w-full py-2.5">
+                <div class="doc-titulo">
+                    VENDA Nº#<?= e(str_pad($result->idVendas, 4, 0, STR_PAD_LEFT)) ?>
+                    <span class="absolute right-1 text-[13px]">Emissão: <?= date('d/m/Y') ?></span>
                 </div>
 
                 <?php if ($result->dataVenda != null): ?>
-                    <div class="tabela">
-                        <table class="table table-bordered">
+                    <div>
+                        <table class="doc-tabela">
                             <thead>
-                                <tr class="table-secondary">
+                                <tr>
                                     <th class="text-center">STATUS</th>
                                     <th class="text-center">DATA DA VENDA</th>
                                     <th class="text-center">GARANTIA</th>
@@ -36,11 +34,11 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td class="text-center"><?= $result->status ?></td>
+                                    <td class="text-center"><?= e($result->status) ?></td>
                                     <td class="text-center"><?= date('d/m/Y', strtotime($result->dataVenda)) ?></td>
                                     <td class="text-center">
                                         <?php if ($result->garantia > 0): ?>
-                                            <?= html_escape($result->garantia . ' dia(s)') ?>
+                                            <?= e($result->garantia . ' dia(s)') ?>
                                         <?php else: ?>
                                             Sem garantia
                                         <?php endif; ?>
@@ -49,8 +47,8 @@
                                         <?php if ($result->garantia > 0): ?>
                                             <?php
                                                 $dataVenda = strtotime($result->dataVenda);
-                                                $vencimentoGarantia = date('d/m/Y', strtotime("+{$result->garantia} days", $dataVenda));
-                                                echo $vencimentoGarantia;
+                                            $vencimentoGarantia = date('d/m/Y', strtotime("+{$result->garantia} days", $dataVenda));
+                                            echo e($vencimentoGarantia);
                                             ?>
                                         <?php else: ?>
                                             Sem garantia
@@ -62,54 +60,54 @@
                     </div>
                 <?php endif; ?>
 
-                <div class="subtitle">DADOS DO CLIENTE</div>
-                <div class="dados">
+                <div class="doc-subtitulo">DADOS DO CLIENTE</div>
+                <div class="doc-dados">
                     <div>
-                        <span><b><?= html_escape($result->nomeCliente) ?></b></span><br />
-                        <span>CPF/CNPJ: <?= html_escape($result->documento) ?></span><br />
-                        <span><?= html_escape($result->contato.' '.$result->telefone) ?><?= $result->telefone && $result->celular ? ' / '.$result->celular : $result->celular ?></span><br />
-                        <span><?= html_escape($result->emailCliente) ?></span><br />
+                        <span><b><?= e($result->nomeCliente) ?></b></span><br />
+                        <span>CPF/CNPJ: <?= e($result->documento) ?></span><br />
+                        <span><?= e($result->contato.' '.$result->telefone) ?><?= e($result->telefone && $result->celular ? ' / '.$result->celular : $result->celular) ?></span><br />
+                        <span><?= e($result->emailCliente) ?></span><br />
                     </div>
-                    <div style="text-align: right;">
-                        <span><?= html_escape($result->rua.', '.$result->numero.', '.$result->bairro) ?></span><br />
-                        <span><?= html_escape($result->complemento.' - '.$result->cidade.' - '.$result->estado) ?></span><br />
-                        <span>CEP: <?= html_escape($result->cep) ?></span><br />
+                    <div class="text-right">
+                        <span><?= e($result->rua.', '.$result->numero.', '.$result->bairro) ?></span><br />
+                        <span><?= e($result->complemento.' - '.$result->cidade.' - '.$result->estado) ?></span><br />
+                        <span>CEP: <?= e($result->cep) ?></span><br />
                     </div>
                 </div>
 
                 <?php if ($result->observacoes) : ?>
-                    <div class="subtitle">OBSERVAÇÕES</div>
-                    <div class="dados">
+                    <div class="doc-subtitulo">OBSERVAÇÕES</div>
+                    <div class="doc-dados">
                         <div>
-                            <?= html_seguro($result->observacoes_cliente) ?>
+                            <?= printSafeHtml($result->observacoes_cliente) ?>
                         </div>
                     </div>
                 <?php endif; ?>
 
                 <?php if ($produtos) : ?>
-                    <div class="tabela">
-                        <table class="table table-bordered">
+                    <div>
+                        <table class="doc-tabela">
                             <thead>
-                                <tr class="table-secondary">
+                                <tr>
                                     <th>PRODUTO(S)</th>
-                                    <th class="text-center" width="10%">QTD</th>
-                                    <th class="text-center" width="10%">UNT</th>
-                                    <th class="text-end" width="15%" >SUBTOTAL</th>
+                                    <th class="w-[10%] text-center">QTD</th>
+                                    <th class="w-[10%] text-center">UNT</th>
+                                    <th class="w-[15%] text-right">SUBTOTAL</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($produtos as $p) :
                                     $totalProdutos = $totalProdutos + $p->subTotal;
                                     echo '<tr>';
-                                    echo '  <td>' . $p->descricao . '</td>';
-                                    echo '  <td class="text-center">' . $p->quantidade . '</td>';
+                                    echo '  <td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                                    echo '  <td class="text-center">' . e($p->quantidade) . '</td>';
                                     echo '  <td class="text-center">' . number_format($p->preco ?: $p->precoVenda, 2, ',', '.') . '</td>';
-                                    echo '  <td class="text-end">R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                                    echo '  <td class="text-right">R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                                     echo '</tr>';
                                 endforeach; ?>
                                 <tr>
-                                    <td colspan="3" class="text-end"><b>TOTAL PRODUTOS:</b></td>
-                                    <td class="text-end"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
+                                    <td colspan="3" class="text-right"><b>TOTAL PRODUTOS:</b></td>
+                                    <td class="text-right"><b>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -117,31 +115,31 @@
                 <?php endif; ?>
 
                 <?php if ($totalProdutos != 0) : ?>
-                    <div class="pagamento">
-                        <div class="qrcode">
+                    <div class="flex items-center justify-between">
+                        <div class="flex justify-between">
                             <?php if ($chaveFormatada) : ?>
-                                <div><img width="130px" src="<?= $qrCode ?>" alt="QR Code de Pagamento" /></div>
-                                <div style="display: flex; flex-wrap: wrap; align-content: center;">
-                                    <div style="width: 100%; text-align:center;"><i class="fas fa-camera"></i><br />Escaneie o QRCode ao lado para pagar por Pix</div>
-                                    <div class="chavePix">Chave Pix: <b><?= $chaveFormatada ?></b></div>
+                                <div><img class="w-[130px]" src="<?= e($qrCode) ?>" alt="QR Code de Pagamento" /></div>
+                                <div class="flex flex-wrap content-center">
+                                    <div class="w-full text-center"><span class="flex justify-center text-muted"><?= icon('camera', ['class' => 'size-5']) ?></span>Escaneie o QRCode ao lado para pagar por Pix</div>
+                                    <div class="mt-2 w-full break-words text-center">Chave Pix: <b><?= e($chaveFormatada) ?></b></div>
                                 </div>
                             <?php else: ?>
                                 <div></div>
                                 <div></div>
                             <?php endif; ?>
                         </div>
-                        <div>
-                            <div class="tabela">
-                                <table class="table table-bordered">
+                        <div class="w-[400px] text-right">
+                            <div>
+                                <table class="doc-tabela">
                                     <thead>
-                                        <tr class="table-secondary">
+                                        <tr>
                                             <th colspan="2">RESUMO DOS VALORES</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody class="font-bold">
                                         <?php if ($result->valor_desconto != 0) : ?>
                                             <tr>
-                                                <td width="65%">SUBTOTAL</td>
+                                                <td class="w-[65%]">SUBTOTAL</td>
                                                 <td>R$ <b><?= number_format($totalProdutos, 2, ',', '.') ?></b></td>
                                             </tr>
                                             <tr>
@@ -154,7 +152,7 @@
                                             </tr>
                                         <?php else : ?>
                                             <tr>
-                                                <td style="width:290px">TOTAL</td>
+                                                <td class="w-[290px]">TOTAL</td>
                                                 <td>R$ <?= number_format($totalProdutos, 2, ',', '.') ?></td>
                                             </tr>
                                         <?php endif; ?>
@@ -167,59 +165,18 @@
 
 
             </section>
-            <footer>
-                <div class="detalhes">
+            <footer class="doc-rodape">
+                <div class="flex justify-between">
                     <span>Data da Venda: <b><?= date('d/m/Y', strtotime($result->dataVenda)) ?></b></span>
-                    <span>VENDA <b>#<?= str_pad($result->idVendas, 4, 0, STR_PAD_LEFT) ?></b></span>
+                    <span>VENDA <b>#<?= e(str_pad($result->idVendas, 4, 0, STR_PAD_LEFT)) ?></b></span>
                 </div>
-                <div class="vendedor">
-                    <span><b>Vendedor : <?php echo html_escape($result->nome); ?> </b></span>
+                <div class="flex justify-around text-center">
+                    <span><b>Vendedor : <?php echo e($result->nome); ?> </b></span>
                 </div>
             </footer>
         </div>
+        </div>
     </div>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript">
-        // Aguarda o carregamento completo de todas as imagens antes de imprimir
-        document.addEventListener('DOMContentLoaded', function() {
-            var imagens = document.querySelectorAll('img');
-            var totalImagens = imagens.length;
-            var imagensCarregadas = 0;
-            var imagensComErro = 0;
-
-            function verificarImagens() {
-                if (imagensCarregadas + imagensComErro === totalImagens) {
-                    // Pequeno delay adicional para garantir renderização completa
-                    setTimeout(function() {
-                        window.print();
-                    }, 500);
-                }
-            }
-
-            if (totalImagens === 0) {
-                // Se não houver imagens, imprime após pequeno delay
-                setTimeout(function() {
-                    window.print();
-                }, 500);
-            } else {
-                imagens.forEach(function(img) {
-                    if (img.complete) {
-                        imagensCarregadas++;
-                        verificarImagens();
-                    } else {
-                        img.addEventListener('load', function() {
-                            imagensCarregadas++;
-                            verificarImagens();
-                        });
-                        img.addEventListener('error', function() {
-                            imagensComErro++;
-                            // Define uma imagem placeholder para imagens que falharam
-                            this.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQwIiBoZWlnaHQ9IjE0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTQwIiBoZWlnaHQ9IjE0MCIgZmlsbD0iI2YwZjBmMCIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM5OTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj5JbWFnZW0mbmJzcDtuw6NvJm5ic3A7Y2FycmVnYWRhPC90ZXh0Pjwvc3ZnPg==';
-                            verificarImagens();
-                        });
-                    }
-                });
-            }
-        });
-    </script>
+<script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
 </body>
 </html>

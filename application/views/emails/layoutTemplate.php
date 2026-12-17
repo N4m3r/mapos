@@ -1,81 +1,54 @@
 <?php
-$tokenName = $this->security->get_csrf_token_name();
-$tokenHash = $this->security->get_csrf_hash();
+/**
+ * Layout e CSS globais dos e-mails (Emailtemplates::editarLayout), fork
+ * N4m3r: o HTML que envolve o conteúdo de todos os modelos, com
+ * pré-visualização num iframe (módulo emails/editor). A ação principal é
+ * "Salvar layout" (único button-primary).
+ *
+ * @var string $layout HTML do layout ({{conteudo}} e {{css}})
+ * @var string $css    CSS global
+ */
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 ?>
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-palette"></i> Layout &amp; CSS global dos e-mails</h1>
-        <p class="ui-subtitulo">Cabeçalho, rodapé e estilos aplicados a todos os e-mails enviados.</p>
-    </div>
-</div>
-<div class="widget-box">
-    <div class="widget-content">
-        <p style="color:#6b7191">
-            O HTML abaixo envolve o conteúdo de todos os e-mails. Use <code>{{conteudo}}</code> onde o corpo
-            do modelo deve aparecer e <code>{{css}}</code> onde o CSS deve ser injetado. Também é possível usar as
-            tags da empresa, por exemplo <code>{{empresa_nome}}</code> e <code>{{empresa_logo_img}}</code>.
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('emails/editor') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Layout e CSS global dos e-mails</h1>
+        <p class="text-caption text-muted">Cabeçalho, rodapé e estilos aplicados a todos os e-mails enviados.</p>
+    </header>
+
+    <section class="<?= e($caixa) ?>" aria-labelledby="secao-layout">
+        <h2 id="secao-layout" class="sr-only">Layout</h2>
+        <p class="text-body-md text-muted">
+            O HTML abaixo envolve o conteúdo de todos os e-mails. Use <code>{{conteudo}}</code> onde o corpo do modelo
+            deve aparecer e <code>{{css}}</code> onde o CSS deve ser injetado. Também é possível usar as tags da empresa,
+            por exemplo <code>{{empresa_nome}}</code> e <code>{{empresa_logo_img}}</code>.
         </p>
 
-        <form action="<?= site_url('emailtemplates/salvarLayout') ?>" method="post" id="formLayout">
-            <input type="hidden" name="<?= $tokenName ?>" value="<?= $tokenHash ?>">
+        <form method="post" action="<?= e(site_url('emailtemplates/salvarLayout')) ?>" novalidate class="mt-4 flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+            <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label class="form-label" for="email_layout">HTML do layout</label>
-                        <div class="">
-                            <textarea id="email_layout" name="email_layout" rows="20" class="w-100 form-control" style="font-family:'Courier New', monospace; font-size:13px;"><?= html_escape($layout) ?></textarea>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label class="form-label" for="email_css">CSS</label>
-                        <div class="">
-                            <textarea id="email_css" name="email_css" rows="20" class="w-100 form-control" style="font-family:'Courier New', monospace; font-size:13px;"><?= html_escape($css) ?></textarea>
-                        </div>
-                    </div>
-                </div>
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+                <?= component('textarea', ['name' => 'email_layout', 'label' => 'HTML do layout', 'value' => $layout, 'rows' => 20, 'class' => 'font-mono text-sm']) ?>
+                <?= component('textarea', ['name' => 'email_css', 'label' => 'CSS', 'value' => $css, 'rows' => 20, 'class' => 'font-mono text-sm']) ?>
             </div>
 
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button type="submit" class="button btn btn-success">
-                    <span class="button__icon"><i class="bx bx-save"></i></span>
-                    <span class="button__text2">Salvar layout</span>
-                </button>
-                <button type="button" class="button btn btn-primary" id="btnPreview">
-                    <span class="button__icon"><i class="bx bx-show"></i></span>
-                    <span class="button__text2">Pré-visualizar</span>
-                </button>
-                <a href="<?= site_url('notificacoes?aba=modelos') ?>" class="button btn btn-warning">
-                    <span class="button__icon"><i class="bx bx-arrow-back"></i></span>
-                    <span class="button__text2">Voltar</span>
-                </a>
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'href' => site_url('notificacoes?aba=modelos')]) ?>
+                <?= component('button', ['label' => 'Pré-visualizar', 'icon' => 'eye', 'variant' => 'outline', 'attrs' => ['data-acao' => 'previsualizar']]) ?>
+                <?= component('button', ['label' => 'Salvar layout', 'icon' => 'save', 'type' => 'submit']) ?>
             </div>
         </form>
+    </section>
 
-        <div class="row" style="margin-top:18px;">
-            <div class="col-md-12">
-                <h5>Pré-visualização</h5>
-                <iframe id="previewFrame" name="previewFrame" style="width:100%; height:560px; border:1px solid #e2e6f0; border-radius:8px; background:#fff;"></iframe>
-            </div>
-        </div>
-    </div>
+    <section class="flex flex-col gap-3" aria-labelledby="secao-previa">
+        <h2 id="secao-previa" class="text-heading-sm text-text">Pré-visualização</h2>
+        <iframe name="previewFrame" title="Pré-visualização do layout" sandbox="" class="h-[35rem] w-full rounded-xl border border-border bg-white"></iframe>
+    </section>
+
+    <!-- Formulário oculto usado só para gerar a pré-visualização dentro do iframe. -->
+    <form method="post" action="<?= e(site_url('emailtemplates/preview')) ?>" target="previewFrame" hidden data-previa>
+        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+        <input type="hidden" name="email_layout" value="">
+        <input type="hidden" name="email_css" value="">
+    </form>
 </div>
-
-<form action="<?= site_url('emailtemplates/preview') ?>" method="post" target="previewFrame" id="formPreview" style="display:none;">
-    <input type="hidden" name="<?= $tokenName ?>" value="<?= $tokenHash ?>">
-    <input type="hidden" name="email_layout" id="previewLayout" value="">
-    <input type="hidden" name="email_css" id="previewCss" value="">
-</form>
-
-<script nonce="<?= csp_nonce() ?>" type="text/javascript">
-    (function() {
-        document.getElementById('btnPreview').addEventListener('click', function() {
-            document.getElementById('previewLayout').value = document.getElementById('email_layout').value;
-            document.getElementById('previewCss').value = document.getElementById('email_css').value;
-            document.getElementById('formPreview').submit();
-        });
-        document.getElementById('btnPreview').click();
-    })();
-</script>

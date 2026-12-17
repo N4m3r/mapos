@@ -61,24 +61,35 @@ class Relatorios_model extends CI_Model
         return $this->db->count_all($table);
     }
 
-    public function clientesCustom($dataInicial = null, $dataFinal = null, $tipo = null)
+    public function clientesCustom($dataInicial = null, $dataFinal = null, $tipo = null, $busca = null)
     {
-        $whereData = '';
-        if ($dataInicial != null) {
-            $whereData .= 'AND dataCadastro >= ' . $this->db->escape($dataInicial);
-        }
-        if ($dataFinal != null) {
-            $whereData .= 'AND dataCadastro <= ' . $this->db->escape($dataFinal);
-        }
-        if ($tipo != null) {
-            $whereData .= 'AND fornecedor = ' . $this->db->escape($tipo);
-        }
-        $query = "SELECT idClientes, nomeCliente, sexo, pessoa_fisica,
+        $this->db->select('idClientes, nomeCliente, sexo, pessoa_fisica,
         documento, telefone, celular, contato, email, fornecedor,
         dataCadastro, rua, numero, complemento, bairro, cidade, estado,
-        cep FROM clientes WHERE dataCadastro $whereData ORDER BY nomeCliente";
+        cep');
+        $this->db->from('clientes');
+        $this->db->where('dataCadastro IS NOT NULL', null, false);
+        if ($dataInicial != null) {
+            $this->db->where('dataCadastro >=', $dataInicial);
+        }
+        if ($dataFinal != null) {
+            $this->db->where('dataCadastro <=', $dataFinal);
+        }
+        if ($tipo != null) {
+            $this->db->where('fornecedor', $tipo);
+        }
+        // Busca livre por nome, telefone, celular ou documento (CPF/CNPJ); % e _ valem como texto.
+        if (is_string($busca) && trim($busca) !== '') {
+            $termo = trim($busca);
+            $this->db->group_start()
+                ->like('nomeCliente', $termo)
+                ->or_like('telefone', $termo)
+                ->or_like('celular', $termo)
+                ->or_like('documento', $termo)
+                ->group_end();
+        }
 
-        return $this->db->query($query, [$dataInicial, $dataFinal])->result();
+        return $this->db->order_by('nomeCliente')->get()->result();
     }
 
     public function clientesRapid($array = false)
@@ -132,27 +143,45 @@ class Relatorios_model extends CI_Model
         return $this->db->query($query)->result();
     }
 
-    public function produtosCustom($precoInicial = null, $precoFinal = null, $estoqueInicial = null, $estoqueFinal = null)
+    /**
+     * Produtos filtrados por faixa de preço de venda e de estoque. Cada limite
+     * vale sozinho (só "de" ou só "até"); null não filtra.
+     */
+    public function produtosCustom($precoInicial = null, $precoFinal = null, $estoqueInicial = null, $estoqueFinal = null, $produto = null)
     {
-        $wherePreco = '';
-        $whereEstoque = '';
-        if ($precoInicial != null) {
-            $wherePreco = 'AND precoVenda BETWEEN ' . $this->db->escape($precoInicial) . ' AND ' . $this->db->escape($precoFinal);
-        }
-        if ($estoqueInicial != null) {
-            $whereEstoque = 'AND estoque BETWEEN ' . $this->db->escape($estoqueInicial) . ' AND ' . $this->db->escape($estoqueFinal);
+        $wherePreco = $this->faixa('precoVenda', $precoInicial, $precoFinal);
+        $whereEstoque = $this->faixa('estoque', $estoqueInicial, $estoqueFinal);
+        $whereProduto = '';
+        if (is_string($produto) && trim($produto) !== '') {
+            $termo = '%' . $this->db->escape_like_str(trim($produto)) . '%';
+            $termo = $this->db->escape($termo);
+            $whereProduto = "AND (produtos.descricao LIKE $termo OR produtos.codDeBarra LIKE $termo)";
         }
         $query = "
             SELECT produtos.*,
             SUM(produtos.estoque * produtos.precoVenda) as valorEstoque,
             SUM(produtos.estoque * produtos.precoCompra) as valorEstoqueR
             FROM produtos
-            WHERE estoque >= 0 $wherePreco $whereEstoque
+            WHERE estoque >= 0 $wherePreco $whereEstoque $whereProduto
             GROUP BY produtos.idProdutos
             ORDER BY descricao
         ";
 
         return $this->db->query($query)->result();
+    }
+
+    /** Trecho "AND coluna >= x AND coluna <= y" com os limites informados, ou "". */
+    private function faixa(string $coluna, $minimo, $maximo): string
+    {
+        $sql = '';
+        if ($minimo !== null && $minimo !== '') {
+            $sql .= " AND {$coluna} >= " . $this->db->escape($minimo);
+        }
+        if ($maximo !== null && $maximo !== '') {
+            $sql .= " AND {$coluna} <= " . $this->db->escape($maximo);
+        }
+
+        return $sql;
     }
 
     public function produtosEtiquetas($de, $ate)
@@ -247,11 +276,40 @@ class Relatorios_model extends CI_Model
         return $this->db->get('servicos')->result();
     }
 
-    public function servicosCustom($precoInicial = null, $precoFinal = null)
+    public function servicosCustom($precoInicial = null, $precoFinal = null, $servico = null, $cliente = null)
     {
-        $query = 'SELECT * FROM servicos WHERE preco BETWEEN ? AND ? ORDER BY nome';
+        if (is_string($cliente) && trim($cliente) !== '') {
+            $this->db->select('os.idOs, clientes.nomeCliente, servicos.nome, servicos.descricao, servicos_os.preco, servicos_os.quantidade, servicos_os.subTotal');
+            $this->db->from('servicos_os');
+            $this->db->join('os', 'os.idOs = servicos_os.os_id');
+            $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
+            $this->db->join('servicos', 'servicos.idServicos = servicos_os.servicos_id');
+            $this->db->like('clientes.nomeCliente', trim($cliente));
+            if ($precoInicial !== null && $precoInicial !== '') {
+                $this->db->where('servicos_os.preco >=', $precoInicial);
+            }
+            if ($precoFinal !== null && $precoFinal !== '') {
+                $this->db->where('servicos_os.preco <=', $precoFinal);
+            }
+            if (is_string($servico) && trim($servico) !== '') {
+                $this->db->like('servicos.nome', trim($servico));
+            }
 
-        return $this->db->query($query, [$precoInicial, $precoFinal])->result();
+            return $this->db->order_by('os.idOs')->get()->result();
+        }
+
+        $this->db->from('servicos');
+        if ($precoInicial !== null && $precoInicial !== '') {
+            $this->db->where('preco >=', $precoInicial);
+        }
+        if ($precoFinal !== null && $precoFinal !== '') {
+            $this->db->where('preco <=', $precoFinal);
+        }
+        if (is_string($servico) && trim($servico) !== '') {
+            $this->db->like('nome', trim($servico));
+        }
+
+        return $this->db->order_by('nome')->get()->result();
     }
 
     public function osRapid($array = false)
@@ -417,7 +475,7 @@ class Relatorios_model extends CI_Model
         return $result->result();
     }
 
-    public function financeiroCustom($dataInicial = null, $dataFinal = null, $tipo = null, $situacao = null, $array = false)
+    public function financeiroCustom($dataInicial = null, $dataFinal = null, $tipo = null, $situacao = null, $forma = null, $array = false)
     {
         if ($dataInicial) {
             $this->db->where('data_vencimento >=', $dataInicial);
@@ -438,6 +496,10 @@ class Relatorios_model extends CI_Model
             if ($situacao === 'pago') {
                 $this->db->where('baixado', 1);
             }
+        }
+
+        if (is_string($forma) && trim($forma) !== '') {
+            $this->db->where('forma_pgto', trim($forma));
         }
 
         $this->db->order_by('data_vencimento', 'asc');
@@ -531,7 +593,7 @@ class Relatorios_model extends CI_Model
         $servicosTotalComNf = 0;
         $servicosTotal = $servicosTotalSemNf + $servicosTotalComNf;
 
-        $totalMes = $mercadoriasTotal + $industriaTotal = $servicosTotal;
+        $totalMes = $mercadoriasTotal + $industriaTotal + $servicosTotal;
 
         $periodo = sprintf('%s à %s', $inicio->format('d/m/Y'), $fim->format('d/m/Y'));
 
@@ -587,7 +649,7 @@ class Relatorios_model extends CI_Model
         $servicosTotalComNf = 0;
         $servicosTotal = $servicosTotalSemNf + $servicosTotalComNf;
 
-        $totalMes = $mercadoriasTotal + $industriaTotal = $servicosTotal;
+        $totalMes = $mercadoriasTotal + $industriaTotal + $servicosTotal;
 
         $periodo = sprintf('%s à %s', $inicio->format('d/m/Y'), $fim->format('d/m/Y'));
 

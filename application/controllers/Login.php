@@ -2,6 +2,11 @@
 
 class Login extends CI_Controller
 {
+    /** Quanto tempo a senha conferida espera o código, e quantos códigos errados são aceitos (#2876). */
+    private const DOIS_FATORES_VALIDADE = 300;
+
+    private const DOIS_FATORES_TENTATIVAS = 5;
+
     public function __construct()
     {
         parent::__construct();
@@ -10,14 +15,20 @@ class Login extends CI_Controller
 
     public function index()
     {
-        $this->load->view('mapos/login');
+        // A tela de entrada é sempre escura (DESIGN.md), então não lê o modo
+        // de cor das configurações.
+        $this->load->view('mapos/login', [
+            'erro' => $this->session->flashdata('error'),
+        ]);
     }
 
     public function sair()
     {
         $this->session->sess_destroy();
 
-        return redirect($_SERVER['HTTP_REFERER']);
+        // O Referer é controlado pelo cliente; redirecionar para ele permitiria
+        // que um terceiro enviasse o usuário para um domínio externo.
+        return redirect(site_url('login'));
     }
 
     public function verificarLogin()
@@ -31,121 +42,183 @@ class Login extends CI_Controller
         $this->form_validation->set_rules('email', 'E-mail', 'valid_email|required|trim');
         $this->form_validation->set_rules('senha', 'Senha', 'required|trim');
         if ($this->form_validation->run() == false) {
-            $json = ['result' => false, 'message' => validation_errors()];
-            echo json_encode($json);
-        } else {
-            $email = $this->input->post('email');
-            $password = $this->input->post('senha');
-
-            // Forca bruta: bloqueio temporario apos varias tentativas erradas
-            $this->load->library('limite_login');
-            if ($espera = $this->limite_login->bloqueado('painel', $email)) {
-                echo json_encode(['result' => false, 'message' => $this->limite_login->mensagem($espera), 'MAPOS_TOKEN' => $this->security->get_csrf_hash()]);
-                exit();
-            }
-
-            $this->load->model('Mapos_model');
-            $user = $this->Mapos_model->check_credentials($email);
-
-            if ($user) {
-                // Verificar se acesso está expirado
-                if ($this->chk_date($user->dataExpiracao)) {
-                    $json = ['result' => false, 'message' => 'A conta do usuário está expirada, por favor entre em contato com o administrador do sistema.'];
-                    echo json_encode($json);
-                    exit();
-                }
-
-                // Verificar credenciais do usuário
-                if (password_verify($password, $user->senha)) {
-                    $this->limite_login->sucesso('painel', $email);
-
-                    // Verificacao em duas etapas: a sessao so e criada depois do codigo
-                    if (! empty($user->totp_ativo)) {
-                        $this->session->set_userdata('dois_fatores_pendente', ['id' => (int) $user->idUsuarios, 'ate' => time() + 300]);
-                        echo json_encode(['result' => true, 'redirect' => site_url('login/doisFatores')]);
-                        exit();
-                    }
-
-                    echo json_encode(['result' => true, 'redirect' => site_url($this->concluirLogin($user))]);
-                } else {
-                    $this->limite_login->falhou('painel', $email);
-                    $json = ['result' => false, 'message' => 'Os dados de acesso estão incorretos.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()];
-                    echo json_encode($json);
-                }
-            } else {
-                // Mesma mensagem da senha errada: nao revela quais e-mails estao cadastrados
-                $this->limite_login->falhou('painel', $email);
-                $json = ['result' => false, 'message' => 'Os dados de acesso estão incorretos.', 'MAPOS_TOKEN' => $this->security->get_csrf_hash()];
-                echo json_encode($json);
-            }
+            echo json_encode(['result' => false, 'message' => validation_errors()]);
+            exit();
         }
+
+        $email = $this->input->post('email');
+        $password = $this->input->post('senha');
+        $ip = $this->input->ip_address();
+
+        // Limite de tentativas (#2870): bloqueado, nem consulta a senha.
+        $this->load->library('Limite_login');
+        if ($this->limite_login->bloqueado('usuario', $email, $ip)) {
+            echo json_encode($this->falha(Limite_login::MENSAGEM));
+            exit();
+        }
+
+        $this->load->model('Mapos_model');
+        $user = $this->Mapos_model->check_credentials($email);
+
+        // Mesma mensagem para e-mail inexistente e senha errada: mensagens
+        // distintas revelam quais e-mails possuem conta. A expiração só é
+        // informada depois da senha certa, pelo mesmo motivo.
+        // senhaConfere() gasta o mesmo bcrypt sem conta, para o tempo de resposta
+        // também não revelar quais e-mails existem (#2879).
+        $senhaConfere = senhaConfere((string) $password, $user->senha ?? null);
+        if (! $user || ! $senhaConfere) {
+            $this->limite_login->registrarFalha('usuario', $email, $ip);
+            echo json_encode($this->falha('Os dados de acesso estão incorretos.'));
+            exit();
+        }
+
+        $bloqueio = $this->motivoDeBloqueio($user);
+        if ($bloqueio !== null) {
+            echo json_encode($this->falha($bloqueio));
+            exit();
+        }
+
+        // 2FA ativo (#2876): a senha sozinha não entra. A sessão guarda só que a
+        // senha conferiu, por 5 minutos e 5 tentativas, e o código decide. O
+        // contador de falhas só zera com o código certo: senão repetir a senha
+        // devolveria tentativas de código de graça.
+        if ($user->totp_ativado_em ?? null) {
+            $this->session->sess_regenerate(true);
+            $this->session->set_userdata('dois_fatores', ['email' => $user->email, 'expira' => time() + self::DOIS_FATORES_VALIDADE, 'tentativas' => 0]);
+            echo json_encode(['result' => true, 'destino' => site_url('login/doisFatores')]);
+            exit();
+        }
+
+        $this->limite_login->registrarSucesso('usuario', $email);
+        $this->iniciarSessao($user);
+        echo json_encode(['result' => true, 'destino' => site_url($this->rotaInicial($user))]);
         exit();
     }
 
     /**
-     * Tela do codigo de 6 digitos (depois da senha certa, para quem ativou a verificacao em duas etapas).
+     * Segundo passo do login (#2876): o código do aplicativo autenticador ou
+     * um código de recuperação. Só abre com a senha já conferida na sessão.
      */
     public function doisFatores()
     {
-        if (! $this->usuarioPendente()) {
-            redirect('login');
+        if ($this->doisFatoresPendente() === null) {
+            $this->session->set_flashdata('error', 'Entre com e-mail e senha primeiro.');
+
+            return redirect(site_url('login'));
         }
-        $this->load->helper('form');
-        $this->load->view('mapos/login_dois_fatores');
+
+        return $this->load->view('mapos/login_dois_fatores', ['erro' => $this->session->flashdata('error')]);
     }
 
     public function verificarDoisFatores()
     {
-        $usuario = $this->usuarioPendente();
-        if (! $usuario) {
-            $this->session->set_flashdata('error', 'A verificação expirou. Entre com e-mail e senha novamente.');
-            redirect('login');
+        $pendente = $this->doisFatoresPendente();
+        if ($pendente === null || $this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Entre com e-mail e senha primeiro.');
+
+            return redirect(site_url('login'));
         }
 
-        $this->load->library('limite_login');
-        if ($espera = $this->limite_login->bloqueado('2fa', $usuario->email)) {
-            $this->session->set_flashdata('error', $this->limite_login->mensagem($espera));
-            redirect('login/doisFatores');
+        $this->load->library('Limite_login');
+        $this->load->library('Totp');
+        $ip = $this->input->ip_address();
+        $email = (string) $pendente['email'];
+
+        if ($this->limite_login->bloqueado('usuario', $email, $ip)) {
+            $this->session->unset_userdata('dois_fatores');
+            $this->session->set_flashdata('error', Limite_login::MENSAGEM);
+
+            return redirect(site_url('login'));
         }
 
-        $this->load->library('dois_fatores');
-        $tipo = $this->dois_fatores->verificar($usuario, $this->input->post('codigo'));
-        if ($tipo === null) {
-            $this->limite_login->falhou('2fa', $usuario->email);
-            $this->session->set_flashdata('error', 'Código inválido. Confira o código no aplicativo e tente de novo.');
-            redirect('login/doisFatores');
+        $user = $this->mapos_model->check_credentials($email);
+        $codigo = trim((string) $this->input->post('codigo'));
+        $ok = $user && $this->motivoDeBloqueio($user) === null && $this->totp->aceitar($this->mapos_model, $user, $codigo);
+
+        if (! $ok) {
+            $this->limite_login->registrarFalha('usuario', $email, $ip);
+            $pendente['tentativas']++;
+
+            if ($pendente['tentativas'] >= self::DOIS_FATORES_TENTATIVAS) {
+                $this->session->unset_userdata('dois_fatores');
+                $this->session->set_flashdata('error', 'Código incorreto várias vezes. Entre de novo com e-mail e senha.');
+
+                return redirect(site_url('login'));
+            }
+
+            $this->session->set_userdata('dois_fatores', $pendente);
+            $this->session->set_flashdata('error', 'Código incorreto. Confira o aplicativo ou use um código de recuperação.');
+
+            return redirect(site_url('login/doisFatores'));
         }
 
-        $this->limite_login->sucesso('2fa', $usuario->email);
-        $this->session->unset_userdata('dois_fatores_pendente');
-        $destino = $this->concluirLogin($usuario);
-        if ($tipo === 'recuperacao') {
-            $this->session->set_flashdata('error', 'Você entrou com um código de recuperação. Se perdeu o celular, gere novos códigos ou reconfigure a verificação em Minha Conta.');
-        }
-        redirect($destino);
+        $this->limite_login->registrarSucesso('usuario', $email);
+        $this->session->unset_userdata('dois_fatores');
+        $this->iniciarSessao($user);
+
+        return redirect(site_url($this->rotaInicial($user)));
     }
 
-    /**
-     * Cria a sessao do usuario autenticado e devolve a rota inicial do perfil.
-     */
-    private function concluirLogin($user)
+    /** @return array{email: string, expira: int, tentativas: int}|null */
+    private function doisFatoresPendente(): ?array
     {
-        // Novo id de sessao ao autenticar (evita fixacao de sessao)
-        $this->session->sess_regenerate(true);
-        $session_admin_data = ['nome_admin' => $user->nome, 'email_admin' => $user->email, 'url_image_user_admin' => $user->url_image_user, 'id_admin' => $user->idUsuarios, 'permissao' => $user->permissoes_id, 'logado' => true];
-        $this->session->set_userdata($session_admin_data);
-        log_info('Efetuou login no sistema');
+        $pendente = $this->session->userdata('dois_fatores');
+        if (! is_array($pendente) || (int) ($pendente['expira'] ?? 0) < time()) {
+            $this->session->unset_userdata('dois_fatores');
 
-        // Alimenta a coluna "Último acesso" da lista de usuários. Silencioso
+            return null;
+        }
+
+        return $pendente;
+    }
+
+    /** Motivo para a conta não entrar (expirada, grupo desativado), ou null. */
+    private function motivoDeBloqueio(object $user): ?string
+    {
+        if ($this->chk_date($user->dataExpiracao)) {
+            return 'A conta do usuário está expirada, por favor entre em contato com o administrador do sistema.';
+        }
+
+        // Grupo de permissão desativado (#2846): a conta não entra, como a
+        // expirada (até a v4 a situação do grupo era só informativa).
+        if (! $this->mapos_model->grupoAtivo((int) $user->permissoes_id)) {
+            return 'O grupo de permissão desta conta está desativado. Fale com o administrador do sistema.';
+        }
+
+        return null;
+    }
+
+    private function iniciarSessao(object $user): void
+    {
+        // Novo ID de sessão a cada autenticação, para que um ID
+        // fixado antes do login não continue válido depois dele.
+        $this->session->sess_regenerate(true);
+
+        $this->session->set_userdata(['nome_admin' => $user->nome, 'email_admin' => $user->email, 'url_image_user_admin' => $user->url_image_user, 'id_admin' => $user->idUsuarios, 'permissao' => $user->permissoes_id, 'tema_modo_admin' => $user->tema_modo ?? null, 'tema_cor_admin' => $user->tema_cor ?? null, 'sessao_versao' => (int) ($user->sessao_versao ?? 0), 'logado' => true]);
+
+        // Grupo que exige 2FA e usuário sem ele: entra, mas só alcança a tela de ativação (MY_Controller).
+        if (! ($user->totp_ativado_em ?? null) && $this->mapos_model->grupoExige2fa((int) $user->permissoes_id)) {
+            $this->session->set_userdata('exigir_2fa_cadastro', true);
+        }
+
+        // Alimenta a coluna "Último acesso" da lista de usuários (fork). Silencioso
         // quando a migration ainda não rodou (marcarAcesso confere a coluna).
         $this->load->model('usuarios_model');
         $this->usuarios_model->marcarAcesso($user->idUsuarios);
 
-        // Redirecionamento inteligente por perfil: tecnicos vao direto para a Area do Tecnico
-        // e colaboradores para a Area do Colaborador (ambas mobile). Demais perfis seguem para o painel.
+        log_info('Efetuou login no sistema');
+    }
+
+    /**
+     * Rota inicial do perfil (fork): técnicos vão direto para a Área do Técnico
+     * e colaboradores para a Área do Colaborador (ambas mobile). Os demais
+     * seguem para o painel.
+     */
+    private function rotaInicial(object $user): string
+    {
         $temOs = $this->permission->checkPermission($user->permissoes_id, 'vOs');
-        $isTecnico = $this->permission->checkPermission($user->permissoes_id, 'vTecnicoDashboard') && ! $temOs;
-        $isColaborador = ! $isTecnico && ! $temOs
+        $isTecnico = ! $temOs && $this->permission->checkPermission($user->permissoes_id, 'vTecnicoDashboard');
+        $isColaborador = ! $temOs && ! $isTecnico
             && $this->permission->checkPermission($user->permissoes_id, 'vAreaColaborador');
 
         if ($isTecnico) {
@@ -158,38 +231,26 @@ class Login extends CI_Controller
         return 'mapos';
     }
 
-    /** Usuario que passou da senha e ainda deve o codigo (no maximo 5 minutos), ou null. */
-    private function usuarioPendente()
+    /**
+     * Resposta de login recusado, com o token CSRF novo para a próxima tentativa.
+     */
+    private function falha(string $mensagem): array
     {
-        $pendente = $this->session->userdata('dois_fatores_pendente');
-        if (! is_array($pendente) || ($pendente['ate'] ?? 0) < time()) {
-            return null;
-        }
-        $usuario = $this->db->where('idUsuarios', (int) $pendente['id'])->where('situacao', 1)->get('usuarios')->row();
-
-        return ($usuario && ! empty($usuario->totp_ativo)) ? $usuario : null;
+        return ['result' => false, 'message' => $mensagem, 'MAPOS_TOKEN' => $this->security->get_csrf_hash()];
     }
 
     /**
-     * A conta venceu?
+     * Diz se a conta está expirada.
      *
-     * Validade em branco (ou 0000-00-00) significa "sem expiracao" — a tela de
-     * usuario permite deixar o campo vazio. Antes, new DateTime(null) virava
-     * "agora" e a conta expirava no mesmo instante do login, alem de emitir
-     * deprecation no PHP 8. A comparacao e por dia: quem vence hoje ainda entra.
+     * Sem data cadastrada a conta não expira: usuarios.dataExpiracao é
+     * date DEFAULT NULL e o servidor não exige preenchimento, então tratar
+     * o vazio como expirado trancava o login de quem nunca teve expiração
+     * configurada — com a mensagem enganosa de "conta expirada".
+     *
+     * @param  string|null  $data_banco  Data no formato aceito por DateTime, ou null
      */
     private function chk_date($data_banco)
     {
-        $texto = trim((string) $data_banco);
-        if ($texto === '' || strpos($texto, '0000-00-00') === 0) {
-            return false;
-        }
-
-        $limite = DateTime::createFromFormat('!Y-m-d', substr($texto, 0, 10));
-        if ($limite === false) {
-            return false; // data ilegivel nao bloqueia o acesso
-        }
-
-        return $limite < new DateTime('today');
+        return contaExpirada($data_banco);
     }
 }

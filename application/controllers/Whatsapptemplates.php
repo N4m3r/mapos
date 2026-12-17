@@ -66,6 +66,12 @@ class Whatsapptemplates extends MY_Controller
 
     public function excluir($slug = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('notificacoes');
+        }
+
         if ($slug) {
             if (in_array($slug, Whatsapp_templates_model::slugsCore(), true)) {
                 $this->session->set_flashdata('error', 'Os modelos padrão do sistema não podem ser excluídos.');

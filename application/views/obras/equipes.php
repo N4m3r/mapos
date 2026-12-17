@@ -1,96 +1,102 @@
-<link rel="stylesheet" href="<?= base_url() ?>assets/css/obras.css?v=<?= asset_versao('assets/css/obras.css') ?>">
-<?php $perm = function ($p) { return $this->permission->checkPermission($this->session->userdata('permissao'), $p); }; ?>
+<?php
+/**
+ * Equipes de projeto: lista, cadastro/edição (modal) e exclusão (modal-confirm).
+ * O módulo obras/equipes cuida da caixa "Ativa" e da limpeza do cadastro novo.
+ *
+ * @var list<object> $equipes
+ * @var list<object> $usuarios
+ */
+$pode = $this->permission->checkPermission($this->session->userdata('permissao'), 'cObraEquipe');
+$opcoesUsuarios = [];
+foreach ($usuarios as $u) {
+    $opcoesUsuarios[(string) (int) $u->idUsuarios] = $u->nome;
+}
+$csrf = new HtmlSeguro('<input type="hidden" name="' . e($this->security->get_csrf_token_name()) . '" value="' . e($this->security->get_csrf_hash()) . '">');
+$colunas = [
+    ['key' => 'idEquipe', 'label' => '#', 'align' => 'right', 'nowrap' => true],
+    ['label' => 'Equipe', 'render' => fn ($q) => $q->nome],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($q) => component('pill-status', (isset($q->tipo) && $q->tipo === 'terceirizada') ? ['label' => 'Terceirizada', 'variant' => 'warning'] : ['label' => 'Interna', 'variant' => 'info'])],
+    ['label' => 'Encarregado', 'render' => fn ($q) => $q->encarregado ?: '—'],
+    ['label' => 'Membros', 'align' => 'right', 'render' => fn ($q) => (string) (int) $q->total_membros],
+    ['label' => 'Ativa', 'nowrap' => true, 'render' => fn ($q) => component('pill-status', $q->ativo ? ['label' => 'Sim', 'variant' => 'success'] : ['label' => 'Não', 'variant' => 'neutral'])],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($q) use ($pode) {
+        $acoes = [component('button', ['label' => 'Membros e alocação de ' . $q->nome, 'icon' => 'users', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obraequipe/membros/' . (int) $q->idEquipe)])];
+        if ($pode) {
+            $acoes[] = component('button', ['label' => 'Editar ' . $q->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+                'data-modal-abrir' => 'modal-equipe',
+                'data-valor-id' => (string) (int) $q->idEquipe,
+                'data-valor-nome' => (string) $q->nome,
+                'data-valor-encarregado' => (string) ($q->encarregado_id ?? ''),
+                'data-valor-ativo' => $q->ativo ? '1' : '0',
+                'data-valor-tipo' => (string) ($q->tipo ?? 'interna'),
+                'data-valor-custo' => (string) ($q->custo_padrao ?? ''),
+                'data-valor-doc' => (string) ($q->documento ?? ''),
+                'data-valor-contato' => (string) ($q->contato ?? ''),
+                'data-valor-tel' => (string) ($q->telefone ?? ''),
+            ]]);
+            $acoes[] = component('button', ['label' => 'Excluir ' . $q->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-equipe', 'data-valor-id' => (string) (int) $q->idEquipe, 'data-valor-nome' => (string) $q->nome]]);
+        }
 
-<?php $this->load->view('obras/_nav'); ?>
+        return $acoes;
+    }],
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('obras/equipes') ?>>
+    <?php $this->load->view('obras/_nav'); ?>
 
-<div class="new122" style="margin-top:0">
-    <div class="ui-cabecalho">
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h1 class="ui-titulo"><i class="bx bx-group"></i> Equipes de Projeto</h1>
-            <p class="ui-subtitulo">Equipes internas e terceirizadas, com encarregado e membros alocados.</p>
+            <h1 class="font-display text-heading-xl text-text">Equipes de Projeto</h1>
+            <p class="text-caption text-muted">Equipes internas e terceirizadas, com encarregado e membros alocados.</p>
         </div>
-        <?php if ($perm('cObraEquipe')): ?>
-            <div class="ui-acoes">
-                <a href="#modal-equipe" data-bs-toggle="modal" class="button btn btn-sm btn-success" data-chamar="novaEquipe"><span class="button__icon"><i class='bx bx-plus-circle'></i></span><span class="button__text2">Nova Equipe</span></a>
-            </div>
-        <?php endif; ?>
-    </div>
+        <?php if ($pode) { ?>
+            <?= component('button', ['label' => 'Nova equipe', 'icon' => 'plus', 'attrs' => ['data-modal-abrir' => 'modal-equipe']]) ?>
+        <?php } ?>
+    </header>
 
-    <div class="widget-box"><div class="widget-content nopadding ui-tabela-rolagem">
-        <table class="table table-bordered">
-            <thead><tr><th>#</th><th>Equipe</th><th>Tipo</th><th>Encarregado</th><th>Membros</th><th>Ativa</th><th>Ações</th></tr></thead>
-            <tbody>
-                <?php if (! $equipes) echo '<tr><td colspan="7"><div class="ui-vazio"><i class="bx bx-group"></i><strong>Nenhuma equipe cadastrada.</strong>Crie a primeira equipe para alocar pessoas nos projetos.</div></td></tr>'; ?>
-                <?php foreach ($equipes as $q): ?>
-                    <tr>
-                        <td><?= $q->idEquipe ?></td>
-                        <td><?= html_escape($q->nome) ?></td>
-                        <td><?= (isset($q->tipo) && $q->tipo === 'terceirizada') ? '<span class="ui-selo alerta">Terceirizada</span>' : '<span class="ui-selo info">Interna</span>' ?></td>
-                        <td><?= html_escape($q->encarregado ?: '—') ?></td>
-                        <td><?= (int) $q->total_membros ?></td>
-                        <td><?= $q->ativo ? '<span class="ui-selo sucesso">Sim</span>' : '<span class="ui-selo">Não</span>' ?></td>
-                        <td>
-                            <div class="ui-acoes-linha">
-                            <a href="<?= site_url('obraequipe/membros/' . $q->idEquipe) ?>" class="btn-nwe" title="Membros e alocação" aria-label="Membros e alocação"><i class="bx bx-group bx-xs"></i></a>
-                            <?php if ($perm('cObraEquipe')): ?>
-                                <a href="#" class="btn-nwe3" title="Editar" aria-label="Editar equipe" data-chamar="editarEquipe" data-args="<?= html_escape(json_encode([$q])) ?>" data-cancelar><i class="bx bx-edit bx-xs"></i></a>
-                                <a href="#" class="btn-nwe4" title="Excluir" aria-label="Excluir equipe" data-chamar="excluirEquipe" data-args="[<?= (int) $q->idEquipe ?>]" data-cancelar><i class="bx bx-trash-alt bx-xs"></i></a>
-                            <?php endif; ?>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div></div>
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $equipes,
+        'caption' => 'Equipes de projeto',
+        'empty' => component('empty-state', ['title' => 'Nenhuma equipe cadastrada', 'message' => 'Crie a primeira equipe para alocar pessoas nos projetos.', 'icon' => 'users', 'class' => 'border-0']),
+    ]) ?>
 </div>
 
-<?php if ($perm('cObraEquipe')): ?>
-<div id="modal-equipe" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
-    <form action="<?= site_url('obraequipe/salvar') ?>" method="post">
-        <div class="modal-header"><h5>Equipe</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-        <div class="modal-body"><div class="row">
-            <input type="hidden" name="idEquipe" id="eq_id" value="">
-            <div class="col-md-12" style="margin-left:0"><label>Nome da equipe *</label><input type="text" class="w-100 form-control" name="nome" id="eq_nome" required></div>
-            <div class="col-md-12" style="margin-left:0"><label>Encarregado</label>
-                <select name="encarregado_id" id="eq_enc" class="w-100 form-select">
-                    <option value="">—</option>
-                    <?php
-                    $usuarios = $this->db->select('idUsuarios, nome')->where('situacao', 1)->order_by('nome', 'ASC')->get('usuarios')->result();
-                    foreach ($usuarios as $u): ?>
-                        <option value="<?= $u->idUsuarios ?>"><?= html_escape($u->nome) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col-md-6" style="margin-left:0"><label>Tipo</label>
-                <select name="tipo" id="eq_tipo" class="w-100 form-select">
-                    <option value="interna">Interna</option>
-                    <option value="terceirizada">Terceirizada</option>
-                </select>
-            </div>
-            <div class="col-md-6" style="margin-left:0"><label>Custo padrão (R$)</label><input type="text" class="w-100 form-control" name="custo_padrao" id="eq_custo" placeholder="Diária/empreitada de referência"></div>
-            <div class="col-md-6" style="margin-left:0"><label>CPF/CNPJ (terceiro)</label><input type="text" class="w-100 form-control" name="documento" id="eq_doc"></div>
-            <div class="col-md-6" style="margin-left:0"><label>Contato</label><input type="text" class="w-100 form-control" name="contato" id="eq_contato"></div>
-            <div class="col-md-6" style="margin-left:0"><label>Telefone</label><input type="text" class="w-100 form-control" name="telefone" id="eq_tel"></div>
-            <div class="col-md-12" style="margin-left:0"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="ativo" id="eq_ativo" value="1" checked><label class="form-check-label" for="eq_ativo">Ativa</label></div></div>
-        </div></div>
-        <div class="modal-footer"><button type="button" class="button btn btn-warning" data-bs-dismiss="modal"><span class="button__text2">Cancelar</span></button><button class="button btn btn-success"><span class="button__text2">Salvar</span></button></div>
-    </form>
-</div></div></div>
-<form id="formExcluirEquipe" action="<?= site_url('obraequipe/excluir') ?>" method="post" style="display:none"><input type="hidden" name="idEquipe" id="del_equipe"></form>
-<?php endif; ?>
+<?php if ($pode) { ?>
+    <?= component('modal', [
+        'id' => 'modal-equipe',
+        'title' => 'Equipe',
+        'body' => [
+            new HtmlSeguro('<form id="form-equipe" action="' . e(site_url('obraequipe/salvar')) . '" method="post" novalidate class="flex flex-col gap-3">'),
+            $csrf,
+            new HtmlSeguro('<input type="hidden" name="idEquipe" id="eq_id" value="" data-modal-valor="id">'),
+            component('input', ['name' => 'nome', 'id' => 'eq_nome', 'label' => 'Nome da equipe', 'required' => true, 'attrs' => ['data-modal-valor' => 'nome']]),
+            component('select', ['name' => 'encarregado_id', 'id' => 'eq_enc', 'label' => 'Encarregado', 'placeholder' => '—', 'options' => $opcoesUsuarios, 'attrs' => ['data-modal-valor' => 'encarregado']]),
+            new HtmlSeguro('<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">'),
+            component('select', ['name' => 'tipo', 'id' => 'eq_tipo', 'label' => 'Tipo', 'options' => ['interna' => 'Interna', 'terceirizada' => 'Terceirizada'], 'attrs' => ['data-modal-valor' => 'tipo']]),
+            component('input', ['name' => 'custo_padrao', 'id' => 'eq_custo', 'label' => 'Custo padrão (R$)', 'placeholder' => 'Diária/empreitada de referência', 'attrs' => ['data-modal-valor' => 'custo', 'data-mascara' => 'dinheiro']]),
+            component('input', ['name' => 'documento', 'id' => 'eq_doc', 'label' => 'CPF/CNPJ (terceiro)', 'attrs' => ['data-modal-valor' => 'doc', 'data-mascara' => 'documento']]),
+            component('input', ['name' => 'contato', 'id' => 'eq_contato', 'label' => 'Contato', 'attrs' => ['data-modal-valor' => 'contato']]),
+            component('input', ['name' => 'telefone', 'id' => 'eq_tel', 'label' => 'Telefone', 'type' => 'tel', 'attrs' => ['data-modal-valor' => 'tel', 'data-mascara' => 'telefone']]),
+            new HtmlSeguro('</div>'),
+            component('checkbox', ['name' => 'ativo', 'id' => 'eq_ativo', 'label' => 'Ativa', 'value' => '1', 'checked' => true]),
+            new HtmlSeguro('</form>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'type' => 'button', 'attrs' => ['data-modal-fechar' => '']]),
+            component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['form' => 'form-equipe']]),
+        ],
+    ]) ?>
 
-<script nonce="<?= csp_nonce() ?>">
-    function novaEquipe() {
-        $('#eq_id').val(''); $('#eq_nome').val(''); $('#eq_enc').val(''); $('#eq_ativo').prop('checked', true);
-        $('#eq_tipo').val('interna'); $('#eq_custo').val(''); $('#eq_doc').val(''); $('#eq_contato').val(''); $('#eq_tel').val('');
-    }
-    function editarEquipe(q) {
-        $('#eq_id').val(q.idEquipe); $('#eq_nome').val(q.nome); $('#eq_enc').val(q.encarregado_id || '');
-        $('#eq_ativo').prop('checked', q.ativo == 1);
-        $('#eq_tipo').val(q.tipo || 'interna'); $('#eq_custo').val(q.custo_padrao || '');
-        $('#eq_doc').val(q.documento || ''); $('#eq_contato').val(q.contato || ''); $('#eq_tel').val(q.telefone || '');
-        $('#modal-equipe').modal('show');
-    }
-    function excluirEquipe(id) { if (confirm('Excluir esta equipe? Membros e alocações serão removidos.')) { $('#del_equipe').val(id); $('#formExcluirEquipe').submit(); } }
-</script>
+    <form id="form-excluir-equipe" method="post" action="<?= e(site_url('obraequipe/excluir')) ?>" hidden>
+        <?= componenteConteudo($csrf) ?>
+        <input type="hidden" name="idEquipe" value="" data-modal-de="excluir-equipe" data-modal-valor="id">
+    </form>
+    <?= component('modal-confirm', [
+        'id' => 'excluir-equipe',
+        'title' => 'Excluir equipe?',
+        'message' => [new HtmlSeguro('<strong class="font-semibold text-text" data-modal-valor="nome"></strong>'), ' será excluída. Membros e alocações serão removidos. Essa ação não pode ser desfeita.'],
+        'confirm_label' => 'Excluir',
+        'confirm_attrs' => ['form' => 'form-excluir-equipe'],
+    ]) ?>
+<?php } ?>

@@ -1,7 +1,24 @@
-SUBCONJUNTO MINIMO (nao e a tabela oficial completa).
-Contem apenas CST 000 / cClassTrib 000001 (tributacao integral pela aliquota padrao).
-Tabelas completas: Portal Nacional da NF-e (nfe.fazenda.gov.br > Documentos > Diversos, tabela CST/cClassTrib,
-Informe Tecnico 2025.002), espelho SVRS dfe-portal.svrs.rs.gov.br/DFE/TabelaClassificacaoTributaria, e Anexo VIII em gov.br/nfse.
-Exporte para CSV (separador ; ou ,) e importe em Tributacao > Tabelas da Reforma.
-Cabecalhos reconhecidos: ver application/helpers/tributacao_tabelas_helper.php (trib_normaliza_coluna).
-Data de obtencao: 2026-10-31 (nao foi possivel baixar o arquivo oficial automaticamente).
+TABELAS OFICIAIS DA REFORMA TRIBUTARIA (IBS/CBS) - obtidas em 2026-10-31
+
+Arquivo                 Conteudo                                   Fonte oficial / versao
+cst.csv                 18 CST do IBS/CBS                           SVRS (Portal DF-e) - "Tabela IT 2025.002 v.1.71 - cClassTrib.xlsx", aba CST
+cclasstrib.csv          173 cClassTrib (CST, reducoes, uso por      SVRS (Portal DF-e) - "Tabela IT 2025.002 v.1.71 - cClassTrib.xlsx", aba cClass 2026-09-01
+                        NF-e/NFC-e/NFS-e, vigencia)
+credpres.csv            13 codigos de credito presumido             SVRS (Portal DF-e) - "IT 2025.002 v.1.70 - cCredPres.xlsx"
+nfse_correlacao.csv     Anexo VIII da NFS-e: item LC 116 x NBS x    gov.br/nfse > Documentacao tecnica > RTC - "anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx"
+                        cIndOp x cClassTrib (1227 linhas)
+
+Paginas: https://dfe-portal.svrs.rs.gov.br/Cff/Documentos e https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc
+
+Conversao (XLSX -> CSV ;):
+- cClassTrib: descricao = "Nome cClassTrib"; ind_nfe/ind_nfce/ind_nfse = colunas indNFe/indNFCe/indNFSe;
+  vigencia = dIniVig/dFimVig (datas seriais do Excel convertidas para aaaa-mm-dd).
+- Anexo VIII: a planilha usa celulas mescladas. O item, a descricao e o cIndOp da 1a linha valem para as
+  NBS seguintes do mesmo item, e o cClassTrib da 1a linha e o padrao do item. Linhas que so trazem
+  cClassTrib sao classificacoes alternativas (casos especiais) e entram com descricao "Alternativa: ...".
+- Quebras de linha dentro das celulas viraram espaco (o importador le uma linha por registro).
+
+Como importar: Configuracoes Fiscais > Avancado > Tabelas da Reforma Tributaria > "Importar as tabelas
+oficiais incluidas", ou pelo terminal: php index.php tributacao importarOficiais
+As versoes ficam em versoes.json. Quando sair versao nova, substitua os CSV e o versoes.json (ou importe
+o CSV novo pela mesma tela).

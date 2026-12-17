@@ -1,84 +1,120 @@
 <?php
+/**
+ * Detalhe de um caixa: totais, sangria/suprimento, fechamento e movimentos.
+ *
+ * @var object      $caixa
+ * @var bool        $meu       O caixa é do usuário logado e está aberto
+ * @var array       $formas
+ * @var array       $totais
+ * @var list<object> $movimentos
+ */
 $moeda = static fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
 $tipos = ['venda' => 'Venda', 'troco' => 'Troco', 'sangria' => 'Sangria', 'suprimento' => 'Suprimento'];
-$resumo = $caixa->resumo_fechamento ? json_decode($caixa->resumo_fechamento, true) : null;
+$token = e($this->security->get_csrf_token_name());
+$hash = e($this->security->get_csrf_hash());
+
+$linhas = [['Abertura (fundo de troco)', $moeda($caixa->valor_abertura), false]];
+foreach ($formas as $chave => $nome) {
+    $linhas[] = ['Vendas em ' . mb_strtolower($nome), $moeda($totais['por_forma'][$chave]), false];
+}
+$linhas[] = ['Suprimentos', $moeda($totais['suprimentos']), false];
+$linhas[] = ['Sangrias', '-' . $moeda($totais['sangrias']), false];
+$linhas[] = ['Total vendido', $moeda($totais['vendas']), true];
+$linhas[] = ['Dinheiro esperado na gaveta', $moeda($totais['esperado_dinheiro']), true];
+$dif = null;
+if ($caixa->status === 'fechado') {
+    $linhas[] = ['Dinheiro contado', $moeda($caixa->contado_dinheiro), false];
+    $dif = (float) $caixa->contado_dinheiro - (float) $caixa->esperado_dinheiro;
+}
+
+$colunas = [
+    ['label' => 'Hora', 'nowrap' => true, 'render' => static fn ($m) => date('d/m H:i', strtotime($m->criado_em))],
+    ['label' => 'Tipo', 'nowrap' => true, 'render' => static fn ($m) => $tipos[$m->tipo] ?? $m->tipo],
+    ['label' => 'Forma', 'render' => static fn ($m) => $formas[$m->forma] ?? $m->forma],
+    ['label' => 'Descrição', 'class' => 'min-w-32', 'render' => static fn ($m) => $m->vendas_id ? component('link', ['label' => (string) $m->descricao, 'href' => site_url('vendas/visualizar/' . (int) $m->vendas_id)]) : (string) $m->descricao],
+    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($m) => component('pill-status', ['label' => $moeda($m->valor), 'variant' => $m->valor < 0 ? 'danger' : 'success', 'dot' => false])],
+];
 ?>
-<div class="ui-cabecalho">
-    <div>
-        <h1><i class="bx bx-wallet"></i> Caixa #<?= (int) $caixa->id ?> - <?= html_escape($caixa->operador ?: '') ?></h1>
-        <p>
-            <span class="ui-selo <?= $caixa->status === 'aberto' ? 'alerta' : 'sucesso' ?>"><?= ucfirst(html_escape($caixa->status)) ?></span>
-            Aberto em <?= date('d/m/Y H:i', strtotime($caixa->aberto_em)) ?><?= $caixa->fechado_em ? ' · fechado em ' . date('d/m/Y H:i', strtotime($caixa->fechado_em)) : '' ?>.
-            Confira os totais, registre sangria ou suprimento e feche o caixa no fim do turno.
-        </p>
-    </div>
-    <div class="ui-acoes">
-        <a href="<?= site_url('caixa') ?>" class="button btn btn-info"><span class="button__icon"><i class="bx bx-arrow-back"></i></span><span class="button__text2">Voltar aos caixas</span></a>
-        <?php if ($meu) { ?><a href="<?= site_url('pdv') ?>" class="button btn btn-success"><span class="button__icon"><i class="bx bx-store"></i></span><span class="button__text2">Voltar ao PDV</span></a><?php } ?>
-    </div>
-</div>
-<div class="widget-box">
-    <div class="widget-content">
-
-        <div class="row">
-            <div class="col-md-5">
-                <table class="table table-bordered table-sm">
-                    <tr><td>Abertura (fundo de troco)</td><td style="text-align:right"><?= $moeda($caixa->valor_abertura) ?></td></tr>
-                    <?php foreach ($formas as $chave => $nome) { ?>
-                        <tr><td>Vendas em <?= html_escape(mb_strtolower($nome)) ?></td><td style="text-align:right"><?= $moeda($totais['por_forma'][$chave]) ?></td></tr>
-                    <?php } ?>
-                    <tr><td>Suprimentos</td><td style="text-align:right"><?= $moeda($totais['suprimentos']) ?></td></tr>
-                    <tr><td>Sangrias</td><td style="text-align:right">-<?= $moeda($totais['sangrias']) ?></td></tr>
-                    <tr style="font-weight:700"><td>Total vendido</td><td style="text-align:right"><?= $moeda($totais['vendas']) ?></td></tr>
-                    <tr style="font-weight:700"><td>Dinheiro esperado na gaveta</td><td style="text-align:right"><?= $moeda($totais['esperado_dinheiro']) ?></td></tr>
-                    <?php if ($caixa->status === 'fechado') { ?>
-                        <tr><td>Dinheiro contado</td><td style="text-align:right"><?= $moeda($caixa->contado_dinheiro) ?></td></tr>
-                        <?php $dif = (float) $caixa->contado_dinheiro - (float) $caixa->esperado_dinheiro; ?>
-                        <tr style="font-weight:700; color:<?= abs($dif) < 0.01 ? '#27ae60' : '#c0392b' ?>"><td>Diferença</td><td style="text-align:right"><?= $moeda($dif) ?></td></tr>
-                    <?php } ?>
-                </table>
-                <?php if ($caixa->observacao) { ?><p><strong>Observações:</strong> <?= nl2br(html_escape($caixa->observacao)) ?></p><?php } ?>
-
-                <?php if ($meu) { ?>
-                    <h5>Sangria / suprimento</h5>
-                    <p class="form-text">Sangria é retirada de dinheiro da gaveta; suprimento é reforço de troco.</p>
-                    <form action="<?= site_url('caixa/movimentar') ?>" method="post" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
-                        <input type="hidden" name="caixa_id" value="<?= (int) $caixa->id ?>">
-                        <select class="form-select" name="tipo" style="width:130px; margin:0"><option value="sangria">Sangria (retirada)</option><option value="suprimento">Suprimento (reforço)</option></select>
-                        <input class="form-control" type="text" name="valor" inputmode="decimal" placeholder="Valor" required style="width:90px; margin:0; text-align:right">
-                        <input class="form-control" type="text" name="descricao" placeholder="Motivo" style="width:160px; margin:0">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Registrar</button>
-                    </form>
-
-                    <h5 style="margin-top:18px">Fechar caixa</h5>
-                    <form action="<?= site_url('caixa/fechar') ?>" method="post" data-confirmar="Fechar o caixa? Depois disso não é possível vender com ele.">
-                        <input type="hidden" name="caixa_id" value="<?= (int) $caixa->id ?>">
-                        <label>Dinheiro contado na gaveta (R$)</label>
-                        <input class="form-control" type="text" name="contado_dinheiro" inputmode="decimal" required style="width:140px; text-align:right">
-                        <label>Observação</label>
-                        <input class="form-control" type="text" name="observacao" maxlength="250" style="width:100%">
-                        <div><button type="submit" class="button btn btn-danger"><span class="button__icon"><i class="bx bx-lock"></i></span><span class="button__text2">Fechar caixa</span></button></div>
-                    </form>
-                <?php } ?>
-            </div>
-            <div class="col-md-7">
-                <h5 style="margin-top:0">Movimentos</h5>
-                <div class="ui-tabela-rolagem"><table class="table table-bordered table-sm">
-                    <thead><tr><th style="width:110px">Hora</th><th style="width:90px">Tipo</th><th>Forma</th><th>Descrição</th><th style="width:100px; text-align:right">Valor</th></tr></thead>
-                    <tbody>
-                        <?php if (empty($movimentos)) { ?><tr><td colspan="5"><div class="ui-vazio"><i class="bx bx-transfer"></i><strong>Nenhum movimento ainda</strong>As vendas e retiradas deste caixa aparecem aqui.</div></td></tr><?php }
-                        foreach ($movimentos as $m) { ?>
-                            <tr>
-                                <td><?= date('d/m H:i', strtotime($m->criado_em)) ?></td>
-                                <td><?= html_escape($tipos[$m->tipo] ?? $m->tipo) ?></td>
-                                <td><?= html_escape($formas[$m->forma] ?? $m->forma) ?></td>
-                                <td><?= $m->vendas_id ? '<a href="' . site_url('vendas/visualizar/' . (int) $m->vendas_id) . '">' . html_escape($m->descricao) . '</a>' : html_escape($m->descricao) ?></td>
-                                <td style="text-align:right; color:<?= $m->valor < 0 ? '#c0392b' : '#27ae60' ?>"><?= $moeda($m->valor) ?></td>
-                            </tr>
-                        <?php } ?>
-                    </tbody>
-                </table></div>
-            </div>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Caixa #<?= (int) $caixa->id ?> - <?= e($caixa->operador ?: '') ?></h1>
+            <p class="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
+                <?= component('pill-status', ['label' => ucfirst((string) $caixa->status), 'variant' => $caixa->status === 'aberto' ? 'warning' : 'success']) ?>
+                Aberto em <?= e(date('d/m/Y H:i', strtotime($caixa->aberto_em))) ?><?= e($caixa->fechado_em ? ' · fechado em ' . date('d/m/Y H:i', strtotime($caixa->fechado_em)) : '') ?>.
+                Confira os totais, registre sangria ou suprimento e feche o caixa no fim do turno.
+            </p>
         </div>
+        <div class="flex flex-wrap gap-2">
+            <?= component('button', ['label' => 'Voltar aos caixas', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('caixa')]) ?>
+            <?php if ($meu) { ?><?= component('button', ['label' => 'Voltar ao PDV', 'icon' => 'shopping-cart', 'href' => site_url('pdv')]) ?><?php } ?>
+        </div>
+    </header>
+
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div class="flex flex-col gap-4">
+            <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-totais">
+                <h2 id="titulo-totais" class="text-heading-sm text-text">Totais</h2>
+                <dl class="mt-3 flex flex-col divide-y divide-border">
+                    <?php foreach ($linhas as [$rotulo, $valor, $forte]) { ?>
+                        <div class="flex justify-between gap-3 py-2 text-body-md text-text">
+                            <dt class="<?= e($forte ? 'font-medium' : '') ?>"><?= e($rotulo) ?></dt>
+                            <dd class="tabular-nums <?= e($forte ? 'font-medium' : '') ?>"><?= e($valor) ?></dd>
+                        </div>
+                    <?php } ?>
+                    <?php if ($dif !== null) { ?>
+                        <div class="flex items-center justify-between gap-3 py-2 text-body-md text-text">
+                            <dt class="font-medium">Diferença</dt>
+                            <dd><?= component('pill-status', ['label' => $moeda($dif), 'variant' => abs($dif) < 0.01 ? 'success' : 'danger', 'dot' => false]) ?></dd>
+                        </div>
+                    <?php } ?>
+                </dl>
+                <?php if ($caixa->observacao) { ?><p class="mt-3 text-body-md text-text"><strong class="font-medium">Observações:</strong> <span class="whitespace-pre-line"><?= e($caixa->observacao) ?></span></p><?php } ?>
+            </section>
+
+            <?php if ($meu) { ?>
+                <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-sangria">
+                    <h2 id="titulo-sangria" class="text-heading-sm text-text">Sangria / suprimento</h2>
+                    <p class="mt-1 text-caption text-muted">Sangria é retirada de dinheiro da gaveta; suprimento é reforço de troco.</p>
+                    <form action="<?= e(site_url('caixa/movimentar')) ?>" method="post" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-3">
+                        <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
+                        <input type="hidden" name="caixa_id" value="<?= (int) $caixa->id ?>">
+                        <?= component('select', ['name' => 'tipo', 'label' => 'Tipo', 'options' => ['sangria' => 'Sangria (retirada)', 'suprimento' => 'Suprimento (reforço)'], 'selected' => 'sangria']) ?>
+                        <?= component('input', ['name' => 'valor', 'label' => 'Valor (R$)', 'required' => true, 'attrs' => ['inputmode' => 'decimal', 'data-msg-vazio' => 'Informe o valor.']]) ?>
+                        <?= component('input', ['name' => 'descricao', 'label' => 'Motivo', 'attrs' => ['maxlength' => 250]]) ?>
+                        <div><?= component('button', ['label' => 'Registrar', 'variant' => 'outline', 'type' => 'submit']) ?></div>
+                    </form>
+                </section>
+
+                <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-fechar">
+                    <h2 id="titulo-fechar" class="text-heading-sm text-text">Fechar caixa</h2>
+                    <form id="form-fechar-caixa" action="<?= e(site_url('caixa/fechar')) ?>" method="post" novalidate class="mt-4 flex flex-col gap-3">
+                        <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
+                        <input type="hidden" name="caixa_id" value="<?= (int) $caixa->id ?>">
+                        <?= component('input', ['name' => 'contado_dinheiro', 'label' => 'Dinheiro contado na gaveta (R$)', 'required' => true, 'attrs' => ['inputmode' => 'decimal']]) ?>
+                        <?= component('input', ['name' => 'observacao', 'label' => 'Observação', 'attrs' => ['maxlength' => 250]]) ?>
+                        <div><?= component('button', ['label' => 'Fechar caixa', 'icon' => 'x', 'variant' => 'danger', 'attrs' => ['data-modal-abrir' => 'fechar-caixa']]) ?></div>
+                    </form>
+                </section>
+                <?= component('modal-confirm', [
+                    'id' => 'fechar-caixa',
+                    'title' => 'Fechar o caixa?',
+                    'message' => 'Depois disso não é possível vender com ele.',
+                    'confirm_label' => 'Fechar caixa',
+                    'icon' => 'x',
+                    'confirm_attrs' => ['form' => 'form-fechar-caixa'],
+                ]) ?>
+            <?php } ?>
+        </div>
+
+        <section aria-labelledby="titulo-movimentos">
+            <h2 id="titulo-movimentos" class="mb-2 text-heading-sm text-text">Movimentos</h2>
+            <?= component('data-table', [
+                'columns' => $colunas,
+                'rows' => $movimentos,
+                'caption' => 'Movimentos do caixa',
+                'empty' => component('empty-state', ['title' => 'Nenhum movimento ainda', 'message' => 'As vendas e retiradas deste caixa aparecem aqui.', 'icon' => 'banknote', 'class' => 'border-0']),
+            ]) ?>
+        </section>
     </div>
 </div>

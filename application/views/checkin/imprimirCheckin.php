@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $titulo; ?></title>
+    <title><?php echo e($titulo); ?></title>
     <style>
         * {
             margin: 0;
@@ -345,16 +345,16 @@
             color: #2d335b;
         }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <!-- Botões de ação -->
     <div class="actions no-print">
         <button type="button" class="btn btn-primary" data-acao="imprimir">
-            <i class="bx bx-printer"></i> Imprimir
+            Imprimir
         </button>
         <button type="button" class="btn btn-secondary" data-acao="fechar">
-            <i class="bx bx-x"></i> Fechar
+            Fechar
         </button>
     </div>
 
@@ -369,22 +369,38 @@
                         <?php } ?>
                         <div class="company-name"><?php echo html_escape($emitente->nome); ?></div>
                         <div class="company-details">
-                            <?php if ($emitente->cnpj) echo 'CNPJ: ' . html_escape($emitente->cnpj) . '<br>'; ?>
-                            <?php if (!empty($emitente->ie)) echo 'IE: ' . html_escape($emitente->ie) . '<br>'; ?>
-                            <?php if (!empty($emitente->inscricao_municipal)) echo 'IM: ' . html_escape($emitente->inscricao_municipal) . '<br>'; ?>
+                            <?php if ($emitente->cnpj) {
+                                echo 'CNPJ: ' . html_escape($emitente->cnpj) . '<br>';
+                            } ?>
+                            <?php if (!empty($emitente->ie)) {
+                                echo 'IE: ' . html_escape($emitente->ie) . '<br>';
+                            } ?>
+                            <?php if (!empty($emitente->inscricao_municipal)) {
+                                echo 'IM: ' . html_escape($emitente->inscricao_municipal) . '<br>';
+                            } ?>
                             <?php if ($emitente->rua) {
-                                echo $emitente->rua;
-                                if ($emitente->numero) echo ', ' . $emitente->numero;
+                                echo e($emitente->rua);
+                                if ($emitente->numero) {
+                                    echo ', ' . e($emitente->numero);
+                                }
                                 echo '<br>';
                             } ?>
                             <?php if ($emitente->cidade) {
-                                echo $emitente->cidade;
-                                if ($emitente->uf) echo '/' . $emitente->uf;
-                                if ($emitente->cep) echo ' - CEP: ' . $emitente->cep;
+                                echo e($emitente->cidade);
+                                if ($emitente->uf) {
+                                    echo '/' . e($emitente->uf);
+                                }
+                                if ($emitente->cep) {
+                                    echo ' - CEP: ' . e($emitente->cep);
+                                }
                                 echo '<br>';
                             } ?>
-                            <?php if ($emitente->telefone) echo 'Tel: ' . $emitente->telefone . '<br>'; ?>
-                            <?php if ($emitente->email) echo 'Email: ' . $emitente->email; ?>
+                            <?php if ($emitente->telefone) {
+                                echo 'Tel: ' . e($emitente->telefone) . '<br>';
+                            } ?>
+                            <?php if ($emitente->email) {
+                                echo 'Email: ' . e($emitente->email);
+                            } ?>
                         </div>
                     <?php } else { ?>
                         <div class="company-name">Dados do Emitente não configurados</div>
@@ -392,7 +408,7 @@
                 </div>
                 <div class="document-title">
                     <h1>RELATÓRIO DE ATENDIMENTO</h1>
-                    <div class="os-number">OS #<?php echo sprintf('%04d', $os->idOs); ?></div>
+                    <div class="os-number">OS #<?php echo e(sprintf('%04d', $os->idOs)); ?></div>
                 </div>
             </div>
         </div>
@@ -404,7 +420,7 @@
                 <div class="info-grid">
                     <div class="info-item">
                         <div class="info-label">Número da OS</div>
-                        <div class="info-value">#<?php echo sprintf('%04d', $os->idOs); ?></div>
+                        <div class="info-value">#<?php echo e(sprintf('%04d', $os->idOs)); ?></div>
                     </div>
                     <div class="info-item">
                         <div class="info-label">Data de Entrada</div>
@@ -412,7 +428,7 @@
                     </div>
                     <div class="info-item">
                         <div class="info-label">Status</div>
-                        <div class="info-value"><?php echo $os->status; ?></div>
+                        <div class="info-value"><?php echo e($os->status); ?></div>
                     </div>
                     <div class="info-item">
                         <div class="info-label">Data Prevista</div>
@@ -440,7 +456,7 @@
                     </div>
                     <div class="info-item">
                         <div class="info-label">Documento</div>
-                        <div class="info-value"><?php echo $cliente->documento ? $cliente->documento : 'Não informado'; ?></div>
+                        <div class="info-value"><?php echo e($cliente->documento ? $cliente->documento : 'Não informado'); ?></div>
                     </div>
                 </div>
 
@@ -450,21 +466,31 @@
                         <div class="info-value">
                             <?php
                             $endereco = [];
-                            if ($cliente->rua) $endereco[] = $cliente->rua;
-                            if ($cliente->numero) $endereco[] = $cliente->numero;
-                            if ($cliente->complemento) $endereco[] = $cliente->complemento;
-                            if ($cliente->bairro) $endereco[] = $cliente->bairro;
-                            echo implode(', ', $endereco);
-                            ?>
+    if ($cliente->rua) {
+        $endereco[] = $cliente->rua;
+    }
+    if ($cliente->numero) {
+        $endereco[] = $cliente->numero;
+    }
+    if ($cliente->complemento) {
+        $endereco[] = $cliente->complemento;
+    }
+    if ($cliente->bairro) {
+        $endereco[] = $cliente->bairro;
+    }
+    echo e(implode(', ', $endereco));
+    ?>
                         </div>
                     </div>
                     <div class="info-item">
                         <div class="info-label">Cidade/Estado</div>
                         <div class="info-value">
                             <?php
-                            echo $cliente->cidade;
-                            if ($cliente->estado) echo '/' . $cliente->estado;
-                            ?>
+    echo e($cliente->cidade);
+    if ($cliente->estado) {
+        echo '/' . e($cliente->estado);
+    }
+    ?>
                         </div>
                     </div>
                 </div>
@@ -472,15 +498,15 @@
                 <div class="info-grid" style="margin-top: 10px;">
                     <div class="info-item">
                         <div class="info-label">Telefone</div>
-                        <div class="info-value"><?php echo $cliente->telefone ? $cliente->telefone : 'Não informado'; ?></div>
+                        <div class="info-value"><?php echo e($cliente->telefone ? $cliente->telefone : 'Não informado'); ?></div>
                     </div>
                     <div class="info-item">
                         <div class="info-label">Celular</div>
-                        <div class="info-value"><?php echo $cliente->celular ? $cliente->celular : 'Não informado'; ?></div>
+                        <div class="info-value"><?php echo e($cliente->celular ? $cliente->celular : 'Não informado'); ?></div>
                     </div>
                     <div class="info-item" style="flex: 2;">
                         <div class="info-label">Email</div>
-                        <div class="info-value"><?php echo $cliente->email ? $cliente->email : 'Não informado'; ?></div>
+                        <div class="info-value"><?php echo e($cliente->email ? $cliente->email : 'Não informado'); ?></div>
                     </div>
                 </div>
             </div>
@@ -505,7 +531,7 @@
                         <tbody>
                             <?php foreach ($checkins as $index => $checkin) { ?>
                                 <tr>
-                                    <td><?php echo $index + 1; ?></td>
+                                    <td><?php echo e($index + 1); ?></td>
                                     <td><?php echo html_escape($checkin->nome_tecnico); ?></td>
                                     <td>
                                         <?php echo date('d/m/Y H:i', strtotime($checkin->data_entrada)); ?>
@@ -525,15 +551,15 @@
                                     </td>
                                     <td>
                                         <?php
-                                        if ($checkin->data_saida) {
-                                            $entrada = new DateTime($checkin->data_entrada);
-                                            $saida = new DateTime($checkin->data_saida);
-                                            $intervalo = $entrada->diff($saida);
-                                            echo $intervalo->format('%h horas %i minutos');
-                                        } else {
-                                            echo '-';
-                                        }
-                                        ?>
+                if ($checkin->data_saida) {
+                    $entrada = new DateTime($checkin->data_entrada);
+                    $saida = new DateTime($checkin->data_saida);
+                    $intervalo = $entrada->diff($saida);
+                    echo e($intervalo->format('%h horas %i minutos'));
+                } else {
+                    echo '-';
+                }
+                                ?>
                                     </td>
                                     <td>
                                         <?php if ($checkin->data_saida) { ?>
@@ -547,10 +573,10 @@
                                     <tr style="background: #f9f9f9;">
                                         <td colspan="6">
                                             <?php if ($checkin->observacao_entrada) { ?>
-                                                <strong>Obs. Entrada:</strong> <?php echo nl2br($checkin->observacao_entrada); ?><br>
+                                                <strong>Obs. Entrada:</strong> <?php echo nl2br(e($checkin->observacao_entrada)); ?><br>
                                             <?php } ?>
                                             <?php if ($checkin->observacao_saida) { ?>
-                                                <strong>Obs. Saída:</strong> <?php echo nl2br($checkin->observacao_saida); ?>
+                                                <strong>Obs. Saída:</strong> <?php echo nl2br(e($checkin->observacao_saida)); ?>
                                             <?php } ?>
                                         </td>
                                     </tr>
@@ -567,19 +593,21 @@
         <!-- Respostas dos Formulários de Atendimento -->
         <?php
         $respostasPorEtapa = isset($respostasPorEtapa) && is_array($respostasPorEtapa) ? $respostasPorEtapa : [];
-        if (!empty($respostasPorEtapa)) {
-            $rotulosEtapa = [
-                'iniciar' => 'Ao iniciar o atendimento',
-                'durante' => 'Durante o atendimento',
-                'finalizar' => 'Ao finalizar o atendimento',
-                'outros' => 'Outros',
-            ];
+    if (!empty($respostasPorEtapa)) {
+        $rotulosEtapa = [
+            'iniciar' => 'Ao iniciar o atendimento',
+            'durante' => 'Durante o atendimento',
+            'finalizar' => 'Ao finalizar o atendimento',
+            'outros' => 'Outros',
+        ];
         ?>
             <div class="section">
                 <div class="section-header">Formulários de Atendimento</div>
                 <div class="section-content">
                     <?php foreach (['iniciar', 'durante', 'finalizar', 'outros'] as $etapaKey) {
-                        if (empty($respostasPorEtapa[$etapaKey])) { continue; } ?>
+                        if (empty($respostasPorEtapa[$etapaKey])) {
+                            continue;
+                        } ?>
                         <h4 style="margin: 10px 0 6px; color: #2d335b; font-size: 13px;"><?= htmlspecialchars($rotulosEtapa[$etapaKey]) ?></h4>
                         <?php foreach ($respostasPorEtapa[$etapaKey] as $resposta) { ?>
                             <div style="border: 1px solid #ddd; border-radius: 5px; padding: 10px 12px; margin-bottom: 10px;">
@@ -614,34 +642,34 @@
                                         // (checkin/verAssinatura) nao abre: a view recebe
                                         // 'assinaturaUrlBase' apontando para a rota do portal.
                                         $urlBaseAssinatura = isset($assinaturaUrlBase) ? $assinaturaUrlBase : '';
-                                        if (! empty($assinatura->is_base64)) {
-                                            $img_src = $urlBaseAssinatura !== ''
-                                                ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
-                                                : $assinatura->url_visualizacao;
-                                        } else {
-                                            $img_src = $urlBaseAssinatura !== ''
-                                                ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
-                                                : base_url($assinatura->assinatura);
-                                        }
-                                        ?>
+                                if (! empty($assinatura->is_base64)) {
+                                    $img_src = $urlBaseAssinatura !== ''
+                                        ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
+                                        : $assinatura->url_visualizacao;
+                                } else {
+                                    $img_src = $urlBaseAssinatura !== ''
+                                        ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
+                                        : base_url($assinatura->assinatura);
+                                }
+                                ?>
                                         <img src="<?php echo html_escape($img_src); ?>" alt="Assinatura <?php echo html_escape($tipo); ?>">
                                     </div>
                                     <div class="signature-label">
                                         <?php
-                                        switch ($tipo) {
-                                            case 'tecnico_entrada':
-                                                echo 'Técnico - Entrada';
-                                                break;
-                                            case 'tecnico_saida':
-                                                echo 'Técnico - Saída';
-                                                break;
-                                            case 'cliente_saida':
-                                                echo 'Cliente - Saída';
-                                                break;
-                                            default:
-                                                echo ucfirst(str_replace('_', ' ', $tipo));
-                                        }
-                                        ?>
+                                switch ($tipo) {
+                                    case 'tecnico_entrada':
+                                        echo 'Técnico - Entrada';
+                                        break;
+                                    case 'tecnico_saida':
+                                        echo 'Técnico - Saída';
+                                        break;
+                                    case 'cliente_saida':
+                                        echo 'Cliente - Saída';
+                                        break;
+                                    default:
+                                        echo e(ucfirst(str_replace('_', ' ', $tipo)));
+                                }
+                                ?>
                                     </div>
                                     <?php if (!empty($assinatura->nome_assinante)) { ?>
                                         <div class="signature-name">
@@ -677,7 +705,7 @@
                                     $imgUrl = !empty($foto->imagem_base64)
                                         ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto)
                                         : $foto->url;
-                                ?>
+                                    ?>
                                     <div class="photo-item">
                                         <img src="<?php echo html_escape($imgUrl); ?>" alt="Foto de entrada">
                                         <?php if ($foto->descricao) { ?>
@@ -699,7 +727,7 @@
                                     $imgUrl = !empty($foto->imagem_base64)
                                         ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto)
                                         : $foto->url;
-                                ?>
+                                    ?>
                                     <div class="photo-item">
                                         <img src="<?php echo html_escape($imgUrl); ?>" alt="Foto durante atendimento">
                                         <?php if ($foto->descricao) { ?>
@@ -721,7 +749,7 @@
                                     $imgUrl = !empty($foto->imagem_base64)
                                         ? base_url('index.php/checkin/verFotoDB/' . $foto->idFoto)
                                         : $foto->url;
-                                ?>
+                                    ?>
                                     <div class="photo-item">
                                         <img src="<?php echo html_escape($imgUrl); ?>" alt="Foto de saída">
                                         <?php if ($foto->descricao) { ?>
@@ -739,7 +767,7 @@
         <!-- Rodapé -->
         <div class="footer">
             <div class="footer-info">
-                <strong><?php echo $emitente ? $emitente->nome : 'Sistema MAP-OS'; ?></strong><br>
+                <strong><?php echo e($emitente ? $emitente->nome : 'Sistema MAP-OS'); ?></strong><br>
                 Documento gerado em <?php echo date('d/m/Y \à\s H:i:s'); ?>
             </div>
             <div class="footer-info" style="margin-top: 10px; font-size: 8px; color: #999;">
@@ -748,9 +776,5 @@
         </div>
     </div>
 
-    <script nonce="<?= csp_nonce() ?>">
-        // Auto-print após 1 segundo (opcional)
-        // setTimeout(function() { window.print(); }, 1000);
-    </script>
-</body>
+    </body>
 </html>

@@ -1,189 +1,118 @@
 <?php
-// Rótulos das etapas para o seletor de "período por".
+/**
+ * Ciclo / faturamento das OS (fork N4m3r): orçamentos de um período separados
+ * por situação, com as etapas faturamento, NF e boleto. O formulário é um GET
+ * que renderiza o resultado nesta mesma página.
+ *
+ * O módulo relatorios/ciclo-os liga o autocomplete de cliente e o botão
+ * Imprimir. A ação principal é "Gerar" (único button-primary).
+ *
+ * @var array{dataInicial: ?string, dataFinal: ?string, periodo: string, cliente: ?string, cliente_nome: string} $filtro
+ * @var list<object>|null $resultados null enquanto nenhum período foi informado
+ * @var array|null        $resumo     Totais de Relatorios::resumirCicloOs()
+ */
 $periodos = [
     'abertura' => 'Data de abertura',
     'aprovacao' => 'Data de aprovação',
     'aceite' => 'Data de aceite',
     'nf' => 'Data de emissão da NF',
 ];
-$fmt = function ($d, $comHora = false) {
-    if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') {
+$formatarData = static function ($d, bool $comHora = false): string {
+    if (empty($d) || str_starts_with((string) $d, '0000-00-00')) {
         return '—';
     }
-    return date($comHora ? 'd/m/Y H:i' : 'd/m/Y', strtotime($d));
+
+    return date($comHora ? 'd/m/Y H:i' : 'd/m/Y', strtotime((string) $d));
 };
-$money = function ($v) {
-    return 'R$ ' . number_format((float) $v, 2, ',', '.');
-};
+$dinheiro = static fn ($v): string => 'R$ ' . number_format((float) $v, 2, ',', '.');
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$clienteId = (string) ($filtro['cliente'] ?? '');
 ?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorios/ciclo-os') ?>>
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Ciclo e faturamento das OS</h1>
+        <p class="text-caption text-muted">Orçamentos por período: veja quanto tempo leva da abertura à aprovação, ao aceite e à nota fiscal.</p>
+    </header>
 
-<div class="row" style="margin-top: 0">
-    <div class="col-md-12">
-        <div class="ui-cabecalho">
-            <div>
-                <h1><i class="fas fa-funnel-dollar"></i> Ciclo / Faturamento das OS</h1>
-                <p>Orçamentos por período: veja quanto tempo leva da abertura à aprovação, aceite e nota fiscal.</p>
+    <section class="<?= e($caixa) ?>" aria-labelledby="secao-filtro">
+        <h2 id="secao-filtro" class="sr-only">Filtros</h2>
+        <form method="get" action="<?= e(site_url('relatorios/cicloFaturamento')) ?>" class="flex flex-col gap-4" aria-label="Ciclo e faturamento das OS">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <?= component('input', ['name' => 'dataInicial', 'label' => 'Data de', 'type' => 'date', 'value' => $filtro['dataInicial'] ?: null]) ?>
+                <?= component('input', ['name' => 'dataFinal', 'label' => 'Até', 'type' => 'date', 'value' => $filtro['dataFinal'] ?: null]) ?>
+                <?= component('select', ['name' => 'periodo', 'label' => 'Período por', 'options' => $periodos, 'selected' => $filtro['periodo']]) ?>
+                <div class="relative" data-autocomplete="<?= e(site_url('os/autoCompleteCliente')) ?>" data-autocomplete-alvo="<?= e(componenteId('cliente')) ?>" data-autocomplete-min="2">
+                    <?= component('input', ['name' => 'cliente_texto', 'label' => 'Cliente', 'value' => ($filtro['cliente_nome'] ?? '') !== '' ? $filtro['cliente_nome'] : null, 'placeholder' => 'Nome, documento ou telefone', 'autocomplete' => 'off', 'attrs' => ['data-msg-invalido' => 'Escolha um nome da lista ou deixe o campo em branco.']]) ?>
+                    <input type="hidden" id="<?= e(componenteId('cliente')) ?>" name="cliente" value="<?= e($clienteId) ?>">
+                </div>
             </div>
-        </div>
-        <div class="widget-box">
-            <div class="widget-content">
-                <form class="row" action="<?php echo site_url('relatorios/cicloFaturamento'); ?>" method="get">
-                    <div class="col-md-12 card card-body" style="margin-left:0"><div class="row">
-                        <div class="col-md-3">
-                            <label>Data de:</label>
-                            <input type="date" name="dataInicial" class="w-100 form-control" value="<?php echo html_escape($filtro['dataInicial']); ?>" />
-                        </div>
-                        <div class="col-md-3">
-                            <label>até:</label>
-                            <input type="date" name="dataFinal" class="w-100 form-control" value="<?php echo html_escape($filtro['dataFinal']); ?>" />
-                        </div>
-                        <div class="col-md-3">
-                            <label>Período por:</label>
-                            <select name="periodo" class="w-100 form-select">
-                                <?php foreach ($periodos as $val => $rot): ?>
-                                    <option value="<?php echo $val; ?>" <?php echo $filtro['periodo'] === $val ? 'selected' : ''; ?>><?php echo $rot; ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label>Cliente:</label>
-                            <input type="text" id="cliente" class="w-100 form-control" />
-                            <input type="hidden" name="cliente" id="clienteHide" value="<?php echo html_escape($filtro['cliente']); ?>" />
-                        </div>
-                    </div></div>
-                    <div class="col-md-12" style="display:flex;justify-content:center;gap:8px">
-                        <button class="button btn btn-dark" type="submit">
-                            <span class="button__icon"><i class="bx bx-search-alt"></i></span>
-                            <span class="button__text">Gerar</span>
-                        </button>
-                        <?php if ($resultados !== null): ?>
-                            <button class="button btn btn-primary" type="button" data-acao="imprimir">
-                                <span class="button__icon"><i class="bx bx-printer"></i></span>
-                                <span class="button__text">Imprimir</span>
-                            </button>
-                        <?php endif; ?>
-                    </div>
-                </form>
-                <p style="color:#6b7191;font-size:12px;margin:8px 4px 0">
-                    <b>Em aberto</b> = OS ainda não faturada no financeiro (status ≠ Faturado e não faturada).
-                    <b>Faturado</b> = status “Faturado” ou marcada como faturada.
-                    Escolhendo o período por <b>aprovação</b>, <b>aceite</b> ou <b>emissão da NF</b>, só entram OS que já têm essa data.
-                </p>
+
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <?php if ($resultados !== null) { ?>
+                    <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'attrs' => ['data-acao' => 'imprimir']]) ?>
+                <?php } ?>
+                <?= component('button', ['label' => 'Gerar', 'icon' => 'search', 'type' => 'submit']) ?>
             </div>
-        </div>
-    </div>
+        </form>
+        <p class="mt-4 text-caption text-muted">
+            Em aberto: OS ainda não faturada no financeiro (status diferente de Faturado e sem marca de faturada).
+            Faturado: status Faturado ou marcada como faturada.
+            Ao escolher o período por aprovação, aceite ou emissão da NF, só entram OS que já têm essa data.
+        </p>
+    </section>
+
+    <?php if ($resultados !== null) { ?>
+        <section class="flex flex-col gap-4" aria-labelledby="secao-resumo">
+            <h2 id="secao-resumo" class="text-heading-sm text-text">Resumo do período (<?= e($periodos[$filtro['periodo']] ?? $periodos['abertura']) ?>)</h2>
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <?= component('kpi-card', ['label' => 'Total de OS', 'value' => (int) $resumo['total'], 'icon' => 'file-text']) ?>
+                <?= component('kpi-card', ['label' => 'Em aberto', 'value' => (int) $resumo['em_aberto'], 'icon' => 'receipt', 'accent' => 'warning', 'caption' => $dinheiro($resumo['valor_em_aberto'])]) ?>
+                <?= component('kpi-card', ['label' => 'Faturadas', 'value' => (int) $resumo['faturado'], 'icon' => 'circle-check', 'accent' => 'success', 'caption' => $dinheiro($resumo['valor_faturado'])]) ?>
+                <?= component('kpi-card', ['label' => 'Com NF', 'value' => (int) $resumo['com_nf'], 'icon' => 'file', 'accent' => 'info']) ?>
+                <?= component('kpi-card', ['label' => 'Com boleto', 'value' => (int) $resumo['com_boleto'], 'icon' => 'banknote', 'accent' => 'info']) ?>
+                <?= component('kpi-card', ['label' => 'Boleto pago', 'value' => (int) $resumo['boleto_pago'], 'icon' => 'circle-dollar-sign', 'accent' => 'success']) ?>
+            </div>
+            <p class="text-body-md text-text">Valor total: <strong class="tabular-nums"><?= e($dinheiro($resumo['valor_total'])) ?></strong></p>
+        </section>
+
+        <section class="flex flex-col gap-3" aria-labelledby="secao-detalhe">
+            <h2 id="secao-detalhe" class="text-heading-sm text-text">Detalhamento: <?= e(count($resultados)) ?> OS</h2>
+            <?= component('data-table', [
+                'caption' => 'OS do período com as etapas de faturamento',
+                'empty' => 'Nenhuma OS encontrada para o período.',
+                'rows' => $resultados,
+                'columns' => [
+                    ['label' => 'OS', 'nowrap' => true, 'render' => static fn ($l) => component('link', ['label' => '#' . (int) $l->idOs, 'href' => site_url('os/visualizar/' . (int) $l->idOs), 'external' => true])],
+                    ['key' => 'nomeCliente', 'label' => 'Cliente', 'class' => 'min-w-40'],
+                    ['label' => 'Situação', 'nowrap' => true, 'render' => static function ($l) {
+                        if ($l->status === 'Cancelado') {
+                            return component('pill-status', ['label' => 'Cancelada', 'variant' => 'danger']);
+                        }
+                        if ($l->status === 'Faturado' || (int) $l->faturado === 1) {
+                            return component('pill-status', ['label' => 'Faturada', 'variant' => 'success']);
+                        }
+
+                        return component('pill-status', ['label' => 'Em aberto', 'variant' => 'warning']);
+                    }],
+                    ['label' => 'Status da OS', 'key' => 'status', 'hide_until' => 'xl'],
+                    ['label' => 'Abertura', 'nowrap' => true, 'render' => static fn ($l) => $formatarData($l->dataInicial)],
+                    ['label' => 'Atribuição', 'nowrap' => true, 'hide_until' => 'lg', 'render' => static fn ($l) => $formatarData($l->data_atribuicao, true)],
+                    ['label' => 'Aprovação', 'nowrap' => true, 'hide_until' => 'lg', 'render' => static fn ($l) => $formatarData($l->aprovacao_data, true)],
+                    ['label' => 'Aceite', 'nowrap' => true, 'hide_until' => 'lg', 'render' => static fn ($l) => $formatarData($l->aceite_data, true)],
+                    ['label' => 'NF emitida', 'nowrap' => true, 'render' => static fn ($l) => $formatarData($l->data_nf, true)],
+                    ['label' => 'Boleto', 'nowrap' => true, 'render' => static function ($l) use ($formatarData) {
+                        if (empty($l->data_boleto)) {
+                            return '—';
+                        }
+
+                        return [
+                            $formatarData($l->data_boleto),
+                            component('pill-status', ['label' => ! empty($l->boleto_pago) ? 'Pago' : 'Pendente', 'variant' => ! empty($l->boleto_pago) ? 'success' : 'neutral']),
+                        ];
+                    }],
+                    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($l) => $dinheiro($l->valor_os)],
+                ],
+            ]) ?>
+        </section>
+    <?php } ?>
 </div>
-
-<?php if ($resultados !== null): ?>
-    <div class="row">
-        <div class="col-md-12">
-            <div class="widget-box">
-                <div class="widget-title">
-                    <span class="icon"><i class="fas fa-chart-pie"></i></span>
-                    <h5>Resumo do período (<?php echo $periodos[$filtro['periodo']]; ?>)</h5>
-                </div>
-                <div class="widget-content">
-                    <div class="row" style="text-align:center">
-                        <div class="col-md-2"><h3 style="margin:0"><?php echo $resumo['total']; ?></h3><small>Total de OS</small></div>
-                        <div class="col-md-2"><h3 style="margin:0;color:#c09853"><?php echo $resumo['em_aberto']; ?></h3><small>Em aberto</small></div>
-                        <div class="col-md-2"><h3 style="margin:0;color:#468847"><?php echo $resumo['faturado']; ?></h3><small>Faturadas</small></div>
-                        <div class="col-md-2"><h3 style="margin:0;color:#3a87ad"><?php echo $resumo['com_nf']; ?></h3><small>Com NF</small></div>
-                        <div class="col-md-2"><h3 style="margin:0;color:#3a87ad"><?php echo $resumo['com_boleto']; ?></h3><small>Com boleto</small></div>
-                        <div class="col-md-2"><h3 style="margin:0;color:#468847"><?php echo $resumo['boleto_pago']; ?></h3><small>Boleto pago</small></div>
-                    </div>
-                    <hr>
-                    <div class="row" style="text-align:center">
-                        <div class="col-md-4"><b>Valor total:</b> <?php echo $money($resumo['valor_total']); ?></div>
-                        <div class="col-md-4" style="color:#c09853"><b>Em aberto:</b> <?php echo $money($resumo['valor_em_aberto']); ?></div>
-                        <div class="col-md-4" style="color:#468847"><b>Faturado:</b> <?php echo $money($resumo['valor_faturado']); ?></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <div class="widget-box">
-                <div class="widget-title">
-                    <span class="icon"><i class="fas fa-list"></i></span>
-                    <h5>Detalhamento — <?php echo count($resultados); ?> OS</h5>
-                </div>
-                <div class="widget-content">
-                    <table class="table table-bordered table-striped" style="font-size:12px">
-                        <thead>
-                            <tr>
-                                <th>OS</th>
-                                <th>Cliente</th>
-                                <th>Situação</th>
-                                <th>Abertura</th>
-                                <th>Atribuição</th>
-                                <th>Aprovação</th>
-                                <th>Aceite</th>
-                                <th>NF emitida</th>
-                                <th>Boleto</th>
-                                <th style="text-align:right">Valor</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($resultados)): ?>
-                                <tr><td colspan="10" style="text-align:center">Nenhuma OS encontrada para o período.</td></tr>
-                            <?php else: ?>
-                                <?php foreach ($resultados as $l): ?>
-                                    <?php
-                                    $faturado = ($l->status === 'Faturado') || ((int) $l->faturado === 1);
-                                    $cancelado = ($l->status === 'Cancelado');
-                                    if ($cancelado) {
-                                        $badge = '<span class="badge text-bg-danger">Cancelada</span>';
-                                    } elseif ($faturado) {
-                                        $badge = '<span class="badge text-bg-success">Faturada</span>';
-                                    } else {
-                                        $badge = '<span class="badge text-bg-warning">Em aberto</span>';
-                                    }
-                                    if (! empty($l->data_boleto)) {
-                                        $boleto = $fmt($l->data_boleto) . (! empty($l->boleto_pago)
-                                            ? ' <span class="badge text-bg-success">pago</span>'
-                                            : ' <span class="badge text-bg-secondary">pendente</span>');
-                                    } else {
-                                        $boleto = '—';
-                                    }
-                                    ?>
-                                    <tr>
-                                        <td><a target="_blank" href="<?php echo site_url('os/visualizar/' . $l->idOs); ?>">#<?php echo $l->idOs; ?></a></td>
-                                        <td><?php echo html_escape($l->nomeCliente); ?></td>
-                                        <td><?php echo $badge; ?> <small><?php echo html_escape($l->status); ?></small></td>
-                                        <td><?php echo $fmt($l->dataInicial); ?></td>
-                                        <td><?php echo $fmt($l->data_atribuicao, true); ?></td>
-                                        <td><?php echo $fmt($l->aprovacao_data, true); ?></td>
-                                        <td><?php echo $fmt($l->aceite_data, true); ?></td>
-                                        <td><?php echo $fmt($l->data_nf, true); ?></td>
-                                        <td><?php echo $boleto; ?></td>
-                                        <td style="text-align:right"><?php echo $money($l->valor_os); ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-<?php endif; ?>
-
-<link rel="stylesheet" href="<?php echo base_url(); ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
-<script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?php echo base_url(); ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>" type="text/javascript">
-    $(document).ready(function () {
-        $("#cliente").autocomplete({
-            source: "<?php echo base_url(); ?>index.php/os/autoCompleteCliente",
-            minLength: 2,
-            select: function (event, ui) {
-                $("#clienteHide").val(ui.item.id);
-            }
-        });
-        // Limpa o id oculto do cliente se o campo de texto for apagado.
-        $("#cliente").on('input', function () {
-            if ($(this).val() === '') { $("#clienteHide").val(''); }
-        });
-    });
-</script>

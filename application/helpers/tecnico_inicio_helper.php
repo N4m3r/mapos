@@ -155,6 +155,23 @@ class TecnicoInicio
         }
     }
 
+    /**
+     * Variante do pill-status e ícone Lucide de uma classe de rotuloStatus().
+     *
+     * @return array{0: string, 1: string} [variante, ícone]
+     */
+    public static function pillDaClasse($classe)
+    {
+        $mapa = [
+            'andamento' => ['progress', 'play'],
+            'concluida' => ['success', 'circle-check'],
+            'nao-feita' => ['danger', 'circle-alert'],
+            'atrasada' => ['warning', 'circle-alert'],
+        ];
+
+        return $mapa[(string) $classe] ?? ['info', 'calendar'];
+    }
+
     /** Rotulo para uma OS, considerando atraso. */
     public static function rotuloOs($os, $hoje)
     {

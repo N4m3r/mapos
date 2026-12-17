@@ -12,6 +12,7 @@ class Obraimportar extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->helper('form');
         $this->load->model('obras_model');
         $this->load->model('obra_pontos_model');

@@ -209,6 +209,12 @@ class Notificacoes extends MY_Controller
     /** Ligar/desligar um evento (todos os gatilhos dele andam juntos). */
     public function alternar($evento = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect(site_url('notificacoes'));
+        }
+
         $this->exigirSistema();
         $gatilhos = $evento ? $this->gatilhosDoEvento((string) $evento) : [];
 
@@ -258,6 +264,12 @@ class Notificacoes extends MY_Controller
     /** Remove todos os gatilhos do evento. */
     public function excluir($evento = null)
     {
+        // Ação que altera dados: só por POST (formulário com o token CSRF).
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect('notificacoes');
+        }
+
         $this->exigirSistema();
         $gatilhos = $evento ? $this->gatilhosDoEvento((string) $evento) : [];
 

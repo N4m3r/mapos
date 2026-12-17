@@ -1,107 +1,104 @@
 <?php
-// Variaveis: $tipo ('produto'|'servico'), $item (objeto|null)
+/**
+ * Reforma tributária do item (IBS/CBS, NBS, ICMS), usada nos formulários de
+ * produto e de serviço. Seção recolhível e opcional: vazio usa o padrão da
+ * configuração fiscal da empresa.
+ *
+ * O módulo tributacao/classificacao (no wrapper) liga o botão "Sugerir pelo
+ * código do serviço" (só em serviço).
+ *
+ * @var string                $tipo     produto | servico
+ * @var array<string, string> $valores  classificacao_valores()
+ * @var array<string, string> $erros    Por campo (opcional)
+ */
 $this->load->helper('classificacao_fiscal');
-$cfg = $this->db->table_exists('configuracoes_nfe') ? $this->db->get_where('configuracoes_nfe', ['id' => 1])->row() : null;
-$pad = classificacao_efetiva([], $cfg ?: [], $tipo);
-$v = function ($k) use ($item) {
-    $x = set_value($k, $item->$k ?? '');
+$erros = $erros ?? [];
+$config = $this->db->table_exists('configuracoes_nfe') ? $this->db->get_where('configuracoes_nfe', ['id' => 1])->row() : null;
+$padrao = classificacao_efetiva([], $config ?: [], $tipo);
+$ehServico = $tipo === 'servico';
+$temIcms = ! $ehServico && $this->db->field_exists('icms_cst', 'produtos');
+$aberto = ($valores['ibscbs_cst'] ?? '') !== ''
+    || ($ehServico && (($valores['nbs'] ?? '') !== '' || ($valores['cindop'] ?? '') !== ''))
+    || (! $ehServico && ($valores['origem'] ?? '') !== '');
 
-    return html_escape((string) $x);
-};
-$ehServ = $tipo === 'servico';
-$aberto = $v('ibscbs_cst') !== '' || ($ehServ && ($v('nbs') !== '' || $v('cindop') !== '')) || (! $ehServ && $v('origem') !== '');
+$campo = static fn (string $nome, array $props) => $props + [
+    'name' => $nome,
+    'value' => ($valores[$nome] ?? '') !== '' ? $valores[$nome] : null,
+    'error' => $erros[$nome] ?? null,
+];
+$padraoDe = static fn (string $chave) => 'Padrão da empresa: ' . ($padrao[$chave] ?: 'não definido');
 ?>
-<div class="ui-secao">
-    <details class="reforma-item"<?= $aberto ? ' open' : '' ?>>
-        <summary class="ui-secao-titulo" style="cursor:pointer">Reforma tributária <small style="font-weight:normal;opacity:.8">(opcional — o padrão da empresa é usado se ficar vazio)</small></summary>
-        <div class="ui-grade" style="margin-top:10px">
-            <?php if (! $ehServ) : ?>
-            <div class="mb-3">
-                <label for="origem" class="form-label">Origem da mercadoria</label>
-                <div class="">
-                    <select class="form-select" id="origem" name="origem">
-                        <?php $o = $v('origem'); ?>
-                        <option value="">Padrão (0 - Nacional)</option>
-                        <?php foreach (['0' => 'Nacional', '1' => 'Estrangeira, importação direta', '2' => 'Estrangeira, adquirida no mercado interno', '3' => 'Nacional, importado acima de 40%', '4' => 'Nacional, processos básicos', '5' => 'Nacional, importado até 40%', '6' => 'Estrangeira, importação direta sem similar', '7' => 'Estrangeira, mercado interno sem similar', '8' => 'Nacional, importado acima de 70%'] as $k => $t) : ?>
-                            <option value="<?= $k ?>"<?= $o === (string) $k ? ' selected' : '' ?>><?= $k ?> - <?= $t ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <?php else : ?>
-            <div class="mb-3">
-                <label for="nbs" class="form-label">NBS <small>(9 dígitos)</small></label>
-                <div class=""><input class="form-control" id="nbs" type="text" name="nbs" maxlength="9" value="<?= $v('nbs') ?>" placeholder="Código da Nomenclatura Brasileira de Serviços" /></div>
-            </div>
-            <div class="mb-3">
-                <label for="cindop" class="form-label">Indicador da operação <small>(cIndOp, 6 dígitos)</small></label>
-                <div class=""><input class="form-control" id="cindop" type="text" name="cindop" maxlength="6" value="<?= $v('cindop') ?>" placeholder="Padrão da empresa: <?= html_escape($pad['cindop'] ?: 'não definido') ?>" /></div>
-            </div>
-            <?php endif; ?>
-            <div class="mb-3">
-                <label for="ibscbs_cst" class="form-label">CST do IBS/CBS <small>(3 dígitos)</small></label>
-                <div class=""><input class="form-control" id="ibscbs_cst" type="text" name="ibscbs_cst" maxlength="3" value="<?= $v('ibscbs_cst') ?>" placeholder="Padrão da empresa: <?= html_escape($pad['cst'] ?: 'não definido') ?>" /></div>
-            </div>
-            <div class="mb-3">
-                <label for="ibscbs_cclasstrib" class="form-label">Classificação tributária <small>(cClassTrib, 6 dígitos)</small></label>
-                <div class=""><input class="form-control" id="ibscbs_cclasstrib" type="text" name="ibscbs_cclasstrib" maxlength="6" value="<?= $v('ibscbs_cclasstrib') ?>" placeholder="Padrão da empresa: <?= html_escape($pad['cclasstrib'] ?: 'não definido') ?>" /></div>
-            </div>
-            <?php if (! $ehServ && $this->db->field_exists('icms_cst', 'produtos')) : ?>
-            <div class="mb-3">
-                <label for="icms_cst" class="form-label">CST do ICMS <small>(regime normal)</small></label>
-                <div class="">
-                    <select class="form-select" id="icms_cst" name="icms_cst">
-                        <?php $ic = $v('icms_cst'); ?>
-                        <option value="">Padrão da empresa</option>
-                        <?php foreach (['00' => 'Tributada integralmente', '40' => 'Isenta', '41' => 'Não tributada', '50' => 'Suspensão', '60' => 'ICMS cobrado antes por ST'] as $k => $t) : ?>
-                            <option value="<?= $k ?>"<?= $ic === (string) $k ? ' selected' : '' ?>><?= $k ?> - <?= $t ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <div class="mb-3">
-                <label for="icms_aliquota" class="form-label">Alíquota de ICMS <small>(%)</small></label>
-                <div class=""><input class="form-control" id="icms_aliquota" type="text" name="icms_aliquota" maxlength="6" value="<?= $v('icms_aliquota') ?>" placeholder="Vazio = padrão da empresa" /></div>
-            </div>
-            <?php endif; ?>
-            <?php if (! $ehServ) : ?>
-            <div class="mb-3">
-                <label for="p_red_ibscbs" class="form-label">Redução da alíquota <small>(%)</small></label>
-                <div class=""><input class="form-control" id="p_red_ibscbs" type="text" name="p_red_ibscbs" maxlength="8" value="<?= $v('p_red_ibscbs') ?>" placeholder="Só se houver redução, de 0 a 100" /></div>
-            </div>
-            <?php endif; ?>
+<section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-reforma" <?= js_module('tributacao/classificacao') ?>>
+    <details<?= $aberto ? ' open' : '' ?>>
+        <summary class="cursor-pointer text-heading-sm text-text" id="secao-reforma">
+            Reforma tributária <span class="text-caption font-normal text-muted">(opcional: vazio usa o padrão da empresa)</span>
+        </summary>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <?php if (! $ehServico) { ?>
+                <?= component('select', [
+                    'name' => 'origem',
+                    'label' => 'Origem da mercadoria',
+                    'placeholder' => 'Padrão (0 - Nacional)',
+                    'options' => [
+                        '0' => '0 - Nacional', '1' => '1 - Estrangeira, importação direta', '2' => '2 - Estrangeira, adquirida no mercado interno',
+                        '3' => '3 - Nacional, importado acima de 40%', '4' => '4 - Nacional, processos básicos', '5' => '5 - Nacional, importado até 40%',
+                        '6' => '6 - Estrangeira, importação direta sem similar', '7' => '7 - Estrangeira, mercado interno sem similar', '8' => '8 - Nacional, importado acima de 70%',
+                    ],
+                    'selected' => ($valores['origem'] ?? '') !== '' ? $valores['origem'] : null,
+                    'error' => $erros['origem'] ?? null,
+                ]) ?>
+            <?php } else { ?>
+                <?= component('input', $campo('nbs', [
+                    'label' => 'NBS (9 dígitos)',
+                    'help' => 'Código da Nomenclatura Brasileira de Serviços.',
+                    'attrs' => ['maxlength' => 9, 'inputmode' => 'numeric', 'data-reforma' => 'nbs'],
+                ])) ?>
+                <?= component('input', $campo('cindop', [
+                    'label' => 'Indicador da operação (cIndOp, 6 dígitos)',
+                    'placeholder' => $padraoDe('cindop'),
+                    'attrs' => ['maxlength' => 6, 'inputmode' => 'numeric', 'data-reforma' => 'cindop'],
+                ])) ?>
+            <?php } ?>
+            <?= component('input', $campo('ibscbs_cst', [
+                'label' => 'CST do IBS/CBS (3 dígitos)',
+                'placeholder' => $padraoDe('cst'),
+                'attrs' => ['maxlength' => 3, 'inputmode' => 'numeric', 'data-reforma' => 'cst'],
+            ])) ?>
+            <?= component('input', $campo('ibscbs_cclasstrib', [
+                'label' => 'Classificação tributária (cClassTrib, 6 dígitos)',
+                'placeholder' => $padraoDe('cclasstrib'),
+                'attrs' => ['maxlength' => 6, 'inputmode' => 'numeric', 'data-reforma' => 'cclasstrib'],
+            ])) ?>
+            <?php if ($temIcms) { ?>
+                <?= component('select', [
+                    'name' => 'icms_cst',
+                    'label' => 'CST do ICMS (regime normal)',
+                    'placeholder' => 'Padrão da empresa',
+                    'options' => ['00' => '00 - Tributada integralmente', '40' => '40 - Isenta', '41' => '41 - Não tributada', '50' => '50 - Suspensão', '60' => '60 - ICMS cobrado antes por ST'],
+                    'selected' => ($valores['icms_cst'] ?? '') !== '' ? $valores['icms_cst'] : null,
+                    'error' => $erros['icms_cst'] ?? null,
+                ]) ?>
+                <?= component('input', $campo('icms_aliquota', [
+                    'label' => 'Alíquota de ICMS (%)',
+                    'placeholder' => 'Vazio = padrão da empresa',
+                    'attrs' => ['maxlength' => 6, 'inputmode' => 'decimal'],
+                ])) ?>
+            <?php } ?>
+            <?php if (! $ehServico) { ?>
+                <?= component('input', $campo('p_red_ibscbs', [
+                    'label' => 'Redução da alíquota (%)',
+                    'placeholder' => 'Só se houver redução, de 0 a 100',
+                    'attrs' => ['maxlength' => 8, 'inputmode' => 'decimal'],
+                ])) ?>
+            <?php } ?>
         </div>
-        <p class="form-text" style="margin:6px 0 0">Preencha o CST e a classificação juntos (a classificação começa pelo CST). Se um deles faltar ou não bater, vale o padrão da empresa.</p>
-        <?php if ($ehServ) : ?>
-            <p style="margin:8px 0 0">
-                <button type="button" id="btnSugerirReforma" class="btn btn-sm btn-info"><i class="bx bx-bulb"></i> Sugerir pelo código do serviço</button>
-                <span id="msgSugerirReforma" style="margin-left:8px"></span>
-            </p>
-            <script nonce="<?= csp_nonce() ?>">
-            (function () {
-                var btn = document.getElementById('btnSugerirReforma'), msg = document.getElementById('msgSugerirReforma');
-                btn.addEventListener('click', function () {
-                    var cod = (document.getElementById('codigo_servico_municipio').value || '').replace(/\D/g, '');
-                    if (cod.length < 4) { msg.textContent = 'Informe antes o código de tributação nacional do serviço.'; return; }
-                    var item = cod.substr(0, 2) + '.' + cod.substr(2, 2);
-                    msg.textContent = 'Buscando...';
-                    fetch('<?= site_url('tributacao/sugerir') ?>/' + encodeURIComponent(item), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
-                        .then(function (r) { return r.json(); })
-                        .then(function (j) {
-                            if (!j.ok || !j.sugestoes.length) { msg.textContent = j.mensagem || 'Nenhuma sugestão para este código.'; return; }
-                            var s = j.sugestoes[0];
-                            if (s.nbs) document.getElementById('nbs').value = s.nbs;
-                            if (s.cindop) document.getElementById('cindop').value = s.cindop;
-                            if (s.cclasstrib) {
-                                document.getElementById('ibscbs_cclasstrib').value = s.cclasstrib;
-                                document.getElementById('ibscbs_cst').value = s.cclasstrib.substr(0, 3);
-                            }
-                            msg.textContent = 'Sugestão aplicada (' + j.sugestoes.length + ' encontrada(s)). Confira antes de salvar.';
-                        })
-                        .catch(function () { msg.textContent = 'Não foi possível buscar agora.'; });
-                });
-            })();
-            </script>
-        <?php endif; ?>
+        <p class="mt-3 text-caption text-muted">Preencha o CST e a classificação juntos (a classificação começa pelo CST). Se um deles faltar ou não bater, vale o padrão da empresa.</p>
+        <?php if ($ehServico) { ?>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                <?= component('button', ['label' => 'Sugerir pelo código do serviço', 'icon' => 'search', 'variant' => 'outline', 'attrs' => ['data-reforma-sugerir' => site_url('tributacao/sugerir'), 'data-reforma-codigo' => 'codigo_servico_municipio']]) ?>
+                <span class="text-caption text-muted" data-reforma-msg role="status" aria-live="polite"></span>
+            </div>
+            <div class="mt-3 hidden" data-reforma-opcoes></div>
+        <?php } ?>
     </details>
-</div>
+</section>

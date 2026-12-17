@@ -24,7 +24,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
 <html lang="pt-br">
 <head>
     <meta charset="utf-8">
-    <title>Prévia DANFSe - OS <?= $os->idOs ?></title>
+    <title>Prévia DANFSe - OS <?= e($os->idOs) ?></title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; background: #eceff1; margin: 0; padding: 20px; }
@@ -53,7 +53,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
         .btn { background: #0b5394; color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; }
         @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .folha { border: 0; } }
     </style>
-    <script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/acoes.js') ?>?v=<?= asset_versao('assets/js/acoes.js') ?>"></script>
+    <?= js_lib('acoes') ?>
 </head>
 <body>
     <div class="toolbar">
@@ -70,7 +70,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
                 <small>Nota Fiscal de Serviços Eletrônica — Padrão Nacional</small>
             </div>
             <div style="text-align:right">
-                <small>Número (prévia)</small><b><?= str_pad((string) ($config->proximo_numero_dps ?? 1), 15, '0', STR_PAD_LEFT) ?></b>
+                <small>Número (prévia)</small><b><?= e(str_pad((string) ($config->proximo_numero_dps ?? 1), 15, '0', STR_PAD_LEFT)) ?></b>
                 <small style="margin-top:4px">Competência</small><?= date('m/Y') ?>
                 <small style="margin-top:4px">Emissão</small><?= date('d/m/Y H:i') ?>
             </div>
@@ -92,7 +92,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
                 <div style="display:flex;align-items:stretch">
                     <?php if (!empty($emitente->url_logo)) { ?>
                         <div style="width:170px;padding:8px;display:flex;align-items:center;justify-content:center;border-right:1px solid #cfd8dc">
-                            <img src="<?= $emitente->url_logo ?>" alt="Logo" style="max-height:70px;max-width:150px">
+                            <img src="<?= e($emitente->url_logo) ?>" alt="Logo" style="max-height:70px;max-width:150px">
                         </div>
                     <?php } ?>
                     <div style="flex:1">
@@ -123,7 +123,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
                 </div>
                 <div class="corpo" style="border-top:1px solid #eceff1;min-height:56px">
                     <span class="rot">Discriminação</span>
-                    OS nr. <?= $os->idOs ?>:
+                    OS nr. <?= e($os->idOs) ?>:
                     <?= empty($servicos) ? '<span style="color:#c00">Esta OS não possui serviços lançados.</span>' : html_escape(implode('; ', $descricoes)) ?>
                 </div>
             </div>

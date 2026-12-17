@@ -11,6 +11,7 @@ class Obraetiquetas extends MY_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('obras_view');
         $this->load->model('obras_model');
         $this->load->model('obra_pontos_model');
         $this->load->library('obra_etiquetas');

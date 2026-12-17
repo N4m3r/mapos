@@ -1,12 +1,23 @@
-<link rel="stylesheet" href="<?= base_url() ?>assets/css/obras.css?v=<?= asset_versao('assets/css/obras.css') ?>">
-<link rel="stylesheet" href="<?= base_url('assets/css/relatorios-escuro.css') ?>?v=<?= asset_versao('assets/css/relatorios-escuro.css') ?>">
 <?php
-// Relatorio de OS realizadas (mesmo molde do relatorio de projetos)
-$e = fn ($v) => html_escape((string) ($v ?? ''));
-$fmtNum = fn ($v, $d = 0) => number_format((float) $v, $d, ',', '.');
-$fmtDataHora = fn ($d) => (! empty($d)) ? date('d/m/Y H:i', strtotime($d)) : '—';
+/**
+ * Relatório de OS realizadas: diário, semanal ou mensal, com painel do
+ * período (gráficos SVG de Grafico_svg), totais por técnico e, por OS, os
+ * atendimentos e as fotos. Os filtros são um GET; ao imprimir, só o conteúdo
+ * do relatório fica (print:hidden nos controles).
+ *
+ * Os gráficos SVG têm a própria paleta fixa e ficam em cartões claros, nos
+ * dois modos de cor; o tooltip vem de assets/js/grafico-svg.js (sem dependências).
+ *
+ * @var array  $periodo    Relatorio_os_model::periodo()
+ * @var array  $relatorio  totais, tecnicos, os
+ * @var array  $filtro     tipo, data, usuario_id, cliente_id, status
+ * @var array  $fotosPeriodo
+ * @var string $fotosModo  12 | todas | 0
+ * @var array  $dashboard
+ */
+$fmtNum = static fn ($v, int $d = 0) => number_format((float) $v, $d, ',', '.');
+$fmtDataHora = static fn ($d) => ! empty($d) ? date('d/m/Y H:i', strtotime((string) $d)) : '—';
 $tiposRotulo = ['diario' => 'Dia', 'semanal' => 'Semana', 'mensal' => 'Mês'];
-$tot = $relatorio['totais'];
 
 $usuarioNome = 'Todos';
 foreach ($usuarios as $u) {
@@ -30,423 +41,222 @@ $base = [
     'status' => $filtro['status'],
     'fotos' => $fotosModo !== '12' ? $fotosModo : null,
 ];
-$link = function (array $over = []) use ($base) {
-    $q = array_filter(array_merge($base, $over), fn ($v) => $v !== null && $v !== '');
+$link = static function (array $over = []) use ($base) {
+    $q = array_filter(array_merge($base, $over), static fn ($v) => $v !== null && $v !== '');
+
     return site_url('relatorioos') . ($q ? '?' . http_build_query($q) : '');
 };
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6 print:border-0 print:p-0';
+$fotosPorOs = [];
+foreach ($fotosPeriodo as $fp) {
+    $fotosPorOs[(int) $fp['idOs']] = $fp;
+}
+$dashboard = $dashboard ?? [];
 ?>
-
-<style>
-    .so-impressao { display: none; }
-    .rel-periodos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 100%; }
-    .rel-periodos .btn.ativo { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
-    .rel-setas { display: flex; gap: 6px; align-items: center; }
-    .rel-bloco, .rel-projeto { margin-bottom: 18px; border: 1px solid var(--ui-borda); border-radius: var(--ui-raio); overflow: hidden; }
-    .rel-bloco-titulo, .rel-projeto-cab { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--ui-borda); }
-    .rel-bloco-titulo h5, .rel-projeto-cab h5 { margin: 0; font-size: 16px; }
-    .rel-projeto-cab p { margin: 2px 0 0; font-size: 12px; color: var(--ui-texto-2); }
-    .rel-projeto-corpo { padding: 12px 14px; }
-    .rel-progresso { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-    .rel-progresso .obra-progress { flex: 1 1 auto; }
-    .rel-totais { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ui-texto-2); margin-bottom: 10px; }
-    .rel-totais strong { color: inherit; font-size: 14px; }
-    .rel-sub { font-size: 13px; margin: 14px 0 6px; }
-    .rel-registro { break-inside: avoid; page-break-inside: avoid; }
-    .rel-ocorrencia { color: #b07800; font-weight: 600; }
-    .rel-ocorrencia-destaque { background: rgba(232, 163, 23, .14); border-left: 3px solid #b07800; padding: 4px 6px; border-radius: 4px; }
-    .rel-itens { font-size: 12px; color: var(--ui-texto-2); margin-top: 4px; }
-    .rel-fotos { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-    .rel-foto { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid var(--ui-borda); display: block; }
-    .rel-mais { font-size: 12px; font-weight: 600; color: var(--ui-texto-2); }
-    .rel-fotos-cont { font-size: 12px; font-weight: 600; color: var(--ui-texto-2); white-space: nowrap; margin-left: 6px; }
-    .rel-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-    .rel-resumo ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
-    .rel-resumo li { padding: 3px 0; border-bottom: 1px dashed var(--ui-borda); display: flex; justify-content: space-between; gap: 8px; }
-    .rel-alerta { border: 1px solid #e5484d; background: rgba(229, 72, 77, .08); border-radius: var(--ui-raio); padding: 12px 14px; margin-bottom: 18px; }
-    .rel-alerta h5 { margin: 0 0 6px; font-size: 15px; color: var(--ui-perigo); display: flex; gap: 6px; align-items: center; }
-    .rel-alerta ul { margin: 0; padding-left: 18px; font-size: 13px; }
-    .rel-direita { text-align: right; }
-    .rel-pontos, .rel-avancos { break-inside: avoid; page-break-inside: avoid; }
-    .rel-pontos-lista { list-style: none; margin: 0 0 6px; padding: 0; font-size: 12px; }
-    .rel-pontos-lista li { display: grid; grid-template-columns: minmax(140px, 1fr) auto; gap: 4px 10px; padding: 4px 0; border-bottom: 1px dashed var(--ui-borda); }
-    .rel-pontos-lista .obra-progress { grid-column: 1 / -1; }
-    .rel-pontos-valor { font-weight: 600; }
-
-    .rel-fotos-secao { margin-top: 14px; }
-    .rel-fotos-cab { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
-    .rel-fotos-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .rel-fotos-item { margin: 0; break-inside: avoid; page-break-inside: avoid; font-size: 11px; line-height: 1.3; }
-    .rel-fotos-item a { display: block; }
-    .rel-fotos-img { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; border: 1px solid var(--ui-borda); display: block; background: #eee; }
-    .rel-fotos-item figcaption { margin-top: 3px; }
-    .rel-fotos-item figcaption strong { display: block; }
-    .rel-fotos-item figcaption span { color: var(--ui-texto-2); }
-    @media (max-width: 900px) { .rel-fotos-grade { grid-template-columns: repeat(2, 1fr); } }
-
-    /* Painel do periodo (graficos SVG) */
-    .pn { margin-bottom: 18px; color: #0b0b0b; }
-    .pn-titulo { font-size: 16px; margin: 0 0 10px; }
-    .pn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .pn-tile { background: #fcfcfb; border: 1px solid #e1e0d9; border-radius: var(--ui-raio); padding: 10px 12px; break-inside: avoid; page-break-inside: avoid; }
-    .pn-tile-rot { font-size: 12px; color: #52514e; }
-    .pn-tile-valor { font-size: 26px; font-weight: 600; line-height: 1.2; }
-    .pn-tile-delta { font-size: 12px; color: #52514e; }
-    .pn-tile-delta.pn-atencao { color: #8a5a00; font-weight: 600; }
-    .pn-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 12px; }
-    .pn-larga { grid-column: 1 / -1; }
-    .pn-fig { margin: 0; background: #fcfcfb; border: 1px solid #e1e0d9; border-radius: var(--ui-raio); padding: 10px 12px; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .pn-fig figcaption { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    /* graficos desenhados em 640px de largura: nunca ampliar (o texto cresceria junto) */
-    .pn-fig svg { display: block; width: 100%; max-width: 640px; height: auto; overflow: visible; }
-    .pn-tabela { margin-top: 6px; font-size: 12px; }
-    .pn-tabela summary { cursor: pointer; color: #52514e; }
-    .pn-tabela table { margin-top: 6px; font-size: 12px; }
-    .gsvg-marca { outline: none; }
-    .gsvg-marca:hover .gsvg-barra, .gsvg-marca:focus .gsvg-barra, .gsvg-marca.gsvg-ativa .gsvg-barra { filter: brightness(1.12); }
-    .gsvg-marca:focus-visible .gsvg-alvo { stroke: #0b0b0b; stroke-width: 2; }
-    .gsvg-tip { position: absolute; z-index: 9999; pointer-events: none; background: #fcfcfb; border: 1px solid #c3c2b7; border-radius: 6px; padding: 6px 9px; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); font-size: 12px; color: #52514e; max-width: 260px; }
-    .gsvg-tip-t { font-weight: 600; color: #0b0b0b; }
-    @media print { .gsvg-tip, .pn-tabela { display: none !important; } }
-
-    @media print {
-        #sidebar, #header, #user-nav, #userr, #footer, #breadcrumb, .breadcrumb, .ui-filtros, .ui-acoes, .ui-dica,
-        .obra-tabs, .obra-mainnav, .projeto-nav, .ui-cabecalho, button, .btn { display: none !important; }
-        a[href]:after { content: none !important; }
-        html body #content, html body .container-fluid, .new122 { margin: 0 !important; padding: 0 !important; left: 0 !important; position: static !important; width: auto !important; max-width: none !important; }
-        html body { padding: 0 !important; margin: 0 !important; }
-        @page { size: A4; margin: 10mm; }
-        .so-impressao { display: block !important; margin-bottom: 12px; }
-        .so-impressao h2 { margin: 0 0 4px; font-size: 18px; color: #000 !important; }
-        .so-impressao p { margin: 0; font-size: 12px; color: #000 !important; }
-        body, #content, #content-header, .container-fluid, .row, .col-md-12 {
-            background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important;
-            width: 100% !important; min-height: 0 !important;
-        }
-        #content { margin-left: 0 !important; }
-        * { box-shadow: none !important; text-shadow: none !important; transition: none !important; }
-        a { color: #000 !important; text-decoration: none; }
-        .ui-kpis { display: flex; flex-wrap: wrap; gap: 6px; }
-        .ui-kpi { flex: 1 1 110px; border: 1px solid #000 !important; }
-        .ui-kpi, .ui-kpi * { color: #000 !important; background: #fff !important; }
-        .rel-bloco, .rel-projeto { border: none !important; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; }
-        .rel-projeto-cab, .rel-bloco-titulo { border-bottom: 1px solid #000 !important; padding-left: 0; padding-right: 0; }
-        .rel-projeto-cab *, .rel-bloco-titulo * { color: #000 !important; }
-        .rel-projeto-corpo { padding: 0; }
-        .pn, .pn * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .pn-tile, .pn-tile *, .pn-fig { background: #fcfcfb !important; }
-        .pn-tile { border: 1px solid #c3c2b7 !important; }
-        .pn-tiles { display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 4px; }
-        .pn-tile-valor { font-size: 18px; }
-        .pn-grade { display: block; }
-        .pn-fig { margin-bottom: 8px; border: 1px solid #c3c2b7 !important; }
-        .pn-titulo { color: #000 !important; }
-        .rel-pontos, .rel-avancos { break-inside: avoid; page-break-inside: avoid; }
-        .rel-registro { break-inside: avoid; page-break-inside: avoid; }
-        .rel-alerta { border: 1px solid #000 !important; background: #fff !important; }
-        .rel-alerta * { color: #000 !important; }
-        .rel-foto { width: 40px; height: 40px; }
-        .rel-fotos-secao { display: block !important; }
-        .rel-fotos-grade { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-        .rel-fotos-item { break-inside: avoid; page-break-inside: avoid; }
-        .rel-fotos-img { height: 4.5cm; object-fit: cover; -webkit-print-color-adjust: exact; print-color-adjust: exact; border: 1px solid #000; }
-        .rel-fotos-item figcaption, .rel-fotos-item figcaption * { color: #000 !important; }
-        .rel-fotos-cab { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
-        .ui-tabela-rolagem { overflow: visible !important; max-height: none !important; }
-        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
-        table { border-collapse: collapse !important; width: 100% !important; font-size: 11px; }
-        .ui-selo { background: #fff !important; color: #000 !important; border: 1px solid #000 !important; }
-        .rel-ocorrencia-destaque { background: #fff !important; border-left: 3px solid #000 !important; }
-        .ui-vazio { color: #000 !important; }
-    }
-</style>
-
-<div class="row" style="margin-top: 0">
-    <div class="col-md-12">
-        <div class="so-impressao">
-            <h2>Relatório de OS realizadas · <?= $e($periodo['rotulo']) ?></h2>
-            <p>
-                Técnico: <?= $e($usuarioNome) ?> |
-                Cliente: <?= $e($clienteNome) ?> |
-                Status: <?= $e($statusNome) ?> |
-                Período: <?= $e($tiposRotulo[$periodo['tipo']] ?? '') ?>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorioos/relatorio') ?>>
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Relatório de OS realizadas</h1>
+            <p class="text-caption text-muted"><?= e($periodo['rotulo']) ?></p>
+            <p class="hidden text-caption text-muted print:block">
+                Técnico: <?= e($usuarioNome) ?> | Cliente: <?= e($clienteNome) ?> | Status: <?= e($statusNome) ?> | Período: <?= e($tiposRotulo[$periodo['tipo']] ?? '') ?>
             </p>
         </div>
+        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'class' => 'print:hidden', 'attrs' => ['data-acao' => 'imprimir']]) ?>
+    </header>
 
-        <div class="ui-cabecalho">
-            <div>
-                <h1 class="ui-titulo"><i class="bx bx-file"></i> Relatório de OS realizadas</h1>
-                <p class="ui-subtitulo"><?= $e($periodo['rotulo']) ?></p>
-            </div>
-            <div class="ui-acoes">
-                <button type="button" class="button btn btn-sm btn-dark" data-acao="imprimir"><span class="button__icon"><i class="bx bx-printer"></i></span><span class="button__text">Imprimir</span></button>
-            </div>
+    <form action="<?= e(site_url('relatorioos')) ?>" method="get" role="search" aria-label="Filtrar o relatório" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 print:hidden">
+        <input type="hidden" name="tipo" value="<?= e($filtro['tipo']) ?>">
+        <div class="flex flex-wrap items-center gap-2">
+            <?php foreach ($tiposRotulo as $chave => $rotulo) { ?>
+                <?= component('button', ['label' => $rotulo, 'variant' => $filtro['tipo'] === $chave ? 'primary' : 'outline', 'size' => 'sm', 'href' => $link(['tipo' => $chave]), 'attrs' => $filtro['tipo'] === $chave ? ['aria-current' => 'true'] : []]) ?>
+            <?php } ?>
+            <span class="ml-auto flex gap-1">
+                <?= component('button', ['label' => 'Período anterior', 'icon' => 'chevron-left', 'icon_only' => true, 'variant' => 'outline', 'size' => 'sm', 'href' => $link(['data' => $periodo['anterior']])]) ?>
+                <?= component('button', ['label' => 'Próximo período', 'icon' => 'chevron-right', 'icon_only' => true, 'variant' => 'outline', 'size' => 'sm', 'href' => $link(['data' => $periodo['proximo']])]) ?>
+            </span>
         </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <?= component('input', ['name' => 'data', 'label' => 'Data de referência', 'type' => 'date', 'value' => $filtro['data']]) ?>
+            <?= component('select', ['name' => 'usuario_id', 'label' => 'Técnico', 'placeholder' => 'Todos', 'options' => array_column(array_map(static fn ($u) => [(string) (int) $u->idUsuarios, (string) $u->nome], $usuarios), 1, 0), 'selected' => $filtro['usuario_id'] ? (string) $filtro['usuario_id'] : null]) ?>
+            <?= component('select', ['name' => 'cliente_id', 'label' => 'Cliente', 'placeholder' => 'Todos', 'options' => array_column(array_map(static fn ($c) => [(string) (int) $c->idClientes, (string) $c->nomeCliente], $clientes), 1, 0), 'selected' => $filtro['cliente_id'] ? (string) $filtro['cliente_id'] : null]) ?>
+            <?= component('select', ['name' => 'status', 'label' => 'Status da OS', 'placeholder' => 'Todos', 'options' => array_combine($statusLista, $statusLista) ?: [], 'selected' => $filtro['status'] ?? null]) ?>
+            <?= component('select', ['name' => 'fotos', 'label' => 'Fotos', 'options' => ['12' => 'até 12 por OS', 'todas' => 'todas', '0' => 'não mostrar'], 'selected' => $fotosModo]) ?>
+        </div>
+        <div class="flex gap-2">
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('relatorioos')]) ?>
+        </div>
+    </form>
 
-        <form action="<?= site_url('relatorioos') ?>" method="get" class="ui-filtros">
-            <input type="hidden" name="tipo" value="<?= $e($filtro['tipo']) ?>" />
-            <div class="rel-periodos">
-                <?php foreach ($tiposRotulo as $chave => $rotulo) : ?>
-                    <a class="btn <?= $filtro['tipo'] === $chave ? 'btn-dark ativo' : 'btn-outline-secondary' ?>" href="<?= $e($link(['tipo' => $chave])) ?>"><?= $e($rotulo) ?></a>
-                <?php endforeach; ?>
-                <span class="rel-setas">
-                    <a class="btn btn-outline-secondary" href="<?= $e($link(['data' => $periodo['anterior']])) ?>" title="Período anterior">&lsaquo;</a>
-                    <a class="btn btn-outline-secondary" href="<?= $e($link(['data' => $periodo['proximo']])) ?>" title="Próximo período">&rsaquo;</a>
-                </span>
-            </div>
-            <div class="ui-campo">
-                <label for="data">Data de referência</label>
-                <input class="form-control" type="date" id="data" name="data" value="<?= $e($filtro['data']) ?>" />
-            </div>
-            <div class="ui-campo">
-                <label for="usuario_id">Técnico</label>
-                <select class="form-select" id="usuario_id" name="usuario_id">
-                    <option value="">Todos</option>
-                    <?php foreach ($usuarios as $u) : ?>
-                        <option value="<?= (int) $u->idUsuarios ?>" <?= (int) $filtro['usuario_id'] === (int) $u->idUsuarios ? 'selected' : '' ?>><?= $e($u->nome) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="ui-campo">
-                <label for="cliente_id">Cliente</label>
-                <select class="form-select" id="cliente_id" name="cliente_id">
-                    <option value="">Todos</option>
-                    <?php foreach ($clientes as $c) : ?>
-                        <option value="<?= (int) $c->idClientes ?>" <?= (int) $filtro['cliente_id'] === (int) $c->idClientes ? 'selected' : '' ?>><?= $e($c->nomeCliente) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="ui-campo">
-                <label for="status">Status da OS</label>
-                <select class="form-select" id="status" name="status">
-                    <option value="">Todos</option>
-                    <?php foreach ($statusLista as $s) : ?>
-                        <option value="<?= $e($s) ?>" <?= ($filtro['status'] ?? null) === $s ? 'selected' : '' ?>><?= $e($s) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="ui-campo">
-                <label for="fotos">Fotos</label>
-                <select class="form-select" id="fotos" name="fotos">
-                    <option value="12" <?= $fotosModo === '12' ? 'selected' : '' ?>>até 12 por OS</option>
-                    <option value="todas" <?= $fotosModo === 'todas' ? 'selected' : '' ?>>todas</option>
-                    <option value="0" <?= $fotosModo === '0' ? 'selected' : '' ?>>não mostrar</option>
-                </select>
-            </div>
-            <div class="ui-campo ui-campo-acao">
-                <button class="button btn btn-dark"><span class="button__icon"><i class="bx bx-filter-alt"></i></span><span class="button__text">Filtrar</span></button>
-                <a class="btn btn-outline-secondary" href="<?= site_url('relatorioos') ?>" title="Limpar filtros"><i class="bx bx-x"></i> Limpar</a>
-            </div>
-        </form>
+    <?php if (! empty($dashboard) && ! empty($dashboard['kpis'])) {
+        require_once APPPATH . 'libraries/Grafico_svg.php';
+        $gn = static fn ($v, $d = 0) => Grafico_svg::num($v, $d);
+        $dk = $dashboard['kpis'];
+        $dka = $dashboard['kpis_anterior'] ?? [];
+        $vsRotulo = ['diario' => 'dia anterior', 'semanal' => 'semana anterior', 'mensal' => 'mês anterior'][$periodo['tipo'] ?? ''] ?? 'período anterior';
+        $igualA = (($periodo['tipo'] ?? '') === 'semanal' ? 'igual à ' : 'igual ao ') . $vsRotulo;
+        $tiles = [
+            ['os_atendidas', 'OS atendidas', 0, false, 'file-text'], ['atendimentos', 'Atendimentos', 0, false, 'wrench'], ['concluidos', 'Concluídos', 0, false, 'circle-check'],
+            ['horas', 'Horas', 1, false, 'history'], ['fotos', 'Fotos', 0, false, 'camera'], ['finalizadas', 'Finalizadas', 0, false, 'check'],
+            ['nao_realizadas', 'Não realizadas', 0, true, 'triangle-alert'], ['tecnicos', 'Técnicos', 0, false, 'users'],
+        ];
+        $delta = static function (string $k, int $dec, bool $ruim) use ($dk, $dka, $vsRotulo, $igualA, $gn): string {
+            if (! isset($dka[$k])) {
+                return '→ sem comparação';
+            }
+            $d = round((float) ($dk[$k] ?? 0) - (float) $dka[$k], $dec);
+            if ($d == 0) {
+                return '→ ' . $igualA;
+            }
 
-        <?php
-        $dashboard = $dashboard ?? [];
-        if (! empty($dashboard) && ! empty($dashboard['kpis'])) :
-            require_once APPPATH . 'libraries/Grafico_svg.php';
-            $gn = fn ($v, $d = 0) => Grafico_svg::num($v, $d);
-            $dk = $dashboard['kpis'];
-            $dka = $dashboard['kpis_anterior'] ?? [];
-            $vsRotulo = ['diario' => 'dia anterior', 'semanal' => 'semana anterior', 'mensal' => 'mês anterior'][$periodo['tipo'] ?? ''] ?? 'período anterior';
-            $igualA = (($periodo['tipo'] ?? '') === 'semanal' ? 'igual à ' : 'igual ao ') . $vsRotulo;
-            $tiles = [
-                ['os_atendidas', 'OS atendidas', 0, false], ['atendimentos', 'Atendimentos', 0, false], ['concluidos', 'Concluídos', 0, false],
-                ['horas', 'Horas', 1, false], ['fotos', 'Fotos', 0, false], ['finalizadas', 'Finalizadas', 0, false],
-                ['nao_realizadas', 'Não realizadas', 0, true], ['tecnicos', 'Técnicos', 0, false],
+            return ($d > 0 ? '▲ +' : '▼ −') . $gn(abs($d), $dec) . ' vs ' . $vsRotulo;
+        };
+
+        $porDia = $dashboard['por_dia'] ?? [];
+        $diasSemana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+        $pontosDia = [];
+        foreach ($porDia as $d) {
+            $ts = strtotime($d['dia']);
+            $rotDia = ($periodo['tipo'] ?? '') === 'mensal' ? date('d', $ts) : $diasSemana[(int) date('w', $ts)] . ' ' . date('d', $ts);
+            $pontosDia[] = [
+                'rotulo' => $rotDia, 'valor' => (int) $d['atendimentos'],
+                'dica' => date('d/m/Y', $ts) . "\n" . $gn($d['atendimentos']) . ' atendimentos' . "\n" . $gn($d['concluidos']) . ' concluídos · ' . $gn($d['horas'], 1) . ' h · ' . $gn($d['fotos']) . ' fotos',
             ];
-            $delta = function (string $k, int $dec, bool $ruim) use ($dk, $dka, $vsRotulo, $igualA, $gn) {
-                if (! isset($dka[$k])) {
-                    return ['→', 'sem comparação', ''];
-                }
-                $d = round((float) ($dk[$k] ?? 0) - (float) $dka[$k], $dec);
-                if ($d == 0) {
-                    return ['→', $igualA, ''];
-                }
-
-                return [$d > 0 ? '▲' : '▼', ($d > 0 ? '+' : '−') . $gn(abs($d), $dec) . ' vs ' . $vsRotulo, ($ruim && $d > 0) ? 'pn-atencao' : ''];
-            };
-
-            $porDia = $dashboard['por_dia'] ?? [];
-            $diasSemana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-            $pontosDia = [];
-            foreach ($porDia as $d) {
-                $ts = strtotime($d['dia']);
-                $rotDia = ($periodo['tipo'] ?? '') === 'mensal' ? date('d', $ts) : $diasSemana[(int) date('w', $ts)] . ' ' . date('d', $ts);
-                $pontosDia[] = [
-                    'rotulo' => $rotDia, 'valor' => (int) $d['atendimentos'],
-                    'dica' => date('d/m/Y', $ts) . "\n" . $gn($d['atendimentos']) . ' atendimentos' . "\n" . $gn($d['concluidos']) . ' concluídos · ' . $gn($d['horas'], 1) . ' h · ' . $gn($d['fotos']) . ' fotos',
-                ];
-            }
-
-            $statusOs = $dashboard['status_os'] ?? [];
-            $pontosStatus = [];
-            foreach ($statusOs as $so) {
-                $pontosStatus[] = ['rotulo' => (string) $so['status'], 'valor' => (int) $so['total'], 'cor' => '#2a78d6',
-                    'dica' => $so['status'] . "\n" . $gn($so['total']) . ' OS'];
-            }
-
-            $pontosHoras = [];
-            foreach ($dashboard['horas_tecnico'] ?? [] as $ht) {
-                $pontosHoras[] = ['rotulo' => $ht['nome'], 'valor' => (float) $ht['horas'],
-                    'dica' => $ht['nome'] . "\n" . $gn($ht['horas'], 1) . ' h em atendimento' . "\n" . $gn($ht['atendimentos']) . ' atendimentos'];
-            }
-            ?>
-        <section class="pn" aria-labelledby="pn-titulo">
-            <h2 class="pn-titulo" id="pn-titulo">Painel do período</h2>
-            <div class="pn-tiles">
-                <?php foreach ($tiles as [$k, $rot, $dec, $ruim]) :
-                    [$seta, $txt, $cls] = $delta($k, $dec, $ruim); ?>
-                    <div class="pn-tile">
-                        <div class="pn-tile-rot"><?= $e($rot) ?></div>
-                        <div class="pn-tile-valor"><?= $e($gn($dk[$k] ?? 0, $dec)) ?></div>
-                        <div class="pn-tile-delta <?= $cls ?>"><span aria-hidden="true"><?= $seta ?></span> <?= $e($txt) ?></div>
-                    </div>
-                <?php endforeach; ?>
+        }
+        $statusOs = $dashboard['status_os'] ?? [];
+        $pontosStatus = [];
+        foreach ($statusOs as $so) {
+            $pontosStatus[] = ['rotulo' => (string) $so['status'], 'valor' => (int) $so['total'], 'cor' => '#2a78d6', 'dica' => $so['status'] . "\n" . $gn($so['total']) . ' OS'];
+        }
+        $pontosHoras = [];
+        foreach ($dashboard['horas_tecnico'] ?? [] as $ht) {
+            $pontosHoras[] = ['rotulo' => $ht['nome'], 'valor' => (float) $ht['horas'], 'dica' => $ht['nome'] . "\n" . $gn($ht['horas'], 1) . ' h em atendimento' . "\n" . $gn($ht['atendimentos']) . ' atendimentos'];
+        }
+        $figura = 'overflow-x-auto rounded-xl border border-border bg-[#fcfcfb] p-4 text-[#0b0b0b] break-inside-avoid';
+        ?>
+        <section class="flex flex-col gap-4" aria-labelledby="pn-titulo">
+            <h2 id="pn-titulo" class="text-heading-sm text-text">Painel do período</h2>
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <?php foreach ($tiles as [$k, $rot, $dec, $ruim, $icone]) { ?>
+                    <?= component('kpi-card', ['label' => $rot, 'value' => $gn($dk[$k] ?? 0, $dec), 'icon' => $icone, 'accent' => $ruim ? 'warning' : 'neutral', 'caption' => $delta($k, $dec, $ruim)]) ?>
+                <?php } ?>
             </div>
 
-            <div class="pn-grade">
-                <figure class="pn-fig">
-                    <figcaption>Atendimentos por dia</figcaption>
-                    <?= Grafico_svg::colunas($pontosDia, ['titulo' => 'Atendimentos por dia', 'descricao' => 'Colunas com o número de atendimentos em cada dia do período.']) ?>
-                    <details class="pn-tabela">
-                        <summary>Ver como tabela</summary>
-                        <table class="table table-bordered">
-                            <thead><tr><th>Dia</th><th>Atendimentos</th><th>Concluídos</th><th>Horas</th><th>Fotos</th></tr></thead>
-                            <tbody>
-                                <?php foreach ($porDia as $d) : ?>
-                                    <tr><td><?= $e(date('d/m/Y', strtotime($d['dia']))) ?></td><td><?= $e($gn($d['atendimentos'])) ?></td><td><?= $e($gn($d['concluidos'])) ?></td><td><?= $e($gn($d['horas'], 1)) ?></td><td><?= $e($gn($d['fotos'])) ?></td></tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+            <div class="grid gap-4 lg:grid-cols-2">
+                <figure class="<?= e($figura) ?> lg:col-span-2">
+                    <figcaption class="mb-2 text-label-md">Atendimentos por dia</figcaption>
+                    <?= componenteConteudo(new HtmlSeguro(Grafico_svg::colunas($pontosDia, ['titulo' => 'Atendimentos por dia', 'descricao' => 'Colunas com o número de atendimentos em cada dia do período.']))) ?>
+                    <details class="mt-2 print:hidden">
+                        <summary class="cursor-pointer text-caption">Ver como tabela</summary>
+                        <div class="mt-2"><?= component('data-table', ['dense' => true, 'rows' => $porDia, 'caption' => 'Atendimentos por dia', 'columns' => [
+                            ['label' => 'Dia', 'render' => static fn ($d) => date('d/m/Y', strtotime($d['dia']))],
+                            ['label' => 'Atendimentos', 'align' => 'right', 'render' => static fn ($d) => $gn($d['atendimentos'])],
+                            ['label' => 'Concluídos', 'align' => 'right', 'render' => static fn ($d) => $gn($d['concluidos'])],
+                            ['label' => 'Horas', 'align' => 'right', 'render' => static fn ($d) => $gn($d['horas'], 1)],
+                            ['label' => 'Fotos', 'align' => 'right', 'render' => static fn ($d) => $gn($d['fotos'])],
+                        ]]) ?></div>
                     </details>
                 </figure>
 
-                <?php if (! empty($pontosStatus)) : ?>
-                    <figure class="pn-fig">
-                        <figcaption>OS por status atual</figcaption>
-                        <?= Grafico_svg::barrasHorizontais($pontosStatus, ['titulo' => 'OS por status atual', 'descricao' => 'Barras horizontais com a quantidade de OS atendidas no período em cada status atual.']) ?>
-                        <details class="pn-tabela">
-                            <summary>Ver como tabela</summary>
-                            <table class="table table-bordered">
-                                <thead><tr><th>Status</th><th>OS</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($statusOs as $so) : ?>
-                                        <tr><td><?= $e($so['status']) ?></td><td><?= $e($gn($so['total'])) ?></td></tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                <?php if (! empty($pontosStatus)) { ?>
+                    <figure class="<?= e($figura) ?>">
+                        <figcaption class="mb-2 text-label-md">OS por status atual</figcaption>
+                        <?= componenteConteudo(new HtmlSeguro(Grafico_svg::barrasHorizontais($pontosStatus, ['titulo' => 'OS por status atual', 'descricao' => 'Barras horizontais com a quantidade de OS atendidas no período em cada status atual.']))) ?>
+                        <details class="mt-2 print:hidden">
+                            <summary class="cursor-pointer text-caption">Ver como tabela</summary>
+                            <div class="mt-2"><?= component('data-table', ['dense' => true, 'rows' => $statusOs, 'caption' => 'OS por status', 'columns' => [
+                                ['label' => 'Status', 'render' => static fn ($s) => (string) $s['status']],
+                                ['label' => 'OS', 'align' => 'right', 'render' => static fn ($s) => $gn($s['total'])],
+                            ]]) ?></div>
                         </details>
                     </figure>
-                <?php endif; ?>
+                <?php } ?>
 
-                <?php if (! empty($pontosHoras)) : ?>
-                    <figure class="pn-fig">
-                        <figcaption>Horas em atendimento por técnico</figcaption>
-                        <?= Grafico_svg::barrasHorizontais($pontosHoras, ['titulo' => 'Horas em atendimento por técnico', 'descricao' => 'Barras horizontais com as horas em atendimento de cada técnico no período.', 'decimais' => 1, 'sufixo' => ' h']) ?>
-                        <details class="pn-tabela">
-                            <summary>Ver como tabela</summary>
-                            <table class="table table-bordered">
-                                <thead><tr><th>Técnico</th><th>Horas</th><th>Atendimentos</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($dashboard['horas_tecnico'] as $ht) : ?>
-                                        <tr><td><?= $e($ht['nome']) ?></td><td><?= $e($gn($ht['horas'], 1)) ?></td><td><?= $e($gn($ht['atendimentos'])) ?></td></tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                <?php if (! empty($pontosHoras)) { ?>
+                    <figure class="<?= e($figura) ?>">
+                        <figcaption class="mb-2 text-label-md">Horas em atendimento por técnico</figcaption>
+                        <?= componenteConteudo(new HtmlSeguro(Grafico_svg::barrasHorizontais($pontosHoras, ['titulo' => 'Horas em atendimento por técnico', 'descricao' => 'Barras horizontais com as horas em atendimento de cada técnico no período.', 'decimais' => 1, 'sufixo' => ' h']))) ?>
+                        <details class="mt-2 print:hidden">
+                            <summary class="cursor-pointer text-caption">Ver como tabela</summary>
+                            <div class="mt-2"><?= component('data-table', ['dense' => true, 'rows' => $dashboard['horas_tecnico'], 'caption' => 'Horas por técnico', 'columns' => [
+                                ['label' => 'Técnico', 'render' => static fn ($h) => (string) $h['nome']],
+                                ['label' => 'Horas', 'align' => 'right', 'render' => static fn ($h) => $gn($h['horas'], 1)],
+                                ['label' => 'Atendimentos', 'align' => 'right', 'render' => static fn ($h) => $gn($h['atendimentos'])],
+                            ]]) ?></div>
                         </details>
                     </figure>
-                <?php endif; ?>
+                <?php } ?>
             </div>
         </section>
-        <script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/grafico-svg.js"></script>
-        <?php endif; ?>
+        <?= js_lib('grafico-svg') ?>
+    <?php } ?>
 
-        <?php if (! empty($relatorio['tecnicos'])) : ?>
-            <div class="rel-bloco">
-                <div class="rel-bloco-titulo"><h5>Por técnico</h5></div>
-                <div class="ui-tabela-rolagem">
-                    <table class="table table-bordered">
-                        <thead><tr><th>Técnico</th><th>Atendimentos</th><th>Horas</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($relatorio['tecnicos'] as $t) : ?>
-                                <tr><td><?= $e($t['nome']) ?></td><td><?= $fmtNum($t['atendimentos']) ?></td><td><?= $fmtNum($t['horas'], 1) ?></td></tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+    <?php if (! empty($relatorio['tecnicos'])) { ?>
+        <section class="flex flex-col gap-2" aria-labelledby="titulo-por-tecnico">
+            <h2 id="titulo-por-tecnico" class="text-heading-sm text-text">Por técnico</h2>
+            <?= component('data-table', ['caption' => 'Atendimentos por técnico', 'rows' => $relatorio['tecnicos'], 'columns' => [
+                ['label' => 'Técnico', 'render' => static fn ($t) => (string) $t['nome']],
+                ['label' => 'Atendimentos', 'align' => 'right', 'render' => static fn ($t) => $fmtNum($t['atendimentos'])],
+                ['label' => 'Horas', 'align' => 'right', 'render' => static fn ($t) => $fmtNum($t['horas'], 1)],
+            ]]) ?>
+        </section>
+    <?php } ?>
+
+    <?php if (empty($relatorio['os'])) { ?>
+        <?= component('empty-state', ['title' => 'Nenhuma OS atendida neste período', 'message' => 'Escolha outro período ou ajuste os filtros.', 'icon' => 'search-x']) ?>
+    <?php } ?>
+
+    <?php foreach ($relatorio['os'] as $os) { ?>
+        <?php $fg = $fotosPorOs[(int) $os['idOs']] ?? null; ?>
+        <section class="<?= e($caixa) ?> flex flex-col gap-3 break-inside-avoid" aria-labelledby="<?= e('os-' . (int) $os['idOs']) ?>">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 id="<?= e('os-' . (int) $os['idOs']) ?>" class="text-heading-sm text-text">
+                        <?= component('link', ['label' => 'OS #' . (int) $os['idOs'], 'href' => site_url('os/visualizar/' . (int) $os['idOs'])]) ?>
+                        <span class="text-caption font-normal text-muted"><?= e($os['cliente']) ?></span>
+                    </h2>
+                    <?php if (trim((string) ($os['descricao'] ?? '')) !== '') { ?><p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($os['descricao']) ?></p><?php } ?>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <?= component('pill-status', osStatusPillOs((string) $os['status'])) ?>
+                    <?php if (! empty($os['concluida'])) { ?><?= component('pill-status', ['label' => 'Concluída', 'variant' => 'success']) ?><?php } ?>
+                    <?php if (! empty($os['finalizada'])) { ?><?= component('pill-status', ['label' => 'Finalizada', 'variant' => 'azulescuro']) ?><?php } ?>
                 </div>
             </div>
-        <?php endif; ?>
 
-        <?php if (empty($relatorio['os'])) : ?>
-            <div class="widget-box">
-                <div class="ui-vazio"><i class="bx bx-calendar-x"></i><strong>Nenhuma OS atendida neste período</strong>Escolha outro período ou ajuste os filtros.</div>
-            </div>
-        <?php endif; ?>
+            <p class="flex flex-wrap gap-x-4 text-caption text-muted">
+                <span>Atendimentos: <strong class="text-text"><?= e($fmtNum(count($os['atendimentos']))) ?></strong></span>
+                <span>Horas: <strong class="text-text"><?= e($fmtNum($os['horas'], 1)) ?></strong></span>
+                <span>Fotos: <strong class="text-text"><?= e($fmtNum($os['fotos'])) ?></strong></span>
+            </p>
 
-        <?php
-        $fotosPorOs = [];
-        foreach ($fotosPeriodo as $fp) {
-            $fotosPorOs[(int) $fp['idOs']] = $fp;
-        }
-        foreach ($relatorio['os'] as $os) : ?>
-            <section class="rel-projeto">
-                <div class="rel-projeto-cab">
-                    <div>
-                        <h5><a href="<?= site_url('os/visualizar/' . (int) $os['idOs']) ?>">OS #<?= (int) $os['idOs'] ?></a> <small><?= $e($os['cliente']) ?></small></h5>
-                        <?php if (trim((string) ($os['descricao'] ?? '')) !== '') : ?><p><?= $e($os['descricao']) ?></p><?php endif; ?>
-                    </div>
-                    <div>
-                        <span class="ui-selo neutro"><?= $e($os['status']) ?></span>
-                        <?php if (! empty($os['concluida'])) : ?><span class="ui-selo sucesso">Concluída</span><?php endif; ?>
-                        <?php if (! empty($os['finalizada'])) : ?><span class="ui-selo sucesso">Finalizada</span><?php endif; ?>
-                    </div>
+            <?= component('data-table', ['caption' => 'Atendimentos da OS #' . (int) $os['idOs'], 'dense' => true, 'rows' => $os['atendimentos'], 'columns' => [
+                ['label' => 'Entrada', 'nowrap' => true, 'render' => static fn ($a) => $fmtDataHora($a['entrada'])],
+                ['label' => 'Saída', 'nowrap' => true, 'render' => static fn ($a) => ! empty($a['saida']) ? $fmtDataHora($a['saida']) : '—'],
+                ['label' => 'Técnico', 'nowrap' => true, 'render' => static fn ($a) => (string) $a['tecnico']],
+                ['label' => 'Horas', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($a) => $fmtNum($a['horas'], 1)],
+                ['label' => 'Observação', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => static fn ($a) => trim((string) ($a['observacao'] ?? '')) !== '' ? (string) $a['observacao'] : '—'],
+            ]]) ?>
+
+            <?php if ($fotosModo !== '0' && $fg && ! empty($fg['itens'])) { ?>
+                <div>
+                    <h3 class="mb-2 text-label-md text-text">Fotos do período (<?= e($fmtNum($fg['total'])) ?>)</h3>
+                    <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                        <?php foreach ($fg['itens'] as $ft) { ?>
+                            <li class="break-inside-avoid">
+                                <a href="<?= e((string) $ft['url']) ?>" target="_blank" rel="noopener" class="block rounded-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                                    <img src="<?= e((string) $ft['url']) ?>" alt="<?= e((string) $ft['legenda']) ?>" loading="eager" decoding="sync" class="h-36 w-full rounded-md border border-border bg-surface-subtle object-cover print:h-[4.5cm]">
+                                </a>
+                                <p class="mt-1 text-caption font-medium text-text [overflow-wrap:anywhere]"><?= e((string) $ft['legenda']) ?></p>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                    <?php if (($fg['restantes'] ?? 0) > 0) { ?>
+                        <p class="mt-2 text-caption text-muted print:hidden"><?= component('link', ['label' => '+' . $fmtNum($fg['restantes']) . ' fotos (mostrar todas)', 'href' => $link(['fotos' => 'todas'])]) ?></p>
+                    <?php } ?>
                 </div>
-
-                <div class="rel-projeto-corpo">
-                    <div class="rel-totais">
-                        <span>Atendimentos: <strong><?= $fmtNum(count($os['atendimentos'])) ?></strong></span>
-                        <span>Horas: <strong><?= $fmtNum($os['horas'], 1) ?></strong></span>
-                        <span>Fotos: <strong><?= $fmtNum($os['fotos']) ?></strong></span>
-                    </div>
-
-                    <div class="ui-tabela-rolagem">
-                        <table class="table table-bordered">
-                            <thead><tr><th>Entrada</th><th>Saída</th><th>Técnico</th><th>Horas</th><th>Observação</th></tr></thead>
-                            <tbody>
-                                <?php foreach ($os['atendimentos'] as $at) : ?>
-                                    <tr class="rel-registro">
-                                        <td><?= $e($fmtDataHora($at['entrada'])) ?></td>
-                                        <td><?= ! empty($at['saida']) ? $e($fmtDataHora($at['saida'])) : '—' ?></td>
-                                        <td><?= $e($at['tecnico']) ?></td>
-                                        <td><?= $fmtNum($at['horas'], 1) ?></td>
-                                        <td><?= trim((string) ($at['observacao'] ?? '')) !== '' ? nl2br($e($at['observacao'])) : '—' ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <?php $fg = $fotosPorOs[(int) $os['idOs']] ?? null; ?>
-                    <?php if ($fotosModo !== '0' && $fg && ! empty($fg['itens'])) : ?>
-                        <div class="rel-fotos-secao">
-                            <h6 class="rel-sub rel-fotos-cab">Fotos do período (<?= $fmtNum($fg['total']) ?>)</h6>
-                            <div class="rel-fotos-grade">
-                                <?php foreach ($fg['itens'] as $ft) :
-                                    $urlFoto = (string) $ft['url'];
-                                    ?>
-                                    <figure class="rel-fotos-item">
-                                        <a href="<?= $e($urlFoto) ?>" target="_blank" rel="noopener">
-                                            <img class="rel-fotos-img" src="<?= $e($urlFoto) ?>" loading="eager" decoding="sync" alt="<?= $e($ft['legenda']) ?>" />
-                                        </a>
-                                        <figcaption><strong><?= $e($ft['legenda']) ?></strong></figcaption>
-                                    </figure>
-                                <?php endforeach; ?>
-                            </div>
-                            <?php if (($fg['restantes'] ?? 0) > 0) : ?>
-                                <p class="rel-itens"><a href="<?= $e($link(['fotos' => 'todas'])) ?>">+<?= $fmtNum($fg['restantes']) ?> fotos</a> (mostrar todas)</p>
-                            <?php endif; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </section>
-        <?php endforeach; ?>
-    </div>
+            <?php } ?>
+        </section>
+    <?php } ?>
 </div>

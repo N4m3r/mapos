@@ -16,6 +16,7 @@ class Acompanhar extends CI_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('os');
         $this->load->model('acompanhamento_model');
         $this->load->model('os_model');
         $this->load->model('mapos_model');

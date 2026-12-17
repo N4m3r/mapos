@@ -5,220 +5,392 @@ if (! defined('BASEPATH')) {
 }
 
 /**
- * Limite de tentativas de login (ADR-005, S2).
+ * Limite de tentativas de login (#2870).
  *
- * Bloqueia por 15 minutos quando, nos ultimos 15 minutos, houver 5 erros para o
- * mesmo e-mail vindos do mesmo IP, ou 20 erros vindos do mesmo IP (qualquer
- * e-mail). Login certo zera o contador daquele e-mail/IP.
+ *     $this->load->library('Limite_login');
+ *     if ($this->limite_login->bloqueado('usuario', $email, $ip)) { ...mensagem genérica... }
+ *     ...
+ *     $this->limite_login->registrarFalha('usuario', $email, $ip);   // senha errada ou e-mail inexistente
+ *     $this->limite_login->registrarSucesso('usuario', $email);      // login aceito
  *
- * Se a tabela login_tentativas ainda nao existir (migration nao rodada), fica
- * inativo: nunca impede o login por falta de estrutura.
+ * Escopos: `usuario` (painel e API de usuários) e `cliente` (área do cliente e
+ * API do cliente). O painel e a API usam o mesmo escopo, para não somar
+ * tentativas por caminhos diferentes. Mais dois, para ações de quem já tem
+ * sessão ou quer recuperar a senha (#2879): `confirmacao` (senha pedida de novo
+ * para trocar a senha ou mexer no 2FA, por e-mail do usuário logado) e `reset`
+ * (pedidos de recuperação de senha: cada pedido conta como tentativa, por
+ * e-mail e IP; use registrarFalha() a cada pedido).
  *
- * Uso:
- *   if ($espera = $this->limite_login->bloqueado('painel', $email)) { ... aguarde $espera segundos ... }
- *   $this->limite_login->falhou('painel', $email);
- *   $this->limite_login->sucesso('painel', $email);
+ * Cada falha conta em duas chaves: o e-mail informado (exista ou não a conta,
+ * para o bloqueio não revelar quais e-mails têm cadastro) e o IP. Ao chegar ao
+ * limite, a chave fica bloqueada por um tempo que dobra a cada nova falha
+ * (backoff progressivo), até 1 hora. O limite do IP é maior, porque vários
+ * usuários podem sair pelo mesmo IP (NAT de empresa). Sem falhas por
+ * JANELA_SEGUNDOS, o contador recomeça.
+ *
+ * A tabela guarda só um HMAC-SHA256 das chaves, com a encryption_key da
+ * instalação como segredo: sem ela, um dump da tabela não pode ser cruzado com
+ * uma lista de e-mails. Se ela ainda não existir (migration não rodada), o
+ * limite fica desligado e o login segue normal.
  */
 class Limite_login
 {
-    const JANELA_SEGUNDOS = 900;
-    const MAX_POR_EMAIL = 5;
-    const MAX_POR_IP = 20;
+    public const LIMITE_EMAIL = 5;
 
-    /** @var CI_Controller */
-    private $ci;
+    public const LIMITE_IP = 20;
 
-    private $ativo;
+    public const BLOQUEIO_INICIAL_SEGUNDOS = 60;
 
-    public function __construct()
-    {
-        $this->ci = &get_instance();
-        $this->ativo = $this->ci->db->table_exists('login_tentativas');
-    }
+    public const BLOQUEIO_MAXIMO_SEGUNDOS = 3600;
 
-    /** Segundos que faltam para liberar (0 = liberado). */
-    public function bloqueado($contexto, $email)
-    {
-        if (! $this->ativo) {
-            return 0;
-        }
-        $desde = date('Y-m-d H:i:s', time() - self::JANELA_SEGUNDOS);
+    public const JANELA_SEGUNDOS = 3600;
 
-        $porEmail = $this->ci->db->select('COUNT(*) AS total, MAX(criado_em) AS ultima', false)
-            ->where('chave', $this->chave($contexto, $email))
-            ->where('criado_em >=', $desde)
-            ->get('login_tentativas')->row();
-        $porIp = $this->ci->db->select('COUNT(*) AS total, MAX(criado_em) AS ultima', false)
-            ->where('ip', $this->ip())
-            ->where('contexto', $contexto)
-            ->where('criado_em >=', $desde)
-            ->get('login_tentativas')->row();
+    /** Mensagem única para qualquer bloqueio: não diz se foi pelo e-mail ou pelo IP. */
+    public const MENSAGEM = 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.';
 
-        $ultima = null;
-        if ($porEmail && (int) $porEmail->total >= self::MAX_POR_EMAIL) {
-            $ultima = $porEmail->ultima;
-        }
-        if ($porIp && (int) $porIp->total >= self::MAX_POR_IP) {
-            $ultima = max((string) $ultima, (string) $porIp->ultima);
-        }
-        if (! $ultima) {
-            return 0;
-        }
+    private const TABELA = 'login_attempts';
 
-        return max(1, strtotime($ultima) + self::JANELA_SEGUNDOS - time());
-    }
+    private const ESCOPOS = ['usuario', 'cliente', 'confirmacao', 'reset', 'aprovacao'];
 
-    public function falhou($contexto, $email)
-    {
-        if (! $this->ativo) {
-            return;
-        }
-        $this->ci->db->insert('login_tentativas', [
-            'chave' => $this->chave($contexto, $email),
-            'ip' => $this->ip(),
-            'contexto' => $contexto,
-            'criado_em' => date('Y-m-d H:i:s'),
-        ]);
-        log_message('info', "Login errado ({$contexto}) para " . $email . ' do IP ' . $this->ip());
+    private const ROTULOS = ['aprovacao' => 'aprovação de orçamento', 'usuario' => 'painel', 'cliente' => 'área do cliente', 'confirmacao' => 'confirmação de senha', 'reset' => 'recuperação de senha'];
 
-        // Limpeza ocasional de registros antigos
-        if (mt_rand(1, 50) === 1) {
-            $this->ci->db->where('criado_em <', date('Y-m-d H:i:s', time() - 86400))->delete('login_tentativas');
-        }
-    }
+    /** @var mixed Query Builder do CodeIgniter (CI_DB_query_builder) */
+    private $db;
 
-    public function sucesso($contexto, $email)
-    {
-        if (! $this->ativo) {
-            return;
-        }
-        $this->ci->db->where('chave', $this->chave($contexto, $email))->delete('login_tentativas');
-    }
+    /** @var callable(string $tarefa, string $ip): void */
+    private $auditar;
 
-    /** Contextos de login de uma conta de usuario (painel/area do tecnico, app e 2FA). */
-    const CONTEXTOS_USUARIO = ['painel', 'api', '2fa'];
+    /** @var callable(): int */
+    private $relogio;
+
+    private string $segredo;
+
+    private ?bool $ativo = null;
 
     /**
-     * Bloqueios por e-mail em andamento: [email minusculo => segundos que faltam].
+     * @param  array{db?: mixed, auditar?: callable, relogio?: callable, segredo?: string}|null  $opcoes  Para os testes; no framework vem vazio.
+     */
+    public function __construct($opcoes = null)
+    {
+        $opcoes = is_array($opcoes) ? $opcoes : [];
+
+        $this->db = $opcoes['db'] ?? get_instance()->db;
+        $this->auditar = $opcoes['auditar'] ?? [$this, 'auditarNoBanco'];
+        $this->relogio = $opcoes['relogio'] ?? 'time';
+        $this->segredo = (string) ($opcoes['segredo'] ?? config_item('encryption_key'));
+    }
+
+    /**
+     * Tempo de bloqueio, em segundos, para uma chave com $falhas falhas e o
+     * limite $limite: 0 abaixo do limite; depois 1, 2, 4, 8... minutos, até
+     * BLOQUEIO_MAXIMO_SEGUNDOS.
+     */
+    public static function duracaoBloqueio(int $falhas, int $limite): int
+    {
+        if ($falhas < $limite) {
+            return 0;
+        }
+
+        $expoente = min($falhas - $limite, 16);
+
+        return (int) min(self::BLOQUEIO_INICIAL_SEGUNDOS * (2 ** $expoente), self::BLOQUEIO_MAXIMO_SEGUNDOS);
+    }
+
+    /**
+     * Diz se o e-mail ou o IP estão bloqueados agora neste escopo.
+     */
+    public function bloqueado(string $escopo, ?string $email, string $ip): bool
+    {
+        return $this->segundosRestantes($escopo, $email, $ip) > 0;
+    }
+
+    /**
+     * Segundos até o fim do bloqueio mais longo entre o e-mail e o IP; 0 se
+     * nenhum dos dois está bloqueado. A API manda esse valor no Retry-After.
+     */
+    public function segundosRestantes(string $escopo, ?string $email, string $ip): int
+    {
+        if (! $this->ativo()) {
+            return 0;
+        }
+
+        $agora = $this->agora();
+        $restantes = 0;
+
+        foreach ($this->chaves($escopo, $email, $ip) as [$tipo, $chave]) {
+            $linha = $this->linha($escopo, $tipo, $chave);
+            if ($linha && $linha->bloqueado_ate !== null) {
+                $restantes = max($restantes, strtotime($linha->bloqueado_ate) - $agora);
+            }
+        }
+
+        return $restantes;
+    }
+
+    /**
+     * Conta uma falha para o e-mail e o IP. Devolve true se a falha deixou
+     * alguma das chaves bloqueada.
+     */
+    public function registrarFalha(string $escopo, ?string $email, string $ip): bool
+    {
+        if (! $this->ativo()) {
+            return false;
+        }
+
+        $agora = $this->agora();
+        $bloqueou = false;
+
+        foreach ($this->chaves($escopo, $email, $ip) as [$tipo, $chave]) {
+            $limite = $tipo === 'ip' ? self::LIMITE_IP : self::LIMITE_EMAIL;
+            $linha = $this->linha($escopo, $tipo, $chave);
+
+            $falhas = 1;
+            if ($linha) {
+                $recente = strtotime($linha->ultima_falha) > $agora - self::JANELA_SEGUNDOS;
+                $aindaBloqueada = $linha->bloqueado_ate !== null && strtotime($linha->bloqueado_ate) > $agora;
+                $falhas = ($recente || $aindaBloqueada) ? (int) $linha->falhas + 1 : 1;
+            }
+
+            $duracao = self::duracaoBloqueio($falhas, $limite);
+            $dados = [
+                'falhas' => $falhas,
+                'bloqueado_ate' => $duracao > 0 ? date('Y-m-d H:i:s', $agora + $duracao) : null,
+                'ultima_falha' => date('Y-m-d H:i:s', $agora),
+            ];
+
+            if ($linha) {
+                $this->db->where('id', $linha->id)->update(self::TABELA, $dados);
+            } else {
+                $this->db->insert(self::TABELA, $dados + ['escopo' => $escopo, 'tipo' => $tipo, 'chave' => $chave]);
+            }
+
+            if ($duracao > 0) {
+                $bloqueou = true;
+                ($this->auditar)(
+                    sprintf('Login bloqueado por %d min após %d tentativas com falha (%s, por %s)', intdiv($duracao, 60), $falhas, self::ROTULOS[$escopo], $tipo === 'ip' ? 'IP' : 'e-mail'),
+                    $ip
+                );
+            }
+        }
+
+        $this->limparAntigas($agora);
+
+        return $bloqueou;
+    }
+
+    /**
+     * Login aceito: zera o contador do e-mail. O do IP continua, para que um
+     * login válido não libere tentativas contra outras contas.
+     */
+    public function registrarSucesso(string $escopo, ?string $email): void
+    {
+        if (! $this->ativo() || $this->normalizarEmail($email) === '') {
+            return;
+        }
+
+        $this->db
+            ->where('escopo', $this->escopo($escopo))
+            ->where('tipo', 'email')
+            ->where('chave', $this->hash('email', $this->normalizarEmail($email)))
+            ->delete(self::TABELA);
+    }
+
+    /** Escopos de login de uma conta de usuário do painel (usados por bloqueiosPorEmail/liberar). */
+    private const ESCOPOS_USUARIO = ['usuario', 'confirmacao'];
+
+    /**
+     * Bloqueios por e-mail em andamento: [email minúsculo => segundos que faltam].
+     * Usado na lista de usuários (fork) para mostrar quem está bloqueado.
      *
-     * A chave gravada e sha1(contexto|email|ip), entao ela e recalculada para
-     * cada IP que errou na janela (poucos, porque a tabela e limpa sempre).
-     *
-     * @param array<int, string> $emails
-     *
+     * @param  array<int, string>  $emails
      * @return array<string, int>
      */
-    public function bloqueiosPorEmail(array $emails)
+    public function bloqueiosPorEmail(array $emails): array
     {
-        if (! $this->ativo || empty($emails)) {
-            return [];
-        }
-        $desde = date('Y-m-d H:i:s', time() - self::JANELA_SEGUNDOS);
-        $mapa = $this->mapaDeChaves($emails, $desde);
-        if (empty($mapa)) {
+        if (! $this->ativo()) {
             return [];
         }
 
-        $linhas = $this->ci->db->select('chave, COUNT(*) AS total, MAX(criado_em) AS ultima', false)
-            ->where_in('chave', array_keys($mapa))
-            ->where('criado_em >=', $desde)
-            ->group_by('chave')
-            ->get('login_tentativas')->result();
-
+        $agora = $this->agora();
         $bloqueios = [];
-        foreach ($linhas as $linha) {
-            if ((int) $linha->total < self::MAX_POR_EMAIL) {
+
+        foreach ($emails as $email) {
+            $normalizado = $this->normalizarEmail($email);
+            if ($normalizado === '') {
                 continue;
             }
-            $email = $mapa[$linha->chave];
-            $resta = max(1, strtotime($linha->ultima) + self::JANELA_SEGUNDOS - time());
-            $bloqueios[$email] = max($bloqueios[$email] ?? 0, $resta);
+
+            foreach (self::ESCOPOS_USUARIO as $escopo) {
+                $linha = $this->linha($escopo, 'email', $this->hash('email', $normalizado));
+                if ($linha && $linha->bloqueado_ate !== null) {
+                    $resta = strtotime($linha->bloqueado_ate) - $agora;
+                    if ($resta > 0) {
+                        $bloqueios[$normalizado] = max($bloqueios[$normalizado] ?? 0, $resta);
+                    }
+                }
+            }
         }
 
         return $bloqueios;
     }
 
     /**
-     * Libera o login da conta antes dos 15 minutos: apaga os erros gravados
-     * para o e-mail (de qualquer IP) e, nos IPs de onde ela errou, o contador
-     * por IP daquele contexto, que tambem bloqueia.
+     * Libera o login da conta antes do fim do bloqueio: apaga os contadores do e-mail
+     * (o contador por IP guarda só o hash do IP e expira sozinho).
      *
      * @return int registros apagados
      */
-    public function liberar($email)
+    public function liberar($email): int
     {
-        if (! $this->ativo || trim((string) $email) === '') {
-            return 0;
-        }
-        $mapa = $this->mapaDeChaves([$email], null);
-        if (empty($mapa)) {
+        $normalizado = $this->normalizarEmail($email);
+        if (! $this->ativo() || $normalizado === '') {
             return 0;
         }
 
-        $origens = $this->ci->db->select('DISTINCT ip, contexto', false)
-            ->where_in('chave', array_keys($mapa))
-            ->get('login_tentativas')->result();
+        $this->db
+            ->where_in('escopo', self::ESCOPOS_USUARIO)
+            ->where('tipo', 'email')
+            ->where('chave', $this->hash('email', $normalizado))
+            ->delete(self::TABELA);
 
-        $this->ci->db->where_in('chave', array_keys($mapa))->delete('login_tentativas');
-        $apagados = (int) $this->ci->db->affected_rows();
-
-        foreach ($origens as $origem) {
-            $this->ci->db->where('ip', $origem->ip)->where('contexto', $origem->contexto)->delete('login_tentativas');
-            $apagados += (int) $this->ci->db->affected_rows();
-        }
-
-        return $apagados;
+        return (int) $this->db->affected_rows();
     }
 
-    /**
-     * [chave => email minusculo] para cada e-mail x contexto de usuario x IP
-     * que aparece na tabela (desde $desde, ou em todo o historico).
-     *
-     * @param array<int, string> $emails
-     *
-     * @return array<string, string>
-     */
-    private function mapaDeChaves(array $emails, $desde)
+    /** Mensagem para quem está bloqueado, com o tempo que falta (compat. fork). */
+    public function mensagem($segundos): string
     {
-        $this->ci->db->select('DISTINCT ip', false)->where_in('contexto', self::CONTEXTOS_USUARIO);
-        if ($desde !== null) {
-            $this->ci->db->where('criado_em >=', $desde);
-        }
-        $ips = array_map(static function ($linha) {
-            return (string) $linha->ip;
-        }, $this->ci->db->get('login_tentativas')->result());
-
-        $mapa = [];
-        foreach ($emails as $email) {
-            $email = mb_strtolower(trim((string) $email));
-            if ($email === '') {
-                continue;
-            }
-            foreach (self::CONTEXTOS_USUARIO as $contexto) {
-                foreach ($ips as $ip) {
-                    $mapa[sha1($contexto . '|' . $email . '|' . $ip)] = $email;
-                }
-            }
-        }
-
-        return $mapa;
-    }
-
-    /** Mensagem padrao para o usuario bloqueado. */
-    public function mensagem($segundos)
-    {
-        $minutos = (int) ceil($segundos / 60);
+        $minutos = max(1, (int) ceil(((int) $segundos) / 60));
 
         return 'Muitas tentativas de acesso. Aguarde ' . $minutos . ' minuto' . ($minutos > 1 ? 's' : '') . ' e tente novamente.';
     }
 
-    private function chave($contexto, $email)
+    /** Resultado de confirmarSenha(). */
+    public const SENHA_OK = 'ok';
+
+    public const SENHA_ERRADA = 'errada';
+
+    public const SENHA_BLOQUEADA = 'bloqueada';
+
+    /**
+     * Confere a senha de quem já está logado (trocar a senha, mexer no 2FA)
+     * com o limite de tentativas do escopo `confirmacao` (#2879): bloqueado,
+     * nem confere; senha errada conta uma falha; certa zera o contador.
+     *
+     * @return self::SENHA_*
+     */
+    public function confirmarSenha(string $email, string $ip, string $senha, string $hash): string
     {
-        return sha1($contexto . '|' . mb_strtolower(trim((string) $email)) . '|' . $this->ip());
+        if ($this->bloqueado('confirmacao', $email, $ip)) {
+            return self::SENHA_BLOQUEADA;
+        }
+
+        // Requisição sem senha (GET, formulário vazio) não é tentativa: não conta,
+        // para uma página de terceiros não gastar as tentativas de quem está logado.
+        if ($senha === '') {
+            return self::SENHA_ERRADA;
+        }
+
+        if (! password_verify($senha, $hash)) {
+            $this->registrarFalha('confirmacao', $email, $ip);
+
+            return self::SENHA_ERRADA;
+        }
+
+        $this->registrarSucesso('confirmacao', $email);
+
+        return self::SENHA_OK;
     }
 
-    private function ip()
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
+    private function chaves(string $escopo, ?string $email, string $ip): array
     {
-        return (string) $this->ci->input->ip_address();
+        $this->escopo($escopo);
+
+        $chaves = [['ip', $this->hash('ip', trim($ip))]];
+        $emailNormalizado = $this->normalizarEmail($email);
+        if ($emailNormalizado !== '') {
+            array_unshift($chaves, ['email', $this->hash('email', $emailNormalizado)]);
+        }
+
+        return $chaves;
+    }
+
+    private function escopo(string $escopo): string
+    {
+        if (! in_array($escopo, self::ESCOPOS, true)) {
+            throw new InvalidArgumentException("Escopo de login desconhecido: {$escopo}");
+        }
+
+        return $escopo;
+    }
+
+    private function normalizarEmail(?string $email): string
+    {
+        return mb_strtolower(trim((string) $email));
+    }
+
+    private function hash(string $tipo, string $valor): string
+    {
+        $dado = $tipo . '|' . $valor;
+
+        // Sem encryption_key configurada, cai no SHA-256 simples.
+        return $this->segredo !== '' ? hash_hmac('sha256', $dado, $this->segredo) : hash('sha256', $dado);
+    }
+
+    private function linha(string $escopo, string $tipo, string $chave): ?object
+    {
+        $linha = $this->db
+            ->where('escopo', $escopo)
+            ->where('tipo', $tipo)
+            ->where('chave', $chave)
+            ->limit(1)
+            ->get(self::TABELA)
+            ->row();
+
+        return $linha ?: null;
+    }
+
+    /** Apaga as linhas paradas há mais de um dia e sem bloqueio vigente. */
+    private function limparAntigas(int $agora): void
+    {
+        $this->db
+            ->where('ultima_falha <', date('Y-m-d H:i:s', $agora - 86400))
+            ->group_start()
+            ->where('bloqueado_ate', null)
+            ->or_where('bloqueado_ate <', date('Y-m-d H:i:s', $agora))
+            ->group_end()
+            ->delete(self::TABELA);
+    }
+
+    private function ativo(): bool
+    {
+        if ($this->ativo === null) {
+            $this->ativo = $this->db->table_exists(self::TABELA);
+            if (! $this->ativo && function_exists('log_message')) {
+                log_message('error', 'Limite de login desligado: rode as migrations (tabela ' . self::TABELA . ' não existe).');
+            }
+        }
+
+        return $this->ativo;
+    }
+
+    private function agora(): int
+    {
+        return (int) ($this->relogio)();
+    }
+
+    private function auditarNoBanco(string $tarefa, string $ip): void
+    {
+        $ci = get_instance();
+        $ci->load->model('Audit_model');
+        $ci->Audit_model->add([
+            'usuario' => 'Sistema',
+            'tarefa' => $tarefa,
+            'data' => date('Y-m-d'),
+            'hora' => date('H:i:s'),
+            'ip' => $ip,
+        ]);
     }
 }

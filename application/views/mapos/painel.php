@@ -1,492 +1,367 @@
 <?php
-// Painel inicial (Mapos::index). Dados montados em Painel_model / Painel_inicio.
-$e = fn ($v) => html_escape((string) ($v ?? ''));
-$perm = $this->session->userdata('permissao');
-$pode = fn ($atividade) => $this->permission->checkPermission($perm, $atividade);
-$moeda = fn ($v) => Painel_inicio::moeda($v);
-$num = fn ($v, $d = 0) => Painel_inicio::numero($v, $d);
+/**
+ * Painel inicial (#2847), com os componentes da v5.
+ *
+ * - Botão de olho no cabeçalho (#3022): oculta os valores em dinheiro
+ *   (saldo, balanço, lançamentos), só neste navegador.
+ * - Cards de resumo (kpi-card): OS em andamento, orçamentos, vendas em aberto
+ *   e saldo do mês. Cada um só com a permissão de ver o módulo.
+ * - Agenda das entregas de OS (FullCalendar 6), com filtro de status; o
+ *   evento abre um modal com os dados da OS.
+ * - Balanço do ano (receitas, despesas e saldo por mês) e OS por status,
+ *   em Chart.js 4. Os números vão para o módulo em page_data e também numa
+ *   tabela para leitores de tela.
+ * - Listas do que pede atenção: OS em andamento, vendas em aberto,
+ *   lançamentos a vencer e estoque baixo.
+ *
+ * O módulo painel/painel carrega o Chart.js e o FullCalendar de
+ * assets/vendor só quando a tela tem gráfico ou agenda.
+ *
+ * @var string              $hoje
+ * @var array<string, bool> $pode
+ * @var bool                 $instalador_no_servidor Pasta install/ ainda existe (aviso a quem tem cSistema)
+ * @var list<string>         $avisos_sistema Migrations pendentes e .env com valores antigos (só para quem tem cSistema)
+ * @var array|null           $avisoJanelaIbscbs Janela de opção IBS/CBS do Simples perto de abrir ou aberta (só para quem tem cNfe)
+ */
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 
-require_once APPPATH . 'libraries/Grafico_svg.php';
+// Cor da bolinha de contagem de cada aba, na variante do status (facilita
+// identificar o status pela cor). Classes com nome completo para o Tailwind
+// enxergar; variantes azulescuro/roxo só existem com as cores de status novas.
+$contagemAbaCor = [
+    'success' => 'bg-success-soft text-success-ink',
+    'warning' => 'bg-warning-soft text-warning-ink',
+    'danger' => 'bg-danger-soft text-danger-ink',
+    'info' => 'bg-info-soft text-info-ink',
+    'progress' => 'bg-progress-soft text-progress-ink',
+    'neutral' => 'bg-neutral-soft text-neutral-ink',
+    'azulescuro' => 'bg-azulescuro-soft text-azulescuro-ink',
+    'roxo' => 'bg-roxo-soft text-roxo-ink',
+];
+$contagemAbaClasse = static fn (string $variante): string => 'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold leading-5 tabular-nums ' . ($contagemAbaCor[$variante] ?? $contagemAbaCor['neutral']);
 
-$hora = (int) date('H');
-$saudacao = $hora < 12 ? 'Bom dia' : ($hora < 18 ? 'Boa tarde' : 'Boa noite');
-$ehHoje = date('d/m/Y');
-// Central de atendimento exige eOs; sem isso, o indicador cai na lista simples
-$rotaAgenda = $pode('eOs') ? 'os/atribuir' : 'os';
+// Tendência e sparkline do "Saldo do mês": só quando a série do ano (balanço)
+// está disponível e é o ano atual.
+$saldoTrend = null;
+$saldoSpark = null;
+if ($pode['lancamentos'] && $pode['balanco'] && isset($balanco['saldo'], $ano) && (int) $ano === (int) date('Y')) {
+    $idxMes = (int) date('n') - 1;
+    $inicioMes = max(0, $idxMes - 5);
+    $trechoSaldo = array_slice($balanco['saldo'], $inicioMes, $idxMes - $inicioMes + 1);
+    $saldoSpark = count($trechoSaldo) >= 2 ? $trechoSaldo : null;
+    if ($idxMes > 0) {
+        $saldoTrend = tendenciaKpi($mes['saldo'], $balanco['saldo'][$idxMes - 1], true, 'vs. mês anterior');
+    }
+}
 
-// Blocos que a permissao libera (o controller deixa null no que nao libera)
-$temConteudo = $pode('vOs') || $pi_pendentes !== null || $pi_estoque !== null || $pi_vendas_mes !== null;
-$colunaEsquerda = $pode('vOs') || $pi_pendentes !== null;
-$colunaDireita = $pode('vOs') || ($pi_mes !== null && ! empty($pi_meses)) || $pi_estoque !== null;
+// Cards clicáveis com acento de status (kpi-card, prop accent).
+$kpis = [];
+if ($pode['os']) {
+    $aguardando = (int) ($os_por_status['Aguardando Peças'] ?? 0);
+    $kpis[] = [
+        'label' => 'OS em andamento',
+        'value' => painelSomar($os_por_status, PAINEL_OS_ANDAMENTO),
+        'icon' => 'wrench',
+        'accent' => 'progress',
+        'href' => site_url('os') . listagemQuery(['status' => 'andamento']),
+        'caption' => $aguardando === 0 ? 'Nenhuma aguardando peças' : $aguardando . ' aguardando peças',
+    ];
+    $kpis[] = [
+        'label' => 'Orçamentos',
+        'value' => painelSomar($os_por_status, PAINEL_OS_ORCAMENTO),
+        'icon' => 'file-text',
+        'accent' => 'info',
+        'href' => site_url('os') . listagemQuery(['status' => 'orcamento']),
+        'caption' => 'Em orçamento ou negociação',
+    ];
+}
+if ($pode['vendas']) {
+    $kpis[] = [
+        'label' => 'Vendas em aberto',
+        'value' => painelSomar($vendas_por_status, PAINEL_VENDAS_ABERTAS),
+        'icon' => 'shopping-cart',
+        'accent' => 'success',
+        'href' => site_url('vendas') . listagemQuery(['status' => 'abertas']),
+        'caption' => 'Ainda não faturadas',
+    ];
+}
+if ($pode['lancamentos']) {
+    $kpis[] = [
+        'label' => 'Saldo do mês',
+        'value' => dinheiro($mes['saldo']),
+        'icon' => 'circle-dollar-sign',
+        'accent' => 'info',
+        'href' => site_url('financeiro/lancamentos') . listagemQuery(['periodo' => 'mes']),
+        'caption' => 'A receber: ' . dinheiro($visao_geral['a_receber']),
+        'sensitive' => true,
+        'trend' => $saldoTrend,
+        'spark' => $saldoSpark,
+    ];
+}
 
-$atalhos = [];
-if ($pode('aCliente')) {
-    $atalhos[] = ['clientes/adicionar', 'bx-user-plus', 'Novo cliente'];
+$dadosDoModulo = [];
+if ($pode['balanco']) {
+    $dadosDoModulo['balanco'] = $balanco;
 }
-if ($pode('aOs')) {
-    $atalhos[] = ['os/adicionar', 'bx-file-blank', 'Nova OS'];
+if ($pode['os']) {
+    $dadosDoModulo['os'] = $os_grafico;
 }
-if ($pode('aVenda')) {
-    $atalhos[] = ['pdv', 'bx-store-alt', 'PDV'];
-}
-if ($pode('vLancamento')) {
-    $atalhos[] = ['financeiro/lancamentos', 'bx-wallet', 'Lançamentos'];
-}
-if ($pode('vOs')) {
-    $atalhos[] = ['agenda', 'bx-calendar', 'Agenda'];
-}
-if ($pode('rOs')) {
-    $atalhos[] = ['relatorioos', 'bx-bar-chart', 'OS realizadas'];
-}
-if ($pode('vDashboard') && $pode('rOs')) {
-    $atalhos[] = ['painelgerencial', 'bx-line-chart', 'Painel gerencial'];
-}
-if ($pode('rProduto')) {
-    $atalhos[] = ['comprasugerida', 'bx-cart', 'Compra sugerida'];
-}
-$temAtalhos = (bool) $atalhos;
-$colunaDireita = $colunaDireita || $temAtalhos;
-
-$rotuloPrazo = function ($data) {
-    [$texto, $tom] = Painel_inicio::prazo($data);
-
-    return '<span class="pi-prazo ' . ($tom ?: 'neutro') . '">' . html_escape($texto) . '</span>';
-};
 ?>
-
-<link rel="stylesheet" href="<?= base_url('assets/css/painel-inicio.css') ?>?v=<?= asset_versao('assets/css/painel-inicio.css', '1') ?>" />
-<?php /* Contraste dos graficos SVG nos temas escuros (mesmas regras dos relatorios) */ ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/relatorios-escuro.css') ?>?v=<?= asset_versao('assets/css/relatorios-escuro.css') ?>" />
-
-<?php if (! empty($avisoJanelaIbscbs)) {
-    $jn = $avisoJanelaIbscbs; ?>
-    <div class="ui-dica alerta">
-        <i class="bx bx-calendar-exclamation"></i>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('painel/painel') ?>>
+    <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
-            <strong><?= $e($jn['rotulo']) ?>:</strong>
-            <?= $jn['aberta'] ? 'aberta até ' . date('d/m/Y', strtotime($jn['fim'])) : 'abre em ' . date('d/m/Y', strtotime($jn['inicio'])) ?>.
-            <a href="<?= site_url('nfe/configuracoes') ?>">Ver em Configurações Fiscais</a>
+            <h1 class="font-display text-heading-xl text-text">Painel</h1>
+            <p class="text-caption text-muted"><?= e(ucfirst(painelDataPorExtenso($hoje))) ?></p>
         </div>
-    </div>
-<?php } ?>
-
-<div class="pi">
-
-    <div class="ui-cabecalho">
-        <div class="pi-saudacao">
-            <span class="pi-avatar" aria-hidden="true"><?= $e($pi_iniciais) ?></span>
+        <?php if ($pode['lancamentos'] || $pode['balanco']) { ?>
+            <?php // Os dois botões se alternam por CSS (html[data-valores]); o módulo só troca o atributo e guarda a escolha no navegador.?>
             <div>
-                <h1 class="ui-titulo"><?= $e($saudacao) ?>, <?= $e($pi_nome) ?></h1>
-                <p class="ui-subtitulo"><?= $e($ehHoje) ?> · o que precisa da sua atenção hoje, em uma tela só.</p>
+                <?= component('button', ['label' => 'Ocultar valores', 'icon' => 'eye-off', 'variant' => 'ghost', 'class' => 'painel-valores-ocultar', 'attrs' => ['data-valores-alternar' => true]]) ?>
+                <?= component('button', ['label' => 'Mostrar valores', 'icon' => 'eye', 'variant' => 'ghost', 'class' => 'painel-valores-mostrar', 'attrs' => ['data-valores-alternar' => true]]) ?>
             </div>
-        </div>
-        <div class="ui-acoes">
-            <?php if ($pode('aOs')) { ?>
-                <a href="<?= site_url('os/adicionar') ?>" class="button btn btn-success">
-                    <span class="button__icon"><i class="bx bx-plus-circle"></i></span><span class="button__text2">Nova OS</span>
-                </a>
-            <?php } ?>
-            <?php if ($pode('eOs')) { ?>
-                <a href="<?= site_url('os/atribuir') ?>" class="button btn btn-dark">
-                    <span class="button__icon"><i class="bx bx-headphone"></i></span><span class="button__text2">Central de atendimento</span>
-                </a>
-            <?php } ?>
-        </div>
-    </div>
-
-    <!-- Indicadores -->
-    <?php if ($temConteudo) { ?>
-    <div class="pi-kpis">
-        <?php if ($pode('vOs')) { ?>
-            <a class="pi-kpi info" href="<?= site_url('os') ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">OS em aberto</span>
-                    <i class="bx bx-file pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $num($pi_em_aberto) ?></div>
-                <div class="pi-kpi-extra"><?= $num($pi_movimento['os']) ?> abertas hoje</div>
-            </a>
-            <a class="pi-kpi <?= (int) $pi_agenda['atrasadas'] > 0 ? 'perigo' : '' ?>" href="<?= site_url($rotaAgenda) ?><?= $pode('eOs') ? '?aba=atrasados' : '' ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">Atrasadas</span>
-                    <i class="bx bx-error-circle pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $num($pi_agenda['atrasadas']) ?></div>
-                <div class="pi-kpi-extra">data combinada já venceu</div>
-            </a>
-            <a class="pi-kpi <?= (int) $pi_agenda['hoje'] > 0 ? 'alerta' : '' ?>" href="<?= site_url($rotaAgenda) ?><?= $pode('eOs') ? '?aba=hoje' : '' ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">Para hoje</span>
-                    <i class="bx bx-calendar-star pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $num($pi_agenda['hoje']) ?></div>
-                <div class="pi-kpi-extra">visitas marcadas</div>
-            </a>
         <?php } ?>
+    </header>
 
-        <?php if ($pi_mes !== null) { ?>
-            <a class="pi-kpi <?= $pi_mes['liquido'] >= 0 ? 'sucesso' : 'perigo' ?>" href="<?= site_url('financeiro/lancamentos') ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">Resultado do mês</span>
-                    <i class="bx bx-line-chart pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $moeda($pi_mes['liquido']) ?></div>
-                <div class="pi-kpi-extra"><?= $moeda($pi_mes['receita']) ?> entrou · <?= $moeda($pi_mes['despesa']) ?> saiu</div>
-            </a>
-        <?php } ?>
-
-        <?php if ($pi_pendentes !== null) { ?>
-            <a class="pi-kpi <?= $pi_pendentes['receita_vencida'] > 0 ? 'perigo' : '' ?>" href="<?= site_url('financeiro/lancamentos') ?>?status=0">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">A receber vencido</span>
-                    <i class="bx bx-money pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $moeda($pi_pendentes['receita_vencida']) ?></div>
-                <div class="pi-kpi-extra"><?= $moeda($pi_pendentes['receita_avencer']) ?> ainda vai vencer</div>
-            </a>
-            <a class="pi-kpi <?= $pi_pendentes['despesa_vencida'] > 0 ? 'alerta' : '' ?>" href="<?= site_url('financeiro/lancamentos') ?>?tipo=despesa&status=0">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">A pagar vencido</span>
-                    <i class="bx bx-receipt pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $moeda($pi_pendentes['despesa_vencida']) ?></div>
-                <div class="pi-kpi-extra"><?= $num($pi_pendentes['itens']) ?> lançamentos pendentes</div>
-            </a>
-        <?php } ?>
-
-        <?php if ($pi_vendas_mes !== null) { ?>
-            <a class="pi-kpi" href="<?= site_url('vendas') ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">Vendas do mês</span>
-                    <i class="bx bx-cart-alt pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $num($pi_vendas_mes['quantidade']) ?></div>
-                <div class="pi-kpi-extra"><?= $moeda($pi_vendas_mes['total']) ?> em vendas</div>
-            </a>
-        <?php } ?>
-
-        <?php if ($pi_estoque !== null) { ?>
-            <a class="pi-kpi <?= (int) $pi_estoque['total'] > 0 ? 'alerta' : 'sucesso' ?>" href="<?= site_url('produtos') ?>">
-                <div class="pi-kpi-topo">
-                    <span class="pi-kpi-rotulo">Estoque no mínimo</span>
-                    <i class="bx bx-package pi-kpi-icone" aria-hidden="true"></i>
-                </div>
-                <div class="pi-kpi-valor"><?= $num($pi_estoque['total']) ?></div>
-                <div class="pi-kpi-extra">produtos para repor</div>
-            </a>
-        <?php } ?>
-    </div>
+    <?php foreach ($avisos_sistema ?? [] as $aviso) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => $aviso]) ?>
     <?php } ?>
 
-    <?php // Perfil sem nenhuma permissao dos blocos: explica em vez de pagina vazia ?>
-    <?php if (! $temConteudo) { ?>
-        <div class="widget-box pi-vazio">
-            <i class="bx bx-lock-alt"></i>
-            <strong>Seu perfil ainda não tem acesso aos indicadores</strong>
-            Peça ao administrador para liberar as permissões de OS, financeiro ou estoque. Enquanto isso, use o menu lateral.
+    <?php if (! empty($avisoJanelaIbscbs)) { ?>
+        <?php $janela = $avisoJanelaIbscbs; ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => [
+            $janela['rotulo'] . ': ' . ($janela['aberta'] ? 'aberta até ' . date('d/m/Y', strtotime($janela['fim'])) : 'abre em ' . date('d/m/Y', strtotime($janela['inicio']))) . '. ',
+            component('link', ['label' => 'Ver em Configurações Fiscais', 'href' => site_url('nfe/configuracoes')]),
+        ]]) ?>
+    <?php } ?>
+
+    <?php if (! empty($instalador_no_servidor)) { ?>
+        <?= component('alert', ['variant' => 'warning', 'message' => 'A pasta install ainda está no servidor. Ela já não funciona, mas apague-a do servidor para não deixar arquivos desnecessários expostos.']) ?>
+    <?php } ?>
+
+    <?php if ($kpis !== []) { ?>
+        <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <?php foreach ($kpis as $kpi) { ?>
+                <?= component('kpi-card', $kpi) ?>
+            <?php } ?>
         </div>
     <?php } ?>
 
-    <?php if ($colunaEsquerda || $colunaDireita) { ?>
-    <div class="pi-grade<?= $colunaEsquerda && $colunaDireita ? '' : ' uma-coluna' ?>">
-        <?php if ($colunaEsquerda) { ?>
-        <div class="pi-pilha">
-
-            <!-- Precisa de você -->
-            <?php if ($pode('vOs')) { ?>
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-error"></i></span>
-                        <h5>Precisa de você</h5>
+    <?php if ($pode['os']) { ?>
+        <div class="grid gap-4 xl:grid-cols-3">
+            <section class="<?= e($caixa) ?> min-w-0 xl:col-span-2" aria-labelledby="titulo-agenda">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h2 id="titulo-agenda" class="text-heading-sm text-text">Agenda de entregas</h2>
+                        <p class="text-caption text-muted">OS pela data final. Clique numa OS para ver os detalhes.</p>
                     </div>
-                    <div class="widget-content">
-                        <div class="pi-sec-topo">
-                            <div class="pi-sec-titulo"><i class="bx bx-list-ul"></i> OS em aberto <span class="pi-sec-contagem">(<?= $num(count($pi_os)) ?>)</span></div>
-                            <a class="pi-ver-tudo" href="<?= site_url('os') ?>">Ver todas <i class="bx bx-right-arrow-alt"></i></a>
-                        </div>
-
-                        <?php if (empty($pi_os)) { ?>
-                            <div class="ui-vazio">
-                                <i class="bx bx-check-circle"></i>
-                                <strong>Nada pendente</strong>
-                                Nenhuma OS em aberto agora. Bom momento para adiantar o resto.
-                            </div>
-                        <?php } else { ?>
-                            <ul class="pi-lista">
-                                <?php foreach ($pi_os as $os) {
-                                    $dataCombinada = $os->data_agendamento ?? null;
-                                    if (empty($dataCombinada)) {
-                                        $dataCombinada = $os->dataFinal ?: $os->dataInicial;
-                                    }
-                                    $tom = Painel_inicio::tom($os->status);
-                                    $fone = preg_replace('/\D/', '', (string) ($os->celular ?: $os->telefone));
-                                    ?>
-                                    <li>
-                                        <div class="pi-os">
-                                            <div class="pi-os-corpo">
-                                                <div class="pi-os-titulo">
-                                                    <span class="pi-os-num">OS #<?= (int) $os->idOs ?></span>
-                                                    <span class="ui-selo <?= $e($tom) ?>"><i class="bx <?= $e(Painel_inicio::icone($os->status)) ?>"></i> <?= $e($os->status) ?></span>
-                                                    <?= $rotuloPrazo($dataCombinada) ?>
-                                                </div>
-                                                <div class="pi-os-meta">
-                                                    <span class="pi-os-cliente" title="<?= $e($os->nomeCliente) ?>"><i class="bx bx-user"></i> <?= $e($os->nomeCliente) ?></span>
-                                                    <?php if (! empty($os->nome_tecnico)) { ?>
-                                                        <span><i class="bx bx-wrench"></i> <?= $e($os->nome_tecnico) ?></span>
-                                                    <?php } elseif (property_exists($os, 'tecnico_responsavel') && empty($os->tecnico_responsavel)) { ?>
-                                                        <span><i class="bx bx-user-x"></i> Sem técnico</span>
-                                                    <?php } ?>
-                                                </div>
-                                            </div>
-                                            <div class="pi-os-acoes">
-                                                <a href="<?= site_url('os/visualizar/' . (int) $os->idOs) ?>" class="btn-nwe" title="Ver OS <?= (int) $os->idOs ?>" aria-label="Ver OS <?= (int) $os->idOs ?>"><i class="bx bx-show"></i></a>
-                                                <?php if ($fone !== '') { ?>
-                                                    <a href="https://wa.me/<?= $e(strlen($fone) <= 11 ? '55' . $fone : $fone) ?>" target="_blank" rel="noopener" class="btn-nwe3" title="WhatsApp do cliente" aria-label="WhatsApp do cliente"><i class="bx bxl-whatsapp"></i></a>
-                                                <?php } ?>
-                                            </div>
-                                        </div>
-                                    </li>
-                                <?php } ?>
-                            </ul>
-                        <?php } ?>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <!-- Situação das OS -->
-            <?php if ($pode('vOs')) { ?>
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-pie-chart-alt-2"></i></span>
-                        <h5>Situação das OS</h5>
-                    </div>
-                    <div class="widget-content">
-                        <div class="pi-status">
-                            <?php foreach ($pi_status as $linha) { ?>
-                                <a class="pi-status-item <?= $linha['total'] === 0 ? 'vazia' : '' ?>" href="<?= $linha['total'] === 0 ? site_url('os') : site_url('os/gerenciar') . '?status=' . rawurlencode($linha['status']) ?>">
-                                    <span class="pi-status-nome"><?= $e($linha['status']) ?></span>
-                                    <span class="pi-status-total"><?= $num($linha['total']) ?></span>
-                                </a>
-                            <?php } ?>
-                        </div>
-
-                        <?php if (! empty($pi_status_pontos)) { ?>
-                            <figure class="pi-grafico" style="margin-top:14px">
-                                <figcaption>Quantidade por status</figcaption>
-                                <?= Grafico_svg::barrasHorizontais($pi_status_pontos, [
-                                    'titulo' => 'OS por status atual',
-                                    'descricao' => 'Barras horizontais com a quantidade de ordens de serviço em cada status.',
-                                ]) ?>
-                            </figure>
-                        <?php } ?>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <!-- Fila de cobrança -->
-            <?php if ($pi_pendentes !== null) { ?>
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-time-five"></i></span>
-                        <h5>Cobrança atrasada</h5>
-                    </div>
-                    <div class="widget-content">
-                        <div class="pi-totais">
-                            <div class="pi-total">
-                                <div class="pi-total-rot">Receber vencido</div>
-                                <div class="pi-total-val receita"><?= $moeda($pi_pendentes['receita_vencida']) ?></div>
-                            </div>
-                            <div class="pi-total">
-                                <div class="pi-total-rot">Pagar vencido</div>
-                                <div class="pi-total-val despesa"><?= $moeda($pi_pendentes['despesa_vencida']) ?></div>
-                            </div>
-                        </div>
-
-                        <?php if (empty($pi_cobrar)) { ?>
-                            <div class="ui-vazio" style="padding:18px 8px">
-                                <i class="bx bx-check-circle"></i>
-                                <strong>Nada vencido</strong>
-                                Nenhum lançamento em atraso.
-                            </div>
-                        <?php } else { ?>
-                            <ul class="pi-lista">
-                                <?php foreach ($pi_cobrar as $lanc) {
-                                    $liquido = Painel_inicio::valorLancamento($lanc); ?>
-                                    <li>
-                                        <div class="pi-lanc">
-                                            <div class="pi-lanc-corpo">
-                                                <div class="pi-lanc-desc" title="<?= $e($lanc->descricao) ?>"><?= $e($lanc->descricao ?: ucfirst($lanc->tipo)) ?></div>
-                                                <div class="pi-lanc-quem">
-                                                    <?= $e($lanc->cliente_fornecedor ?: '—') ?> ·
-                                                    <?= $rotuloPrazo($lanc->data_vencimento) ?>
-                                                </div>
-                                            </div>
-                                            <div class="pi-lanc-valor <?= $lanc->tipo === 'receita' ? 'receita' : 'despesa' ?>">
-                                                <?= $moeda($liquido) ?>
-                                            </div>
-                                        </div>
-                                    </li>
-                                <?php } ?>
-                            </ul>
-                            <div class="pi-rodape">
-                                <a href="<?= site_url('financeiro/lancamentos') ?>?status=0">Abrir lançamentos pendentes <i class="bx bx-right-arrow-alt"></i></a>
-                            </div>
-                        <?php } ?>
-                    </div>
-                </div>
-            <?php } ?>
-        </div>
-        <?php } ?>
-
-        <?php if ($colunaDireita) { ?>
-        <div class="pi-pilha">
-            <?php if ($pode('vOs')) { ?>
-            <!-- Movimento -->
-            <div class="widget-box">
-                <div class="widget-title">
-                    <span class="icon"><i class="bx bx-bar-chart-alt-2"></i></span>
-                    <h5>Movimento dos últimos 14 dias</h5>
-                </div>
-                <div class="widget-content">
-                    <figure class="pi-grafico">
-                        <figcaption>OS abertas por dia</figcaption>
-                        <?= Grafico_svg::colunas($pi_serie, [
-                            'titulo' => 'OS abertas por dia',
-                            'descricao' => 'Colunas com a quantidade de ordens de serviço abertas em cada um dos últimos 14 dias.',
-                            'rotulos_x' => 7,
+                    <div class="sm:w-56">
+                        <?= component('select', [
+                            'name' => 'status',
+                            'id' => 'agenda-status',
+                            'label' => 'Status',
+                            'placeholder' => 'Todos os status',
+                            'options' => array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
+                            'attrs' => ['data-agenda-status' => true],
                         ]) ?>
-                    </figure>
-                    <div class="pi-rodape">
-                        <?= $num($pi_movimento['os']) ?> OS e <?= $num($pi_movimento['vendas']) ?> vendas registradas hoje.
                     </div>
                 </div>
-            </div>
-            <?php } ?>
-
-            <!-- Financeiro do ano -->
-            <?php if ($pi_mes !== null && ! empty($pi_meses)) { ?>
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-line-chart"></i></span>
-                        <h5>Resultado mês a mês</h5>
-                    </div>
-                    <div class="widget-content">
-                        <form method="get" action="<?= site_url('mapos') ?>" class="pi-filtro-ano" style="justify-content:flex-end;margin-bottom:8px">
-                            <label for="year" class="text-muted" style="font-size:12px;margin:0">Ano</label>
-                            <input class="form-control" type="number" id="year" name="year" min="2000" max="2100" value="<?= (int) $pi_ano ?>" />
-                            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Trocar ano"><i class="bx bx-refresh"></i></button>
-                        </form>
-
-                        <?php
-                        $pontosMes = [];
-                        $nomesMes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-                        foreach ($pi_meses as $m) {
-                            $pontosMes[] = [
-                                'rotulo' => $nomesMes[$m['mes'] - 1],
-                                'valor' => $m['liquido'],
-                                'dica' => $nomesMes[$m['mes'] - 1] . ' de ' . $pi_ano . "\n"
-                                    . 'Receita: ' . $moeda($m['receita']) . "\n"
-                                    . 'Despesa: ' . $moeda($m['despesa']) . "\n"
-                                    . 'Resultado: ' . $moeda($m['liquido']),
-                            ];
-                        }
-                        ?>
-                        <figure class="pi-grafico">
-                            <figcaption>Resultado líquido (receita menos despesa)</figcaption>
-                            <?= Grafico_svg::colunas($pontosMes, [
-                                'titulo' => 'Resultado mensal de ' . $pi_ano,
-                                'descricao' => 'Colunas com o resultado líquido de cada mês do ano escolhido.',
-                                'rotulos_x' => 12,
-                            ]) ?>
-                            <details class="pi-grafico-tabela">
-                                <summary>Ver como tabela</summary>
-                                <div class="ui-tabela-rolagem">
-                                    <table class="table table-bordered">
-                                        <thead>
-                                            <tr><th>Mês</th><th>Receita</th><th>Despesa</th><th>Resultado</th></tr>
-                                        </thead>
-                                        <tbody>
-                                            <?php foreach ($pi_meses as $m) { ?>
-                                                <tr>
-                                                    <td><?= $e($nomesMes[$m['mes'] - 1]) ?></td>
-                                                    <td><?= $moeda($m['receita']) ?></td>
-                                                    <td><?= $moeda($m['despesa']) ?></td>
-                                                    <td class="<?= $m['liquido'] >= 0 ? 'ui-positivo' : 'ui-negativo' ?>"><?= $moeda($m['liquido']) ?></td>
-                                                </tr>
-                                            <?php } ?>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </details>
-                        </figure>
-                    </div>
+                <div class="painel-agenda mt-4 min-h-96" data-agenda="<?= e(site_url('mapos/calendario')) ?>" aria-live="polite">
+                    <p class="text-caption text-muted" data-agenda-carregando>Carregando a agenda…</p>
                 </div>
-            <?php } ?>
+            </section>
 
-            <!-- Estoque -->
-            <?php if ($pi_estoque !== null) { ?>
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-package"></i></span>
-                        <h5>Repor estoque</h5>
-                    </div>
-                    <div class="widget-content">
-                        <?php if (empty($pi_estoque['itens'])) { ?>
-                            <div class="ui-vazio" style="padding:18px 8px">
-                                <i class="bx bx-check-circle"></i>
-                                <strong>Estoque em dia</strong>
-                                Nenhum produto abaixo do mínimo.
-                            </div>
-                        <?php } else { ?>
-                            <ul class="pi-lista">
-                                <?php foreach ($pi_estoque['itens'] as $p) {
-                                    $minimo = max(1, (int) $p->estoqueMinimo);
-                                    $pct = min(100, max(0, round((int) $p->estoque * 100 / $minimo))); ?>
-                                    <li>
-                                        <div class="pi-estoque">
-                                            <div class="pi-estoque-corpo">
-                                                <div class="pi-estoque-nome" title="<?= $e($p->descricao) ?>"><?= $e($p->descricao) ?></div>
-                                                <div class="pi-estoque-nums"><?= $num($p->estoque) ?> em estoque · mínimo <?= $num($p->estoqueMinimo) ?></div>
-                                            </div>
-                                            <div class="pi-estoque-barra">
-                                                <div class="ui-barra"><span style="width:<?= (int) $pct ?>%"></span></div>
-                                            </div>
-                                        </div>
-                                    </li>
-                                <?php } ?>
-                            </ul>
-                            <?php if ((int) $pi_estoque['total'] > count($pi_estoque['itens'])) { ?>
-                                <div class="pi-rodape">
-                                    <a href="<?= site_url('produtos') ?>">Ver os <?= $num($pi_estoque['total']) ?> produtos abaixo do mínimo <i class="bx bx-right-arrow-alt"></i></a>
-                                </div>
-                            <?php } ?>
-                        <?php } ?>
-                    </div>
-                </div>
-            <?php } ?>
-
-            <?php if ($temAtalhos) { ?>
-                <!-- Atalhos -->
-                <div class="widget-box">
-                    <div class="widget-title">
-                        <span class="icon"><i class="bx bx-grid-alt"></i></span>
-                        <h5>Atalhos</h5>
-                    </div>
-                    <div class="widget-content">
-                        <div class="pi-atalhos">
-                            <?php foreach ($atalhos as [$rota, $icone, $texto]) { ?>
-                                <a class="pi-atalho" href="<?= site_url($rota) ?>"><i class="bx <?= $e($icone) ?>"></i> <?= $e($texto) ?></a>
-                            <?php } ?>
+            <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-os-status">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="titulo-os-status" class="text-heading-sm text-text">OS por status</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <?php // Mês atual ⇄ mês passado (#3037): troca a série do gráfico (mapos/painelGraficoOs).?>
+                        <div class="inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Mês do gráfico de OS" data-grafico-mes data-grafico-mes-url="<?= e(site_url('mapos/painelGraficoOs')) ?>">
+                            <button type="button" data-grafico-mes-opcao="atual" aria-pressed="<?= ($os_mes ?? 'atual') === 'passado' ? 'false' : 'true' ?>" class="rounded px-2.5 py-1 text-caption font-medium text-muted hover:text-text aria-pressed:bg-surface-subtle aria-pressed:font-semibold aria-pressed:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">Mês atual</button>
+                            <button type="button" data-grafico-mes-opcao="passado" aria-pressed="<?= ($os_mes ?? 'atual') === 'passado' ? 'true' : 'false' ?>" class="rounded px-2.5 py-1 text-caption font-medium text-muted hover:text-text aria-pressed:bg-surface-subtle aria-pressed:font-semibold aria-pressed:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">Mês passado</button>
+                        </div>
+                        <?php // Qtd. ⇄ R$ (#3037): quantidade ou valor; em R$ o botão de ocultar valores desabilita o modo (painel/painel.js).?>
+                        <div class="inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Medida do gráfico de OS" data-grafico-toggle="os">
+                            <button type="button" data-grafico-modo="qtd" aria-pressed="true" class="rounded px-2.5 py-1 text-caption font-medium text-muted hover:text-text aria-pressed:bg-surface-subtle aria-pressed:font-semibold aria-pressed:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">Qtd.</button>
+                            <button type="button" data-grafico-modo="valor" aria-pressed="false" class="rounded px-2.5 py-1 text-caption font-medium text-muted hover:text-text aria-pressed:bg-surface-subtle aria-pressed:font-semibold aria-pressed:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40">R$</button>
                         </div>
                     </div>
                 </div>
-            <?php } ?>
+                <div class="relative mx-auto mt-4 aspect-square max-w-72" data-grafico-os-area>
+                    <canvas data-grafico="os" role="img" aria-label="Gráfico de OS por status"></canvas>
+                    <p data-grafico-os-vazio hidden class="absolute inset-0 flex items-center justify-center text-center text-caption text-muted">Nenhuma OS neste mês.</p>
+                </div>
+                <details class="mt-4">
+                    <summary class="cursor-pointer text-caption text-muted hover:text-text">Ver como tabela</summary>
+                    <div class="mt-2 overflow-x-auto" data-grafico-os-tabela>
+                        <?php $this->load->view('mapos/partes/painel-os-tabela', ['os_grafico' => $os_grafico]); ?>
+                    </div>
+                </details>
+            </section>
         </div>
+    <?php } ?>
+
+    <?php if ($pode['balanco']) { ?>
+        <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-balanco">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <h2 id="titulo-balanco" class="text-heading-sm text-text"><?= e('Balanço de ' . $ano) ?></h2>
+                    <p class="text-caption text-muted">Receitas e despesas pagas, pelo mês do pagamento.</p>
+                </div>
+                <form method="get" action="<?= e(site_url('mapos')) ?>" class="flex items-end gap-2">
+                    <div class="w-32">
+                        <?= component('select', [
+                            'name' => 'ano',
+                            'id' => 'balanco-ano',
+                            'label' => 'Ano',
+                            'options' => array_combine(array_map('strval', $anos), array_map('strval', $anos)),
+                            'selected' => (string) $ano,
+                        ]) ?>
+                    </div>
+                    <?= component('button', ['label' => 'Ver', 'variant' => 'outline', 'type' => 'submit']) ?>
+                </form>
+            </div>
+            <?php if (array_sum($balanco['receitas']) + array_sum($balanco['despesas']) == 0) { ?>
+                <?= component('empty-state', ['title' => 'Nada pago em ' . $ano, 'message' => 'Os lançamentos pagos do ano aparecem aqui, mês a mês.', 'icon' => 'chart-column', 'class' => 'border-0']) ?>
+            <?php } else { ?>
+                <div class="relative mt-4 h-72" data-valor-grafico>
+                    <canvas data-grafico="balanco" role="img" aria-label="<?= e('Gráfico do balanço de ' . $ano) ?>"></canvas>
+                </div>
+                <p class="painel-valores-aviso mt-4 h-72 items-center justify-center text-caption text-muted">Valores ocultos.</p>
+                <div class="sr-only"><table>
+                    <caption><?= e('Balanço de ' . $ano) ?></caption>
+                    <thead><tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th><th scope="col">Saldo</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($balanco['meses'] as $i => $mesNome) { ?>
+                            <tr><td><?= e($mesNome) ?></td><td><?= e(dinheiro($balanco['receitas'][$i])) ?></td><td><?= e(dinheiro($balanco['despesas'][$i])) ?></td><td><?= e(dinheiro($balanco['saldo'][$i])) ?></td></tr>
+                        <?php } ?>
+                    </tbody>
+                </table></div>
+            <?php } ?>
+        </section>
+    <?php } ?>
+
+    <div class="grid gap-4 2xl:grid-cols-2">
+        <?php if ($pode['os']) { ?>
+            <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-lista-os">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="titulo-lista-os" class="text-heading-sm text-text">Ordens de serviço</h2>
+                    <?= component('button', ['label' => 'Ver todas', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os')]) ?>
+                </div>
+                <div role="tablist" aria-label="Status das ordens de serviço" data-painel-abas="os" data-painel-url="<?= e(site_url('mapos/painelOs')) ?>" class="mt-3 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none]">
+                    <?php foreach (painelStatusAbas(painelAbasStatus(PAINEL_OS_ABAS), $os_abas_contagem, $os_status_ativo) as $aba) { ?>
+                        <button type="button" role="tab" id="aba-os-<?= e(md5($aba['status'])) ?>" aria-selected="<?= $aba['active'] ? 'true' : 'false' ?>" aria-controls="painel-lista-os" tabindex="<?= $aba['active'] ? '0' : '-1' ?>" data-painel-aba data-status="<?= e($aba['status']) ?>" class="relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-md px-3.5 py-3 text-[0.9375rem] leading-tight font-medium text-muted hover:text-text aria-selected:font-semibold aria-selected:text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent aria-selected:after:bg-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">
+                            <?= e($aba['status']) ?><span class="<?= e($contagemAbaClasse($aba['variante'])) ?>" data-painel-aba-contagem="<?= e($aba['status']) ?>"><?= e((string) $aba['count']) ?></span>
+                        </button>
+                    <?php } ?>
+                </div>
+                <div id="painel-lista-os" role="tabpanel" aria-label="Lista de ordens de serviço" aria-live="polite" class="mt-3 min-h-40" data-painel-lista="os">
+                    <?php $this->load->view('mapos/partes/painel-os', ['os_lista' => $os_lista, 'hoje' => $hoje, 'acoes_os' => $acoes_os]); ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <?php if ($pode['vendas']) { ?>
+            <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-lista-vendas">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="titulo-lista-vendas" class="text-heading-sm text-text">Vendas</h2>
+                    <?= component('button', ['label' => 'Ver todas', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas')]) ?>
+                </div>
+                <div role="tablist" aria-label="Status das vendas" data-painel-abas="vendas" data-painel-url="<?= e(site_url('mapos/painelVendas')) ?>" class="mt-3 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none]">
+                    <?php foreach (painelStatusAbas(painelAbasStatus(PAINEL_VENDAS_ABAS), $vendas_por_status, $vendas_status_ativo) as $aba) { ?>
+                        <button type="button" role="tab" id="aba-vendas-<?= e(md5($aba['status'])) ?>" aria-selected="<?= $aba['active'] ? 'true' : 'false' ?>" aria-controls="painel-lista-vendas" tabindex="<?= $aba['active'] ? '0' : '-1' ?>" data-painel-aba data-status="<?= e($aba['status']) ?>" class="relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-md px-3.5 py-3 text-[0.9375rem] leading-tight font-medium text-muted hover:text-text aria-selected:font-semibold aria-selected:text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent aria-selected:after:bg-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">
+                            <?= e($aba['status']) ?><span class="<?= e($contagemAbaClasse($aba['variante'])) ?>"><?= e((string) $aba['count']) ?></span>
+                        </button>
+                    <?php } ?>
+                </div>
+                <div id="painel-lista-vendas" role="tabpanel" aria-label="Lista de vendas" aria-live="polite" class="mt-3 min-h-40" data-painel-lista="vendas">
+                    <?php $this->load->view('mapos/partes/painel-vendas', ['vendas_lista' => $vendas_lista, 'acoes_vendas' => $acoes_vendas]); ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <?php if ($pode['lancamentos']) { ?>
+            <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-lista-lancamentos">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="titulo-lista-lancamentos" class="text-heading-sm text-text">Lançamentos a vencer</h2>
+                    <?= component('button', ['label' => 'Ver todos', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('financeiro/lancamentos') . listagemQuery(['periodo' => 'ano', 'status' => 'pendente'])]) ?>
+                </div>
+                <div class="mt-3">
+                    <?= component('data-table', [
+                        'caption' => 'Lançamentos em aberto, do vencimento mais recente',
+                        'dense' => true,
+                        'rows' => $lancamentos_lista,
+                        'columns' => [
+                            ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => substr((string) $l->data_vencimento, 0, 10) < $hoje
+                                ? component('pill-status', ['label' => 'Vencido · ' . dataBr($l->data_vencimento), 'variant' => 'warning'])
+                                : dataBr($l->data_vencimento)],
+                            ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($l) => trim((string) $l->descricao . ((string) $l->cliente_fornecedor !== '' ? ' · ' . $l->cliente_fornecedor : ''))],
+                            ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($l) => component('pill-status', $l->tipo === 'receita' ? ['label' => 'Receita', 'variant' => 'info'] : ['label' => 'Despesa', 'variant' => 'neutral'])],
+                            ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => component('valor-sensivel', ['value' => dinheiro($l->liquido)])],
+                        ],
+                        'empty' => component('empty-state', ['title' => 'Nenhum lançamento em aberto', 'message' => 'Receitas a receber e despesas a pagar aparecem aqui.', 'icon' => 'circle-dollar-sign', 'class' => 'border-0']),
+                    ]) ?>
+                </div>
+            </section>
+        <?php } ?>
+
+        <?php if ($pode['produtos']) { ?>
+            <section class="<?= e($caixa) ?> min-w-0" aria-labelledby="titulo-lista-estoque">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="titulo-lista-estoque" class="text-heading-sm text-text">Estoque baixo</h2>
+                    <?= component('button', ['label' => 'Ver todos', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('produtos') . listagemQuery(['estoque' => 'baixo'])]) ?>
+                </div>
+                <div class="mt-3">
+                    <?= component('data-table', [
+                        'caption' => 'Produtos no estoque mínimo ou abaixo',
+                        'dense' => true,
+                        'rows' => $estoque_lista,
+                        'columns' => [
+                            ['label' => 'Produto', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($p) => component('link', ['label' => (string) $p->descricao, 'href' => site_url('produtos/visualizar/' . (int) $p->idProdutos)])],
+                            ['label' => 'Estoque', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoque],
+                            ['label' => 'Mínimo', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => (string) (int) $p->estoqueMinimo],
+                            ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($p) => component('pill-status', (int) $p->estoque <= 0 ? ['label' => 'Sem estoque', 'variant' => 'warning'] : ['label' => 'Baixo', 'variant' => 'warning'])],
+                        ],
+                        'empty' => component('empty-state', ['title' => 'Nenhum produto com estoque baixo', 'message' => 'Produtos no estoque mínimo ou abaixo aparecem aqui.', 'icon' => 'package', 'class' => 'border-0']),
+                    ]) ?>
+                </div>
+            </section>
         <?php } ?>
     </div>
+
+    <?php if ($pode === array_fill_keys(array_keys($pode), false)) { ?>
+        <?= component('empty-state', ['title' => 'Bem-vindo ao Map-OS', 'message' => 'Seu usuário ainda não tem permissão para ver os módulos do painel. Fale com o administrador.', 'icon' => 'house']) ?>
     <?php } ?>
 </div>
 
-<?php if ($temConteudo) { ?>
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/grafico-svg.js') ?>?v=<?= asset_versao('assets/js/grafico-svg.js') ?>"></script>
+<?php if ($dadosDoModulo !== []) { ?>
+    <?= page_data('painel-dados', $dadosDoModulo) ?>
+<?php } ?>
+
+<?php if ($pode['os']) { ?>
+    <?= component('modal', [
+        'id' => 'agenda-os',
+        'title' => 'OS',
+        'size' => 'md',
+        // Marcação estática; os dados entram por textContent (módulo
+        // painel/painel). Um pill-status por status, escondidos: o módulo
+        // mostra o da OS clicada.
+        'body' => [
+            new HtmlSeguro('<div class="flex flex-col gap-3"><div>'),
+            array_map(static fn ($status) => component('pill-status', osStatusPill($status) + ['attrs' => ['data-agenda-pill' => $status, 'hidden' => true]]), array_keys(OS_STATUS_VARIANTES)),
+            new HtmlSeguro('</div>'
+            . '<dl class="grid gap-3 sm:grid-cols-2">'
+            . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Cliente</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="cliente"></dd></div>'
+            . '<div><dt class="text-caption text-muted">Entrada</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataInicial"></dd></div>'
+            . '<div><dt class="text-caption text-muted">Entrega</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="dataFinal"></dd></div>'
+            . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Equipamento</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="equipamento"></dd></div>'
+            . '<div><dt class="text-caption text-muted">Total</dt><dd class="text-body-md tabular-nums text-text" data-agenda-campo="total"></dd></div>'
+            . '<div><dt class="text-caption text-muted">Faturada</dt><dd class="text-body-md text-text" data-agenda-campo="faturado"></dd></div>'
+            . '</dl></div>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Fechar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Editar OS', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'urlEditar', 'hidden' => true]]),
+            component('button', ['label' => 'Ver OS', 'icon' => 'eye', 'variant' => 'outline', 'href' => site_url('os'), 'attrs' => ['data-agenda-link' => 'url']]),
+        ],
+    ]) ?>
 <?php } ?>

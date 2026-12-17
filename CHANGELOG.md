@@ -5,6 +5,54 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [5.4.0] - 2026-12-17
+
+Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige que seja igual ao `app_version`). Quem está na 5.3.3 ou na 4.x do fork vê esta versão como atualização.
+
+### Added
+- **Código do fabricante, NCM e EAN** no cadastro do produto (formulário e ficha; o EAN é validado pelo dígito verificador GS1) e **por item da OS**: o modal "Editar produto" da OS traz os três campos, preenchidos com o valor vigente; vazio usa o do cadastro. Tela da OS e impressões A4 e térmica mostram as colunas. A NF-e, a cobrança, o e-mail e a API continuam com os dados do cadastro. Migrations `20261216000000` e `20261216050000`.
+- Migrations de dados `20261216010000` a `20261216040000`: NCM e código do fabricante dos produtos existentes, EANs confirmados, patch panel Furukawa e padronização de nomes (só preenchem campo vazio; o NCM por categoria precisa de conferência do contador).
+- Cabeçalho do emitente comum (nome fantasia, CNPJ, IE e IM) nas impressões de OS, venda, orçamento e do portal; logo do emitente na barra do portal do cliente.
+- Rota `vendas/visualizarVenda/ID` para links antigos da 4.x.
+- Testes: PDFs do RH renderizados de verdade, classes dos PDFs, `pdf.css` aplicado pelo mPDF, lógica de sessão do app móvel, ações só por POST, erros fatais da API.
+
+### Fixed
+- **PDFs sem estilo:** o mPDF sem rede não lia o `pdf.css` (os relatórios saíam sem formatação, também na v5 original); o link agora vira o arquivo local e o negrito é reconhecido.
+- Erros fatais na API: `Obra_pontos_model->precisaTeste` (tela de ponto do técnico) e `HTTP_INTERNAL_ERROR` inexistente (PDF).
+- Ações que alteravam dados por GET agora exigem POST com CSRF: alternar crédito de entrada, reenviar e-mail, alternar evento de notificação e liberar holerite.
+- Troca de senha pela API atualiza a força da senha e encerra a senha temporária.
+- `aCobrar` e a cobrança parcial usam o desconto individual do serviço.
+- Reagendamento de ocorrência valida a data antes de formatar (data inválida virava 1970-01-01).
+- App móvel: uma renovação de sessão por vez (o refresh token é de uso único).
+
+### Changed
+- Scripts clássicos viraram módulos ES em `assets/js/lib`; sem jQuery, Bootstrap nem `<script>` inline. PDFs do RH no `pdf.css`, sem cores fixas.
+- PHPStan sem ruído de ambiente; os avisos restantes estão no baseline.
+
+### Removed
+- jQuery, Bootstrap e 20 scripts sem uso de `assets/js`, `jquery_tags()` e `APP_JQUERY3`; `menu_navegacao_helper`; login CFTV sem uso.
+
+## [5.3.3-fork] - 2026-12-07
+
+Migração do fork N4m3r (base 4.52.0) para o Map-OS 5.3.3 original, mantendo as funcionalidades do fork. Veja `docs/migracao-5x/PLANO.md`.
+
+### Changed
+- Base atualizada para o Map-OS **5.3.3**: interface v5 (Tailwind, componentes em `application/views/components`, módulos JS em `assets/js/modules`), `permissions_map` com negação por padrão, sessão revalidada no banco, limite de login com backoff, 2FA (TOTP), API com JWT versionado e armazenamento de anexos em `STORAGE_PATH`.
+- Compatível com **PHP 8.2** (servidor atual XAMPP 8.2.12): `composer.json` com `"php": ">=8.2"` e `config.platform.php = 8.2.12`; PHPUnit 11.5 (o 12 exige PHP 8.3). Instaladores (`install.sh`, `install.bat`, Docker) ajustados para 8.2.
+- Mantidas as dependências do fork (NF-e/NFS-e, `piggly/php-pix` 3.x, Asaas, etc.) junto das da v5 (HTMLPurifier, `firebase/php-jwt`, `robthree/twofactorauth`, Whoops).
+- Atualizador do painel segue a v5 (releases com tag, conferência de certificado e pastas protegidas).
+
+### Added
+- `Limite_login`: além da API da v5, `bloqueiosPorEmail()`, `liberar()` e `mensagem()` do fork e o escopo `aprovacao` (página pública de aprovação).
+- `Csp`: a rota `csp/report` (v5) convive com `csp/relatorio` (fork); ambas fora do CSRF.
+- Instalador cria `application/storage` gravável quando o campo de anexos fica vazio (a migration `move_uploads_to_storage` depende dela).
+- `MY_Controller`: `isTecnico()`, `precisa()`, `precisaAlgumaJson()` e `dataOuNull()` do fork; execução por CLI (cron) dispensa sessão.
+
+### Fixed
+- `pdf_create()` mantém o tratamento de imagens base64, a divisão do HTML em pedaços (limite do PCRE) e o retorno do caminho com `$stream = false`, agora com o cliente HTTP do mPDF sem acesso à rede (v5).
+
+### Histórico do fork anterior à migração
 ### Changed
 - Suporte a PHP 8.2+ (antes apenas 8.3). Constraint do Composer e documentação atualizados; o instalador já exigia 8.2.
 
@@ -12,6 +60,7 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Número do chamado na OS: campo **Nº do chamado** no cadastro, na edição, na lista (com busca), na visualização e nas duas vias impressas. Serve para o cliente citar o protocolo do atendimento e para a equipe achar a OS pela referência usada no suporte. A atividade não programada aberta pelo técnico (tela web e app) também pede o número do chamado, e ele aparece na OS. Requer rodar as migrations.
 - Painel **Cobrança dos chamados** (em Cobranças e no menu Financeiro): lista única com o que aguarda aprovação do cliente, o que falta cobrar e o que já está em cobrança, com indicadores, dois gráficos, filtro por cliente, por chamado e por situação, seleção múltipla, confirmação/cancelamento em lote, CSV e impressão.
 - Página pública **aprovação/solicitar**: o cliente pede o link de aprovação informando o número do chamado e o CPF/CNPJ do titular. A resposta é sempre a mesma, exista ou não a OS, para não virar consulta de chamado alheio; o link vai só aos contatos cadastrados, com limite de tentativas por IP.
+- **Configurar câmera pelo QR (CFTV)**: na Área do Técnico, o técnico lê o QR do serial de uma câmera Hikvision nova e o sistema ativa com a senha do projeto, confere o serial, aplica o próximo IP livre da regra de faixas (3–100/129–239; Torre 101–128 e NVRs 240–249 reservados), reinicia e cadastra no canal do gravador escolhido, confirmando o canal online. **Vem desativada**: ligue em Configurações do sistema → "Configurar câmera pelo QR (CFTV)". O servidor alcança a rede de CFTV pela VPN do MikroTik (que só roteia). Nova seção "Rede de CFTV" na aba Pontos do projeto (rede, faixas, senha das câmeras cifrada, acesso e teste dos NVRs, histórico) e permissão `eProvisionarCftv`. Requer a migração `20261103010000_add_provisionamento_cftv`. Ver `docs/PROVISIONAMENTO-CFTV.md`.
 - NFS-e: códigos de tributação padrão **cTribNac `010701`** e **cTribMun `100`** (validados por NFS-e autorizada de Manaus), configuráveis em Notas Fiscais → Configurações. Aplicados na **emissão automática (com boleto)** e como sugestão no wizard quando o serviço não tem código — padronizando a automática igual à emissão manual que funciona. Requer rodar `updates/update_nfe_ctrib_padrao.sql`.
 - Log de e-mails enviados: nova página **Configurações → Log de e-mails** que registra **todo** envio (fila e teste), com destino, assunto, tipo, status **Enviado/Falha** e o motivo do erro do SMTP. Requer rodar `updates/update_email_envios.sql`.
 - Teste de envio de e-mail com anexo (simula NF/Boleto): botão na aba E-mail de Configurar Sistema que envia na hora um e-mail com um PDF de exemplo, usando o SMTP salvo, mostrando sucesso ou o erro real do servidor.
@@ -40,6 +89,351 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Atribuição de técnico: a lista de técnicos passa a filtrar apenas usuários de grupos com permissão de técnico (`vTecnicoDashboard`), e o técnico é notificado por WhatsApp (Evolution API) + e-mail ao receber uma OS.
 - Aceite do serviço realizado: novo link público (`aceite/{token}`) para o cliente confirmar o serviço executado, com evidências (fotos por etapa e assinaturas do atendimento) e **assinatura digital** do cliente. Botão "Link Aceite" na OS (status Finalizado/Faturado) e envio por WhatsApp. Requer rodar `updates/update_os_aceite.sql`.
 - Gatilhos de notificação: agora é possível **criar** e **excluir** gatilhos (antes só editar os pré-definidos), na tela Configurações → Notificações / Gatilhos. Cada gatilho define evento, canais (e-mail/WhatsApp), destinatários e template; no WhatsApp, vários gatilhos ativos do mesmo evento disparam (com dedupe por destinatário). Novo campo **"Nº de notificação (WhatsApp)" por cliente** no cadastro — se preenchido, as notificações do cliente vão para ele; se vazio, usa o Celular (fallback). Requer rodar `updates/update_cliente_whatsapp_notificacao.sql`.
+
+## [5.3.3] - 2026-12-01
+
+Prepara a 5.x para a chegada da v6. Sem migration e sem variável nova no `.env`.
+
+### Fixed
+- Atualização pelo painel: uma versão principal nova (5.x → 6.x) não é mais aplicada como uma atualização comum. A v6 remove a API v1, então a tela avisa, mostra o guia de migração e só atualiza com a confirmação de quem leu. Atualizações dentro da 5.x seguem como antes.
+
+## [5.3.2] - 2026-11-16
+
+URL base da API nas configurações e links sem sublinhado. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
+
+### Added
+- Configurações › API: o endereço da API (URL base) aparece num campo com o botão "Copiar URL", para informar no aplicativo do Map-OS. #3063
+
+### Fixed
+- Links do painel sem o sublinhado do navegador. #3062 [@MilsonElias](https://github.com/MilsonElias)
+
+## [5.3.1] - 2026-11-10
+
+Correções nos instaladores e nas tabelas, e dependências atualizadas. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
+
+### Fixed
+- Instalador do Linux (`install.sh`): como não existe XAMPP com PHP 8.5 para Linux, passou a instalar a stack nativa (Apache, PHP 8.5 e MariaDB) em Debian e Ubuntu, com banco e usuário próprios e senha aleatória. #3055 [@cabralwms](https://github.com/cabralwms)
+- Instalador do Windows (`install.bat`): instala o XAMPP 8.5.12 (PHP 8.5) e baixa com o `curl.exe` do próprio Windows, sem depender do wget de terceiros. #3055 [@cabralwms](https://github.com/cabralwms)
+- Tabelas: as colunas ficam alinhadas à esquerda e a última, à direita. #3058 [@MilsonElias](https://github.com/MilsonElias)
+
+### Security
+- `symfony/filesystem` atualizado para 8.1.11 (GHSA-6prc-h956-hxjq). #3056 [@cabralwms](https://github.com/cabralwms)
+
+### Changed
+- Dependências atualizadas (Mercado Pago SDK 3.16, Efí 1.19, mPDF 8.3, PHPWord 1.4, entre outras); a mensagem de erro da API do Mercado Pago acompanha o novo SDK. #3055
+
+## [5.3.0] - 2026-11-03
+
+Painel com abas de status e gráfico de OS por mês. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
+
+### Added
+- Painel: as seções de Ordens de serviço e Vendas têm abas por status (com a contagem na cor do status), carregadas sem recarregar a página, e botões de ver, editar e imprimir em cada linha, conforme a permissão. #3045 [@cabralwms](https://github.com/cabralwms)
+- Painel: o gráfico de OS por status alterna entre quantidade e valor (R$), mostra o total no centro e tem filtro de mês (atual ou passado, pela data de abertura). As abas e a lista de OS acompanham o mês escolhido. O botão "Ocultar valores" desabilita o modo R$. #3037 #3045 [@cabralwms](https://github.com/cabralwms)
+
+### Changed
+- "Lançamentos a vencer" no painel lista do vencimento mais distante para o mais próximo. #3045
+
+## [5.2.4] - 2026-11-03
+
+Cores próprias para os status das OS. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
+
+### Changed
+- Cada status de OS e venda tem cor própria para leitura rápida: Aberto em verde, Finalizado em azul-escuro e Faturado em roxo. As cores de todas as pills de status foram recalibradas (fundo mais marcado, contraste conferido em `DESIGN.md`) e o histórico de status da OS usa as mesmas cores na linha do tempo. #3044 #3052 [@cabralwms](https://github.com/cabralwms)
+
+## [5.2.3] - 2026-11-03
+
+Correções no painel e na atualização. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
+
+### Fixed
+- A atualização pela tela mantém o bloco do `.htaccess` em que o cPanel (MultiPHP Manager) guarda a versão do PHP do domínio. Antes ele sumia e o sistema parava com "Your Composer dependencies require a PHP version >= 8.5.0" até a versão ser escolhida de novo na hospedagem. #3046 #3047
+- Os cards "OS em andamento", "Orçamentos" e "Vendas em aberto" do painel abrem a listagem já filtrada, com os mesmos status que o card soma. #3037 #3048
+- CSS e JS locais saem com a versão do sistema na URL (`?v=`), então depois de atualizar o navegador não reusa o `painel.js` antigo. Era o que fazia o botão "Ocultar valores" aparecer e não funcionar. #3028 #3049
+
+## [5.2.2] - 2026-10-29
+
+Correção de segurança na API de usuários. Sem migration nem variável nova no `.env`. **Atualize se usa a API (`API_ENABLED=true`).**
+
+### Security
+- A API de usuários (`POST`, `PUT` e `DELETE` de `/api/v1/usuarios`) passa a aplicar a regra de delegação do painel (#2879). Antes, quem tinha a permissão `cUsuario` sem ser administrador podia criar ou promover contas ao grupo Administrador, trocar a senha do usuário principal e excluir usuários de grupos maiores. Agora só se concede, edita ou exclui o que o próprio grupo do operador tem, e só o usuário principal altera o usuário principal. Afeta a 5.2.0 e a 5.2.1; quem não usa a API (`API_ENABLED=false`, o padrão) não era afetado. Agradecimento a [@HieuPenguinnn](https://github.com/HieuPenguinnn) pelo relato responsável.
+
+## [5.2.1] - 2026-10-29
+
+Correção nas configurações. Sem migration e sem variável nova no `.env`.
+
+### Fixed
+- Configurações que ainda não tinham linha no banco (ex.: modo e tema de cor padrão em instalações pelo `banco.sql`) agora são gravadas, em vez de a tela confirmar sem salvar. #3040 [@cabralwms](https://github.com/cabralwms)
+
+## [5.2.0] - 2026-10-27
+
+Temas de cor, cards de resumo com tendência e novos filtros nos relatórios. Tem uma migration (`20261027000000_add_tema_cor`): depois de atualizar, use "Atualizar banco de dados" na aba Sistema. Sem variável nova no `.env`.
+
+### Added
+- Temas de cor (Azul, Verde, Violeta e Grafite, além do laranja padrão), independentes do modo Claro, Escuro ou Sistema. Cada pessoa escolhe no menu do usuário e o padrão do sistema fica em Configurações, Geral. A área do cliente e as telas de login mantêm a paleta da marca. Contraste conferido por script (`scripts/contraste-temas.mjs`). #3032 #3034 [@RamonSilva20](https://github.com/RamonSilva20), a partir da sugestão de [@cabralwms](https://github.com/cabralwms) (#3029)
+- Cards de resumo do Financeiro e do Painel com tendência em relação ao período anterior, mini-gráfico, ícone por status e clique no card. #3033 [@RamonSilva20](https://github.com/RamonSilva20), a partir da sugestão de [@cabralwms](https://github.com/cabralwms) (#3029)
+- Histórico da OS: a bolinha de cada mudança tem a cor do status, e a mais recente mostra "Status atual". #3031 [@RamonSilva20](https://github.com/RamonSilva20), a partir da sugestão de [@cabralwms](https://github.com/cabralwms) (#3029)
+- Relatórios: busca de cliente (nome, telefone, celular, CPF ou CNPJ), de produto (nome ou código de barras) e de serviço por nome ou por cliente, que lista a OS, o cliente e o valor cobrado; e filtro de forma de pagamento no financeiro. #3027 [@cabralwms](https://github.com/cabralwms)
+
+### Changed
+- `DESIGN.md`: nova seção "Color Themes" e nova especificação do `kpi-card`. #3032 #3033 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Fixed
+- Sidebar recolhida: abrir o menu do usuário deixava de expandir a sidebar sozinha. #3025 #3026 [@RamonSilva20](https://github.com/RamonSilva20)
+- O build do CSS dos PDFs também funciona no Windows. #3030 [@RamonSilva20](https://github.com/RamonSilva20), a partir da sugestão de [@cabralwms](https://github.com/cabralwms) (#3029)
+
+## [5.1.0] - 2026-10-23
+
+Melhorias na ficha do cliente, no painel e no preenchimento de CEP e CNPJ. Sem migration nem variável nova no `.env`.
+
+### Added
+- Ficha do cliente: as abas Ordens de serviço e Vendas são paginadas (no tamanho de página das Configurações), e as OS e vendas mais antigas deixam de ficar inacessíveis. #3021 [@RamonSilva20](https://github.com/RamonSilva20)
+- Painel: o botão "Ocultar valores" / "Mostrar valores" esconde o saldo do mês, o "A receber", o balanço do ano e os valores dos lançamentos a vencer. A escolha fica no navegador. #3022 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Fixed
+- Cadastro de cliente (e cadastro rápido): trocar o CEP atualiza rua, bairro, cidade e estado (número e complemento digitados são mantidos), e a busca de CNPJ atualiza os campos com os dados da Receita. Antes, só preenchiam campos vazios. #3023 [@cabralwms](https://github.com/cabralwms)
+
+## [5.0.1] - 2026-10-23
+
+Correção do instalador. Sem migration nem variável nova no `.env`.
+
+### Fixed
+- Instalador: se a instalação falhasse no meio (erro de SQL, tempo esgotado), o arquivo `install/instalacao.lock` ficava para trás e toda nova tentativa mostrava "Já existe uma instalação em andamento". A trava agora é liberada mesmo se o PHP morrer, e o erro do banco aparece na tela. [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Changed
+- Tabela de suporte das versões (4.x, 5.x e a futura versão em Laravel) no README e no `SECURITY.md`. [@RamonSilva20](https://github.com/RamonSilva20)
+
+## [5.0.0] - 2026-10-22
+
+Primeira versão estável da v5. Exige PHP 8.5; leia o [guia de migração](docs/migracao-4x-para-5.md) e teste numa cópia antes de usar em produção. Quem está na 4.x deve atualizar para a 4.55.5 e migrar pelo guia: o botão "Atualizar Mapos" da 4.x não instala a v5. Sem migration nem variável nova no `.env` em relação à beta.3.
+
+### Fixed
+- PDF do relatório MEI saía com células pretas e o total errado. #3009 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cobranças (Asaas, Gerencianet e Mercado Pago) usam o total da OS e da venda: quantidade fracionada do serviço e serviço sem preço deixam de gerar boleto ou link com valor menor, e nenhum centavo se perde no arredondamento. #3014 [@RamonSilva20](https://github.com/RamonSilva20)
+
+## [5.0.0-beta.3] - 2026-10-15
+
+Correção para quem importa o banco da 4.x numa v5 já instalada. Sem migration nem variável nova no `.env`.
+
+### Fixed
+- Banco com migrations pendentes (p. ex. v5 instalada e dump da 4.x importado) quebrava o painel logo depois do login com colunas inexistentes. Agora, enquanto houver migration pendente, o painel mostra uma tela com o botão "Atualizar banco de dados" (para quem tem `cSistema`; os demais veem um aviso para falar com o administrador) em vez de abrir a tela pedida, e as chamadas AJAX recebem 503; ao concluir, o painel abre. #3006 [@RamonSilva20](https://github.com/RamonSilva20)
+
+## [5.0.0-beta.2] - 2026-10-15
+
+Correções e melhorias a partir dos testes da beta.1. Sem migration nem variável nova no `.env`.
+
+### Added
+- Visualização da OS mostra sempre Descrição do produto ou serviço, Defeito, Observações e Laudo técnico (campo vazio aparece como "Não informado") e ganha o botão "Editar" na seção, quando a OS pode ser editada e há permissão. #2997 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cadastro rápido de cliente em modal na OS e na venda: o rodapé "Cadastrar novo cliente" do campo Cliente abre um modal (tipo, CPF/CNPJ com "Buscar CNPJ", nome, contato, telefone, celular, e-mail, CEP com busca e endereço) sem sair da tela; ao salvar, o cliente já fica escolhido e nada do que foi preenchido se perde. Sem a senha da área do cliente (começa com o CPF ou CNPJ, como no cadastro normal) e com o link "Cadastro completo". Nova rota `clientes/cadastroRapido`, que exige `aCliente`; sem essa permissão o rodapé e o modal não aparecem. #3003 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Fixed
+- Lançamentos: o campo Cliente / fornecedor não mostrava as sugestões no Firefox (o `<datalist>` nativo não é exibido por ele). Agora usa o mesmo autocomplete da OS e da venda, com o mesmo estilo; o fornecedor continua podendo ser texto digitado. #2998 [@RamonSilva20](https://github.com/RamonSilva20)
+- A busca de CNPJ do formulário de cliente deixava de funcionar quando a BrasilAPI estava fora do ar. Agora tenta a Minha Receita e depois a CNPJ.ws (cada uma com tempo limite de 8 s), passando para a próxima quando a anterior falha (rede, tempo esgotado, 429, 5xx ou outro erro HTTP); um 400 ou 404 (CNPJ inexistente) encerra a busca. A ReceitaWS não volta porque não manda CORS. As duas origens novas entram no `connect-src` da CSP (`docs/cabecalhos-de-seguranca.md`). #2996 [@RamonSilva20](https://github.com/RamonSilva20)
+- Abas que não cabem na largura (Configurações, OS, ficha do cliente): a aba ativa vem para o centro ao carregar, a roda do mouse rola a faixa na horizontal e setas nas pontas rolam uma página, aparecendo só do lado em que há aba escondida; antes, com o mouse, as abas depois de "Pagamentos" só eram achadas clicando na aba "API" cortada. As setas ficam fora do foco do teclado (o Tab já chega a cada aba) e a rolagem respeita `prefers-reduced-motion`. #2995 [@RamonSilva20](https://github.com/RamonSilva20)
+
+## [5.0.0-beta.1] - 2026-10-15
+
+Primeira beta pública da v5. Exige PHP 8.5; leia o [guia de migração](docs/migracao-4x-para-5.md) e teste numa cópia antes de usar em produção.
+
+### Added
+- README com capturas do painel da v5 (claro e escuro) e guia de migração atualizado com a delegação de permissões, o backup sem sessões, o e-mail da OS por POST, a exclusão de OS faturada, as planilhas e o Docker em localhost. #2859 [@RamonSilva20](https://github.com/RamonSilva20)
+- Preferência de tema por usuário: a escolha de claro, escuro ou sistema na topbar fica gravada no perfil (`usuarios.tema_modo`) e vale em qualquer navegador; sem escolha, vale o tema padrão das Configurações. #2854 [@RamonSilva20](https://github.com/RamonSilva20)
+- Autenticação em dois fatores (TOTP) opcional: ativação em Meu perfil com QR code (desenhado no servidor, sem serviço externo) e confirmação por código, 10 códigos de recuperação de uso único, login em dois passos com limite de tentativas, códigos que não valem duas vezes, segredo cifrado (AES-256-GCM), geração de novos códigos e desativação com a senha. O administrador pode exigir o 2FA por grupo de permissão e redefinir o 2FA de quem perdeu o celular; o login pela API passa a pedir o campo `totp` de quem o ativou. Veja `docs/dois-fatores.md`. #2876 [@RamonSilva20](https://github.com/RamonSilva20)
+- Busca global Ctrl/⌘ K: paleta com resultados por grupo (clientes, OS, produtos e serviços) enquanto se digita, navegação por ↑ ↓ Enter Esc, as mesmas permissões da busca completa e botão de busca na topbar do celular. Os atalhos F1 a F4 (clientes, produtos, serviços e OS) voltam, só para as telas que o usuário pode abrir. #2850 [@RamonSilva20](https://github.com/RamonSilva20)
+- Impressões (OS, vendas, garantias, cupons e área do cliente), PDFs dos relatórios e instalador em Tailwind: `assets/dist/imprimir.css`, `assets/dist/pdf.css` (achatado para o mPDF por `scripts/build-pdf-css.mjs`) e `install/assets/css/instalador.css`. #2960 [@RamonSilva20](https://github.com/RamonSilva20)
+- CI com lint, php-cs-fixer, PHPStan (com baseline) e `composer audit`. #2887 [@RamonSilva20](https://github.com/RamonSilva20)
+- PHPUnit com harness para o CodeIgniter 3 e testes iniciais. #2886 [@RamonSilva20](https://github.com/RamonSilva20)
+- Dependabot para GitHub Actions e Composer. #2890 [@RamonSilva20](https://github.com/RamonSilva20)
+- Helper `e()` para escape de saída nas views e checagem no CI que impede saída sem escape nova. #2897 [@RamonSilva20](https://github.com/RamonSilva20)
+- Tailwind CSS v4 com build via npm; o CSS compilado é commitado e quem só instala não precisa de Node. #2896 [@RamonSilva20](https://github.com/RamonSilva20)
+- Stack de JS da v5 em `assets/vendor` (Alpine.js, Tom Select, flatpickr, IMask, SweetAlert2, Chart.js 4 e FullCalendar 6). #2899 [@RamonSilva20](https://github.com/RamonSilva20)
+- Mapa central de permissões das rotas do painel (`config/permissions_map.php`), negando por padrão o que não estiver mapeado. #2898 [@RamonSilva20](https://github.com/RamonSilva20)
+- Design tokens, modo claro/escuro/sistema e cor de destaque, com migration que converte o `app_theme` atual. #2902 [@RamonSilva20](https://github.com/RamonSilva20)
+- Padrão de JS em módulos ES fora das views (`assets/js/modules`) e checagem de `<script>` inline novo. #2903 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cabeçalhos de segurança (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS em HTTPS) e CSP em modo report-only com endpoint de relatório. #2904 [@RamonSilva20](https://github.com/RamonSilva20)
+- Biblioteca de componentes PHP (`application/views/components`) com catálogo visível só em desenvolvimento. #2905 [@RamonSilva20](https://github.com/RamonSilva20)
+- Paginação das telas novas pelo componente `pagination`. #2906 [@RamonSilva20](https://github.com/RamonSilva20)
+- `DESIGN.md` como fonte de verdade da UI da v5 (cores, tipografia, componentes, estados, modo escuro e responsividade), referenciado no `AGENTS.md`, no `CONTRIBUTING.md` e no template de PR. #2920 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Changed
+- Páginas de erro no visual da v5 (404, erro geral, banco e 500), com os tokens do DESIGN.md, modo de cor do sistema e texto em português; sem detalhes técnicos (SQL, caminhos, mensagens) fora de development, e com `htmlspecialchars` no que sobra. Uma exceção não tratada em produção, que antes deixava a tela em branco, agora responde 500 com a página de erro e continua registrada no log. #2849 [@RamonSilva20](https://github.com/RamonSilva20)
+- `button-ghost-on-dark` segue o `DESIGN.md`: raio `xl` (12px) e padding `sm` (8px), mantendo os 44px de altura no celular. As demais variantes não mudam. #2929 [@RamonSilva20](https://github.com/RamonSilva20)
+- Acessibilidade AA (auditoria com axe-core em 29 telas, claro e escuro): anel de foco opaco (#3B82F6, 3,68:1 sobre branco; a 50% de alfa dava cerca de 1,8:1 e reprovava o WCAG 1.4.11, DESIGN.md atualizado), título da aba por tela ("Clientes — Map-OS"), menu do usuário com nome acessível igual ao texto visível, seletor de modo de cor no menu do usuário no celular (a topbar não estoura mais em 320 px), `prefers-reduced-motion` nos dois CSS, dias de outro mês e setas do calendário do painel com contraste e sem ícone sem texto, e a lista da paleta Ctrl+K fora da ordem de tabulação. #2853 [@RamonSilva20](https://github.com/RamonSilva20)
+- `phpoffice/phpword` 0.18 → 1.4 (relatório de receitas brutas do MEI) e `filp/whoops` movido para `require-dev`: o pacote de instalação não o traz mais, e o hook só o usa se a classe existir. `composer audit` segue no CI. #2877 [@RamonSilva20](https://github.com/RamonSilva20)
+- Produtos migrados para os componentes da v5, completando Clientes, Produtos e Serviços:
+  - listagem com busca e filtro de estoque baixo (pill "Baixo") e etiquetas em modal;
+  - formulário com unidades da tabela de medidas, preços com máscara e cálculo do preço de venda por markup ou margem;
+  - ficha com markup, margem e entrada de estoque.
+
+  A entrada de estoque passa a somar no banco (`estoque = estoque + ?`), em vez de confiar no estoque atual enviado pelo navegador, e não deixa o estoque ficar negativo. #2941 [@RamonSilva20](https://github.com/RamonSilva20)
+- Módulo de OS migrado para os componentes da v5 (#2842), em três etapas:
+  - listagem com filtros na URL, total por linha e exclusão em `modal-confirm`, que também apaga anotações, arquivos dos anexos e o lançamento da fatura. #2940 [@RamonSilva20](https://github.com/RamonSilva20)
+  - formulário único para cadastrar e editar os dados, com autocomplete acessível de cliente, técnico e termo de garantia. A OS faturada ou cancelada passa a ser bloqueada também no GET. #2942 [@RamonSilva20](https://github.com/RamonSilva20) #2947 [@RamonSilva20](https://github.com/RamonSilva20)
+  - tela da OS com abas. Produtos, serviços, anexos, anotações e desconto mudam sem recarregar a página. Também passam a existir:
+    - histórico de status (tabela `os_historico`);
+    - faturamento que preenche `os.lancamento`;
+    - PIX copia e cola gerado no servidor, sem o jsQR do rawgit, também na venda.
+
+    Os endpoints conferem no banco a OS, os itens, a quantidade devolvida ao estoque e o desconto. #2943 [@RamonSilva20](https://github.com/RamonSilva20)
+- Módulo de Vendas migrado para os componentes da v5 (#2843):
+  - listagem com filtros na URL, total da paginação que conta com os filtros (na v4 contava todas as vendas), total por linha calculado no SQL, garantia em `pill-status` e exclusão em `modal-confirm`, que apaga também o lançamento da fatura (a busca antiga nunca o encontrava). Venda cancelada passa a seguir a regra da faturada: só edita e exclui com `control_edit_vendas`, como na OS. #2945 [@RamonSilva20](https://github.com/RamonSilva20)
+  - formulário único para cadastrar e editar os dados e tela da venda numa página, com produtos e desconto sem recarregar, faturamento e cobrança em modal, PIX copia e cola gerado no servidor e impressões. Os endpoints conferem no banco a venda, os itens, a quantidade devolvida ao estoque e o desconto (na v4 vinham do navegador), e a venda faturada ou cancelada é barrada também no GET. Cancelar ou excluir a venda passa a devolver os produtos ao estoque (e reabrir baixa de novo), como na OS. O faturamento grava o lançamento e os dois vínculos (`vendas.lancamentos_id` e `lancamentos.vendas_id`). A regra `vendas` de validação exigia o campo `situacao`, que nenhuma tela enviava. #2947 [@RamonSilva20](https://github.com/RamonSilva20)
+- Lançamentos financeiros migrados para os componentes da v5 (#2844):
+  - listagem com período (dia, semana, mês...), vencimento, tipo, situação (pendente, pago, vencido) e busca na URL, cards de resumo e exclusão em `modal-confirm`;
+  - formulário único para receita e despesa, com desconto, baixa e parcelamento com entrada. O valor líquido, as parcelas (em centavos, sem sobra) e os vencimentos mensais são calculados no servidor.
+
+  Receitas e despesas passam a somar pelo mesmo critério de líquido, e a listagem mostra o mês atual por padrão (antes, só o dia). #2946 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cobranças migradas para os componentes da v5 (#2844): listagem com busca, situação e origem na URL, status do gateway como `pill-status` e detalhe em listas de definição. Atualizar, enviar por e-mail, confirmar, cancelar e excluir passam a ser POST com token CSRF (eram links GET) e voltam para uma tela do Map-OS, não para o Referer. Só URL http(s) do gateway vira link. #2946 [@RamonSilva20](https://github.com/RamonSilva20)
+- Painel inicial migrado para os componentes da v5 (#2847): cards de resumo (OS em andamento, orçamentos, vendas em aberto e saldo do mês), agenda das entregas de OS com FullCalendar 6 e filtro de status, balanço do ano e OS por status com Chart.js 4 (os dois saem do vendor local, sem CDN) e listas de OS em andamento, vendas em aberto, lançamentos a vencer e estoque baixo. Cada bloco só aparece com a permissão do módulo, e o balanço usa o mesmo líquido da listagem de lançamentos para receitas e despesas. #2950 [@RamonSilva20](https://github.com/RamonSilva20)
+- Usuários e Permissões migrados para os componentes da v5 (#2846): listagem de usuários com busca e situação (ativo, inativo, expirado), formulário único com CEP, senha de no mínimo 8 caracteres e endereço opcional, e grupos de permissão com a matriz ver/adicionar/editar/excluir por módulo. O usuário e o grupo editados vêm da URL, excluir usuário passa a ser POST com CSRF, e o administrador principal, o próprio usuário e o grupo do usuário logado não podem ser desativados nem excluídos. #2951 [@RamonSilva20](https://github.com/RamonSilva20)
+- Configurações, Emitente, Fila de e-mails e Auditoria migrados para os componentes da v5 (#2846). As configurações ficam em abas, e cada aba grava só os seus campos. O tema passa a ser Claro, Escuro ou Sistema. Senhas e tokens do `.env` não voltam mais para a tela, e em branco ficam como estão. O `.env` é reescrito linha a linha, com aspas quando precisa. Atualizar o banco, atualizar o Map-OS e limpar a auditoria passam a ser POST com CSRF. Trocar o logo do emitente apaga só o logo antigo, e não a pasta de uploads inteira. #2952 [@RamonSilva20](https://github.com/RamonSilva20)
+- Serviços migrados para os componentes da v5, nos padrões de listagem e de formulário: busca na URL, preço com máscara em reais (`valorDecimal()` no servidor aceita "1.234,56" e "1234.56") e exclusão em `modal-confirm`, que avisa que o serviço sai também das OS. #2939 [@RamonSilva20](https://github.com/RamonSilva20)
+- Ficha do cliente migrada para os componentes da v5:
+  - abas por link (dados, ordens de serviço e vendas), com contadores;
+  - status das OS e das vendas em `pill-status` (`status_helper`: `osStatusPill()`, `vendaFaturadaPill()`, `dinheiro()`, `dataBr()`);
+  - exclusão confirmada em `modal-confirm`.
+
+  As ações da aba de vendas passam a seguir as permissões de vendas; antes conferiam `vOs`/`eOs`. #2937 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cadastro e edição de clientes num só formulário da v5, que define o padrão dos formulários. A validação acontece no navegador e no servidor, com o erro em cada campo e mensagens em português (`MY_Controller::validarFormulario()`). Inclui máscaras de CPF/CNPJ (com o alfanumérico), telefone e CEP, e preenchimento pelo CEP (ViaCEP) e pelo CNPJ (BrasilAPI), só nos campos vazios. O botão mostra o carregamento e o sucesso aparece em toast. A edição usa o id da URL, e não um campo do POST. #2936 [@RamonSilva20](https://github.com/RamonSilva20)
+- Listagem de clientes e fornecedores migrada para os componentes da v5, sem o CSS e o JS legados. A busca e o filtro de tipo ficam na URL e são mantidos na paginação, que agora conta só o que a busca encontra. A tela tem estados vazios distintos, ações por linha com ícones e exclusão confirmada em `modal-confirm`. Ela define o padrão das listagens (`listagemFiltros()`, `MY_Controller::permite()`, filtros em `paginacao()` e `data-valor-*` no `modal.js`). Também entram o componente `link` e botões pequenos com 44px no celular. #2935 [@RamonSilva20](https://github.com/RamonSilva20)
+- Versão mínima do PHP alinhada em 8.5. #2882 [@RamonSilva20](https://github.com/RamonSilva20)
+- `release.yml` gera um zip limpo e publica o SHA256. #2889 [@RamonSilva20](https://github.com/RamonSilva20)
+- Cookies e sessão seguros por padrão: `Secure` automático em HTTPS, `HttpOnly`, `SameSite=Lax` e destruição do ID anterior ao regenerar a sessão. Valores explícitos no `.env` continuam valendo. #2900 [@RamonSilva20](https://github.com/RamonSilva20)
+- Novo login do painel com Tailwind, componentes e módulo JS, sem jQuery e sem particles. #2907 [@RamonSilva20](https://github.com/RamonSilva20)
+- Novo layout do painel (sidebar recolhível, topbar com busca e alternância de tema, flash como toast), com modo legado para as telas ainda não migradas. #2908 [@RamonSilva20](https://github.com/RamonSilva20)
+- Boxicons servido de `assets/vendor` em vez do unpkg. #2909 [@RamonSilva20](https://github.com/RamonSilva20)
+- Tokens do `DESIGN.md` no `tokens.css`: laranja `#F37338` como cor de ação única (rótulo escuro), paleta de status com `-ink`/`-soft` nos modos claro e escuro, modo escuro do painel na paleta violeta, borda de campo com contraste 3:1, escala tipográfica, raios e elevação. A paleta padrão do Tailwind e a escala de cor de destaque foram removidas. #2921 [@RamonSilva20](https://github.com/RamonSilva20)
+- Fontes Rubik (interface) e Space Grotesk (títulos de destaque) servidas de `assets/vendor/fonts` via `@fontsource`, sem CDN, nos subconjuntos latin e latin-ext. #2923 [@RamonSilva20](https://github.com/RamonSilva20)
+- Ícones Lucide num sprite SVG gerado pelo `build-vendor` só com os ícones usados (`assets/src/icones.json`), com o helper `icon()` no PHP e `criarIcone()` no JS. A moldura, os componentes e o login do painel deixam o Boxicons, que passa a ser carregado só no modo legado. #2924 [@RamonSilva20](https://github.com/RamonSilva20)
+- Biblioteca de componentes conforme o `DESIGN.md`: botões em caixa alta com as variantes outline, inverted e ghost-on-dark (`secondary` virou `outline`), campos com borda de 3:1, foco com anel azul e erro com ícone, e os componentes novos `pill-status`, `checkbox`, `radio`, `switch`, `kpi-card`, `tabs` e `modal-confirm`. `table` virou `data-table` (cartões abaixo de 640px), e o `badge` passou a ser só para contadores. #2925 [@RamonSilva20](https://github.com/RamonSilva20)
+- Sidebar e topbar conforme o `DESIGN.md`: marca com a versão, menu em seções (Operação, Financeiro, Sistema), item ativo com barra laranja, fundo e texto em negrito, cartão do usuário com iniciais quando não há foto, busca com atalho Ctrl+K/⌘K e espaço na topbar para a ação principal da tela (`topbar_acao`). As abas esmaecem na borda quando há mais abas para rolar. #2926 [@RamonSilva20](https://github.com/RamonSilva20)
+- Logins do painel e da área do cliente como superfícies de entrada do `DESIGN.md`: fundo escuro com estrelas, título com destaque lima, card escuro com campos claros e ENTRAR com halo, e cada login aponta para o outro na barra do topo. O login do cliente deixa o Bootstrap, o jQuery e o script inline e passa a usar o mesmo módulo do painel. As telas de entrada não seguem mais o modo de cor do painel. #2927 [@RamonSilva20](https://github.com/RamonSilva20)
+- Ilustrações-adesivo em SVG (chave, celular, notebook, caixa de entrega e técnico) nas telas de entrada, com fonte em `assets/src/stickers` e saída otimizada pelo svgo (`npm run build:stickers`). #2928 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Security
+- Delegação e backup (#2879): quem tem `cUsuario` ou `cPermissao` só concede e redefine o que ele mesmo tem (só o administrador concede tudo), o backup não leva `ci_sessions`, tokens e limites de login (a linha de `ci_sessions` é o cookie de sessão de quem está logado), ativar o 2FA pede a senha e trocar e-mail ou senha na área do cliente pede a senha atual. [@RamonSilva20](https://github.com/RamonSilva20)
+- Segunda leva da revisão de segurança: planilhas XLSX neutralizam fórmulas (`=HYPERLINK(...)` num nome); relatórios MEI usam arquivos temporários fora do webroot, apagados mesmo se a geração falhar; OS com pagamento já baixado não é excluída, e a exclusão da fatura só remove lançamentos em aberto; e-mail da OS só por POST e com permissão de editar; valores com `$` escapados no `.env`; portas do Docker só em 127.0.0.1 e sem `PMA_ARBITRARY`; `release.yml` valida o nome da tag (sem interpolar no script) e deixa `tests`, `docker` e `scripts` fora do zip. #2879 [@RamonSilva20](https://github.com/RamonSilva20)
+- CSP em **enforce** por padrão, sem `unsafe-inline` nem `unsafe-eval`: `APP_CSP=enforce|report-only|off` (o antigo `APP_CSP_REPORT_ONLY` ainda vale quando `APP_CSP` não existe). O `window.print()` das 8 views de impressão foi para `assets/js/imprimir.js` (zero scripts inline nas views); o único estilo gerado por JavaScript, o `<style>` do FullCalendar da agenda, usa um nonce por requisição (`<meta name="csp-nonce">`, só no `style-src`); a ReceitaWS saiu do `connect-src`. Auditoria de todas as telas com a política ligada, sem outras violações. Veja `docs/cabecalhos-de-seguranca.md`. #2878 [@RamonSilva20](https://github.com/RamonSilva20)
+- `npm audit` sem alertas: `@parcel/watcher` 2.6.0 (que não usa mais `micromatch` e `braces`) via `overrides` no `package.json`, enquanto o `@tailwindcss/cli` fixa a 2.5.1; o CI passa a rodar `npm audit --audit-level=high`. O CSS compilado não muda. #2930 [@RamonSilva20](https://github.com/RamonSilva20)
+- Atualizador do Map-OS por releases com verificação de integridade: usa a última release com tag (não mais o branch `master`), baixa o zip e o `.sha256` do `release.yml` só do endereço oficial da release, com TLS verificado, e descarta o zip se o SHA256 não conferir; extrai recusando caminhos inseguros, links simbólicos e zip bomba; guarda backup dos arquivos trocados e restaura tudo se algo falhar; nunca toca no `.env`, nos uploads, nos logs nem em `install/`. A nova tela `mapos/atualizacao` mostra o changelog da versão antes de aplicar. Veja `docs/atualizacao.md`. #2871 [@RamonSilva20](https://github.com/RamonSilva20)
+- Autenticação da API modernizada, sem quebrar os apps atuais: `firebase/php-jwt` pelo Composer no lugar da cópia em `third_party`, claim padrão `exp` (o `API_TIME` segue por compatibilidade), refresh token de uso único e revogável (`POST /api/v1/refresh` e `/logout`, tabela `api_refresh_tokens`, revogado na troca de senha ou desativação), usuário e permissão consultados no banco a cada requisição (não ficam mais fixos no token), CORS (`API_CORS_ORIGINS`) e limite de requisições por IP (`API_RATE_LIMIT`, 429 com `Retry-After`) em `config/rest.php`. `GET /api/v1/reGenToken` foi removido (renovava token vencido sem senha nem refresh token). Veja `docs/api-autenticacao.md`. #2869 [@RamonSilva20](https://github.com/RamonSilva20)
+- Instalador bloqueado depois da instalação (`application/.env` ou `install/instalado.lock`): `index.php` e `do_install.php` respondem 403 antes de ler o formulário ou abrir conexão com o banco (o arquivo não serve mais de testador de conexão), `settings.json` e as views deixam de ser públicas (Apache e nginx), a instalação roda uma vez por vez, o formulário é validado (sem quebra de linha, API por allowlist, senha mínima de 8) e `.env` e SQL de carga escapam os valores. O painel avisa quem administra enquanto a pasta `install/` existir e o atualizador não a traz de volta. #2874 [@RamonSilva20](https://github.com/RamonSilva20)
+- Limite de tentativas de login no painel, na área do cliente e nas duas APIs: depois de 5 falhas para o mesmo e-mail (ou 20 do mesmo IP), bloqueio temporário de 1 minuto que dobra a cada nova falha, até 1 hora. A mensagem é a mesma para os dois casos, cada bloqueio vai para a auditoria e a tabela `login_attempts` guarda só um HMAC do e-mail e do IP, com a `encryption_key` da instalação. A API do cliente deixa de responder "Usuário não encontrado", e o painel só informa conta expirada depois da senha certa. #2931 [@RamonSilva20](https://github.com/RamonSilva20)
+
+- Token de recuperação de senha da área do cliente guardado só como hash SHA-256 (busca pelo hash e conferência com `hash_equals`), com 32 bytes aleatórios, validade de 1 hora (antes 24 horas) e uso único; um pedido novo invalida os anteriores do mesmo e-mail. Uma migration invalida os tokens pendentes, que estavam em texto claro. #2934 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Removed
+- Bootstrap 2, 3 e 5.3, matrix-style, Font Awesome, jQuery (do instalador) e as imagens do tema antigo; as fontes do captcha foram para `assets/fonts/captcha`. #2960 [@RamonSilva20](https://github.com/RamonSilva20)
+- Frontend legado do painel: Bootstrap 2, jQuery e jQuery UI, tema Matrix, `tema-*.css`, Trumbowyg, wysihtml5, Select2, DataTables, jqPlot, Flot, Highcharts, Boxicons, SweetAlert v1 e o modo legado do layout (`legacy_assets`). As impressões e os PDFs mantêm o CSS próprio. #2855 [@RamonSilva20](https://github.com/RamonSilva20)
+- Seletor de cor de destaque (`app_tema_destaque`, `data-accent`): o `DESIGN.md` define uma cor de ação única, e o tema passa a ser só o modo claro, escuro ou sistema. Uma migration remove a configuração e o `down()` a recria a partir do `app_theme`. #2922 [@RamonSilva20](https://github.com/RamonSilva20)
+
+### Fixed
+- Pastas ocultas (`.git`, `.github`, `.idea`) respondiam 200 no Apache com `.htaccess` (só arquivos com ponto eram bloqueados); agora dão 403 no `.htaccess`, no nginx do Docker e nas receitas de `docs/servidor-web.md`, com o `.well-known` liberado. #2858 [@RamonSilva20](https://github.com/RamonSilva20)
+- A migration `move_uploads_to_storage` concluía sem erro nem log quando o `STORAGE_PATH` não existia ou não era gravável; agora para com a mensagem (na tela "Atualizar banco" e em `tools migrate`), não conclui, registra no log o que não pôde mover e termina o que faltou ao rodar de novo. Anexo sem arquivo no disco aparece como "Arquivo não encontrado" na OS e na área do cliente. #2858 [@RamonSilva20](https://github.com/RamonSilva20)
+- A versão exibida (`app_version`) na v5 era a 4.55.1, o que fazia o atualizador oferecer a release 4.x como atualização; passa a `5.0.0-alpha`. #2858 [@RamonSilva20](https://github.com/RamonSilva20)
+- Instalações criadas pelas migrations tinham preço de produtos e serviços e saldo das contas sem casas decimais (`DECIMAL(10)`), porque a migration base declarava `'constraint' => 10, 2`. A base foi corrigida, e uma migration nova ajusta as colunas para `DECIMAL(10,2)`. #2939 [@RamonSilva20](https://github.com/RamonSilva20)
+- Backup do banco não tenta mais gravar o arquivo numa URL (`base_url() . 'backup/backup.zip'`), o que falhava sempre e, se funcionasse, deixaria o dump numa pasta pública: agora só é baixado, com nome `backup-AAAA-MM-DD-HHhMM.zip` (antes usava o mês no lugar dos minutos e `:`, inválido no Windows). #2933 [@RamonSilva20](https://github.com/RamonSilva20)
+- Erros 500 do calendário do painel sem datas (agora valida `start`/`end` e responde 400 em JSON), de `os/visualizar` com OS inexistente (agora redireciona com aviso, como o `editar`) e dos autocompletes de Garantias (chamavam um model não carregado e não devolviam JSON sem resultados). #2932 [@RamonSilva20](https://github.com/RamonSilva20)
+- Usuário com `permissoes_id` inexistente recebe negação de acesso em vez de erro fatal. #2891 [@RamonSilva20](https://github.com/RamonSilva20)
+- Conta sem data de expiração volta a conseguir entrar. #2892 [@RamonSilva20](https://github.com/RamonSilva20)
+- `date_format()` sem argumento e data inválida na entrada de receita parcelada. #2893 [@RamonSilva20](https://github.com/RamonSilva20)
+- Data com estouro no filtro de vencimento não consulta mais a janela errada. #2894 [@RamonSilva20](https://github.com/RamonSilva20)
+
+## [4.55.1] - 2026-10-06
+
+### Added
+- Adicionado arquivo `AGENTS.md` com orientações para agentes de IA. [@Pr3d4dor](https://github.com/Pr3d4dor)
+
+### Fixed
+- Correção de SQL injection nos filtros de lançamentos financeiros. [@RamonSilva20](https://github.com/RamonSilva20)
+- Página de erro detalhada (Whoops) agora só é exibida em ambiente de desenvolvimento. [@RamonSilva20](https://github.com/RamonSilva20)
+- Correção que permitia renovar indefinidamente um token expirado da API. [@RamonSilva20](https://github.com/RamonSilva20)
+- Adicionadas verificações de permissão ausentes na listagem de OS, na pesquisa global e nos autocompletes. [@RamonSilva20](https://github.com/RamonSilva20)
+- Nomes de anexos imprevisíveis e bloqueio de execução de scripts e de listagem nas pastas de upload. [@RamonSilva20](https://github.com/RamonSilva20)
+- Token de recuperação de senha da área do cliente gerado com `random_bytes()`. [@RamonSilva20](https://github.com/RamonSilva20)
+- Verificação do certificado TLS nas requisições do atualizador. [@RamonSilva20](https://github.com/RamonSilva20)
+- Chave de criptografia gerada com `random_bytes()` no instalador. [@RamonSilva20](https://github.com/RamonSilva20)
+- Correção da busca na API de produtos, serviços e clientes. [@RamonSilva20](https://github.com/RamonSilva20)
+- Adequação para exibir conteúdo de forma segura e evitar possível XSS nas telas de visualização. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Correção na geração de captcha e na ordem de carregamento de funções JS no cadastro de cliente. [@Pr3d4dor](https://github.com/Pr3d4dor)
+
+## [4.55.0] - 2026-09-25
+
+### Added
+- Adicionado política de segurança (`SECURITY.md`) e template de Pull Request. [Janei Araujo](https://github.com/jaaraujo)
+- Adicionado guia de contribuição (`CONTRIBUTING.md`). [Janei Araujo](https://github.com/jaaraujo)
+
+### Changed
+- Atualizado dependência `guzzlehttp/guzzle` para 7.15.2. [@dependabot[bot]](https://github.com/apps/dependabot)
+- Correção do gráfico de estrelas no README. [PingouinFerreux](https://github.com/PingouinFerreux)
+
+### Fixed
+- Correção na auditoria da área do cliente. [@cabralwms](https://github.com/cabralwms)
+- Evita reexecução de migrations em instalação nova. [Janei Araujo](https://github.com/jaaraujo)
+- Correção de exposição de dados, IDORs, falhas de autenticação, CSRF/Sessão e vistorias de segurança. [@Fesantt](https://github.com/Fesantt)
+- Prevenção de escrita arbitrária de arquivo em relatórios (`receitasBrutasRapid` e `receitasBrutasCustom`). [@Fesantt](https://github.com/Fesantt)
+
+## [4.54.0] - 2026-07-22
+
+### Changed
+- Atualizado dependência guzzlehttp/guzzle. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Atualizado dependência guzzlehttp/psr7. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Atualizado dependência setasign/fpdi. [@Pr3d4dor](https://github.com/Pr3d4dor)
+
+### Fixed
+- Correção no erro de cálculo ao editar lançamento. [@barretowiisk](https://github.com/barretowiisk)
+- Substituição de unserialize() por json_decode() em permissões e fila de emails. [@allanbarcelos](https://github.com/allanbarcelos)
+- Correção de SQL injection em Cobrancas_model (getByOs e getByVendas). [@allanbarcelos](https://github.com/allanbarcelos)
+- Substituição de md5(time()) por random_bytes() na geração do captcha. [@Fesantt](https://github.com/Fesantt)
+- Correção de Bug ao Atualizar Status cobrança. [@cabralwms](https://github.com/cabralwms)
+- Correção em DataTables para exibir quantidade de registros por página configurado no sistema. [@cezargf](https://github.com/cezargf)
+- Correção di layout e area do cliente mobile. [@cabralwms](https://github.com/cabralwms)
+- Correção em painel. [@cabralwms](https://github.com/cabralwms)
+- Correção em permissoes de produtos em controller de OS. [@cabralwms](https://github.com/cabralwms)
+
+## [4.53.2] - 2026-02-19
+### Fixed
+- Ajuste para não ficar gerando logs de erro por conta da constante E_STRICT. [@cabralwms](https://github.com/cabralwms)
+
+## [4.53.1] - 2026-01-28
+### Fixed
+- Corrigido problema com XSS e RBAC. [@Pr3d4dor](https://github.com/Pr3d4dor)
+
+## [4.53.0] - 2026-01-25
+### Added
+- Adequação para habilitar/desabilitar a página de erro do whoops de acordo com variável de ambiente e fazer blacklist de todas as variáveis do arquivo env. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Adicionado em validação de IDS em Os, Cliente, Serviço, Produtos, Venda, Termo de Garantia, Arquivo e Usuário. [@viniciusvams](https://github.com/viniciusvams)
+- Adicionado suporte ao novo modelo de CNPJ alfanumérico. [@viniciusvams](https://github.com/viniciusvams)
+- Adicionado validação de email duplicado em Clientes. [@lukasabino](https://github.com/lukasabino)
+
+### Changed
+- Atualizado versão do PHP (versão mínima 8.4 e atualizado versão com docker para 8.5). [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Atualização em auto instalador Windows/Linux. [@barretowiisk](https://github.com/barretowiisk)
+- Atualizado SDK do Mercado Pago. [@barretowiisk](https://github.com/barretowiisk)
+
+### Fixed
+- Correção em campo contato na área do cliente. [@cabralwms](https://github.com/cabralwms)
+- Correção em paginação em vendas. [@cabralwms](https://github.com/cabralwms)
+- Correção em possíveis problemas com datas em OS. [@cabralwms](https://github.com/cabralwms)
+- Correção em adicionar fornecedor. [@cabralwms](https://github.com/cabralwms)
+- Correção em dockerfile. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Correção em dashboard e no calendários de OS. [@barretowiisk](https://github.com/barretowiisk)
+- Correção em termos de garantia. [@barretowiisk](https://github.com/barretowiisk)
+- Correção em botão voltar em área do cliente. [@barretowiisk](https://github.com/barretowiisk)
+- Padronização em layout de vendas. [@barretowiisk](https://github.com/barretowiisk)
+- Correção em número do WhatsApp em vendas. [@cabralwms](https://github.com/cabralwms)
+- Correçao do valor de desconto por porcentagem. [@cabralwms](https://github.com/cabralwms)
+- Correção em total de produtos e serviços na API. [@cabralwms](https://github.com/cabralwms)
+- Correção em observações em vendas. [@barretowiisk](https://github.com/barretowiisk)
+- Correção de quebra de linha em impressões. [@juliolobo](https://github.com/juliolobo)
+- Correção em background de textarea e centralização de botões. [@juliolobo](https://github.com/juliolobo)
+- Correção do problema ao cancelar/excluir cobrança do ASAAS e do Mercado Livre. [@barretowiisk](https://github.com/barretowiisk)
+- Correção em uso do pacote Whoops. [@Pr3d4dor](https://github.com/Pr3d4dor)
+- Correção em credenciais de gateways de pagamento. [@cezargf](https://github.com/cezargf)
+- Correções de frontend. [MilsonElias](https://github.com/MilsonElias)
+- Correções em Mine Controller. [@Fesantt](https://github.com/Fesantt)
+- Correções em validação de email duplicado. [@Fesantt](https://github.com/Fesantt)
+- Correções em funções JS. [@Fesantt](https://github.com/Fesantt)
+- Correções na API de OS. [@Fesantt](https://github.com/Fesantt)
+- Correção em impressão de garantia. [@Wilmerson](https://github.com/willph)
 
 ## [4.52.0] - 2025-02-01
 ### Added

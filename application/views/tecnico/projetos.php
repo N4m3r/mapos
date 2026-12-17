@@ -1,61 +1,56 @@
 <?php
+/**
+ * Meus projetos (técnico): lista de projetos em que ele atua, com progresso.
+ *
+ * @var list<object> $projetos
+ */
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Meus Projetos',
-    'header_icone' => 'bx-network-chart',
-    'header_sub'   => 'Projetos em que você atua',
+    'titulo' => 'Meus Projetos',
+    'header_sub' => 'Projetos em que você atua',
 ]);
 $statusLabels = ['planejamento' => 'Planejamento', 'em_execucao' => 'Em execução', 'paralisada' => 'Paralisada', 'concluida' => 'Concluída', 'entregue' => 'Entregue', 'cancelada' => 'Cancelada'];
+$statusVariantes = ['planejamento' => 'neutral', 'em_execucao' => 'progress', 'paralisada' => 'warning', 'concluida' => 'success', 'entregue' => 'success', 'cancelada' => 'danger'];
 ?>
+<div class="flex flex-col gap-4">
+    <?= component('button', ['label' => 'Meu relatório', 'icon' => 'chart-column', 'variant' => 'outline', 'href' => site_url('tecnico/meu_relatorio'), 'class' => 'min-h-12']) ?>
 
-<div class="tec-container">
-
-    <?php if ($this->session->flashdata('success')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-success, #2ecc71); color:var(--tec-success, #2ecc71);"><i class='bx bx-check-circle'></i> <?= html_escape($this->session->flashdata('success')) ?></div>
-    <?php endif; ?>
-    <?php if ($this->session->flashdata('error')): ?>
-        <div class="info-card" style="border-left:4px solid var(--tec-danger, #e74c3c); color:var(--tec-danger, #e74c3c);"><i class='bx bx-error-circle'></i> <?= html_escape($this->session->flashdata('error')) ?></div>
-    <?php endif; ?>
-
-    <a href="<?= site_url('tecnico/meu_relatorio') ?>" class="btn-tec primary" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-bottom:12px;text-decoration:none;">
-        <i class='bx bx-bar-chart-alt-2'></i> Meu relatório
-    </a>
-
-    <h2 class="tec-section-title">
-        <i class='bx bx-network-chart'></i> Projetos
-        <?php if (!empty($projetos)): ?><span class="count"><?= count($projetos) ?></span><?php endif; ?>
+    <h2 class="inline-flex items-center gap-2 text-heading-sm text-text">
+        Projetos
+        <?php if (! empty($projetos)) { ?><?= component('badge', ['label' => (string) count($projetos)]) ?><?php } ?>
     </h2>
 
-    <?php if (!empty($projetos)): ?>
-        <?php foreach ($projetos as $p): ?>
-            <a href="<?= site_url('tecnico/projeto/' . $p->idObra) ?>" style="text-decoration:none; color:inherit; display:block;">
-                <div class="os-card">
-                    <div class="os-head">
-                        <span class="os-num"><i class='bx bx-network-chart'></i> <?= html_escape($p->nome) ?></span>
-                        <span class="badge-status pendente"><?= html_escape($statusLabels[$p->status] ?? $p->status) ?></span>
-                    </div>
-                    <?php if (!empty($p->codigo)): ?><div class="os-desc">Código: <?= html_escape($p->codigo) ?></div><?php endif; ?>
-                    <div class="os-cliente"><i class='bx bx-user'></i> <?= html_escape($p->nomeCliente ?: '—') ?></div>
-                    <div style="margin:8px 0 4px;">
-                        <div style="background:var(--tec-surface-2, #e9ecef);border-radius:6px;height:8px;overflow:hidden;">
-                            <div style="background:var(--tec-success, #2b7);height:8px;width:<?= (float) $p->percentual_concluido ?>%;"></div>
-                        </div>
-                        <small style="color:var(--tec-muted, #888);"><?= number_format((float) $p->percentual_concluido, 1, ',', '.') ?>% concluído</small>
-                    </div>
-                    <div class="os-foot">
-                        <span class="os-meta"><span><i class='bx bx-map'></i> <?= html_escape($p->cidade ?: '—') ?></span></span>
-                        <span class="btn-tec primary">Abrir <i class='bx bx-right-arrow-alt'></i></span>
-                    </div>
-                </div>
-            </a>
-        <?php endforeach; ?>
-    <?php else: ?>
-        <div class="empty-state">
-            <i class='bx bx-folder-open'></i>
-            <p>Você ainda não tem projetos vinculados.<br>Peça ao gestor para dar acesso a você em um projeto.</p>
-        </div>
-    <?php endif; ?>
+    <?php if (! empty($projetos)) { ?>
+        <ul class="flex flex-col gap-3">
+            <?php foreach ($projetos as $p) {
+                $pct = max(0, min(100, (float) $p->percentual_concluido));
+                ?>
+                <li>
+                    <a href="<?= e(site_url('tecnico/projeto/' . (int) $p->idObra)) ?>" class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="text-label-md text-text"><?= e($p->nome) ?></span>
+                            <?= component('pill-status', ['label' => $statusLabels[$p->status] ?? (string) $p->status, 'variant' => $statusVariantes[$p->status] ?? 'neutral']) ?>
+                        </span>
+                        <?php if (! empty($p->codigo)) { ?><span class="text-caption text-muted">Código: <?= e($p->codigo) ?></span><?php } ?>
+                        <span class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('user', ['class' => 'size-4']) ?><?= e($p->nomeCliente ?: '—') ?></span>
+                        <span class="flex flex-col gap-1">
+                            <progress class="h-2 w-full" max="100" value="<?= (int) round($pct) ?>" aria-label="Progresso do projeto <?= e($p->nome) ?>"></progress>
+                            <span class="text-caption text-muted"><?= e(number_format($pct, 1, ',', '.')) ?>% concluído</span>
+                        </span>
+                        <span class="flex items-center justify-between gap-2 text-caption text-muted">
+                            <span class="inline-flex items-center gap-1"><?= icon('map-pin', ['class' => 'size-4']) ?><?= e($p->cidade ?: '—') ?></span>
+                            <span class="inline-flex items-center gap-1 font-medium text-text">Abrir <?= icon('chevron-right', ['class' => 'size-4']) ?></span>
+                        </span>
+                    </a>
+                </li>
+            <?php } ?>
+        </ul>
+    <?php } else { ?>
+        <?= component('empty-state', [
+            'title' => 'Nenhum projeto',
+            'message' => 'Você ainda não tem projetos vinculados. Peça ao gestor para dar acesso a você em um projeto.',
+            'icon' => 'folder-open',
+        ]) ?>
+    <?php } ?>
 </div>
 
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'projetos', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-</body>
-</html>

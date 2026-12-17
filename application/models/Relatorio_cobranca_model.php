@@ -210,7 +210,9 @@ class Relatorio_cobranca_model extends CI_Model
             return [];
         }
 
-        $ids = array_map(function ($o) { return (int) $o->idOs; }, $oss);
+        $ids = array_map(function ($o) {
+            return (int) $o->idOs;
+        }, $oss);
 
         $totais = $this->totaisOs($ids);
 
@@ -253,9 +255,23 @@ class Relatorio_cobranca_model extends CI_Model
             }
 
             $valor = $this->valorOs($o, $totais[$id] ?? 0.0);
-            $itens[] = $this->montaItem('os', $id, $o->clientes_id, $o->nomeCliente, $this->descOs($id, $o, $temDescProd), $dataRef,
-                $valor, (string) $o->status, ! empty($o->faturado), $lancs, $cobPorOs[$id] ?? [], $hoje,
-                'os/visualizar/' . $id, $ag, $lancUsados);
+            $itens[] = $this->montaItem(
+                'os',
+                $id,
+                $o->clientes_id,
+                $o->nomeCliente,
+                $this->descOs($id, $o, $temDescProd),
+                $dataRef,
+                $valor,
+                (string) $o->status,
+                ! empty($o->faturado),
+                $lancs,
+                $cobPorOs[$id] ?? [],
+                $hoje,
+                'os/visualizar/' . $id,
+                $ag,
+                $lancUsados
+            );
         }
 
         return $itens;
@@ -333,7 +349,9 @@ class Relatorio_cobranca_model extends CI_Model
         if (! $vendas) {
             return [];
         }
-        $ids = array_map(function ($v) { return (int) $v->idVendas; }, $vendas);
+        $ids = array_map(function ($v) {
+            return (int) $v->idVendas;
+        }, $vendas);
 
         $idsLanc = [];
         if ($temLancCol) {
@@ -361,9 +379,23 @@ class Relatorio_cobranca_model extends CI_Model
                 $lancs[(int) $v->lancamentos_id] = $lancPorId[(int) $v->lancamentos_id];
             }
             $valor = (! empty($v->desconto) && (float) $v->valor_desconto != 0) ? (float) $v->valor_desconto : (float) $v->valorTotal;
-            $itens[] = $this->montaItem('venda', $id, $v->clientes_id, $v->nomeCliente, 'Venda #' . $id, substr($v->dataVenda, 0, 10),
-                round($valor, 2), $temStatus ? (string) $v->status : '', ! empty($v->faturado), array_values($lancs),
-                $cobPorVenda[$id] ?? [], $hoje, 'vendas/visualizar/' . $id, null, $lancUsados);
+            $itens[] = $this->montaItem(
+                'venda',
+                $id,
+                $v->clientes_id,
+                $v->nomeCliente,
+                'Venda #' . $id,
+                substr($v->dataVenda, 0, 10),
+                round($valor, 2),
+                $temStatus ? (string) $v->status : '',
+                ! empty($v->faturado),
+                array_values($lancs),
+                $cobPorVenda[$id] ?? [],
+                $hoje,
+                'vendas/visualizar/' . $id,
+                null,
+                $lancUsados
+            );
         }
 
         return $itens;
@@ -430,9 +462,23 @@ class Relatorio_cobranca_model extends CI_Model
             $dia = min(28, max(1, (int) $c->dia_vencimento));
             $venc = sprintf('%04d-%02d-%02d', $ano, $mes, $dia);
             $desc = 'Mensalidade Contrato #' . (int) $c->idContrato . ' - ' . $mmaaaa;
-            $itens[] = $this->montaItem('contrato', (int) $c->idContrato, $c->clientes_id, $c->nomeCliente, $desc, $venc,
-                round((float) $c->valor, 2), '', false, $lancPorDesc[$c->_desc] ?? [], [], $hoje,
-                'contratos/visualizar/' . (int) $c->idContrato, null, $lancUsados);
+            $itens[] = $this->montaItem(
+                'contrato',
+                (int) $c->idContrato,
+                $c->clientes_id,
+                $c->nomeCliente,
+                $desc,
+                $venc,
+                round((float) $c->valor, 2),
+                '',
+                false,
+                $lancPorDesc[$c->_desc] ?? [],
+                [],
+                $hoje,
+                'contratos/visualizar/' . (int) $c->idContrato,
+                null,
+                $lancUsados
+            );
         }
 
         return $itens;
@@ -468,9 +514,23 @@ class Relatorio_cobranca_model extends CI_Model
                 $nome = $l->cliente_fornecedor;
             }
             $usados = [];
-            $it = $this->montaItem('lancamento', (int) $l->idLancamentos, $temCli ? $l->clientes_id : null, $nome,
-                (string) $l->descricao, substr($l->data_vencimento, 0, 10), $this->valorLanc($l), '', false, [$l], [], $hoje,
-                'financeiro/lancamentos', null, $usados);
+            $it = $this->montaItem(
+                'lancamento',
+                (int) $l->idLancamentos,
+                $temCli ? $l->clientes_id : null,
+                $nome,
+                (string) $l->descricao,
+                substr($l->data_vencimento, 0, 10),
+                $this->valorLanc($l),
+                '',
+                false,
+                [$l],
+                [],
+                $hoje,
+                'financeiro/lancamentos',
+                null,
+                $usados
+            );
             $itens[] = $it;
         }
 
@@ -553,9 +613,23 @@ class Relatorio_cobranca_model extends CI_Model
      * @param array $lancs lançamentos relacionados (objetos)
      * @param array $cobs  cobranças relacionadas (objetos)
      */
-    private function montaItem($origem, $refId, $clienteId, $nome, $descricao, $dataRef, $valor, $status, $faturado,
-        array $lancs, array $cobs, $hoje, $link, $agendamento, array &$lancUsados): array
-    {
+    private function montaItem(
+        $origem,
+        $refId,
+        $clienteId,
+        $nome,
+        $descricao,
+        $dataRef,
+        $valor,
+        $status,
+        $faturado,
+        array $lancs,
+        array $cobs,
+        $hoje,
+        $link,
+        $agendamento,
+        array &$lancUsados
+    ): array {
         $temLanc = ! empty($lancs);
         $todosPagos = $temLanc;
         $venc = null;

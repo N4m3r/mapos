@@ -7,10 +7,9 @@ if (! defined('BASEPATH')) {
 /**
  * Perfis de permissao.
  *
- * O formulario vem do catalogo unico (helpers/permissoes_helper.php). Antes,
- * cadastrar e editar tinham cada um a sua lista de campos e a de editar salvava
- * menos chaves: editar um perfil apagava as permissoes de Contrato. Agora as
- * duas rotas passam por salvar(), que grava exatamente as chaves do catalogo.
+ * Formulario unico (v5) para cadastrar e editar. As permissoes gravadas sao as
+ * da matriz da v5 mais todas as do catalogo do fork (helpers/permissoes_helper.php),
+ * via permissoesCodigos() em helpers/usuarios_helper.php.
  */
 class Permissoes extends MY_Controller
 {
@@ -23,7 +22,7 @@ class Permissoes extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->helper(['form', 'codegen_helper', 'permissoes']);
+        $this->load->helper(['form', 'usuarios']);
         $this->load->model('permissoes_model');
         $this->data['menuConfiguracoes'] = 'Permissões';
     }
@@ -33,32 +32,15 @@ class Permissoes extends MY_Controller
         $this->gerenciar();
     }
 
+    /**
+     * Grupos de permissão (#2846), com quantos usuários usam cada um. São
+     * poucos: sem filtro nem paginação.
+     */
     public function gerenciar()
     {
-        $this->load->library('pagination');
-
-        $this->data['configuration']['base_url'] = site_url('permissoes/gerenciar/');
-        $this->data['configuration']['total_rows'] = $this->permissoes_model->count('permissoes');
-
-        $this->pagination->initialize($this->data['configuration']);
-
-        $resultados = $this->permissoes_model->get(
-            'permissoes',
-            'idPermissao,nome,data,situacao,permissoes',
-            '',
-            $this->data['configuration']['per_page'],
-            $this->uri->segment(3)
-        );
-
-        $uso = $this->permissoes_model->usuariosAtivosPorPerfil();
-        $this->data['results'] = [];
-        foreach ($resultados as $perfil) {
-            $perfil->liberadas = permissoes_resumo($this->lerBlob($perfil->permissoes));
-            $perfil->total_chaves = count(permissoes_todas_as_chaves());
-            $perfil->usuarios = (int) ($uso[$perfil->idPermissao] ?? 0);
-            $this->data['results'][] = $perfil;
-        }
-
+        $this->data['results'] = $this->permissoes_model->listarComUsuarios();
+        $this->data['grupo_logado'] = (int) $this->session->userdata('permissao');
+        $this->data['topbar_acao'] = ['label' => 'Novo grupo', 'icon' => 'plus', 'href' => site_url('permissoes/adicionar')];
         $this->data['view'] = 'permissoes/permissoes';
 
         return $this->layout();
@@ -66,241 +48,165 @@ class Permissoes extends MY_Controller
 
     public function adicionar()
     {
-        $inicial = $this->estadoInicial();
-
-        $this->data['secoes'] = permissoes_catalogo();
-        $this->data['salvas'] = $inicial['salvas'];
-        $this->data['nome'] = $inicial['nome'];
-        $this->data['situacao'] = 1;
-        $this->data['idPermissao'] = null;
-        $this->data['acao'] = site_url('permissoes/adicionar');
-        $this->data['titulo'] = 'Novo perfil de permissão';
-        $this->data['subtitulo'] = 'Escolha o que este perfil pode ver e fazer. Um perfil novo nasce com as leituras essenciais.';
-        $this->data['base'] = $inicial['base'];
-        $this->data['custom_error'] = '';
-
-        if ($this->input->post()) {
-            if ($this->salvar(null)) {
-                return;
-            }
-            $this->data['salvas'] = permissoes_do_post(fn ($c) => $this->input->post($c));
-            $this->data['nome'] = (string) $this->input->post('nome');
-        }
-
-        $this->prepararCsrf();
-        $this->data['view'] = 'permissoes/formulario';
-
-        return $this->layout();
+        return $this->formulario(null);
     }
 
     public function editar()
     {
-        $id = $this->uri->segment(3);
-        if (! $id || ! is_numeric($id)) {
-            $this->session->set_flashdata('error', 'Perfil não encontrado, parâmetro não foi passado corretamente.');
-            redirect(site_url('permissoes'));
+        $grupo = is_numeric($this->uri->segment(3)) ? $this->permissoes_model->getById((int) $this->uri->segment(3)) : null;
+        if (! $grupo) {
+            $this->session->set_flashdata('error', 'Grupo de permissão não encontrado.');
+            redirect('permissoes/gerenciar');
         }
 
-        $perfil = $this->permissoes_model->getById($id);
-        if (! $perfil) {
-            $this->session->set_flashdata('error', 'Perfil não encontrado.');
-            redirect(site_url('permissoes'));
+        if (! $this->podeDelegar(permissoesMarcadas($grupo->permissoes ?? null))) {
+            $this->session->set_flashdata('error', 'Este grupo tem permissões que você não tem. Só quem as tem pode alterá-lo.');
+            redirect('permissoes/gerenciar');
         }
 
-        $this->data['secoes'] = permissoes_catalogo();
-        $this->data['salvas'] = permissoes_normalizar($this->lerBlob($perfil->permissoes));
-        $this->data['nome'] = $perfil->nome;
-        $this->data['situacao'] = (int) $perfil->situacao;
-        $this->data['idPermissao'] = $perfil->idPermissao;
-        $this->data['acao'] = site_url('permissoes/editar/' . $perfil->idPermissao);
-        $this->data['titulo'] = 'Editar perfil de permissão';
-        $this->data['subtitulo'] = 'As alterações valem para todos os usuários deste perfil, no próximo acesso de cada um.';
-        $this->data['base'] = null;
-        $this->data['custom_error'] = '';
+        return $this->formulario($grupo);
+    }
 
-        if ($this->input->post()) {
-            if ($this->salvar($perfil)) {
-                return;
+    /**
+     * Formulário do grupo (#2846): nome e a matriz de permissões (ver,
+     * adicionar, editar e excluir por módulo), relatórios e sistema. O grupo
+     * editado vem da URL (na v4 vinha do idPermissao do POST).
+     */
+    private function formulario(?object $grupo)
+    {
+        $erros = [];
+        $doLogado = $grupo !== null && (int) $grupo->idPermissao === (int) $this->session->userdata('permissao');
+        // O grupo Administrador (instalação) e o do usuário logado não podem
+        // ser desativados nem perder o acesso a usuários e permissões.
+        $protegido = $doLogado || ($grupo !== null && (int) $grupo->idPermissao === PERMISSAO_ADMIN);
+
+        if ($this->input->method() === 'post') {
+            [$dados, $erros] = permissaoDadosDoFormulario($this->input->post(), $grupo === null);
+            // Exigir 2FA do grupo (#2876): só grava se a migration já criou a coluna.
+            if ($this->db->field_exists('exigir_2fa', 'permissoes')) {
+                $dados['exigir_2fa'] = in_array($this->input->post('exigir_2fa'), ['1', 'on'], true) ? 1 : 0;
             }
-            // Repovoa com o que foi enviado, para não perder a escolha em caso de erro.
-            $this->data['salvas'] = permissoes_do_post(fn ($c) => $this->input->post($c));
-            $this->data['nome'] = (string) $this->input->post('nome');
-            $this->data['situacao'] = (int) $this->input->post('situacao');
+
+            if ($protegido && $dados['situacao'] !== 1) {
+                $erros['situacao'] = 'Este grupo não pode ser desativado.';
+            }
+            if ($protegido && array_diff(['cPermissao', 'cUsuario'], permissoesMarcadas($dados['permissoes'])) !== []) {
+                $erros['_geral'] = ($doLogado ? 'Este é o grupo do seu usuário' : 'Este é o grupo Administrador') . ': mantenha "Usuários" e "Permissões" marcados para não perder o acesso a estas telas.';
+            }
+
+            // Ninguém concede permissão que não tem (#2879): senão cPermissao vira administrador.
+            if ($erros === [] && ! $this->podeDelegar(permissoesMarcadas($dados['permissoes']))) {
+                $erros['_geral'] = 'Você só pode marcar permissões que você também tem.';
+            }
+
+            if ($erros === []) {
+                $salvou = $grupo === null
+                    ? $this->permissoes_model->add('permissoes', $dados + ['data' => date('Y-m-d')])
+                    : $this->permissoes_model->edit('permissoes', $dados, 'idPermissao', (int) $grupo->idPermissao);
+
+                if ($salvou) {
+                    log_info($grupo === null ? 'Adicionou uma permissão' : 'Alterou uma permissão. ID: ' . (int) $grupo->idPermissao);
+                    $this->session->set_flashdata('success', $grupo === null ? 'Grupo de permissão criado.' : 'Alterações salvas.');
+
+                    return redirect($grupo === null ? 'permissoes' : 'permissoes/editar/' . (int) $grupo->idPermissao);
+                }
+
+                $erros['_geral'] = 'Não foi possível salvar. Tente de novo.';
+            }
         }
 
-        $this->prepararCsrf();
+        $post = $this->input->method() === 'post' ? $this->input->post() : null;
+
+        // Novo grupo a partir de outro (?perfil=ID): copia nome e permissões.
+        $base = null;
+        if ($grupo === null && $post === null && (int) $this->input->get('perfil') > 0) {
+            $base = $this->permissoes_model->getById((int) $this->input->get('perfil'));
+        }
+
+        $this->data['grupo'] = $grupo;
+        $this->data['valores'] = [
+            'nome' => $post !== null ? (is_scalar($post['nome'] ?? null) ? trim((string) $post['nome']) : '') : ($base !== null ? trim($base->nome . ' (cópia)') : (string) ($grupo->nome ?? '')),
+            'situacao' => $post !== null ? in_array($post['situacao'] ?? null, ['1', 'on'], true) : (int) ($grupo->situacao ?? 1) === 1,
+            'exigir_2fa' => $post !== null ? in_array($post['exigir_2fa'] ?? null, ['1', 'on'], true) : (int) ($grupo->exigir_2fa ?? 0) === 1,
+            'marcadas' => $post !== null
+                ? permissoesMarcadas(json_encode(permissoesDoFormulario($post['permissoes'] ?? [])))
+                : ($grupo === null && $base === null
+                    ? permissoesMarcadas(json_encode(permissoesDoFormulario(permissoes_chaves_padrao())))
+                    : permissoesMarcadas($base->permissoes ?? $grupo->permissoes ?? null)),
+        ];
+        $this->data['erros'] = $erros;
+        $this->data['do_logado'] = $doLogado;
+        $this->data['protegido'] = $protegido;
         $this->data['view'] = 'permissoes/formulario';
 
         return $this->layout();
     }
 
     /**
-     * Duplica um perfil existente como ponto de partida para um novo.
-     * `/permissoes/adicionar?perfil=ID`
+     * Desativa um grupo (POST com o token CSRF). O grupo do usuário logado
+     * fica de fora; os usuários de um grupo inativo perdem o acesso.
+     */
+    public function desativar()
+    {
+        $id = (int) $this->input->post('id');
+        $grupo = $id > 0 ? $this->permissoes_model->getById($id) : null;
+
+        if (! $grupo) {
+            $this->session->set_flashdata('error', 'Grupo de permissão não encontrado.');
+            redirect(site_url('permissoes/gerenciar/'));
+        }
+
+        if ($id === (int) $this->session->userdata('permissao') || $id === PERMISSAO_ADMIN) {
+            $this->session->set_flashdata('error', $id === PERMISSAO_ADMIN ? 'O grupo Administrador não pode ser desativado.' : 'Este é o grupo do seu usuário: ele não pode ser desativado.');
+            redirect(site_url('permissoes/gerenciar/'));
+        }
+
+        if ($this->permissoes_model->edit('permissoes', ['situacao' => 0], 'idPermissao', $id)) {
+            log_info('Desativou uma permissão. ID: ' . $id);
+            $this->session->set_flashdata('success', 'Grupo "' . $grupo->nome . '" desativado.');
+        } else {
+            $this->session->set_flashdata('error', 'Erro ao desativar o grupo.');
+        }
+
+        redirect(site_url('permissoes/gerenciar/'));
+    }
+
+    /**
+     * Reativa um grupo desativado (POST com o token CSRF).
+     */
+    public function reativar()
+    {
+        $id = (int) $this->input->post('id');
+        $grupo = $id > 0 ? $this->permissoes_model->getById($id) : null;
+
+        if (! $grupo) {
+            $this->session->set_flashdata('error', 'Grupo de permissão não encontrado.');
+            redirect(site_url('permissoes/gerenciar/'));
+        }
+
+        if ($this->permissoes_model->edit('permissoes', ['situacao' => 1], 'idPermissao', $id)) {
+            log_info('Reativou uma permissão. ID: ' . $id);
+            $this->session->set_flashdata('success', 'Grupo "' . $grupo->nome . '" reativado.');
+        } else {
+            $this->session->set_flashdata('error', 'Erro ao reativar o grupo.');
+        }
+
+        redirect(site_url('permissoes/gerenciar/'));
+    }
+
+    /**
+     * Duplica um grupo como ponto de partida para um novo: abre o formulário de
+     * novo grupo já com o nome "(cópia)" e as permissões marcadas.
+     * `/permissoes/duplicar/ID`
      */
     public function duplicar()
     {
         $id = $this->uri->segment(3);
-        if (! $id || ! is_numeric($id)) {
-            redirect(site_url('permissoes'));
+        if (! $id || ! is_numeric($id) || ! $this->permissoes_model->getById((int) $id)) {
+            $this->session->set_flashdata('error', 'Grupo de permissão não encontrado.');
+            redirect(site_url('permissoes/gerenciar/'));
         }
+
         redirect(site_url('permissoes/adicionar?perfil=' . (int) $id));
     }
-
-    public function desativar()
-    {
-        return $this->mudarSituacao(0);
-    }
-
-    public function reativar()
-    {
-        return $this->mudarSituacao(1);
-    }
-
-    /**
-     * Grava o perfil (novo ou existente). Devolve true quando redirecionou.
-     *
-     * @param object|null $perfil perfil sendo editado; null cria um novo
-     */
-    private function salvar($perfil)
-    {
-        $id = $perfil ? (int) $perfil->idPermissao : null;
-
-        $this->load->library('form_validation');
-        $this->form_validation->set_rules('nome', 'Nome', 'trim|required|max_length[80]');
-        if ($this->form_validation->run() == false) {
-            $this->data['custom_error'] = '<div class="alert alert-danger">' . validation_errors() . '</div>';
-
-            return false;
-        }
-
-        $situacao = (int) $this->input->post('situacao') === 1 ? 1 : 0;
-        $permissoes = permissoes_do_post(fn ($chave) => $this->input->post($chave));
-        $dados = [
-            'nome' => (string) $this->input->post('nome'),
-            'permissoes' => serialize($permissoes),
-            'situacao' => $situacao,
-        ];
-
-        if ($id === null) {
-            $dados['data'] = date('Y-m-d');
-            $ok = $this->permissoes_model->add('permissoes', $dados);
-            log_info('Adicionou um perfil de permissão: ' . $dados['nome']);
-            $this->session->set_flashdata(
-                $ok ? 'success' : 'error',
-                $ok ? 'Perfil adicionado com sucesso!' : 'Ocorreu um erro ao adicionar o perfil.'
-            );
-            redirect(site_url('permissoes'));
-
-            return true;
-        }
-
-        $ok = $this->permissoes_model->edit('permissoes', $dados, 'idPermissao', $id);
-        log_info('Alterou o perfil de permissão ID: ' . $id);
-        $this->session->set_flashdata(
-            $ok ? 'success' : 'error',
-            $ok ? 'Perfil atualizado com sucesso!' : 'Ocorreu um erro ao atualizar o perfil.'
-        );
-        redirect(site_url('permissoes/editar/' . $id));
-
-        return true;
-    }
-
-    /**
-     * Ativa ou desativa um perfil. Um perfil com usuários ativos não é
-     * desativado: isso deixaria essas contas num perfil que a tela de usuário
-     * não oferece mais, e a próxima edição trocaria o acesso sem aviso.
-     */
-    private function mudarSituacao($situacao)
-    {
-        $id = (int) $this->input->post('id');
-        if ($id < 1) {
-            $this->session->set_flashdata('error', 'Perfil não informado.');
-            redirect(site_url('permissoes'));
-        }
-
-        if ($id === 1 && $situacao === 0) {
-            $this->session->set_flashdata('error', 'O perfil Administrador não pode ser desativado.');
-            redirect(site_url('permissoes'));
-        }
-
-        if ($situacao === 0) {
-            $uso = $this->permissoes_model->usuariosAtivosPorPerfil();
-            $quantos = (int) ($uso[$id] ?? 0);
-            if ($quantos > 0) {
-                $this->session->set_flashdata(
-                    'error',
-                    'Este perfil ainda está em uso por ' . $quantos . ' usuário(s) ativo(s). Troque o perfil dessas contas antes de desativá-lo.'
-                );
-                redirect(site_url('permissoes'));
-            }
-        }
-
-        if ($this->permissoes_model->edit('permissoes', ['situacao' => $situacao], 'idPermissao', $id)) {
-            log_info(($situacao === 1 ? 'Reativou' : 'Desativou') . ' um perfil de permissão. ID: ' . $id);
-            $this->session->set_flashdata('success', $situacao === 1 ? 'Perfil reativado.' : 'Perfil desativado.');
-        } else {
-            $this->session->set_flashdata('error', 'Não foi possível alterar a situação do perfil.');
-        }
-
-        redirect(site_url('permissoes'));
-    }
-
-    /**
-     * Estado inicial do formulario de um perfil novo: as leituras padrao do
-     * catalogo, ou a copia de um perfil existente quando ?perfil=ID.
-     *
-     * @return array{salvas: array<string, int>, nome: string, base: ?object}
-     */
-    private function estadoInicial()
-    {
-        $id = (int) $this->input->get('perfil');
-        if ($id > 0) {
-            $perfil = $this->permissoes_model->getById($id);
-            if ($perfil) {
-                return [
-                    'salvas' => permissoes_normalizar($this->lerBlob($perfil->permissoes)),
-                    'nome' => trim($perfil->nome . ' (cópia)'),
-                    'base' => $perfil,
-                ];
-            }
-        }
-
-        return [
-            'salvas' => permissoes_normalizar(array_fill_keys(permissoes_chaves_padrao(), 1)),
-            'nome' => '',
-            'base' => null,
-        ];
-    }
-
-    /**
-     * Desserializa o blob de permissoes tolerando lixo depois do array (o
-     * "Extra data" que ja apareceu em producao) sem derrubar a pagina.
-     *
-     * @return array<string, mixed>
-     */
-    private function lerBlob($bruto)
-    {
-        $bruto = (string) $bruto;
-        if ($bruto === '') {
-            return [];
-        }
-
-        set_error_handler(static function () {
-            return true;
-        });
-        $perms = unserialize($bruto, ['allowed_classes' => false]);
-        restore_error_handler();
-
-        return is_array($perms) ? $perms : [];
-    }
-
-    private function prepararCsrf()
-    {
-        $this->data['tokenName'] = $this->security->get_csrf_token_name();
-        $this->data['tokenHash'] = $this->security->get_csrf_hash();
-    }
 }
-
-/* End of file permissoes.php */
-/* Location: ./application/controllers/permissoes.php */

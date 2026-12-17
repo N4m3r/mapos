@@ -1,124 +1,98 @@
 <?php
-$o = isset($result) ? $result : null;
-$val = function ($campo, $default = '') use ($o) {
-    return html_escape($o && isset($o->$campo) && $o->$campo !== null ? $o->$campo : $default);
-};
-$dt = function ($campo) use ($o) {
-    if ($o && ! empty($o->$campo) && $o->$campo !== '0000-00-00') {
-        return date('d/m/Y', strtotime($o->$campo));
+/**
+ * Formulário de contrato (cadastrar e editar): identificação, valor e
+ * vigência, matriz de SLA por prioridade. POST comum com CSRF; o módulo
+ * formulario/padrao valida no navegador e o servidor revalida.
+ *
+ * @var object|null $result Contrato em edição (null ao cadastrar)
+ * @var array       $slas   prioridade => [resposta_horas, solucao_horas]
+ * @var list<object> $clientes
+ */
+$o = $result ?? null;
+$post = $this->input->post();
+// Valor do campo: o que foi postado (tela devolvida com erro), senão o do contrato, senão o padrão.
+$valor = function (string $campo, $padrao = '') use ($o, $post) {
+    if (is_array($post) && isset($post[$campo]) && is_scalar($post[$campo])) {
+        return (string) $post[$campo];
     }
-    return '';
+
+    return $o && isset($o->$campo) && $o->$campo !== null ? (string) $o->$campo : (string) $padrao;
 };
-$statusAtual = $o ? $o->status : 'ativo';
-$tipoAtual = $o ? $o->tipo : 'mensal';
-$slas = isset($slas) ? $slas : [];
+$data = fn (string $campo) => obraDataIso($valor($campo));
+$slas = $slas ?? [];
+
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 ?>
-<div class="row" style="margin-top:0">
-    <div class="col-md-12">
-        <div class="widget-box">
-            <div class="widget-content">
-                <div class="ui-cabecalho">
-                    <div>
-                        <h1 class="ui-titulo"><i class="bx bx-file"></i> <?= $o ? 'Editar Contrato' : 'Novo Contrato' ?></h1>
-                        <p class="ui-subtitulo">Preencha a identificação, o valor, a vigência e o SLA por prioridade.</p>
-                    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text"><?= e($o ? 'Editar contrato' : 'Novo contrato') ?></h1>
+        <p class="text-caption text-muted">Preencha a identificação, o valor, a vigência e o SLA por prioridade.</p>
+    </header>
+
+    <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <?= componenteConteudo(obraCampoCsrf()) ?>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-identificacao">
+            <h2 id="secao-identificacao" class="text-heading-sm text-text">Identificação</h2>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', ['name' => 'codigo', 'label' => 'Código', 'placeholder' => 'Ex.: CT-0001', 'value' => $valor('codigo') ?: null, 'attrs' => ['maxlength' => 30]]) ?>
+                <?= component('select', ['name' => 'status', 'label' => 'Status', 'options' => ['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'], 'selected' => $valor('status', 'ativo')]) ?>
+                <div class="sm:col-span-2">
+                    <?= component('input', ['name' => 'descricao', 'label' => 'Descrição', 'required' => true, 'placeholder' => 'Manutenção CFTV + Rede, Loja Centro', 'value' => $valor('descricao') ?: null, 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe a descrição do contrato.']]) ?>
                 </div>
-                <form action="<?= current_url() ?>" method="post" id="formContrato">
-                    <div class="ui-secao">
-                        <h4>Identificação</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="codigo">Código</label>
-                                <input class="form-control" type="text" id="codigo" name="codigo" placeholder="Ex.: CT-0001" value="<?= $val('codigo') ?>">
-                            </div>
-                            <div class="mb-3" style="grid-column:span 2">
-                                <label for="descricao">Descrição <span class="required">*</span></label>
-                                <input class="form-control" type="text" id="descricao" name="descricao" required placeholder="Manutenção CFTV + Rede — Loja Centro" value="<?= $val('descricao') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="status">Status</label>
-                                <select class="form-select" id="status" name="status">
-                                    <?php foreach (['ativo' => 'Ativo', 'suspenso' => 'Suspenso', 'encerrado' => 'Encerrado'] as $k => $v): ?>
-                                        <option value="<?= $k ?>" <?= $statusAtual === $k ? 'selected' : '' ?>><?= $v ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="clientes_id">Cliente</label>
-                                <select class="form-select" id="clientes_id" name="clientes_id">
-                                    <option value="">— Selecione —</option>
-                                    <?php foreach ($clientes as $c): ?>
-                                        <option value="<?= $c->idClientes ?>" <?= $o && $o->clientes_id == $c->idClientes ? 'selected' : '' ?>><?= html_escape($c->nomeCliente) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="tipo">Periodicidade</label>
-                                <select class="form-select" id="tipo" name="tipo">
-                                    <?php foreach (['mensal' => 'Mensal', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'] as $k => $v): ?>
-                                        <option value="<?= $k ?>" <?= $tipoAtual === $k ? 'selected' : '' ?>><?= $v ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="ui-secao">
-                        <h4>Valor e vigência</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="valor">Valor (R$)</label>
-                                <input class="form-control" type="number" id="valor" step="0.01" min="0" name="valor" value="<?= $val('valor', '0') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="dia_vencimento">Dia de vencimento</label>
-                                <input class="form-control" type="number" id="dia_vencimento" min="1" max="28" name="dia_vencimento" value="<?= $val('dia_vencimento', '10') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="data_inicio">Início da vigência</label>
-                                <input type="text" id="data_inicio" class="datepicker form-control" name="data_inicio" value="<?= $dt('data_inicio') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="data_fim">Fim da vigência</label>
-                                <input type="text" id="data_fim" class="datepicker form-control" name="data_fim" value="<?= $dt('data_fim') ?>">
-                            </div>
-                            <div class="mb-3" style="grid-column:1 / -1">
-                                <label for="observacoes">Observações</label>
-                                <input class="form-control" type="text" id="observacoes" name="observacoes" value="<?= $val('observacoes') ?>">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Matriz de SLA por prioridade -->
-                    <div class="ui-secao">
-                        <h4><i class='bx bx-time-five'></i> SLA por prioridade <small style="font-weight:normal;color:var(--ui-texto-2)">— prazos em horas corridas a partir da abertura da OS</small></h4>
-                        <div class="ui-tabela-rolagem">
-                            <table class="table table-bordered" style="max-width:620px">
-                                <thead><tr><th>Prioridade</th><th>Resposta (h)</th><th>Solução (h)</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($slas as $prioridade => $horas): ?>
-                                        <tr>
-                                            <td><strong><?= html_escape($prioridade) ?></strong></td>
-                                            <td><input class="form-control" type="number" min="0" style="width:90px" aria-label="Resposta em horas: <?= html_escape($prioridade) ?>" name="sla_resposta[<?= html_escape($prioridade) ?>]" value="<?= (int) $horas['resposta_horas'] ?>"></td>
-                                            <td><input class="form-control" type="number" min="0" style="width:90px" aria-label="Solução em horas: <?= html_escape($prioridade) ?>" name="sla_solucao[<?= html_escape($prioridade) ?>]" value="<?= (int) $horas['solucao_horas'] ?>"></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="ui-rodape-form">
-                        <a href="<?= site_url('contratos/gerenciar') ?>" class="button btn btn-sm btn-warning"><span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Voltar</span></a>
-                        <button class="button btn btn-success"><span class="button__icon"><i class='bx bx-save'></i></span><span class="button__text2">Salvar</span></button>
-                    </div>
-                </form>
+                <?php
+                $opcoesClientes = [];
+foreach ($clientes as $c) {
+    $opcoesClientes[(string) $c->idClientes] = $c->nomeCliente;
+}
+?>
+                <?= component('select', ['name' => 'clientes_id', 'label' => 'Cliente', 'placeholder' => 'Selecione', 'options' => $opcoesClientes, 'selected' => $valor('clientes_id') ?: null]) ?>
+                <?= component('select', ['name' => 'tipo', 'label' => 'Periodicidade', 'options' => ['mensal' => 'Mensal', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'], 'selected' => $valor('tipo', 'mensal')]) ?>
             </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-vigencia">
+            <h2 id="secao-vigencia" class="text-heading-sm text-text">Valor e vigência</h2>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', ['name' => 'valor', 'label' => 'Valor (R$)', 'type' => 'number', 'value' => $valor('valor', '0'), 'attrs' => ['step' => '0.01', 'min' => '0', 'inputmode' => 'decimal']]) ?>
+                <?= component('input', ['name' => 'dia_vencimento', 'label' => 'Dia de vencimento', 'type' => 'number', 'value' => $valor('dia_vencimento', '10'), 'help' => 'De 1 a 28.', 'attrs' => ['min' => '1', 'max' => '28']]) ?>
+                <?= component('input', ['name' => 'data_inicio', 'label' => 'Início da vigência', 'type' => 'date', 'value' => $data('data_inicio') ?: null]) ?>
+                <?= component('input', ['name' => 'data_fim', 'label' => 'Fim da vigência', 'type' => 'date', 'value' => $data('data_fim') ?: null]) ?>
+                <div class="sm:col-span-2">
+                    <?= component('input', ['name' => 'observacoes', 'label' => 'Observações', 'value' => $valor('observacoes') ?: null, 'attrs' => ['maxlength' => 255]]) ?>
+                </div>
+            </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-sla">
+            <h2 id="secao-sla" class="text-heading-sm text-text">SLA por prioridade</h2>
+            <p class="mt-1 text-caption text-muted">Prazos em horas corridas a partir da abertura da OS.</p>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full max-w-xl border-collapse text-body-md">
+                    <thead class="bg-surface-subtle text-xs font-semibold tracking-[0.35px] text-muted uppercase">
+                        <tr>
+                            <th scope="col" class="border-b border-border px-3 py-2 text-left">Prioridade</th>
+                            <th scope="col" class="border-b border-border px-3 py-2 text-left">Resposta (h)</th>
+                            <th scope="col" class="border-b border-border px-3 py-2 text-left">Solução (h)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($slas as $prioridade => $horas) { ?>
+                            <tr class="border-b border-border last:border-b-0">
+                                <th scope="row" class="px-3 py-2 text-left text-label-md text-text"><?= e($prioridade) ?></th>
+                                <td class="px-3 py-2"><?= component('input', ['name' => 'sla_resposta[' . $prioridade . ']', 'label' => 'Resposta em horas: ' . $prioridade, 'hide_label' => true, 'type' => 'number', 'value' => (string) (int) $horas['resposta_horas'], 'class' => 'w-24', 'attrs' => ['min' => '0']]) ?></td>
+                                <td class="px-3 py-2"><?= component('input', ['name' => 'sla_solucao[' . $prioridade . ']', 'label' => 'Solução em horas: ' . $prioridade, 'hide_label' => true, 'type' => 'number', 'value' => (string) (int) $horas['solucao_horas'], 'class' => 'w-24', 'attrs' => ['min' => '0']]) ?></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('contratos/gerenciar')]) ?>
+            <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
-    </div>
+    </form>
 </div>
-<link rel="stylesheet" href="<?= base_url() ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>">
-    $(function () { $('.datepicker').datepicker({ dateFormat: 'dd/mm/yy' }); });
-</script>

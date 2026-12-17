@@ -1,3 +1,5 @@
+version: '3.9'
+
 services:
   nginx:
     image: nginx:alpine
@@ -58,7 +60,7 @@ services:
     container_name: mapos-phpmyadmin
     restart: always
     ports:
-      - "${PHP_MY_ADMIN_PORT:-8081}:80"
+      - "127.0.0.1:${PHP_MY_ADMIN_PORT:-8081}:80"
     environment:
       PMA_HOST: ${MYSQL_MAPOS_HOST:-mysql}
       PMA_USER: ${MYSQL_MAPOS_USER:-mapos}
@@ -82,7 +84,7 @@ services:
       MYSQL_USER: ${MYSQL_MAPOS_USER:-mapos}
       MYSQL_PASSWORD: ${MYSQL_MAPOS_PASSWORD:-mapos}
     ports:
-      - "${MYSQL_MAPOS_PORT:-8989}:3306"
+      - "127.0.0.1:${MYSQL_MAPOS_PORT:-8989}:3306"
     volumes:
       - mapos_mysql_data:/var/lib/mysql
     healthcheck:

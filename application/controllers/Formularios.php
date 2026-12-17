@@ -192,6 +192,11 @@ class Formularios extends MY_Controller
 
     public function excluir($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect(site_url('formularios'));
+        }
+
         $this->exigirGestao();
 
         $formulario = $id ? $this->formularios->getById($id) : null;
@@ -208,6 +213,11 @@ class Formularios extends MY_Controller
 
     public function duplicar($id = null)
     {
+        if ($this->input->method() !== 'post') {
+            $this->session->set_flashdata('error', 'Ação inválida: use o botão da tela.');
+            redirect(site_url('formularios'));
+        }
+
         $this->exigirGestao();
 
         $formulario = $id ? $this->formularios->getById($id) : null;

@@ -102,7 +102,7 @@ class RelatorioPdfController extends AreaApiController
             unlink($caminho);
         }
         if ($bin === false) {
-            $this->response(['status' => false, 'message' => 'Não foi possível gerar o PDF.'], REST_Controller::HTTP_INTERNAL_ERROR);
+            $this->response(['status' => false, 'message' => 'Não foi possível gerar o PDF.'], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         header('Content-Type: application/pdf');

@@ -45,25 +45,38 @@ class Relatorioatendimentos extends MY_Controller
             redirect(base_url());
         }
 
-        // Parâmetros de filtro
-        $data_inicio = $this->input->get('data_inicio') ?: date('Y-m-01'); // Primeiro dia do mês
-        $data_fim = $this->input->get('data_fim') ?: date('Y-m-d'); // Hoje
-        $usuario_id = $this->input->get('usuario_id') ?: null;
+        // Filtros na query string (GET), validados: datas AAAA-MM-DD e técnico numérico.
+        $valida = static fn ($d) => (is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) !== false) ? $d : null;
+        $data_inicio = $valida($this->input->get('data_inicio')) ?: date('Y-m-01'); // Primeiro dia do mês
+        $data_fim = $valida($this->input->get('data_fim')) ?: date('Y-m-d'); // Hoje
+        $usuario_id = (int) $this->input->get('usuario_id') ?: null;
 
-        // Dados para a view
-        $dados = [
+        $total = (int) $this->relatorioatendimentos_model->countAtendimentos($data_inicio, $data_fim, $usuario_id);
+        $porPagina = (int) $this->data['configuration']['per_page'];
+        $offset = max(0, (int) $this->input->get('offset'));
+        $filtros = array_filter(['data_inicio' => $data_inicio, 'data_fim' => $data_fim, 'usuario_id' => $usuario_id]);
+
+        // Dados da tela: estatísticas e séries dos gráficos vão para o módulo em JSON.
+        $this->data['results'] = [
             'data_inicio' => $data_inicio,
             'data_fim' => $data_fim,
             'usuario_id' => $usuario_id,
             'tecnicos' => $this->usuarios_model->getAll(),
+            'atendimentos' => $this->relatorioatendimentos_model->getAtendimentosComFiltros($data_inicio, $data_fim, $usuario_id, $porPagina, $offset),
+            'total' => $total,
+            'estatisticas' => $this->relatorioatendimentos_model->getEstatisticas($data_inicio, $data_fim, $usuario_id),
+            'graficos' => [
+                'porDia' => $this->relatorioatendimentos_model->getAtendimentosPorDia($data_inicio, $data_fim, $usuario_id),
+                'porTecnico' => $this->relatorioatendimentos_model->getAtendimentosPorTecnico($data_inicio, $data_fim),
+                'porStatus' => $this->relatorioatendimentos_model->getAtendimentosPorStatus($data_inicio, $data_fim, $usuario_id),
+                'tempoMedio' => $this->relatorioatendimentos_model->getTempoMedioPorTecnico($data_inicio, $data_fim),
+            ],
+            'exportar' => site_url('relatorioatendimentos/exportar') . '?' . http_build_query($filtros),
         ];
-
-        $this->data['results'] = $dados;
+        $this->data['paginacao'] = $this->paginacao(site_url('relatorioatendimentos'), $total, $offset, 'offset', $filtros);
         $this->data['view'] = 'relatorioatendimentos/relatorio';
 
-        $this->load->view('tema/topo', $this->data);
-        $this->load->view($this->data['view'], $this->data);
-        $this->load->view('tema/rodape');
+        return $this->layout();
     }
 
     /**
@@ -119,10 +132,8 @@ class Relatorioatendimentos extends MY_Controller
                 'data_entrada' => date('d/m/Y H:i', strtotime($atendimento->data_entrada)),
                 'data_saida' => $atendimento->data_saida ? date('d/m/Y H:i', strtotime($atendimento->data_saida)) : '-',
                 'tempo' => $tempo,
-                'status' => $atendimento->data_saida ?
-                    '<span class="ui-selo sucesso">Finalizado</span>' :
-                    '<span class="ui-selo alerta">Em andamento</span>',
-                'acoes' => '<a href="' . site_url('os/visualizar/' . (int) $atendimento->os_id) . '" class="btn btn-sm btn-outline-secondary" title="Ver OS" aria-label="Ver OS"><i class="bx bx-show"></i> Ver OS</a>'
+                'status' => (string) component('pill-status', $atendimento->data_saida ? ['label' => 'Finalizado', 'variant' => 'success'] : ['label' => 'Em andamento', 'variant' => 'warning']),
+                'acoes' => (string) component('button', ['label' => 'Ver OS #' . (int) $atendimento->os_id, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . (int) $atendimento->os_id)])
             ];
         }
 
@@ -272,11 +283,7 @@ class Relatorioatendimentos extends MY_Controller
             redirect('relatorioatendimentos');
         }
 
-        $this->data['checkin'] = $checkin;
-        $this->data['view'] = 'relatorioatendimentos/visualizar';
-
-        $this->load->view('tema/topo', $this->data);
-        $this->load->view($this->data['view'], $this->data);
-        $this->load->view('tema/rodape');
+        // A tela de detalhe do fork nunca existiu como view: o atendimento abre na própria OS.
+        redirect('os/visualizar/' . (int) $checkin->os_id);
     }
 }

@@ -1,205 +1,103 @@
 <?php
-$o = isset($result) ? $result : null;
-$val = function ($campo, $default = '') use ($o) {
-    return html_escape($o && isset($o->$campo) && $o->$campo !== null ? $o->$campo : $default);
-};
-$dt = function ($campo) use ($o) {
-    if ($o && ! empty($o->$campo) && $o->$campo !== '0000-00-00') {
-        return date('d/m/Y', strtotime($o->$campo));
+/**
+ * Editar projeto. (O cadastro usa o assistente de 3 passos, obras/adicionar.)
+ * Dados menos usados ficam em "Mais detalhes". POST comum com CSRF; o módulo
+ * formulario/padrao valida no navegador e o servidor revalida.
+ *
+ * @var object|null  $result   Projeto em edição
+ * @var list<object> $clientes
+ * @var list<object> $usuarios
+ */
+$o = $result ?? null;
+$valor = function (string $campo, $padrao = '') use ($o) {
+    $post = $this->input->post($campo);
+    if (is_string($post)) {
+        return $post;
     }
-    return '';
+
+    return $o && isset($o->$campo) && $o->$campo !== null ? (string) $o->$campo : (string) $padrao;
 };
-$statusAtual = $o ? $o->status : 'planejamento';
+$data = fn (string $campo) => obraDataIso($valor($campo)) ?: null;
+$statusAtual = $valor('status', 'planejamento');
+$opcoesStatus = ['planejamento' => 'Planejamento', 'em_execucao' => 'Em execução', 'paralisada' => 'Paralisada', 'concluida' => 'Concluída', 'entregue' => 'Entregue', 'cancelada' => 'Cancelada'];
+$opcoesUsuarios = [];
+foreach ($usuarios as $u) {
+    $opcoesUsuarios[(string) $u->idUsuarios] = $u->nome;
+}
+$tiposSugeridos = ['Rede estruturada', 'CFTV IP', 'Rede estruturada + CFTV IP', 'Cabeamento óptico / fibra', 'Controle de acesso', 'Alarme', 'Interfonia / vídeo porteiro', 'Controle de acesso + CFTV IP', 'Infraestrutura (eletrocalha/eletroduto)', 'Manutenção'];
+
+$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
+$campoTexto = fn (string $nome, string $rotulo, array $extra = []) => component('input', ['name' => $nome, 'label' => $rotulo, 'value' => $valor($nome) !== '' ? $valor($nome) : null] + $extra);
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/projeto-assistente.css') ?>?v=<?= asset_versao('assets/css/projeto-assistente.css') ?>">
-<div class="row" style="margin-top:0">
-    <div class="col-md-12">
-        <div class="widget-box">
-            <div class="widget-content pa">
-                <div class="ui-cabecalho">
-                    <div>
-                        <h1 class="ui-titulo"><i class="bx bx-building-house"></i> Editar projeto</h1>
-                        <p class="ui-subtitulo">Ajuste o que mudou. Os dados menos usados ficam em "Mais detalhes".</p>
-                    </div>
+<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
+    <header>
+        <h1 class="font-display text-heading-xl text-text">Editar projeto</h1>
+        <p class="text-caption text-muted"><?= e($o ? $o->nome : '') ?>. Ajuste o que mudou; os dados menos usados ficam em "Mais detalhes".</p>
+    </header>
+
+    <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <?= componenteConteudo(obraCampoCsrf()) ?>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-projeto">
+            <h2 id="secao-projeto" class="text-heading-sm text-text">Projeto e cliente</h2>
+            <div class="<?= e($grade) ?>">
+                <div class="sm:col-span-2">
+                    <?= componenteConteudo($campoTexto('nome', 'Nome do projeto', ['required' => true, 'attrs' => ['maxlength' => 150, 'data-msg-vazio' => 'Informe o nome do projeto.']])) ?>
                 </div>
-                <form action="<?= current_url() ?>" method="post" id="formObra">
-                    <div class="ui-secao">
-                        <h4>Projeto e cliente</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3" style="grid-column:span 2">
-                                <label for="nome">Nome do projeto <span class="required">*</span></label>
-                                <input class="form-control" type="text" id="nome" name="nome" required value="<?= $val('nome') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="tipo_obra">Tipo</label>
-                                <input class="form-control" type="text" id="tipo_obra" name="tipo_obra" list="tipos_projeto" placeholder="Rede estruturada, CFTV IP..." value="<?= $val('tipo_obra') ?>">
-                                <datalist id="tipos_projeto">
-                                    <option value="Rede estruturada">
-                                    <option value="CFTV IP">
-                                    <option value="Rede estruturada + CFTV IP">
-                                    <option value="Cabeamento óptico / fibra">
-                                    <option value="Controle de acesso">
-                                    <option value="Alarme">
-                                    <option value="Interfonia / vídeo porteiro">
-                                    <option value="Controle de acesso + CFTV IP">
-                                    <option value="Infraestrutura (eletrocalha/eletroduto)">
-                                    <option value="Manutenção">
-                                </datalist>
-                            </div>
-                            <?php
-                            $clienteAtualNome = '';
-                            if ($o && $o->clientes_id) {
-                                foreach ($clientes as $c) {
-                                    if ($c->idClientes == $o->clientes_id) {
-                                        $clienteAtualNome = $c->nomeCliente . ($c->documento ? ' — ' . $c->documento : '');
-                                        break;
-                                    }
-                                }
-                            }
-                            ?>
-                            <div class="mb-3" style="grid-column:span 2">
-                                <label for="cliente_busca">Cliente</label>
-                                <div style="position:relative">
-                                    <input class="form-control" type="text" id="cliente_busca" autocomplete="off" placeholder="Buscar por nome ou CNPJ/CPF..." value="<?= html_escape($clienteAtualNome) ?>">
-                                    <input type="hidden" name="clientes_id" id="clientes_id" value="<?= $o ? (int) $o->clientes_id : '' ?>">
-                                    <a href="#" id="cliente_limpar" title="Limpar seleção de cliente" aria-label="Limpar seleção de cliente" style="position:absolute;right:8px;top:6px;color:#999;<?= $clienteAtualNome ? '' : 'display:none' ?>"><i class="bx bx-x"></i></a>
-                                </div>
-                                <small class="form-text">Digite o nome ou o documento do cliente.</small>
-                            </div>
-                            <div class="mb-3">
-                                <label for="status">Status</label>
-                                <select class="form-select" id="status" name="status">
-                                    <?php foreach (['planejamento' => 'Planejamento', 'em_execucao' => 'Em execução', 'paralisada' => 'Paralisada', 'concluida' => 'Concluída', 'entregue' => 'Entregue', 'cancelada' => 'Cancelada'] as $k => $v): ?>
-                                        <option value="<?= $k ?>" <?= $statusAtual === $k ? 'selected' : '' ?>><?= $v ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="ui-secao">
-                        <h4>Prazos</h4>
-                        <div class="ui-grade">
-                            <div class="mb-3"><label for="data_inicio_prevista">Início previsto</label><input type="text" id="data_inicio_prevista" class="datepicker form-control" name="data_inicio_prevista" value="<?= $dt('data_inicio_prevista') ?>"></div>
-                            <div class="mb-3"><label for="data_fim_prevista">Fim previsto</label><input type="text" id="data_fim_prevista" class="datepicker form-control" name="data_fim_prevista" value="<?= $dt('data_fim_prevista') ?>"></div>
-                            <div class="mb-3"><label for="data_inicio_real">Início real</label><input type="text" id="data_inicio_real" class="datepicker form-control" name="data_inicio_real" value="<?= $dt('data_inicio_real') ?>"></div>
-                            <div class="mb-3"><label for="data_fim_real">Fim real</label><input type="text" id="data_fim_real" class="datepicker form-control" name="data_fim_real" value="<?= $dt('data_fim_real') ?>"></div>
-                        </div>
-                    </div>
-
-                    <div class="ui-secao">
-                        <details class="pe-detalhes">
-                            <summary>Mais detalhes</summary>
-                            <div class="ui-grade">
-                            <div class="mb-3">
-                                <label for="codigo">Código</label>
-                                <input class="form-control" type="text" id="codigo" name="codigo" value="<?= $val('codigo') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="responsavel_id">Responsável técnico</label>
-                                <select class="form-select" id="responsavel_id" name="responsavel_id">
-                                    <option value="">— Selecione —</option>
-                                    <?php foreach ($usuarios as $u): ?>
-                                        <option value="<?= $u->idUsuarios ?>" <?= $o && $o->responsavel_id == $u->idUsuarios ? 'selected' : '' ?>><?= html_escape($u->nome) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="contrato_numero">Nº do contrato</label>
-                                <input class="form-control" type="text" id="contrato_numero" name="contrato_numero" value="<?= $val('contrato_numero') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="valor_contrato">Valor do contrato (R$)</label>
-                                <input class="form-control" type="number" id="valor_contrato" step="0.01" name="valor_contrato" value="<?= $val('valor_contrato', '0') ?>">
-                            </div>
-                            <div class="mb-3">
-                                <label for="bdi_percentual">BDI (%)</label>
-                                <input class="form-control" type="number" id="bdi_percentual" step="0.01" name="bdi_percentual" value="<?= $val('bdi_percentual', '0') ?>"><small class="form-text">Margem aplicada sobre o custo.</small>
-                            </div>
-                            </div>
-                            <h4 style="margin-top:14px">Endereço do projeto</h4>
-                            <div class="ui-grade">
-                            <div class="mb-3"><label for="cep">CEP</label><input class="form-control" type="text" id="cep" name="cep" value="<?= $val('cep') ?>"></div>
-                            <div class="mb-3" style="grid-column:span 2"><label for="logradouro">Logradouro</label><input class="form-control" type="text" id="logradouro" name="logradouro" value="<?= $val('logradouro') ?>"></div>
-                            <div class="mb-3"><label for="numero">Número</label><input class="form-control" type="text" id="numero" name="numero" value="<?= $val('numero') ?>"></div>
-                            <div class="mb-3"><label for="complemento">Complemento</label><input class="form-control" type="text" id="complemento" name="complemento" value="<?= $val('complemento') ?>"></div>
-                            <div class="mb-3"><label for="bairro">Bairro</label><input class="form-control" type="text" id="bairro" name="bairro" value="<?= $val('bairro') ?>"></div>
-                            <div class="mb-3" style="grid-column:span 2"><label for="cidade">Cidade</label><input class="form-control" type="text" id="cidade" name="cidade" value="<?= $val('cidade') ?>"></div>
-                            <div class="mb-3"><label for="uf">UF</label><input class="form-control" type="text" id="uf" name="uf" maxlength="2" value="<?= $val('uf') ?>"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="observacoes">Observações</label>
-                                <textarea class="form-control" id="observacoes" name="observacoes" rows="3"><?= $val('observacoes') ?></textarea>
-                            </div>
-                        </details>
-                    </div>
-
-                    <div class="ui-rodape-form">
-                        <a href="<?= site_url('obras') ?>" class="button btn btn-sm btn-warning"><span class="button__icon"><i class="bx bx-undo"></i></span><span class="button__text2">Voltar</span></a>
-                        <button class="button btn btn-primary"><span class="button__icon"><i class='bx bx-save'></i></span><span class="button__text2">Salvar alterações</span></button>
-                    </div>
-                </form>
+                <div>
+                    <?= componenteConteudo($campoTexto('tipo_obra', 'Tipo', ['placeholder' => 'Rede estruturada, CFTV IP...', 'attrs' => ['list' => 'tipos-projeto', 'maxlength' => 80]])) ?>
+                    <datalist id="tipos-projeto">
+                        <?php foreach ($tiposSugeridos as $t) { ?><option value="<?= e($t) ?>"></option><?php } ?>
+                    </datalist>
+                </div>
+                <?= component('select', ['name' => 'status', 'label' => 'Status', 'options' => $opcoesStatus, 'selected' => $statusAtual]) ?>
+                <div class="sm:col-span-2">
+                    <?php $this->load->view('obras/_cliente_busca', ['clientes' => $clientes, 'cliente_id' => $o ? (int) $o->clientes_id : 0, 'campo_id' => 'cliente']); ?>
+                </div>
             </div>
+        </section>
+
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-prazos">
+            <h2 id="secao-prazos" class="text-heading-sm text-text">Prazos</h2>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', ['name' => 'data_inicio_prevista', 'label' => 'Início previsto', 'type' => 'date', 'value' => $data('data_inicio_prevista')]) ?>
+                <?= component('input', ['name' => 'data_fim_prevista', 'label' => 'Fim previsto', 'type' => 'date', 'value' => $data('data_fim_prevista')]) ?>
+                <?= component('input', ['name' => 'data_inicio_real', 'label' => 'Início real', 'type' => 'date', 'value' => $data('data_inicio_real')]) ?>
+                <?= component('input', ['name' => 'data_fim_real', 'label' => 'Fim real', 'type' => 'date', 'value' => $data('data_fim_real')]) ?>
+            </div>
+        </section>
+
+        <details class="<?= e($caixa) ?> group">
+            <summary class="flex cursor-pointer list-none items-center gap-2 text-heading-sm text-text focus-visible:outline-3 focus-visible:outline-ring">
+                <?= icon('chevron-right', ['class' => 'size-4 text-muted transition-transform group-open:rotate-90']) ?>
+                Mais detalhes
+            </summary>
+            <div class="<?= e($grade) ?>">
+                <?= componenteConteudo($campoTexto('codigo', 'Código', ['attrs' => ['maxlength' => 30]])) ?>
+                <?= component('select', ['name' => 'responsavel_id', 'label' => 'Responsável técnico', 'placeholder' => 'Selecione', 'options' => $opcoesUsuarios, 'selected' => $valor('responsavel_id') ?: null]) ?>
+                <?= componenteConteudo($campoTexto('contrato_numero', 'Nº do contrato', ['attrs' => ['maxlength' => 60]])) ?>
+                <?= component('input', ['name' => 'valor_contrato', 'label' => 'Valor do contrato (R$)', 'type' => 'number', 'value' => $valor('valor_contrato', '0'), 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
+                <?= component('input', ['name' => 'bdi_percentual', 'label' => 'BDI (%)', 'type' => 'number', 'value' => $valor('bdi_percentual', '0'), 'help' => 'Margem aplicada sobre o custo.', 'attrs' => ['step' => '0.01', 'min' => '0']]) ?>
+            </div>
+            <h3 class="mt-6 text-label-md text-text">Endereço do projeto</h3>
+            <div class="mt-3 grid gap-4 sm:grid-cols-6">
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('cep', 'CEP', ['attrs' => ['maxlength' => 10, 'data-mascara' => 'cep', 'autocomplete' => 'postal-code']])) ?></div>
+                <div class="sm:col-span-4"><?= componenteConteudo($campoTexto('logradouro', 'Logradouro')) ?></div>
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('numero', 'Número', ['attrs' => ['maxlength' => 20]])) ?></div>
+                <div class="sm:col-span-4"><?= componenteConteudo($campoTexto('complemento', 'Complemento')) ?></div>
+                <div class="sm:col-span-2"><?= componenteConteudo($campoTexto('bairro', 'Bairro')) ?></div>
+                <div class="sm:col-span-3"><?= componenteConteudo($campoTexto('cidade', 'Cidade')) ?></div>
+                <div class="sm:col-span-1"><?= componenteConteudo($campoTexto('uf', 'UF', ['attrs' => ['maxlength' => 2]])) ?></div>
+            </div>
+            <div class="mt-4">
+                <?= component('textarea', ['name' => 'observacoes', 'label' => 'Observações', 'rows' => 3, 'value' => $valor('observacoes') !== '' ? $valor('observacoes') : null]) ?>
+            </div>
+        </details>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'ghost', 'href' => $o ? site_url('obras/visualizar/' . $o->idObra) : site_url('obras/gerenciar')]) ?>
+            <?= component('button', ['label' => 'Salvar alterações', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
-    </div>
+    </form>
 </div>
-<link rel="stylesheet" href="<?= base_url() ?>assets/js/jquery-ui/css/smoothness/jquery-ui-1.9.2.custom.css" />
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url() ?>assets/js/jquery-ui/js/jquery-ui-1.9.2.custom.js"></script>
-<script nonce="<?= csp_nonce() ?>">
-    $(function () { $('.datepicker').datepicker({ dateFormat: 'dd/mm/yy' }); });
-
-    // Busca de cliente (nome + CNPJ/CPF) com autocomplete local
-    var CLIENTES = <?= json_encode(array_map(function ($c) {
-        $doc = $c->documento ? ' — ' . $c->documento : '';
-        return ['id' => (int) $c->idClientes, 'label' => $c->nomeCliente . $doc, 'nome' => $c->nomeCliente, 'doc' => (string) $c->documento];
-    }, $clientes), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-
-    $(function () {
-        var $busca = $('#cliente_busca');
-        var $id = $('#clientes_id');
-        var $limpar = $('#cliente_limpar');
-
-        function limpar() {
-            $id.val('');
-            $busca.val('');
-            $limpar.hide();
-        }
-
-        $busca.autocomplete({
-            minLength: 0,
-            delay: 100,
-            source: function (request, response) {
-                var t = (request.term || '').toLowerCase().replace(/[.\-\/\s]/g, '');
-                var termoNome = (request.term || '').toLowerCase();
-                var res = CLIENTES.filter(function (c) {
-                    var docLimpo = (c.doc || '').toLowerCase().replace(/[.\-\/\s]/g, '');
-                    return c.nome.toLowerCase().indexOf(termoNome) !== -1 || (t !== '' && docLimpo.indexOf(t) !== -1);
-                }).slice(0, 20);
-                response(res);
-            },
-            focus: function (event, ui) {
-                $busca.val(ui.item.label);
-                return false;
-            },
-            select: function (event, ui) {
-                $busca.val(ui.item.label);
-                $id.val(ui.item.id);
-                $limpar.show();
-                return false;
-            }
-        }).on('focus', function () { $(this).autocomplete('search', $(this).val()); });
-
-        // Se o usuário apagar/alterar o texto sem escolher, invalida a seleção
-        $busca.on('input', function () {
-            if ($.trim($(this).val()) === '') { limpar(); }
-            else { $id.val(''); $limpar.show(); }
-        });
-
-        $limpar.on('click', function (e) { e.preventDefault(); limpar(); $busca.focus(); });
-
-        // Garante que só envia com um cliente válido selecionado (ou vazio)
-        $('#formObra').on('submit', function () {
-            if ($.trim($busca.val()) === '') { $id.val(''); }
-        });
-    });
-</script>

@@ -1,389 +1,67 @@
-<!DOCTYPE html>
-<html lang="pt-br">
+<?php
+/**
+ * Cadastro pela área do cliente (#2848), na superfície de entrada (DESIGN.md,
+ * views/entrada/): o formulário fica num card .superficie-entrada, com os
+ * campos claros. Padrão dos formulários (#2851): POST comum, validação no
+ * navegador e no servidor, erro em cada campo; o captcha vale para uma
+ * tentativa e a imagem é nova a cada carga.
+ *
+ * @var array<string, string|bool> $valores
+ * @var array<string, string>      $erros  Por campo; _geral para falha ao salvar
+ */
+$erroGeral = $erros['_geral'] ?? null;
+$errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 
-<head>
-    <title>Área do Cliente - <?= $this->config->item('app_name') ?></title>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="<?= $this->config->item('app_name') . ' - ' . $this->config->item('app_subname') ?>">
-    <meta name="csrf-token-name" content="<?= config_item("csrf_token_name") ?>">
-    <meta name="csrf-cookie-name" content="<?= config_item("csrf_cookie_name") ?>">
-    <link rel="shortcut icon" type="image/png" href="<?= base_url(); ?>assets/img/favicon.png" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/bootstrap.min.css?v=<?= asset_versao('assets/css/bootstrap.min.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/matrix-style.css?v=<?= asset_versao('assets/css/matrix-style.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/matrix-media.css?v=<?= asset_versao('assets/css/matrix-media.css') ?>" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/font-awesome/css/font-awesome.css" />
-    <link rel="stylesheet" href="<?= base_url() ?>assets/css/fullcalendar.css" />
-    <link rel="stylesheet" href="<?= base_url('assets/boxicons/css/boxicons.min.css') ?>">
-    <?= jquery_tags() ?>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url(); ?>assets/js/funcoesGlobal.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url(); ?>assets/js/csrf.js?v=<?= asset_versao('assets/js/csrf.js', '4') ?>"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= base_url('assets/css/moderno.css') ?>?v=<?= asset_versao('assets/css/moderno.css', '1') ?>" />
-</head>
+$entrada = [
+    'titulo' => 'Criar conta',
+    'secundaria' => ['label' => 'Já tenho conta', 'href' => site_url('mine'), 'icon' => 'log-in'],
+];
+include APPPATH . 'views/entrada/inicio.php';
+?>
+    <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-6 lg:py-10" <?= js_module('clientes/formulario') ?>>
+        <header class="mb-6">
+            <h1 class="font-display text-display-hero-sm font-bold text-on-dark sm:text-display-large">Crie sua <span class="rounded-xs bg-accent-lime px-3 text-ink">conta</span>.</h1>
+            <p class="mt-2 max-w-xl text-body-lg text-on-dark-muted">Acompanhe as ordens de serviço, as compras e as cobranças pela área do cliente.</p>
+        </header>
 
-<body>
-    <style>
-        #imgSenha {
-            width: 18px;
-            cursor: pointer;
-        }
+        <div class="superficie-entrada flex flex-col gap-4 rounded-xxl border border-hairline-violet bg-night p-4 text-text sm:p-8">
+            <?php if ($erroGeral !== null) { ?>
+                <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
+            <?php } elseif ($errosDeCampo !== []) { ?>
+                <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
+            <?php } ?>
 
-        .is-invalid ~ .invalid-feedback {
-            display: flex;
-        }
+            <form method="post" action="<?= e(site_url('mine/cadastrar')) ?>" novalidate class="flex flex-col gap-6" <?= js_module('formulario/padrao') ?>>
+                <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        .form-horizontal .row.mb-2 {
-            border-bottom: 1px solid #ffffff;
-        }
+                <?php $this->load->view('conecte/partes/campos_cliente', ['erros' => $errosDeCampo, 'novo' => true, 'caixa' => 'border-t border-border pt-6', 'caixa_primeira' => '']); ?>
 
-        .form-horizontal .row.mb-2 > .col-12 {
-            padding-bottom: 8px;
-        }
-
-        .nopadding {
-            padding: 0 20px !important;
-            margin-right: 20px;
-        }
-
-        .widget-title h5 {
-            padding-bottom: 15px;
-            text-align-last: center;
-            font-size: 1.5em;
-            font-weight: 500;
-        }
-
-        
-
-        .widget-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            /* gap:20px; */
-        }
-
-        @media (max-width: 480px) {
-            .row {
-                display: block;
-            }
-            
-            form {
-                display: block !important;
-            }
-
-            .btn-xs {
-                position: initial !important;
-            }
-        }
-
-        @media (max-width: 767px) {
-            .widget-content {
-                display: block; /* Exibe os campos em bloco */
-            }
-
-            .form-horizontal .row.mb-2 {
-                margin-bottom: 15px; /* Espaçamento entre os campos */
-            }
-
-            .form-actions .btn {
-                width: 100%; /* Faz o botão ocupar a largura total do campo */
-                margin-top: 10px; /* Adiciona espaçamento acima do botão */
-            }
-
-            .form-actions {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-            }
-
-            .form-actions .col-md-12 {
-                display: flex;
-                justify-content: center;
-            }
-        }
-    </style>
-
-    <div style="width: 100%;height: 96%;display: grid;align-items: center;justify-content: center">
-        <div class="widget-box">
-            <div class="widget-title">
-                <h5>Cadastre-se no Sistema</h5>
-            </div>
-            <form action="<?= current_url() ?>" id="formCliente" method="post" class="form-horizontal row">
-                <div class="widget-content nopadding tab-content">
-                    <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
-                    <div class="row mb-2">
-                        <label for="nomeCliente" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="nomeCliente" type="text" placeholder="Nome*" name="nomeCliente" value="<?= set_value('nomeCliente') ?>" />
-                        </div>
+                <section class="border-t border-border pt-6" aria-labelledby="secao-captcha">
+                    <h2 id="secao-captcha" class="text-heading-sm text-text">Confirme que você não é um robô</h2>
+                    <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+                        <img src="<?= e(site_url('mine/captcha') . '?' . bin2hex(random_bytes(4))) ?>" alt="Imagem com os caracteres a digitar" width="180" height="50" class="h-[50px] w-[180px] rounded-md border border-border">
+                        <?= component('input', [
+                            'name' => 'captcha',
+                            'label' => 'Caracteres da imagem',
+                            'required' => true,
+                            'autocomplete' => 'off',
+                            'help' => 'Não diferencia maiúsculas de minúsculas.',
+                            'error' => $errosDeCampo['captcha'] ?? null,
+                            'attrs' => ['maxlength' => 10, 'autocapitalize' => 'off', 'spellcheck' => 'false', 'data-msg-vazio' => 'Digite os caracteres da imagem.'],
+                        ]) ?>
                     </div>
-                    <div class="row mb-2">
-                        <?php if (isset($custom_error) && $custom_error != '') {
-                            echo '<div class="alert alert-danger">' . $custom_error . '</div>';
-                        } ?>
-                        <label for="documento" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <div class="input-group">
-                                <input id="documento" class="cpfcnpj form-control" type="text" placeholder="CPF/CNPJ*" name="documento" value="<?= set_value('documento') ?>" />
-                                <button id="buscar_info_cnpj" class="btn btn-outline-secondary" type="button" title="Buscar CNPJ" aria-label="Buscar CNPJ"><i class="fas fa-search"></i></button>
-                            </div>
-                        </div>
-                    </div>
+                </section>
 
-                    <div class="row mb-2">
-                        <label for="telefone" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="telefone" type="text" placeholder="Telefone*" name="telefone" value="<?= set_value('telefone') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="celular" class="visually-hidden"></label>
-                        <div class="col-12">
-                            <input class="form-control" id="celular" type="text" placeholder="Celular" name="celular" value="<?= set_value('celular') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="email" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="email" type="text" placeholder="Email*" name="email" value="<?= set_value('email') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="senha" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <div class="input-group">
-                                <input class="form-control" id="senha" type="password" placeholder="Senha*" name="senha" value="<?= set_value('senha') ?>" />
-                                <span class="input-group-text"><img id="imgSenha" src="<?= base_url() ?>assets/img/eye.svg" alt="Mostrar senha"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="cep" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="cep" type="text" placeholder="CEP*" name="cep" value="<?= set_value('cep') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="rua" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="rua" type="text" placeholder="Rua*" name="rua" value="<?= set_value('rua') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="numero" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="numero" type="text" placeholder="Número*" name="numero" value="<?= set_value('numero') ?>" />
-                        </div>
-                    </div>
-                    <div class="row mb-2">
-                        <label for="complemento" class="visually-hidden"></label>
-                        <div class="col-12">
-                            <input class="form-control" id="complemento" type="text" placeholder="Complemento" name="complemento" value="<?= set_value('complemento') ?>" />
-                        </div>
-                    </div>
-                    <div class="row mb-2">
-                        <label for="bairro" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="bairro" type="text" placeholder="Bairro*" name="bairro" value="<?= set_value('bairro') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="cidade" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <input class="form-control" id="cidade" type="text" placeholder="Cidade*" name="cidade" value="<?= set_value('cidade') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="contato" class="visually-hidden"></label>
-                        <div class="col-12">
-                            <input class="form-control" id="contato" type="text" placeholder="Contato*" name="contato" value="<?= set_value('contato') ?>" />
-                        </div>
-                    </div>
-
-                    <div class="row mb-2">
-                        <label for="estado" class="visually-hidden"><span class="required"></span></label>
-                        <div class="col-12">
-                            <select class="form-select" id="estado" name="estado">
-                                <option value="">Selecione Seu Estado...</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-12 row mb-2" style="background-color:transparent;border:none;padding: 10px;margin-left: 0;margin-bottom: 0;">
-                    <div style="display:flex; justify-content: center; flex-direction: column; align-items: center;">
-                        <img src="<?= base_url() ?>index.php/mine/captcha" alt="">
-                        <div class="" style="margin-left: 0;">
-                            <input class="form-control" id="captcha" type="text" placeholder="Digite o texto da imagem*" name="captcha" value="" />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-actions row" style="background-color:transparent;border:none;padding: 10px;margin-bottom: 0">
-                    <div class="col-md-12 row">
-                        <div class="col-md-6 offset-md-3" style="display:flex;justify-content: center">
-                            <button type="submit" class="button btn btn-success btn-lg"><span class="button__icon"><i class='bx bx-user-plus'></i></span><span class="button__text2">Cadastrar</span></button>
-                            <a href="<?= base_url() ?>index.php/mine" id="" class="button btn btn-warning"><span class="button__icon"><i class='bx bx-undo'></i></span><span class="button__text2">Voltar</span></a>
-                        </div>
-                    </div>
-                </div>
+                <?= component('button', [
+                    'label' => 'Criar conta',
+                    'type' => 'submit',
+                    'size' => 'lg',
+                    'icon' => 'circle-user',
+                    // DESIGN.md: na superfície de entrada o button-primary leva o halo nível 3.
+                    'class' => 'w-full shadow-elev-3 sm:ml-auto sm:w-auto',
+                    'attrs' => ['data-rotulo-carregando' => 'Criando…'],
+                ]) ?>
             </form>
         </div>
-    </div>
-
-
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/jquery.mask.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/sweetalert2.all.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/funcoes.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/jquery.validate.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/bootstrap.bundle.min.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript" src="<?= base_url() ?>assets/js/bootstrap-jquery.js"></script>
-    <script nonce="<?= csp_nonce() ?>" type="text/javascript">
-        <?php if ($this->session->flashdata('error') != null) { ?>
-            console.log('Erro');
-            Swal.fire({
-                position: 'center',
-                icon: 'error',
-                title: '<?= $this->session->flashdata('error') ?>',
-                showConfirmButton: false,
-                timer: 4000
-            });
-        <?php } ?>
-
-        $(document).ready(function() {
-            $.getJSON('<?= base_url() ?>assets/json/estados.json', function(data) {
-                for (i in data.estados) {
-                    $('#estado').append(new Option(data.estados[i].nome, data.estados[i].sigla));
-                    var curState = '<?= set_value('estado'); ?>';
-                    if (curState) {
-                        $("#estado option[value=" + curState + "]").prop("selected", true);
-                    }
-                }
-            });
-
-            let container = document.querySelector('div');
-            let input = document.querySelector('#senha');
-            let icon = document.querySelector('#imgSenha');
-
-            icon.addEventListener('click', function() {
-                container.classList.toggle('visible');
-                if (container.classList.contains('visible')) {
-                    icon.src = '<?= base_url() ?>assets/img/eye-off.svg';
-                    input.type = 'text';
-                } else {
-                    icon.src = '<?= base_url() ?>assets/img/eye.svg'
-                    input.type = 'password';
-                }
-            });
-            $('#formCliente').validate({
-                rules: {
-                    nomeCliente: {
-                        required: true
-                    },
-                    documento: {
-                        required: true
-                    },
-                    telefone: {
-                        required: true
-                    },
-                    email: {
-                        required: true
-                    },
-                    senha: {
-                        required: true
-                    },
-                    rua: {
-                        required: true
-                    },
-                    numero: {
-                        required: true
-                    },
-                    bairro: {
-                        required: true
-                    },
-                    cidade: {
-                        required: true
-                    },
-                    estado: {
-                        required: true
-                    },
-                    cep: {
-                        required: true
-                    },
-                    captcha: {
-                        required: true
-                    }
-                },
-                messages: {
-
-                    nomeCliente: {
-                        required: 'Campo Requerido.'
-                    },
-                    documento: {
-                        required: 'Campo Requerido.'
-                    },
-                    telefone: {
-                        required: 'Campo Requerido.'
-                    },
-                    email: {
-                        required: 'Campo Requerido.'
-                    },
-                    senha: {
-                        required: 'Campo Requerido.'
-                    },
-                    rua: {
-                        required: 'Campo Requerido.'
-                    },
-                    numero: {
-                        required: 'Campo Requerido.'
-                    },
-                    bairro: {
-                        required: 'Campo Requerido.'
-                    },
-                    cidade: {
-                        required: 'Campo Requerido.'
-                    },
-                    estado: {
-                        required: 'Campo Requerido.'
-                    },
-                    cep: {
-                        required: 'Campo Requerido.'
-                    },
-                    captcha: {
-                        required: 'Campo Requerido.'
-                    }
-                },
-
-                errorClass: "invalid-feedback",
-                errorElement: "span",
-                highlight: function(element, errorClass, validClass) {
-                    $(element).addClass('is-invalid');
-                },
-                unhighlight: function(element, errorClass, validClass) {
-                    $(element).removeClass('is-invalid');
-                    $(element).addClass('is-valid');
-                }
-            });
-        });
-    </script>
-
-
-    <!--Footer-part-->
-    <div class="row g-0">
-        <div id="footer" class="col-md-12" style="padding: 10px">
-            <a class="pecolor" href="https://github.com/RamonSilva20/mapos" target="_blank">
-                <?= date('Y') ?> &copy; Ramon Silva - <?= $this->config->item('app_name') ?> - Versão: <?= $this->config->item('app_version'); ?>
-            </a>
-        </div>
-    </div>
-
-</body>
-
-</html>
+    </main>
+<?php include APPPATH . 'views/entrada/fim.php'; ?>

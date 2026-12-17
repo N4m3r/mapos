@@ -1,56 +1,45 @@
-<div class="ui-cabecalho">
-    <div>
-        <h1 class="ui-titulo"><i class="bx bx-data"></i> Backups do banco de dados</h1>
-        <p class="ui-subtitulo">Cópias de segurança do banco. Baixe um arquivo ou gere um backup agora.</p>
-    </div>
-    <div class="ui-acoes">
-        <a href="<?= site_url('mapos/backup') ?>" class="button btn btn-dark"><span class="button__icon"><i class="bx bx-download"></i></span><span class="button__text2">Fazer backup agora</span></a>
-    </div>
-</div>
-<div class="widget-box">
-    <div class="widget-content nopadding">
-        <div class="ui-dica" style="margin:14px 16px 0">
-            <i class="bx bx-info-circle"></i>
-            <div>
-                Os backups automáticos são gerados pelo comando <code>php index.php backup/executar</code>, agendado uma vez por dia
-                (cron no Linux/docker ou Agendador de Tarefas no Windows). Ficam em <code><?= html_escape($pasta) ?></code>
-                por <?= (int) $retencao ?> dia(s); o mais recente é sempre mantido.
-            </div>
+<?php
+/**
+ * Backups do banco: lista dos arquivos gerados pelo comando backup/executar e
+ * ação de fazer um backup agora.
+ *
+ * @var list<array{data: int, nome: string, tamanho: int}> $backups
+ * @var string $pasta
+ * @var int    $retencao
+ */
+$desatualizado = ! empty($backups) && $backups[0]['data'] < time() - 2 * 86400;
+$colunas = [
+    ['label' => 'Data/Hora', 'nowrap' => true, 'render' => fn ($b) => date('d/m/Y H:i', $b['data'])],
+    ['label' => 'Arquivo', 'render' => fn ($b) => $b['nome']],
+    ['label' => 'Tamanho', 'align' => 'right', 'nowrap' => true, 'render' => fn ($b) => number_format($b['tamanho'] / 1024, 1, ',', '.') . ' KB'],
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($b) => component('button', ['label' => 'Baixar backup ' . $b['nome'], 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mapos/baixarBackup/' . rawurlencode($b['nome']))])],
+];
+?>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-heading-xl text-text">Backups do banco de dados</h1>
+            <p class="text-caption text-muted">Cópias de segurança do banco. Baixe um arquivo ou gere um backup agora.</p>
         </div>
+        <?= component('button', ['label' => 'Fazer backup agora', 'icon' => 'download', 'variant' => 'outline', 'href' => site_url('mapos/backup')]) ?>
+    </header>
 
-        <?php if (! empty($backups) && $backups[0]['data'] < time() - 2 * 86400) { ?>
-            <div class="alert alert-danger" style="margin:12px 16px 0">
-                O último backup automático tem mais de 2 dias (<?= date('d/m/Y H:i', $backups[0]['data']) ?>). Verifique o agendamento.
-            </div>
-        <?php } ?>
+    <?= component('alert', ['variant' => 'info', 'message' => [
+        'Os backups automáticos são gerados pelo comando ',
+        new HtmlSeguro('<code>php index.php backup/executar</code>'),
+        ', agendado uma vez por dia (cron no Linux/docker ou Agendador de Tarefas no Windows). Ficam em ',
+        new HtmlSeguro('<code>' . e($pasta) . '</code>'),
+        ' por ' . (int) $retencao . ' dia(s); o mais recente é sempre mantido.',
+    ]]) ?>
 
-        <div class="ui-tabela-rolagem" style="margin-top:10px">
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th style="width:160px">Data/Hora</th>
-                    <th>Arquivo</th>
-                    <th style="width:110px; text-align:right">Tamanho</th>
-                    <th style="width:110px; text-align:center">Ações</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($backups)) { ?>
-                    <tr><td colspan="4"><div class="ui-vazio"><i class="bx bx-data"></i><strong>Nenhum backup automático ainda</strong>Agende o comando indicado acima para gerar os primeiros arquivos.</div></td></tr>
-                <?php } else {
-                    foreach ($backups as $b) { ?>
-                        <tr>
-                            <td><?= date('d/m/Y H:i', $b['data']) ?></td>
-                            <td><?= html_escape($b['nome']) ?></td>
-                            <td style="text-align:right"><?= number_format($b['tamanho'] / 1024, 1, ',', '.') ?> KB</td>
-                            <td style="text-align:center">
-                                <a href="<?= site_url('mapos/baixarBackup/' . rawurlencode($b['nome'])) ?>" class="btn btn-sm btn-info" title="Baixar backup" aria-label="Baixar backup"><i class="bx bx-download"></i></a>
-                            </td>
-                        </tr>
-                <?php }
-                } ?>
-            </tbody>
-        </table>
-        </div>
-    </div>
+    <?php if ($desatualizado) { ?>
+        <?= component('alert', ['variant' => 'danger', 'message' => 'O último backup automático tem mais de 2 dias (' . date('d/m/Y H:i', $backups[0]['data']) . '). Verifique o agendamento.']) ?>
+    <?php } ?>
+
+    <?= component('data-table', [
+        'columns' => $colunas,
+        'rows' => $backups ?? [],
+        'caption' => 'Backups do banco de dados',
+        'empty' => component('empty-state', ['title' => 'Nenhum backup automático ainda', 'message' => 'Agende o comando indicado acima para gerar os primeiros arquivos.', 'icon' => 'archive', 'class' => 'border-0']),
+    ]) ?>
 </div>

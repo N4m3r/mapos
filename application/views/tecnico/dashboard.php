@@ -8,26 +8,30 @@ $dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-fei
 $dataExtenso = ucfirst($dias[(int) date('w')]) . ', ' . date('d/m/Y');
 
 $this->load->view('tecnico/_topo', [
-    'titulo'       => 'Área do Técnico',
-    'header_icone' => 'bxs-user-circle',
-    'header_sub'   => $saud . ', ' . $primeiro . '!',
+    'titulo' => 'Área do Técnico',
+    'header_sub' => $saud . ', ' . $primeiro . '!',
 ]);
 
 $filaQtd = (int) ($fila_qtd ?? 0);
 $nrQtd = (int) ($nao_realizadas_pendentes ?? 0);
 $atrQtd = (int) ($qtd_atrasadas ?? 0);
 $prox = $proxima ?? null;
+
+
+$pillDe = static function ($os, $hoje) {
+    [$txt, $cls] = TecnicoInicio::rotuloOs($os, $hoje);
+    [$variante, $icone] = TecnicoInicio::pillDaClasse($cls);
+
+    return [$txt, $variante];
+};
 ?>
-<link rel="stylesheet" href="<?= base_url('assets/css/tecnico-inicio.css') ?>?v=<?= asset_versao('assets/css/tecnico-inicio.css', '1') ?>">
+<div class="flex flex-col gap-4" <?= js_module('tecnico/a-caminho') ?>>
+    <header>
+        <h2 class="font-display text-heading-lg text-text"><?= e($saud . ', ' . $primeiro) ?>!</h2>
+        <p class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('calendar', ['class' => 'size-4']) ?><?= e($dataExtenso) ?></p>
+    </header>
 
-<div class="tec-container ti">
-
-    <div class="ti-saud">
-        <h1><?= html_escape($saud . ', ' . $primeiro) ?>!</h1>
-        <p><i class='bx bx-calendar'></i> <?= html_escape($dataExtenso) ?></p>
-    </div>
-
-    <?php if ($prox):
+    <?php if ($prox) {
         $os = $prox['os'];
         $continuar = !empty($prox['continuar']);
         $hr = TecnicoInicio::horaVisita($os);
@@ -38,95 +42,89 @@ $prox = $proxima ?? null;
         $end = TecnicoInicio::enderecoCurto($os);
         $rota = TecnicoInicio::urlRota($os);
         $tipo = trim((string) ($os->tipo_servico ?? ''));
-        if ($tipo !== '') { $this->load->helper('tipo_servico'); if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) { $tipo = tipo_servico_rotulo($tipo); } }
-    ?>
-        <section class="ti-prox <?= $continuar ? 'andamento' : '' ?>" aria-label="Próxima visita">
-            <div class="ti-prox-tit">
-                <i class='bx <?= $continuar ? 'bx-play-circle' : 'bx-navigation' ?>'></i>
-                <?= $continuar ? 'Atendimento em andamento' : 'Próxima visita' ?>
-            </div>
-            <h2 class="ti-prox-cli"><?= html_escape($os->nomeCliente ?: 'Cliente') ?></h2>
-            <div class="ti-prox-info"><i class='bx bx-time-five'></i> <span><?= html_escape($quando) ?> &middot; OS <?= sprintf('%04d', (int) $os->idOs) ?></span></div>
-            <?php if ($end !== ''): ?>
-                <div class="ti-prox-info"><i class='bx bx-map'></i> <span><?= html_escape($end) ?></span></div>
-            <?php endif; ?>
-            <?php if ($tipo !== ''): ?>
-                <div class="ti-prox-info"><i class='bx bx-wrench'></i> <span><?= html_escape($tipo) ?></span></div>
-            <?php endif; ?>
-            <div class="ti-prox-acoes">
-                <a class="ti-btn <?= $continuar ? 'ok' : 'main' ?>" href="<?= site_url('tecnico/visualizar/' . (int) $os->idOs) ?>">
-                    <i class='bx <?= $continuar ? 'bx-play' : 'bx-right-arrow-circle' ?>'></i>
-                    <?= $continuar ? 'Continuar atendimento' : 'Abrir atendimento' ?>
-                </a>
-                <?php if ($rota !== ''): ?>
-                    <a class="ti-btn alt" href="<?= html_escape($rota) ?>" target="_blank" rel="noopener">
-                        <i class='bx bx-map-pin'></i> Ir até lá
-                    </a>
-                <?php endif; ?>
-                <?php if (!$continuar): ?>
-                    <button type="button" class="ti-btn soft" data-a-caminho="<?= (int) $os->idOs ?>"><i class='bx bx-car'></i> Estou a caminho</button>
-                <?php endif; ?>
+        if ($tipo !== '') {
+            $this->load->helper('tipo_servico');
+            if (function_exists('tipo_servico_valido') && tipo_servico_valido($tipo)) {
+                $tipo = tipo_servico_rotulo($tipo);
+            }
+        }
+        ?>
+        <section class="flex flex-col gap-2 rounded-xl border bg-surface p-4 <?= $continuar ? 'border-progress' : 'border-border' ?>" aria-label="Próxima visita">
+            <p class="inline-flex items-center gap-2 text-label-md text-muted"><?= icon($continuar ? 'play' : 'navigation', ['class' => 'size-4']) ?><?= $continuar ? 'Atendimento em andamento' : 'Próxima visita' ?></p>
+            <h2 class="text-heading-md text-text"><?= e($os->nomeCliente ?: 'Cliente') ?></h2>
+            <p class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('clock', ['class' => 'size-4']) ?><span><?= e($quando) ?> · OS <?= e(sprintf('%04d', (int) $os->idOs)) ?></span></p>
+            <?php if ($end !== '') { ?>
+                <p class="inline-flex items-start gap-2 text-body-md text-muted"><?= icon('map-pin', ['class' => 'mt-0.5 size-4']) ?><span><?= e($end) ?></span></p>
+            <?php } ?>
+            <?php if ($tipo !== '') { ?>
+                <p class="inline-flex items-start gap-2 text-body-md text-muted"><?= icon('wrench', ['class' => 'mt-0.5 size-4']) ?><span><?= e($tipo) ?></span></p>
+            <?php } ?>
+            <div class="mt-2 flex flex-wrap gap-2">
+                <?= component('button', ['label' => $continuar ? 'Continuar atendimento' : 'Abrir atendimento', 'icon' => $continuar ? 'play' : 'chevron-right', 'href' => site_url('tecnico/visualizar/' . (int) $os->idOs), 'class' => 'min-h-12 flex-1']) ?>
+                <?php if ($rota !== '') { ?>
+                    <?= component('button', ['label' => 'Ir até lá', 'icon' => 'map-pin', 'variant' => 'outline', 'href' => $rota, 'class' => 'min-h-12', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?php } ?>
+                <?php if (! $continuar) { ?>
+                    <?= component('button', ['label' => 'Estou a caminho', 'icon' => 'navigation', 'variant' => 'ghost', 'type' => 'button', 'class' => 'min-h-12', 'attrs' => ['data-a-caminho' => (string) (int) $os->idOs]]) ?>
+                <?php } ?>
             </div>
         </section>
-    <?php else: ?>
-        <section class="ti-vazio-prox">
-            <i class='bx bx-check-circle'></i>
-            <p>Nenhuma visita marcada para você agora.</p>
-            <a class="ti-btn soft" href="<?= site_url('tecnico/os?aba=proximos') ?>"><i class='bx bx-calendar'></i> Ver próximos dias</a>
-        </section>
-    <?php endif; ?>
+    <?php } else { ?>
+        <?= component('empty-state', [
+            'title' => 'Nenhuma visita marcada para você agora',
+            'icon' => 'circle-check',
+            'action' => component('button', ['label' => 'Ver próximos dias', 'icon' => 'calendar', 'variant' => 'outline', 'href' => site_url('tecnico/os?aba=proximos')]),
+        ]) ?>
+    <?php } ?>
 
-    <?php if ($atrQtd > 0 || $nrQtd > 0 || $filaQtd > 0): ?>
-        <h2 class="ti-sec"><i class='bx bx-bell'></i> Precisa da sua atenção</h2>
-        <?php if ($atrQtd > 0): ?>
-            <a class="ti-aviso bad" href="<?= site_url('tecnico/os?aba=atrasadas') ?>">
-                <i class='bx bx-error'></i><span class="txt">Visitas atrasadas</span><b class="n"><?= $atrQtd ?></b>
-            </a>
-        <?php endif; ?>
-        <?php if ($nrQtd > 0): ?>
-            <a class="ti-aviso bad" href="<?= site_url('tecnico/nao_realizadas') ?>">
-                <i class='bx bx-calendar-x'></i><span class="txt">Não deu para fazer: reagendar</span><b class="n"><?= $nrQtd ?></b>
-            </a>
-        <?php endif; ?>
-        <?php if ($filaQtd > 0): ?>
-            <a class="ti-aviso" href="<?= site_url('tecnico/fila') ?>">
-                <i class='bx bx-transfer-alt'></i><span class="txt">Pontos de projeto esperando você</span><b class="n"><?= $filaQtd ?></b>
-            </a>
-        <?php endif; ?>
-    <?php endif; ?>
-
-    <h2 class="ti-sec"><i class='bx bx-list-check'></i> Hoje</h2>
-    <?php if (!empty($do_dia)): ?>
-        <ul class="ti-tempo">
-            <?php foreach ($do_dia as $o):
-                [$rotTxt, $rotCls, $rotIco] = TecnicoInicio::rotuloOs($o, $hoje);
-                $h = TecnicoInicio::horaVisita($o);
-            ?>
-                <li>
-                    <a class="ti-linha" href="<?= site_url('tecnico/visualizar/' . (int) $o->idOs) ?>">
-                        <span class="ti-hora"><?= $h ? html_escape($h) : '--:--' ?></span>
-                        <span class="ti-linha-cli"><?= html_escape($o->nomeCliente ?: 'Cliente') ?></span>
-                        <span class="ti-selo <?= html_escape($rotCls) ?>"><i class='bx <?= html_escape($rotIco) ?>'></i> <?= html_escape($rotTxt) ?></span>
+    <?php if ($atrQtd > 0 || $nrQtd > 0 || $filaQtd > 0) { ?>
+        <section aria-labelledby="atencao" class="flex flex-col gap-2">
+            <h2 id="atencao" class="inline-flex items-center gap-2 text-heading-sm text-text"><?= icon('bell', ['class' => 'size-5']) ?>Precisa da sua atenção</h2>
+            <?php foreach ([
+                [$atrQtd, site_url('tecnico/os?aba=atrasadas'), 'circle-alert', 'Visitas atrasadas', 'warning'],
+                [$nrQtd, site_url('tecnico/nao_realizadas'), 'calendar', 'Não deu para fazer: reagendar', 'warning'],
+                [$filaQtd, site_url('tecnico/fila'), 'upload', 'Pontos de projeto esperando você', 'info'],
+            ] as [$qtd, $href, $icone, $rotulo, $variante]) { ?>
+                <?php if ($qtd > 0) { ?>
+                    <a href="<?= e($href) ?>" class="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <?= icon($icone, ['class' => 'size-5 shrink-0 text-muted']) ?>
+                        <span class="flex-1 text-body-md text-text"><?= e($rotulo) ?></span>
+                        <?= component('pill-status', ['label' => (string) $qtd, 'variant' => $variante, 'dot' => false]) ?>
                     </a>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php else: ?>
-        <p class="ti-dica">Nenhuma visita hoje.</p>
-    <?php endif; ?>
+                <?php } ?>
+            <?php } ?>
+        </section>
+    <?php } ?>
 
-    <div class="ti-nums" aria-label="Números do dia">
-        <span><b><?= count($do_dia ?? []) ?></b> visitas hoje</span>
-        <span><b><?= (int) ($qtd_concluidas_hoje ?? 0) ?></b> concluídas</span>
+    <section aria-labelledby="hoje" class="flex flex-col gap-2">
+        <h2 id="hoje" class="text-heading-sm text-text">Hoje</h2>
+        <?php if (! empty($do_dia)) { ?>
+            <ul class="flex flex-col gap-2">
+                <?php foreach ($do_dia as $o) {
+                    [$rotTxt, $variante] = $pillDe($o, $hoje);
+                    $h = TecnicoInicio::horaVisita($o);
+                    ?>
+                    <li>
+                        <a class="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring" href="<?= e(site_url('tecnico/visualizar/' . (int) $o->idOs)) ?>">
+                            <span class="w-12 shrink-0 text-label-md text-text"><?= e($h ?: '--:--') ?></span>
+                            <span class="min-w-0 flex-1 truncate text-body-md text-text"><?= e($o->nomeCliente ?: 'Cliente') ?></span>
+                            <?= component('pill-status', ['label' => $rotTxt, 'variant' => $variante]) ?>
+                        </a>
+                    </li>
+                <?php } ?>
+            </ul>
+        <?php } else { ?>
+            <p class="text-body-md text-muted">Nenhuma visita hoje.</p>
+        <?php } ?>
+        <p class="text-caption text-muted" aria-label="Números do dia"><strong class="text-text"><?= count($do_dia ?? []) ?></strong> visitas hoje · <strong class="text-text"><?= (int) ($qtd_concluidas_hoje ?? 0) ?></strong> concluídas</p>
+    </section>
+
+    <div class="flex flex-col gap-2">
+        <?php if (! empty($pode_criar_atividade)) { ?>
+            <?= component('button', ['label' => 'Nova atividade não programada', 'icon' => 'plus', 'variant' => 'outline', 'href' => site_url('tecnico/nova_atividade'), 'class' => 'min-h-12']) ?>
+        <?php } ?>
+        <?= component('button', ['label' => 'Ver todas as minhas OS', 'icon' => 'list', 'variant' => 'outline', 'href' => site_url('tecnico/os'), 'class' => 'min-h-12']) ?>
     </div>
-
-    <?php if (!empty($pode_criar_atividade)): ?>
-        <a href="<?= site_url('tecnico/nova_atividade') ?>" class="ti-btn soft ti-mais"><i class='bx bx-plus-circle'></i> Nova atividade não programada</a>
-    <?php endif; ?>
-    <a href="<?= site_url('tecnico/os') ?>" class="ti-btn soft ti-mais"><i class='bx bx-list-ul'></i> Ver todas as minhas OS</a>
 </div>
 
-<script nonce="<?= csp_nonce() ?>" src="<?= base_url('assets/js/tecnico-a-caminho.js') ?>?v=<?= asset_versao('assets/js/tecnico-a-caminho.js', '1') ?>" data-url="<?= site_url('tecnico/a_caminho') ?>"></script>
 <?php $this->load->view('tecnico/_nav', ['nav_ativo' => 'home', 'pode_ver_sistema' => isset($pode_ver_sistema) ? $pode_ver_sistema : false]); ?>
-</body>
-</html>

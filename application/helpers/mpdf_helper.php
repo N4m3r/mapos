@@ -6,6 +6,57 @@ if (! defined('BASEPATH')) {
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+if (! class_exists('MpdfClienteSemRede')) {
+    /**
+     * Cliente HTTP do mPDF que nunca sai para a rede (#2879): um relatório com
+     * <img src="https://..."> ou CSS remoto faria o servidor requisitar a URL
+     * (SSRF cego). A resposta é 403, o que o mPDF trata como recurso ausente.
+     * Logos e imagens locais não passam por aqui.
+     */
+    class MpdfClienteSemRede implements \Mpdf\Http\ClientInterface
+    {
+        public function sendRequest(\Psr\Http\Message\RequestInterface $request)
+        {
+            return new \Mpdf\PsrHttpMessageShim\Response(403);
+        }
+    }
+}
+
+if (! function_exists('mpdfCriar')) {
+    /** mPDF A4 sem acesso à rede, com a pasta temporária do projeto. */
+    function mpdfCriar(bool $landscape = false): \Mpdf\Mpdf
+    {
+        return new \Mpdf\Mpdf(
+            ['c', $landscape ? 'A4-L' : 'A4', 'tempDir' => FCPATH . 'assets/uploads/temp/'],
+            new \Mpdf\Container\SimpleContainer(['httpClient' => new MpdfClienteSemRede()])
+        );
+    }
+}
+
+if (! function_exists('mpdf_css_local')) {
+    /**
+     * Troca <link rel="stylesheet" href=".../assets/dist/NOME.css"> pelo caminho do
+     * arquivo no disco. O mPDF sem rede (MpdfClienteSemRede) responde 403 a
+     * qualquer URL, inclusive a do próprio site, e o PDF sairia sem estilo. Só os
+     * CSS compilados de assets/dist que existem em FCPATH são trocados: nenhuma
+     * outra URL ou caminho do HTML passa a ser lido do disco.
+     */
+    function mpdf_css_local(string $html): string
+    {
+        $dist = str_replace('\\', '/', rtrim((string) FCPATH, '/\\')) . '/assets/dist/';
+
+        return (string) preg_replace_callback(
+            '#(<link\b[^>]*\bhref=["\'])[^"\']*assets/dist/([a-z0-9._-]+\.css)(["\'][^>]*>)#i',
+            static function (array $m) use ($dist): string {
+                $arquivo = $dist . $m[2];
+
+                return is_file($arquivo) ? $m[1] . $arquivo . $m[3] : $m[0];
+            },
+            $html
+        );
+    }
+}
+
 /**
  * Gera PDF via mPDF.
  *
@@ -22,6 +73,7 @@ function pdf_create($html, $filename, $stream = true, $landscape = false)
 
     $tempFiles = [];
     $html = mpdf_materialize_data_uri_images((string) $html, $tempDir, $tempFiles);
+    $html = mpdf_css_local($html);
 
     // Segurança: se o HTML ainda for grande, sobe o backtrack_limit só nesta request.
     $htmlLen = strlen($html);
@@ -31,12 +83,8 @@ function pdf_create($html, $filename, $stream = true, $landscape = false)
     }
 
     try {
-        $config = [
-            'mode' => 'utf-8',
-            'format' => $landscape ? 'A4-L' : 'A4',
-            'tempDir' => $tempDir,
-        ];
-        $mpdf = new \Mpdf\Mpdf($config);
+        // mpdfCriar: sem acesso a rede (SSRF), igual a v5.
+        $mpdf = mpdfCriar($landscape);
         $mpdf->showImageErrors = true;
 
         // Preferível: CSS + corpo em chamadas separadas (strings menores).
