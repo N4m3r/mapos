@@ -49,7 +49,7 @@ Solicite seu acesso agora: [Fale com um Especialista!](https://wa.me/sysgo)
 
 <p><img src="docs/sysgo.png" alt="SysGO - Soluções que Simplificam"></p>
 
-### [Instalação](Instalacao_xampp_windows.md)
+### [Instalação](docs/instalacao/Instalacao_xampp_windows.md)
 
 1. Faça o download do pacote da release (`vX.Y.Z-release.zip`, que já traz o `application/vendor`) ou clone o repositório.
 2. Extraia o pacote e copie para seu webserver.
