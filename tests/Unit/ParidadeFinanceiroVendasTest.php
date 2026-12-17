@@ -160,7 +160,7 @@ final class ParidadeFinanceiroVendasTest extends MaposTestCase
             'controle_edicao' => false,
         ]);
 
-        foreach (['Valor total', 'Desconto', 'Valor com desconto', 'V. T. (faturado)', 'Faturado'] as $coluna) {
+        foreach (['Valor total', 'Desconto', 'Com desconto', 'V.T. fat.', 'Faturado'] as $coluna) {
             $this->assertStringContainsString($coluna, $html);
         }
         $this->assertStringContainsString('R$ 300,00', $html, 'Soma dos itens.');

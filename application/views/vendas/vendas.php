@@ -31,10 +31,10 @@ $colunas = [
     ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))],
     ['label' => 'Valor total', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro($v->totalItens)],
     ['label' => 'Desconto', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro(max(0.0, (float) $v->totalItens - (float) $v->total))],
-    ['label' => 'Valor com desconto', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dinheiro($v->total)],
-    ['label' => 'V. T. (faturado)', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro((int) $v->faturado === 1 ? (float) ($v->valorTotal ?? 0) : 0.0)],
+    ['label' => 'Com desconto', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dinheiro($v->total)],
+    ['label' => 'V.T. fat.', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dinheiro((int) $v->faturado === 1 ? (float) ($v->valorTotal ?? 0) : 0.0)],
     ['label' => 'Faturado', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($v) => (int) $v->faturado === 1 ? 'Sim' : 'Não'],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($pode, $controle_edicao) {
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'fixa' => true, 'render' => function ($v) use ($pode, $controle_edicao) {
         $numero = 'venda ' . $v->idVendas;
         // Mesma regra da OS: faturada ou cancelada só edita com a configuração ligada.
         $editavel = osEditavel($v, $pode['editar'], $controle_edicao);

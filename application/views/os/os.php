@@ -70,14 +70,15 @@ $colunas = [
             return $pill;
         }
 
-        return component('button', [
+        // O selo continua visível (é o que diz o status); o lápis é só o atalho para trocá-lo.
+        return [$pill, component('button', [
             'label' => 'Alterar o status da OS ' . $o->idOs . ' (agora ' . $o->status . ')',
             'icon' => 'pencil',
             'icon_only' => true,
             'variant' => 'ghost',
             'size' => 'sm',
             'attrs' => ['data-modal-abrir' => 'status-rapido', 'data-valor-id' => (string) $o->idOs, 'data-valor-numero' => (string) $o->idOs, 'data-valor-atual' => (string) $o->status],
-        ]);
+        ])];
     }],
 ];
 if ($pode['editar']) {
@@ -94,7 +95,7 @@ if ($pode['editar']) {
         return $texto;
     }];
 }
-$colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode, $controle_editos, $texto_de_notificacao) {
+$colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'fixa' => true, 'render' => function ($o) use ($pode, $controle_editos, $texto_de_notificacao) {
     $numero = 'OS ' . $o->idOs;
     $editavel = osEditavel($o, $pode['editar'], $controle_editos);
     $acoes = [];
