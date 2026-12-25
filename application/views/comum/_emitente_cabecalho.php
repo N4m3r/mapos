@@ -44,7 +44,7 @@ $nome = emitente_nome_exibicao($emitente);
 ?>
 <div class="flex items-center">
     <?php if (! empty($emitente->url_logo)) { ?>
-        <img src="<?= e($emitente->url_logo) ?>" class="h-auto w-[140px] max-w-full" alt="">
+        <img src="<?= e($emitente->url_logo) ?>" class="h-auto max-h-24 w-auto max-w-[180px] object-contain" alt="">
     <?php } ?>
 </div>
 <div class="mt-0.5 px-2.5">
