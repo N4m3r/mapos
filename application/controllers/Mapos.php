@@ -1245,7 +1245,7 @@ class Mapos extends MY_Controller
         $aba = listagemFiltros(['aba' => array_keys(CONFIG_ABAS)], $this->input->get())['aba'] ?? 'geral';
         $erros = [];
 
-        if ($this->input->method() === 'post' && $aba !== 'sistema') {
+        if ($this->input->method() === 'post' && ! in_array($aba, ['sistema', 'mcp'], true)) {
             [$config, $env, $erros] = configuracaoDadosDoFormulario($aba, $this->input->post());
 
             if ($erros === [] && $env !== [] && !$this->gravarEnv($env)) {
@@ -1269,6 +1269,7 @@ class Mapos extends MY_Controller
         $this->data['erros'] = $erros;
         $this->data['pode_backup'] = $this->permite('cBackup');
         $this->data['tema_pessoal'] = configuracaoTemaPessoal($this->data['configuration']);
+        $this->data['mcp'] = $aba === 'mcp' ? configuracaoMcp(base_url(), $_ENV) : null;
         $this->data['view'] = 'mapos/configurar';
 
         return $this->layout();

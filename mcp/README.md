@@ -2,6 +2,8 @@
 
 Conecta o Claude ao Map-OS pela API v1: consultar clientes, OS, produtos e serviços, baixar o PDF da OS e, se você permitir, criar, atualizar, faturar e excluir OS.
 
+No sistema, **Configurações → MCP (Claude)** mostra estas instruções com o endereço já preenchido.
+
 ## Antes
 
 1. No `.env` do Map-OS: `API_ENABLED=true` e `API_JWT_KEY` com pelo menos 32 caracteres (veja `docs/api-autenticacao.md`).

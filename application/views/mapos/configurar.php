@@ -16,13 +16,14 @@
  * @var array<string, mixed>  $valores
  * @var array<string, string> $erros
  * @var bool                  $pode_backup
+ * @var array|null            $mcp           dados da aba MCP (configuracaoMcp())
  * @var string                $tema_pessoal  modo · cor que a pessoa logada usa (só informativo)
  */
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 $caixa = 'min-w-0 border-t border-border pt-4';
-$icones = ['geral' => 'settings', 'os' => 'wrench', 'vendas' => 'shopping-cart', 'financeiro' => 'circle-dollar-sign', 'email' => 'mail', 'pagamentos' => 'banknote', 'api' => 'key-round', 'sistema' => 'download'];
-$curtos = ['os' => 'OS', 'vendas' => 'Vendas', 'pagamentos' => 'Gateways', 'sistema' => 'Atualizar'];
+$icones = ['geral' => 'settings', 'os' => 'wrench', 'vendas' => 'shopping-cart', 'financeiro' => 'circle-dollar-sign', 'email' => 'mail', 'pagamentos' => 'banknote', 'api' => 'key-round', 'mcp' => 'plug', 'sistema' => 'download'];
+$curtos = ['os' => 'OS', 'vendas' => 'Vendas', 'pagamentos' => 'Gateways', 'mcp' => 'MCP', 'sistema' => 'Atualizar'];
 
 $abas = [];
 foreach (CONFIG_ABAS as $chave => $rotulo) {
@@ -37,6 +38,7 @@ $descricoes = [
     'email' => 'E-mail: servidor de envio (SMTP) usado nas cobranças e notificações.',
     'pagamentos' => 'Pagamentos: credenciais dos gateways de pagamento e boletos.',
     'api' => 'API: acesso do aplicativo do Map-OS ao sistema.',
+    'mcp' => 'MCP: conecte o Claude para consultar OS, baixar o PDF e, se você liberar, gravar.',
     'sistema' => 'Atualizações: banco de dados e versão do Map-OS.',
 ];
 $descricaoAba = $descricoes[$aba] ?? (string) (CONFIG_ABAS[$aba] ?? 'Configurações');
@@ -109,6 +111,8 @@ foreach ($campos as $nome => $def) {
 
         <form id="form-atualizar-banco" method="post" action="<?= e(site_url('mapos/atualizarBanco')) ?>" hidden><input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>"></form>
         <?= component('modal-confirm', ['id' => 'atualizar-banco', 'title' => 'Atualizar o banco de dados?', 'message' => 'As migrations pendentes alteram as tabelas. Recomendamos baixar um backup antes.', 'confirm_label' => 'Atualizar', 'icon' => 'download', 'confirm_attrs' => ['form' => 'form-atualizar-banco']]) ?>
+    <?php } elseif ($aba === 'mcp') { ?>
+        <?php $this->load->view('mapos/partes/configurar-mcp', ['mcp' => $mcp]); ?>
     <?php } else { ?>
         <form method="post" action="<?= e(site_url('mapos/configurar') . listagemQuery(['aba' => $aba])) ?>" novalidate class="flex flex-col gap-5" <?= js_module('formulario/padrao') ?>>
             <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">

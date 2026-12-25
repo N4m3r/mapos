@@ -12,6 +12,7 @@ Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige
 
 ### Added
 - **API:** `POST /api/v1/os/{id}/faturar`; a exclusão de OS pela API passa a seguir a da tela (recusa pagamento baixado, remove a fatura em aberto, anotações e histórico e devolve o material ao projeto).
+- **Configurações → MCP (Claude):** situação da API, passo a passo e comandos prontos para copiar.
 - **MCP do Map-OS** (`mcp/`): conecta o Claude pela API v1 para consultar OS e clientes, baixar o PDF da OS e, se liberado, criar, atualizar, faturar e excluir OS. Somente leitura por padrão; ver `mcp/README.md`.
 - Painel inicial: os atalhos grandes da versão anterior voltaram (Clientes, Produtos, Serviços, Ordens, Vendas e Lançamentos), com o total de cada cadastro, a receita e a despesa do dia e a tecla; **F6** (Vendas) e **F7** (Lançamentos) se somam a F1–F4.
 - **Código do fabricante, NCM e EAN** no cadastro do produto (formulário e ficha; o EAN é validado pelo dígito verificador GS1) e **por item da OS**: o modal "Editar produto" da OS traz os três campos, preenchidos com o valor vigente; vazio usa o do cadastro. Tela da OS e impressões A4 e térmica mostram as colunas. A NF-e, a cobrança, o e-mail e a API continuam com os dados do cadastro. Migrations `20261216000000` e `20261216050000`.
