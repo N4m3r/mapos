@@ -3,7 +3,7 @@
  *
  * Cobre: PWA (manifest/SW), setup de servidor, login, navegação, busca,
  * detalhe de OS, alteração de status, anotação, criação de OS e cliente,
- * agenda e configurações. Tira screenshots em teste/artefatos.
+ * agenda e configurações. Tira screenshots em mobile/testes/artefatos.
  *
  * Uso: node teste/run.mjs  (após `npm --prefix mobile run build`)
  */
@@ -16,7 +16,7 @@ import { chromium } from 'playwright-core';
 import { createFakeApi } from './fake-api.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const projectRoot = dirname(here);
+const projectRoot = dirname(dirname(here));
 const dist = join(projectRoot, 'mobile', 'dist');
 const shots = join(here, 'artefatos');
 

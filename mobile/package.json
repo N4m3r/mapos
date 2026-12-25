@@ -9,9 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "validate": "npm run build && node ../teste/run.mjs",
-    "test:tecnico": "node ../teste/run-tecnico.mjs",
-    "test:colaborador": "node ../teste/run-colaborador.mjs",
+    "validate": "npm run build && node testes/run.mjs",
+    "test:tecnico": "node testes/run-tecnico.mjs",
+    "test:colaborador": "node testes/run-colaborador.mjs",
     "sync:android": "npm run build && cap sync android",
     "icone": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/gerar-icone-app.ps1",
     "apk": "npm run icone && npm run sync:android && cd android && .\\gradlew.bat assembleDebug"

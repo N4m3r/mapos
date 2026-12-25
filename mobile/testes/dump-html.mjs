@@ -1,5 +1,5 @@
 /**
- * Salva o HTML das telas das áreas do técnico/colaborador em teste/artefatos/html/
+ * Salva o HTML das telas das áreas do técnico/colaborador em mobile/testes/artefatos/html/
  * para inspeção da estrutura (sem alterar nada no servidor).
  *
  * Uso: U=<email> P=<senha> node teste/dump-html.mjs <baseUrl>

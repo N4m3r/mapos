@@ -65,8 +65,8 @@ application/arquivos_fiscais/xml/
 /mobile-app/
 /mapos-mobile-app.zip
 /mapos-mobile.apk
-/teste/node_modules/
-/teste/artefatos/
+/mobile/testes/node_modules/
+/mobile/testes/artefatos/
 
 # Projeto Android (Capacitor): o código-fonte é versionado, os artefatos não
 /mobile/android/.gradle/
@@ -112,5 +112,5 @@ application/arquivos_fiscais/xml/
 # Artefatos publicados a partir de mobile/ e capturas geradas em subpasta de teste
 /mobile/*.zip
 /mobile/*.apk
-/teste/teste/
+/mobile/testes/teste/
 application/storage/
