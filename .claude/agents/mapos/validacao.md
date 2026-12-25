@@ -46,7 +46,7 @@ O `composer` não está instalado nesta máquina. O `application/vendor/` já ve
 
 Os testes de navegador (`tests/navegador/`) e os scripts de smoke (`tests/smoke/`) exigem MySQL em `127.0.0.1:3306`, um `application/.env` e o app servido em `http://localhost:8099/`. Sem isso, reporte "não executável neste ambiente" em vez de marcar como aprovado.
 
-O `teste/run.mjs` é a exceção: usa o fake API local e `playwright-core`, então roda sem PHP e sem banco.
+O `mobile/testes/run.mjs` é a exceção: usa o fake API local e `playwright-core`, então roda sem PHP e sem banco.
 
 ## Saída
 

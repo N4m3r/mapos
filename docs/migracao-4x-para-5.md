@@ -342,3 +342,11 @@ O `tecnickcom/tcpdf` não é mais instalado. Ao atualizar uma instalação exist
 ## Chaves do MCP
 
 Rode as migrations (cria `api_chaves`). As chaves são criadas e revogadas em Configurações → MCP (Claude) e substituem e-mail e senha no `mcp/`.
+
+## App atualizado pelo servidor
+
+A partir do app 1.5.0 o pacote leva `mobile-app/`, e o app instalado se atualiza sozinho (`docs/app-atualizacao.md`). Instale o APK 1.5.0 uma vez nos aparelhos.
+
+## Envios do app sem duplicar
+
+Rode as migrations (cria `api_envios`). Sem ela o app funciona, mas um envio repetido pode gravar duas vezes. Quem usa a API de outra origem (CORS) já tem o cabeçalho `X-Envio-Id` liberado.

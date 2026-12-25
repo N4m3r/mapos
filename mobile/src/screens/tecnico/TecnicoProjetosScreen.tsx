@@ -22,8 +22,7 @@ function progresso(p: ProjetoResumo): number {
 
 export function TecnicoProjetosScreen() {
   const { data, loading, error, recarregar } = useCarga<ProjetoResumo[]>((baseUrl, token) =>
-    tec.listProjetos(baseUrl, token),
-  );
+    tec.listProjetos(baseUrl, token), [], 'tec-projetos');
 
   return (
     <div className="screen">
@@ -55,7 +54,7 @@ export function TecnicoProjetosScreen() {
         ) : null}
 
         {data && data.length > 0 ? (
-          <div className="stack">
+          <div className="stack lista">
             {data.map((projeto) => (
               <Card key={projeto.idObra} onClick={() => navigate(`tecnico/projeto/${projeto.idObra}`)}>
                 <div className="card__head">

@@ -8,7 +8,18 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
-import { definirUsuarioOffline, descartarDaFila, estadoOffline, itensDaFila, mudarEstado, ouvirOffline, type EstadoOffline } from '../lib/offline';
+import {
+  definirUsuarioOffline,
+  descartarDaFila,
+  estadoOffline,
+  itensDaFila,
+  mudarEstado,
+  ouvirOffline,
+  reativarNaFila,
+  temHorario,
+  AVISAR_APOS_MS,
+  type EstadoOffline,
+} from '../lib/offline';
 import { baixarParaOffline, sincronizarFila } from '../lib/offline-sync';
 import type { ItemFila } from '../lib/offline-db';
 import { Alert, Button, Sheet } from './ui';
@@ -148,6 +159,12 @@ export function OfflineAviso() {
         <p className="section-title" style={{ marginTop: 14 }}>
           Aguardando envio ({fila.length})
         </p>
+        {fila.some((i) => !i.erro && temHorario(i) && Date.now() - i.criadoEm > AVISAR_APOS_MS) ? (
+          <Alert kind="info">
+            Há registros com mais de 2 dias. Conecte-se logo: depois de 72 horas o servidor não aceita mais o horário do
+            aparelho.
+          </Alert>
+        ) : null}
         {!fila.length ? <p className="card__meta">Nada pendente.</p> : null}
         {fila.map((item) => (
           <div key={item.id} className="offline-item">
@@ -159,9 +176,18 @@ export function OfflineAviso() {
               </p>
             </div>
             {item.erro && item.id !== undefined ? (
-              <Button variant="ghost" small onClick={() => void descartarDaFila(item.id as number)}>
-                Descartar
-              </Button>
+              <div>
+                <Button
+                  variant="ghost"
+                  small
+                  onClick={() => void reativarNaFila(item.id as number).then(sincronizar).then(() => itensDaFila().then(setFila))}
+                >
+                  Tentar de novo
+                </Button>
+                <Button variant="ghost" small onClick={() => void descartarDaFila(item.id as number)}>
+                  Descartar
+                </Button>
+              </div>
             ) : null}
           </div>
         ))}

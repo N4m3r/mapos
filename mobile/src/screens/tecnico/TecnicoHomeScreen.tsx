@@ -107,8 +107,7 @@ export function TecnicoHomeScreen() {
   const { brand, session, signOut } = useApp();
   const agora = useRelogio();
   const { data, loading, error, recarregar } = useCarga<TecnicoDashboard>((baseUrl, token) =>
-    tec.dashboard(baseUrl, token),
-  );
+    tec.dashboard(baseUrl, token), [], 'tec-inicio');
   const perfil = data?.perfil ?? null;
   const foto = useFotoPerfil(perfil?.fotoUrl);
 

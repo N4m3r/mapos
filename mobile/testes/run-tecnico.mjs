@@ -16,7 +16,7 @@ import { chromium } from 'playwright-core';
 import { createFakeApi } from './fake-api.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const projectRoot = dirname(here);
+const projectRoot = dirname(dirname(here));
 const dist = join(projectRoot, 'mobile', 'dist');
 const shots = join(here, 'artefatos', 'tecnico');
 

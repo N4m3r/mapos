@@ -1,7 +1,10 @@
 {
   "name": "mapos-mobile",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "mapos": {
+    "apkMinimo": "1.5.0"
+  },
   "type": "module",
   "description": "Aplicativo mobile (PWA) do MAPOS — consome a API v1 do sistema",
   "scripts": {
@@ -9,21 +12,24 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "validate": "npm run build && node ../teste/run.mjs",
-    "test:tecnico": "node ../teste/run-tecnico.mjs",
-    "test:colaborador": "node ../teste/run-colaborador.mjs",
+    "test:atualizacao": "node --test testes/atualizacao.test.mjs",
+    "test:offline": "node --test testes/offline.test.mjs",
+    "validate": "npm run build && node testes/run.mjs",
+    "test:tecnico": "node testes/run-tecnico.mjs",
+    "test:colaborador": "node testes/run-colaborador.mjs",
     "sync:android": "npm run build && cap sync android",
     "icone": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/gerar-icone-app.ps1",
     "apk": "npm run icone && npm run sync:android && cd android && .\\gradlew.bat assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.3",
-    "@capacitor/core": "7.4.3",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capgo/capacitor-updater": "7.54.14",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.3",
+    "@capacitor/cli": "7.6.11",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",

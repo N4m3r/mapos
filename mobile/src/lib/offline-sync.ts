@@ -13,7 +13,7 @@ import * as tec from './api-tecnico';
 import * as col from './api-colaborador';
 import { ApiError, requestRede } from './http';
 import { atualizarFila, removerFila } from './offline-db';
-import { contarFila, estadoOffline, itensDaFila, mudarEstado, registrarDownload } from './offline';
+import { contarFila, estadoOffline, itensDaFila, mudarEstado, registrarDownload, temHorario, PRAZO_DO_HORARIO_MS } from './offline';
 import { competenciaAtual } from './format';
 import type { Area } from './area';
 
@@ -28,6 +28,13 @@ export interface ResultadoSync {
   sessaoVencida: boolean;
 }
 
+/** Depois disso um erro passageiro passa a pedir a atenção da pessoa. */
+const MAX_TENTATIVAS = 10;
+/** Tempo esgotado, envio ainda em processamento, limite de pedidos, servidor fora. */
+const passageiro = (status: number) => status === 408 || status === 409 || status === 429 || status >= 500;
+const FORA_DO_PRAZO =
+  'Passaram mais de 72 horas: o servidor gravaria a hora de agora, não a do aparelho. Envie assim mesmo ou descarte e peça a correção.';
+
 export async function sincronizarFila(baseUrl: string, token: string): Promise<ResultadoSync> {
   const resultado: ResultadoSync = { enviados: 0, falhas: 0, sessaoVencida: false };
   if (estadoOffline().sincronizando || !token) return resultado;
@@ -35,12 +42,18 @@ export async function sincronizarFila(baseUrl: string, token: string): Promise<R
   try {
     for (const item of await itensDaFila()) {
       if (item.erro || item.baseUrl !== baseUrl || item.id === undefined) continue;
+      if (temHorario(item) && !item.confirmado && Date.now() - item.criadoEm > PRAZO_DO_HORARIO_MS) {
+        await atualizarFila({ ...item, erro: FORA_DO_PRAZO });
+        resultado.falhas++;
+        continue;
+      }
       try {
         const payload = await requestRede<{ status?: boolean; message?: string } | null>(item.baseUrl, item.caminho, {
           method: item.metodo,
           token,
           body: item.corpo,
           timeoutMs: 60000,
+          envioId: item.envioId,
         });
         if (payload && typeof payload === 'object' && payload.status === false) {
           await atualizarFila({ ...item, tentativas: item.tentativas + 1, erro: payload.message || 'Recusado pelo servidor.' });
@@ -56,7 +69,14 @@ export async function sincronizarFila(baseUrl: string, token: string): Promise<R
           resultado.sessaoVencida = true;
           break;
         }
-        await atualizarFila({ ...item, tentativas: item.tentativas + 1, erro: (err as Error).message || 'Recusado pelo servidor.' });
+        const tentativas = item.tentativas + 1;
+        const mensagem = (err as Error).message || 'Recusado pelo servidor.';
+        if (err instanceof ApiError && passageiro(err.status) && tentativas < MAX_TENTATIVAS) {
+          // Fica na fila e para aqui: a ordem importa (iniciar antes de finalizar).
+          await atualizarFila({ ...item, tentativas });
+          break;
+        }
+        await atualizarFila({ ...item, tentativas, erro: mensagem });
         resultado.falhas++;
       }
     }

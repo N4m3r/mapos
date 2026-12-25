@@ -41,6 +41,22 @@ export interface RequestOptions {
   token?: string | null;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Identificador do envio: o servidor não grava o mesmo duas vezes. */
+  envioId?: string;
+}
+
+/**
+ * Renova o acesso vencido (store). Devolve o token novo, null se a sessão não
+ * tem como ser renovada, e lança ApiError(0) se não há rede para renovar.
+ */
+let renovador: ((tokenUsado: string) => Promise<string | null>) | null = null;
+
+export function definirRenovador(fn: typeof renovador): void {
+  renovador = fn;
+}
+
+export function novoEnvioId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 const DEFAULT_TIMEOUT = 20000;
@@ -80,10 +96,11 @@ function normalizePath(path: string): string {
 
 /** Executa a requisição, descobrindo uma vez por servidor se precisa de /index.php. */
 async function rawRequest(baseUrl: string, path: string, options: RequestOptions): Promise<Response> {
-  const { method = 'GET', body, token, timeoutMs = DEFAULT_TIMEOUT, signal } = options;
+  const { method = 'GET', body, token, timeoutMs = DEFAULT_TIMEOUT, signal, envioId } = options;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (envioId) headers['X-Envio-Id'] = envioId;
 
   const attempt = async (useIndexPhp: boolean): Promise<Response> => {
     const { signal: merged, done } = withTimeout(signal, timeoutMs);
@@ -205,14 +222,17 @@ export async function request<T>(baseUrl: string, path: string, options: Request
     }
   }
 
+  // O mesmo identificador vale para esta tentativa e para a da fila: se a
+  // resposta se perder, o servidor reconhece a repetição.
+  const envioId = novoEnvioId();
   const envioSemRede = async (): Promise<T> => {
-    const envelope = await tratarEnvioSemRede(baseUrl, path, metodo, options.body);
+    const envelope = await tratarEnvioSemRede(baseUrl, path, metodo, options.body, envioId);
     if (envelope) return envelope as T;
     throw new ApiError(PRECISA_INTERNET, 0);
   };
   if (aparelhoOffline()) return envioSemRede();
   try {
-    const payload = await requestRede<T>(baseUrl, path, options);
+    const payload = await requestRede<T>(baseUrl, path, { ...options, envioId });
     mudarEstado({ semRede: false });
     return payload;
   } catch (err) {
@@ -223,6 +243,19 @@ export async function request<T>(baseUrl: string, path: string, options: Request
 
 /** Só a rede, sem cópia guardada nem fila (usado também pela sincronização). */
 export async function requestRede<T>(baseUrl: string, path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await umaTentativa<T>(baseUrl, path, options);
+  } catch (err) {
+    // Acesso vencido enquanto estava sem internet: renova e repete uma vez,
+    // em vez de mandar a pessoa para o login.
+    if (!(err instanceof ApiError && err.isAuthFailure && options.token && renovador)) throw err;
+    const novo = await renovador(options.token);
+    if (!novo || novo === options.token) throw err;
+    return umaTentativa<T>(baseUrl, path, { ...options, token: novo });
+  }
+}
+
+async function umaTentativa<T>(baseUrl: string, path: string, options: RequestOptions): Promise<T> {
   const response = await rawRequest(baseUrl, path, options);
   const text = await response.text();
   const payload = lerJson(text);

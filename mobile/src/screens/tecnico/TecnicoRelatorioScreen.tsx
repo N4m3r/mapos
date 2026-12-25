@@ -79,7 +79,7 @@ function textoResumo(rel: RelatorioTecnico): string {
 export function TecnicoRelatorioScreen() {
   const [tipo, setTipo] = useState<Tipo>('diario');
   const [data, setData] = useState(hojeIso());
-  const carga = useCarga<RelatorioTecnico>((url, tk) => tec.relatorio(url, tk, tipo, data), [tipo, data]);
+  const carga = useCarga<RelatorioTecnico>((url, tk) => tec.relatorio(url, tk, tipo, data), [tipo, data], 'tec-relatorio');
   const rel = carga.data;
   const projetos = rel?.projetos ?? [];
 

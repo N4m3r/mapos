@@ -140,7 +140,7 @@ export function TecnicoOsListScreen({ aba }: { aba?: string }) {
             }
           />
         ) : (
-          <div className="stack">
+          <div className="stack lista">
             {itens.map((os) => (
               <OsCard key={`${os.idOs}-${os.status}`} os={os} />
             ))}

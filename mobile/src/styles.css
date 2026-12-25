@@ -1476,3 +1476,73 @@ a {
 .offline-item p {
   margin: 2px 0 0;
 }
+
+/* ---------- Toque: nada que se aperte com menos de 44px ---------- */
+.chip,
+.btn--sm {
+  min-height: 44px;
+}
+
+/* Link de texto: área de toque maior sem empurrar o que está em volta. */
+.reset-button {
+  min-height: 44px;
+  min-width: 44px;
+  margin: -12px 0;
+  padding: 0 4px;
+}
+
+/* ---------- Tablet e telas largas: conteúdo centralizado, listas em colunas ---------- */
+@media (min-width: 700px) {
+  .content {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+
+  .topbar,
+  .tabbar {
+    padding-inline: max(16px, calc((100% - 960px) / 2 + 16px));
+  }
+
+  .lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .fab {
+    right: max(16px, calc((100vw - 960px) / 2 + 16px));
+  }
+}
+
+/* ---------- Celular deitado: menos altura para cabeçalho e abas ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --tab-h: 48px;
+  }
+
+  .topbar {
+    padding-top: calc(var(--safe-t) + 4px);
+    padding-bottom: 4px;
+  }
+
+  .topbar__sub {
+    display: none;
+  }
+
+  .tab {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .fab {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+}
+
+/* O botão flutuante não cobre o último item da lista. */
+.screen:has(> .fab) > .content {
+  padding-bottom: 80px;
+}

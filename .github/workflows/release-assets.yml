@@ -75,12 +75,29 @@ jobs:
             exit 1
           fi
 
+      # O app (mobile/) vai pronto em mobile-app/: quem atualiza o servidor
+      # atualiza tambem o app instalado, que baixa o pacote de la.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compila e publica o app
+        run: |
+          if [ -f mobile/package.json ] && [ -f mobile/src/lib/atualizacao.ts ]; then
+            (cd mobile && npm ci && npm run build)
+            node scripts/publicar-mobile.mjs
+          fi
+
       - name: Create release archive
         run: |
           zip -r "${TAG}-release.zip" ./ \
             --exclude './.git/*' \
             --exclude './.github/*' \
             --exclude './node_modules/*' \
+            --exclude './mobile/node_modules/*' \
+            --exclude './mobile/dist/*' \
+            --exclude './mobile/testes/*' \
             --exclude './tests/*' \
             --exclude './docker/*' \
             --exclude './scripts/*' \

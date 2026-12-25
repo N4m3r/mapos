@@ -166,6 +166,7 @@ export async function tratarEnvioSemRede(
   caminho: string,
   metodo: 'POST' | 'PUT' | 'DELETE',
   corpo: unknown,
+  envioId?: string,
 ): Promise<Record<string, unknown> | null> {
   const regra = regraPara(metodo, caminho);
   if (!regra || !usuarioAtual) return null;
@@ -185,6 +186,7 @@ export async function tratarEnvioSemRede(
     criadoEm: Date.now(),
     tentativas: 0,
     erro: null,
+    envioId,
   });
 
   // Ajusta as leituras guardadas para a tela já mostrar o efeito do envio.
@@ -207,4 +209,35 @@ export async function tratarEnvioSemRede(
     result: resultado,
     offline: true,
   };
+}
+
+/** Devolve um envio recusado ou parado para a fila. */
+export async function reativarNaFila(id: number): Promise<void> {
+  const item = (await db.listarFila()).find((i) => i.id === id && i.usuario === usuarioAtual);
+  if (!item) return;
+  await db.atualizarFila({ ...item, erro: null, tentativas: 0, confirmado: true });
+  await contarFila();
+}
+
+/** O servidor aceita o horário do aparelho por 72 h (momentoInformado). */
+export const PRAZO_DO_HORARIO_MS = 72 * 60 * 60 * 1000;
+export const AVISAR_APOS_MS = 48 * 60 * 60 * 1000;
+
+export function temHorario(item: db.ItemFila): boolean {
+  return Boolean((item.corpo as { registrado_em?: string } | undefined)?.registrado_em);
+}
+
+/**
+ * Ao sair da conta: apaga do aparelho as cópias de clientes, OS e RH. A fila
+ * fica, porque é trabalho ainda não entregue (só sai com o login de quem fez).
+ */
+export async function limparDadosLocais(): Promise<void> {
+  usuarioAtual = '';
+  await db.limparCache();
+  try {
+    window.localStorage.removeItem(CHAVE_DOWNLOAD);
+  } catch {
+    /* ignora */
+  }
+  mudarEstado({ ultimoDownload: null, pendentes: 0, falhas: 0, usandoGuardado: null });
 }
