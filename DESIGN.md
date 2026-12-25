@@ -384,7 +384,9 @@ Map-OS doesn't use traditional photography — it uses **illustrated stickers an
 **`select-violet`** — the dropdown variant used inside dark contact panels.
 - Background `{colors.accent-violet-deep}`, text `{colors.on-dark}`, type `{typography.body-md}`, padding `{spacing.sm} {spacing.lg}`, rounded `{rounded.md}`. Distinctive because it doesn't mimic a plain text input — it reads as a deliberate brand surface. Reserved for entry surfaces; selects inside the dark panel mode use `select` with the dark-mode input tokens.
 
-**Long forms (service order).** Two columns from `lg`: what must be filled on the left, status and dates on the right. Labels on top. Rarely used fields live in a closed `<details>` that opens by itself when it holds a value or an error. The action bar is sticky at the bottom, with one `button-primary` and a `button-ghost` to cancel. Section pills in the header use a single color.
+**Long forms (service order).** Two columns from `lg`: what must be filled on the left, status and dates on the right. Labels on top. Rarely used fields live in a closed `<details>` that opens by itself when it holds a value or an error. The action bar is sticky at the bottom, with one `button-primary` and a `button-ghost` to cancel. Section navigation in the order screens uses underline `tabs`, not pills: only actions look like buttons.
+
+**Order actions.** One `button-primary` chosen by the status (start the visit while open, bill when finished), "Editar" beside it, everything else inside two menus.
 
 ### Navigation
 

@@ -11,6 +11,7 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige que seja igual ao `app_version`). Quem está na 5.3.3 ou na 4.x do fork vê esta versão como atualização.
 
 ### Changed (formulário de OS)
+- Ficha da OS: o próximo passo como único botão principal, demais ações em "Enviar e imprimir" e "Mais", resumo em duas colunas, desconto recolhido e abas sublinhadas.
 - Cadastro e edição de OS em duas colunas, com atalhos para a data de entrega, opções pouco usadas recolhidas, barra de salvar fixa e abas em uma cor só.
 
 ### Added

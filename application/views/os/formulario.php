@@ -100,8 +100,7 @@ if ($editando && $pode['ver_os']) {
         $aba = static fn (string $nome) => site_url('os/visualizar/' . $idEdicao) . listagemQuery(['aba' => $nome]); ?>
         <?= component('tabs', [
             'label' => 'Seções da OS',
-            'variant' => 'pills',
-            'items' => [
+                    'items' => [
                 ['label' => 'Dados', 'url' => current_url(), 'active' => true, 'icon' => 'file-text'],
                 ['label' => 'Produtos', 'url' => $aba('produtos'), 'icon' => 'package'],
                 ['label' => 'Serviços', 'url' => $aba('servicos'), 'icon' => 'wrench'],
@@ -304,8 +303,10 @@ if ($editando && $pode['ver_os']) {
 
         <div class="lg:col-start-1">
             <?php componenteCapturaInicio(); ?>
-                <?= component('textarea', $texto('descricaoProduto', 'Equipamento ou serviço', 'Modelo, número de série, acessórios')) ?>
-                <?= component('textarea', $texto('defeito', 'Problema relatado', 'O que o cliente contou')) ?>
+                <div class="grid gap-4 xl:grid-cols-2">
+                    <?= component('textarea', $texto('descricaoProduto', 'Equipamento ou serviço', 'Modelo, número de série, acessórios')) ?>
+                    <?= component('textarea', $texto('defeito', 'Problema relatado', 'O que o cliente contou')) ?>
+                </div>
             <?php echo component('form-section', ['id' => 'secao-equipamento', 'title' => 'O que será feito', 'icon' => 'wrench', 'body' => componenteCapturaFim()]); ?>
         </div>
 
@@ -314,7 +315,7 @@ if ($editando && $pode['ver_os']) {
                 <span>Laudo e observações <span class="font-normal text-muted">(pode preencher depois)</span></span>
                 <?= icon('chevron-down', ['class' => 'size-4 shrink-0 text-muted group-open:rotate-180']) ?>
             </summary>
-            <div class="flex flex-col gap-4 border-t border-border p-4">
+            <div class="grid gap-4 border-t border-border p-4 xl:grid-cols-2">
                 <?= component('textarea', $texto('laudoTecnico', 'Laudo técnico', 'Diagnóstico e o que foi feito')) ?>
                 <?= component('textarea', $texto('observacoes', 'Observações')) ?>
             </div>
