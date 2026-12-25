@@ -334,3 +334,7 @@ Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discus
 
 - Rota nova `POST /api/v1/os/{id}/faturar` (`vencimento` aaaa-mm-dd, `formaPgto`, `recebido`, `recebimento`, `descricao` opcional). Exige `vOs` e `eOs`.
 - `DELETE /api/v1/os/{id}` agora recusa OS com pagamento baixado, como a tela.
+
+## Dependência removida: tcpdf
+
+O `tecnickcom/tcpdf` não é mais instalado. Ao atualizar uma instalação existente, apague a pasta `application/vendor/tecnickcom/tcpdf`, se ela continuar no servidor.
