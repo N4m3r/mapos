@@ -36,12 +36,17 @@ class Servicos extends MY_Controller
 
         $filtros = listagemFiltros(self::FILTROS, $this->input->get());
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->servicos_model->contar($filtros);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->servicos_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('servicos/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['results'] = $this->servicos_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('servicos/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aServico'),
             'editar' => $this->permite('eServico'),
@@ -49,7 +54,6 @@ class Servicos extends MY_Controller
         ];
 
         if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo serviço', 'icon' => 'plus', 'href' => site_url('servicos/adicionar')];
         }
 
         $this->data['view'] = 'servicos/servicos';

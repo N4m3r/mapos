@@ -1,9 +1,10 @@
-// Barra "Mais usados" da topbar (portada do menu-lateral.js do fork).
+// Barra de abas (chips) das páginas visitadas da topbar, como na versão anterior.
 //
-// Conta quantas vezes o usuário abre cada item da sidebar (clique ou visita) e
-// mostra os 5 mais usados como atalhos na topbar. O uso fica no localStorage,
-// por usuário ('mapos.menu.uso.<id>'). Sem storage (modo privado, cota cheia)
-// a barra simplesmente não aparece.
+// Cada tela aberta pelo menu vira uma aba com ícone, nome e "x" para fechar; a
+// aba da página atual fica destacada. As abas e o uso (contagem de visitas,
+// funções contar/maisUsados abaixo) ficam no localStorage, por usuário
+// ('mapos.menu.abas.<id>' e 'mapos.menu.uso.<id>'). Sem storage (modo privado,
+// cota cheia) a barra simplesmente não aparece.
 //
 // Iniciado pelo data-module="layout/mais-usados" do <nav id="v5-mais-usados">
 // (views/tema/conteudo.php). Lê os links da sidebar (#v5-sidebar a[data-menu-id]).
@@ -93,31 +94,96 @@ function gravarUso(chave, uso) {
     }
 }
 
-function criarChip(link) {
-    const rotulo = (link.getAttribute('title') || link.textContent || '').replace(/\s+/g, ' ').trim();
+export const MAX_ABAS = 6;
+
+/**
+ * Lista de abas depois de visitar `id`: a visita entra no fim se ainda não
+ * estiver e a lista é cortada no limite (as mais antigas saem, menos a atual).
+ */
+export function abrirAba(abas, id, max = MAX_ABAS) {
+    if (!id) {
+        return abas;
+    }
+
+    const nova = abas.includes(id) ? [...abas] : [...abas, id];
+
+    while (nova.length > max) {
+        const fora = nova.findIndex((outro) => outro !== id);
+        nova.splice(fora, 1);
+    }
+
+    return nova;
+}
+
+/** Lista sem a aba `id`. */
+export function fecharAba(abas, id) {
+    return abas.filter((outro) => outro !== id);
+}
+
+function lerAbas(chave) {
+    try {
+        const dados = JSON.parse(globalThis.localStorage?.getItem(chave) ?? 'null');
+
+        return Array.isArray(dados) ? dados.filter((x) => typeof x === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function gravarAbas(chave, abas) {
+    try {
+        globalThis.localStorage?.setItem(chave, JSON.stringify(abas));
+    } catch {
+        // Sem storage: não há histórico.
+    }
+}
+
+function rotuloDe(link) {
+    return (link.getAttribute('title') || link.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function criarAba(link, atual, aoFechar) {
+    const rotulo = rotuloDe(link);
+    const caixa = document.createElement('span');
+    caixa.className = 'inline-flex h-8 max-w-48 shrink-0 items-center rounded-full border border-border bg-surface text-[0.6875rem] text-muted';
 
     const a = document.createElement('a');
     a.href = link.getAttribute('href') || '#';
     a.dataset.menuId = link.dataset.menuId;
     a.title = rotulo;
-    a.className = 'inline-flex h-9 max-w-40 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
-    if (link.getAttribute('aria-current') === 'page') {
-        a.setAttribute('aria-current', 'page');
-        a.classList.add('bg-primary-tint', 'text-text');
-    }
+    a.className = 'inline-flex h-full min-w-0 items-center gap-1.5 rounded-l-full pr-1 pl-3 hover:text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
     try {
-        a.appendChild(criarIcone(link.dataset.menuIcone || 'file', 'size-4'));
+        a.appendChild(criarIcone(link.dataset.menuIcone || 'file', 'size-3.5 shrink-0'));
     } catch {
-        // Ícone fora da lista: o chip segue só com o texto.
+        // Ícone fora da lista: a aba segue só com o texto.
     }
 
     const texto = document.createElement('span');
     texto.className = 'truncate';
     texto.textContent = rotulo;
     a.appendChild(texto);
+    caixa.appendChild(a);
 
-    return a;
+    if (atual) {
+        a.setAttribute('aria-current', 'page');
+        caixa.className += ' border-input bg-sidebar-ativo font-semibold text-sidebar-ativo-texto';
+        caixa.classList.remove('bg-surface', 'text-muted');
+    }
+
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.title = `Fechar a aba ${rotulo}`;
+    fechar.className = 'inline-flex size-6 shrink-0 items-center justify-center rounded-full pr-0.5 hover:text-text focus-visible:outline-3 focus-visible:outline-ring';
+    fechar.appendChild(criarIcone('x', 'size-3'));
+    const sr = document.createElement('span');
+    sr.className = 'sr-only';
+    sr.textContent = `Fechar a aba ${rotulo}`;
+    fechar.appendChild(sr);
+    fechar.addEventListener('click', () => aoFechar(link.dataset.menuId, atual));
+    caixa.appendChild(fechar);
+
+    return caixa;
 }
 
 export default function iniciar(barra) {
@@ -126,7 +192,9 @@ export default function iniciar(barra) {
         return;
     }
 
-    const chave = `mapos.menu.uso.${barra.dataset.usuario || '0'}`;
+    const usuario = barra.dataset.usuario || '0';
+    const chave = `mapos.menu.uso.${usuario}`;
+    const chaveAbas = `mapos.menu.abas.${usuario}`;
     const links = {};
     for (const a of sidebar.querySelectorAll('a[data-menu-id]')) {
         links[a.dataset.menuId] = a;
@@ -136,19 +204,26 @@ export default function iniciar(barra) {
         gravarUso(chave, contar(lerUso(chave), id));
     };
 
+    const atualLink = sidebar.querySelector('a[aria-current="page"][data-menu-id]');
+    const atualId = atualLink?.dataset.menuId ?? null;
+
     // Tela atual: conta uma vez por sessão do navegador, para o F5 não inflar.
-    const atual = sidebar.querySelector('a[aria-current="page"][data-menu-id]');
-    if (atual) {
-        const visto = `mapos.menu.visto.${barra.dataset.usuario || '0'}.${atual.dataset.menuId}`;
+    if (atualLink) {
+        const visto = `mapos.menu.visto.${usuario}.${atualId}`;
         try {
             if (!globalThis.sessionStorage?.getItem(visto)) {
                 globalThis.sessionStorage?.setItem(visto, '1');
-                registrar(atual.dataset.menuId);
+                registrar(atualId);
             }
         } catch {
             // Sem sessionStorage: só os cliques contam.
         }
     }
+
+    // A página atual entra nas abas; só valem ids que o usuário ainda vê no menu.
+    let abas = lerAbas(chaveAbas).filter((id) => links[id]);
+    abas = abrirAba(abas, atualId);
+    gravarAbas(chaveAbas, abas);
 
     // Clique em qualquer item da sidebar ou da própria barra.
     for (const raiz of [sidebar, barra]) {
@@ -161,36 +236,33 @@ export default function iniciar(barra) {
     }
 
     const montar = () => {
-        const ids = maisUsados(lerUso(chave), Object.keys(links));
         barra.replaceChildren();
 
-        if (ids.length === 0) {
+        if (abas.length === 0) {
             barra.dataset.tem = 'false';
             return;
         }
 
-        for (const id of ids) {
-            barra.appendChild(criarChip(links[id]));
-        }
+        const aoFechar = (id, eraAtual) => {
+            const indice = abas.indexOf(id);
+            abas = fecharAba(abas, id);
+            gravarAbas(chaveAbas, abas);
 
-        const limpar = document.createElement('button');
-        limpar.type = 'button';
-        limpar.title = 'Limpar mais usados';
-        limpar.className = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
-        limpar.appendChild(criarIcone('x', 'size-4'));
-        const sr = document.createElement('span');
-        sr.className = 'sr-only';
-        sr.textContent = 'Limpar mais usados';
-        limpar.appendChild(sr);
-        limpar.addEventListener('click', () => {
-            try {
-                globalThis.localStorage?.removeItem(chave);
-            } catch {
-                // Ignora.
+            if (eraAtual && abas.length > 0) {
+                // Fechou a aba da página aberta: vai para a vizinha.
+                const vizinha = links[abas[Math.max(0, indice - 1)]];
+                if (vizinha) {
+                    window.location.href = vizinha.getAttribute('href');
+                    return;
+                }
             }
+
             montar();
-        });
-        barra.appendChild(limpar);
+        };
+
+        for (const id of abas) {
+            barra.appendChild(criarAba(links[id], id === atualId, aoFechar));
+        }
 
         barra.dataset.tem = 'true';
     };

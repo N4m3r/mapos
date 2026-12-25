@@ -20,23 +20,24 @@ $kpis = [
     ['Ticket médio', $ind['ticketMedio'] === null ? '—' : $moeda($ind['ticketMedio']), 'success', 'receipt', null],
 ];
 $pct = static fn (float $valor, float $max): int => $max > 0 ? (int) round($valor * 100 / $max) : 0;
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('painelgerencial/barras') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Painel gerencial</h1>
-        <p class="text-caption text-muted">Indicadores de atendimento e faturamento das ordens de serviço no período escolhido.</p>
-    </header>
+    <?= component('page-header', [
+        'title' => 'Painel gerencial',
+        'icon' => 'chart-column',
+        'subtitle' => 'Indicadores de atendimento e faturamento das ordens de serviço no período escolhido.',
+    ]) ?>
 
-    <form action="<?= e(site_url('painelgerencial')) ?>" method="get" role="search" aria-label="Período" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[repeat(2,minmax(0,12rem))_auto]">
+    <form action="<?= e(site_url('painelgerencial')) ?>" method="get" role="search" aria-label="Período" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:grid-cols-[repeat(2,minmax(0,12rem))_auto]">
         <?= component('input', ['name' => 'dataInicial', 'label' => 'De', 'type' => 'date', 'value' => $filtro['dataInicial']]) ?>
         <?= component('input', ['name' => 'dataFinal', 'label' => 'Até', 'type' => 'date', 'value' => $filtro['dataFinal']]) ?>
-        <div><?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?></div>
+        <div><?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?></div>
     </form>
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <?php foreach ($kpis as [$rotulo, $valor, $acento, $icone, $legenda]) { ?>
-            <?= component('kpi-card', ['label' => $rotulo, 'value' => $valor, 'accent' => $acento, 'icon' => $icone, 'caption' => $legenda]) ?>
+            <?= component('kpi-card', ['flat' => true, 'label' => $rotulo, 'value' => $valor, 'accent' => $acento, 'icon' => $icone, 'caption' => $legenda]) ?>
         <?php } ?>
     </div>
 

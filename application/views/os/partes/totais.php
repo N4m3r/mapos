@@ -1,7 +1,8 @@
 <?php
 /**
- * Resumo dos valores da OS (#2842) em kpi-card. O total é calculado pelos
- * produtos e serviços menos o desconto (os_model->totais()).
+ * Totais da OS no rodapé do documento (padrão da versão anterior): produtos,
+ * serviços, desconto e o TOTAL em destaque, calculados por os_model->totais().
+ * Renderizado de novo pelos endpoints da tela (data-os-parte="totais").
  *
  * @var array{produtos: float, servicos: float, bruto: float, desconto: float, total: float, tipo: string|null, informado: float, descontoItens: float} $totais
  * @var list<object> $produtos
@@ -11,25 +12,22 @@ if (! ($pode['valores'] ?? true)) {
     return;
 }
 
-$itens = static fn (int $n, string $um, string $varios) => $n === 0 ? 'Nenhum' : $n . ' ' . ($n === 1 ? $um : $varios);
-$descricaoGeral = match (true) {
-    $totais['desconto'] <= 0 => null,
-    $totais['tipo'] === 'porcento' => rtrim(rtrim(number_format($totais['informado'], 2, ',', '.'), '0'), ',') . '% sobre ' . dinheiro($totais['bruto']),
-    default => 'Sobre ' . dinheiro($totais['bruto']),
-};
-// Desconto geral no valor do cartão (Produtos + Serviços - Desconto = Total). O
-// desconto individual dos itens (#2880) já está abatido nos cartões de valores
-// e só aparece na legenda.
-$descricaoDesconto = match (true) {
-    $totais['descontoItens'] > 0 && $descricaoGeral !== null => $descricaoGeral . ' · Nos itens: ' . dinheiro($totais['descontoItens']),
-    $totais['descontoItens'] > 0 => 'Sem desconto geral · Nos itens: ' . dinheiro($totais['descontoItens']),
-    $descricaoGeral !== null => $descricaoGeral,
-    default => 'Sem desconto',
-};
+$linhas = [
+    'Produtos' => dinheiro($totais['produtos']),
+    'Serviços' => dinheiro($totais['servicos']),
+];
+if ($totais['desconto'] > 0) {
+    $linhas['Desconto'] = '- ' . dinheiro($totais['desconto']);
+}
 ?>
-<div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-    <?= component('kpi-card', ['label' => 'Produtos', 'value' => dinheiro($totais['produtos']), 'icon' => 'package', 'caption' => $itens(count($produtos), 'item', 'itens')]) ?>
-    <?= component('kpi-card', ['label' => 'Serviços', 'value' => dinheiro($totais['servicos']), 'icon' => 'wrench', 'caption' => $itens(count($servicos), 'serviço', 'serviços')]) ?>
-    <?= component('kpi-card', ['label' => 'Desconto', 'value' => dinheiro($totais['desconto']), 'icon' => 'percent', 'caption' => $descricaoDesconto]) ?>
-    <?= component('kpi-card', ['label' => 'Total', 'value' => dinheiro($totais['total']), 'icon' => 'circle-dollar-sign', 'caption' => 'Calculado pelos produtos e serviços']) ?>
+<div class="flex flex-col items-end gap-1 border-t border-border pt-3">
+    <dl class="flex flex-col gap-1 text-body-md text-text">
+        <?php foreach ($linhas as $rotulo => $valor) { ?>
+            <div class="flex justify-between gap-8"><dt class="text-muted"><?= e($rotulo) ?>:</dt><dd class="font-medium tabular-nums"><?= e($valor) ?></dd></div>
+        <?php } ?>
+    </dl>
+    <?php if ($totais['descontoItens'] > 0) { ?>
+        <p class="text-caption text-muted">Nos itens: <?= e(dinheiro($totais['descontoItens'])) ?> (já abatido nos valores)</p>
+    <?php } ?>
+    <p class="font-display text-heading-lg text-text">TOTAL: <span class="tabular-nums"><?= e(dinheiro($totais['total'])) ?></span></p>
 </div>

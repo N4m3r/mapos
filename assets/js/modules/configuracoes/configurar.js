@@ -50,8 +50,8 @@ export default function iniciar(raiz, { doc = document } = {}) {
         const alvoCopiar = botaoCopiar ? doc.getElementById(botaoCopiar.dataset.copiar) : null;
         if (alvoCopiar) {
             copiar(alvoCopiar).then((copiou) => mostrarToast(copiou
-                ? { mensagem: 'URL copiada.', variante: 'success' }
-                : { mensagem: 'Não foi possível copiar sozinho: a URL ficou selecionada, use Ctrl+C.', variante: 'warning' }, doc));
+                ? { mensagem: 'Copiado.', variante: 'success' }
+                : { mensagem: 'Não foi possível copiar sozinho: o texto ficou selecionado, use Ctrl+C.', variante: 'warning' }, doc));
             return;
         }
 

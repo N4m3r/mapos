@@ -33,7 +33,7 @@ if ($anotacoes === []) { ?>
                     'label' => 'Excluir anotação de ' . $quando,
                     'icon' => 'trash-2',
                     'icon_only' => true,
-                    'variant' => 'ghost',
+                    'tone' => 'delete',
                     'size' => 'sm',
                     'attrs' => ['data-modal-abrir' => 'excluir-anotacao', 'data-valor-id' => (string) $anotacao->idAnotacoes, 'data-valor-nome' => mb_strimwidth($texto, 0, 60, '…', 'UTF-8')],
                 ]) ?>

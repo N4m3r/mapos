@@ -16,23 +16,20 @@ $colunas = [
         : component('pill-status', ['label' => 'Sem área definida', 'variant' => 'danger'])],
     ['label' => 'Raio', 'nowrap' => true, 'render' => fn ($u) => (int) $u->raio_metros . ' m'],
     ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($u) => component('pill-status', $u->situacao ? ['label' => 'Ativa', 'variant' => 'success'] : ['label' => 'Inativa', 'variant' => 'neutral'])],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($u) => [
-        component('button', ['label' => 'Editar ' . $u->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($u) => [
+        component('button', ['label' => 'Editar ' . $u->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'modal-unidade',
             'data-rh-dados' => rhJson(['id' => $u->id, 'nome' => $u->nome, 'endereco' => $u->endereco, 'latitude' => $u->latitude, 'longitude' => $u->longitude, 'raio_metros' => $u->raio_metros, 'situacao' => (string) $u->situacao, '_titulo' => 'Editar unidade']),
         ]]),
-        component('button', ['label' => 'Excluir ' . $u->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+        component('button', ['label' => 'Excluir ' . $u->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'excluir-unidade', 'data-valor-id' => (string) $u->id, 'data-valor-nome' => (string) $u->nome,
         ]]),
     ]],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'unidades']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Unidades e área permitida para o ponto</h1>
-        <p class="text-caption text-muted">Locais onde o colaborador pode bater o ponto. O GPS do celular precisa estar dentro do raio definido.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Unidades e área permitida para o ponto', 'subtitle' => 'Locais onde o colaborador pode bater o ponto. O GPS do celular precisa estar dentro do raio definido.', 'icon' => 'house']) ?>
     <?= component('data-table', [
         'columns' => $colunas,
         'rows' => $unidades,

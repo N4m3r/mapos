@@ -48,7 +48,7 @@ $dados[] = $linhaDado('Acesso/login', $colaborador->usuarios_id ? 'Vinculado (ba
 $acoesBatidas = $pode_editar ? component('button', ['label' => 'Batida manual', 'icon' => 'plus', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'modal-batida-manual', 'data-rh-novo' => true]]) : null;
 $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'icon' => 'plus', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'modal-ausencia', 'data-rh-novo' => true]]) : null;
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'colaboradores']); ?>
     <?php $this->load->view('rh/_migalha', ['atual' => $colaborador->nome]); ?>
 
@@ -67,18 +67,18 @@ $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'ic
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Espelho', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('rh/espelho/' . $colaborador->id . '/' . $competencia) . $voltarFicha]) ?>
+            <?= component('button', ['label' => 'Espelho', 'icon' => 'file-text', 'variant' => 'dark', 'href' => site_url('rh/espelho/' . $colaborador->id . '/' . $competencia) . $voltarFicha]) ?>
             <?php if ($pode_editar) { ?>
-                <?= component('button', ['label' => 'Ajustar ponto', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('rh/ajustarPonto/' . $colaborador->id . '/' . $competencia)]) ?>
+                <?= component('button', ['label' => 'Ajustar ponto', 'icon' => 'pencil', 'variant' => 'dark', 'href' => site_url('rh/ajustarPonto/' . $colaborador->id . '/' . $competencia)]) ?>
             <?php } ?>
             <?php if ($pode_financeiro) { ?>
-                <?= component('button', ['label' => 'Holerite', 'icon' => 'receipt', 'variant' => 'outline', 'href' => site_url('rh/holerite/' . $colaborador->id . '/' . $competencia) . $voltarFicha]) ?>
+                <?= component('button', ['label' => 'Holerite', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('rh/holerite/' . $colaborador->id . '/' . $competencia) . $voltarFicha]) ?>
             <?php } ?>
-            <?= component('button', ['label' => 'Ficha para o cliente', 'icon' => 'file', 'variant' => 'outline', 'href' => site_url('rh/fichaCadastralPdf/' . $colaborador->id), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?= component('button', ['label' => 'Crachá', 'icon' => 'id-card', 'variant' => 'outline', 'href' => site_url('rh/crachaPdf/' . $colaborador->id), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?= component('button', ['label' => 'Ficha para o cliente', 'icon' => 'file', 'variant' => 'dark', 'href' => site_url('rh/fichaCadastralPdf/' . $colaborador->id), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?= component('button', ['label' => 'Crachá', 'icon' => 'id-card', 'variant' => 'dark', 'href' => site_url('rh/crachaPdf/' . $colaborador->id), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
             <?php if ($pode_editar) { ?>
-                <?= component('button', ['label' => 'Facial' . ($tem_biometria ? ' (cadastrada)' : ''), 'icon' => 'camera', 'variant' => 'outline', 'href' => site_url('rh/biometria/' . $colaborador->id)]) ?>
-                <?= component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'primary', 'href' => site_url('rh/editarColaborador/' . $colaborador->id) . $voltarFicha]) ?>
+                <?= component('button', ['label' => 'Facial' . ($tem_biometria ? ' (cadastrada)' : ''), 'icon' => 'camera', 'variant' => 'orange', 'href' => site_url('rh/biometria/' . $colaborador->id)]) ?>
+                <?= component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'blue', 'href' => site_url('rh/editarColaborador/' . $colaborador->id) . $voltarFicha]) ?>
             <?php } ?>
         </div>
     </section>
@@ -95,6 +95,7 @@ $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'ic
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <?= component('kpi-card', [
+            'flat' => true,
             'label' => 'Semana atual',
             'value' => $fmt($sem['minutos_trabalhados'] ?? 0),
             'icon' => 'history',
@@ -102,6 +103,7 @@ $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'ic
             'caption' => 'Deve ' . $fmt($sem['minutos_faltas'] ?? 0) . ' · saldo ' . $fmt($saldoSem),
         ]) ?>
         <?= component('kpi-card', [
+            'flat' => true,
             'label' => 'Banco de horas (mês)',
             'value' => $fmt($saldoMes),
             'icon' => 'banknote',
@@ -109,6 +111,7 @@ $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'ic
             'caption' => 'Faltas no mês: ' . $fmt($horas['minutos_faltas'] ?? 0) . (empty($desconto_auto) ? ' · sem desconto em R$' : ''),
         ]) ?>
         <?= component('kpi-card', [
+            'flat' => true,
             'label' => 'Extras (mês)',
             'value' => $fmt($extras50 + $extras100),
             'icon' => 'circle-dollar-sign',
@@ -116,6 +119,7 @@ $acoesAusencia = $pode_editar ? component('button', ['label' => 'Registrar', 'ic
             'caption' => '50%: ' . $fmt($extras50) . ' · 100%: ' . $fmt($extras100),
         ]) ?>
         <?= component('kpi-card', [
+            'flat' => true,
             'label' => 'Trabalhadas (mês)',
             'value' => $fmt($horas['minutos_trabalhados'] ?? 0),
             'icon' => 'chart-column',

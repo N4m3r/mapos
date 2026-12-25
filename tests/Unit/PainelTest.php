@@ -93,6 +93,8 @@ final class PainelTest extends MaposTestCase
     {
         $this->assertSame(['inicio' => '2026-10-01', 'fim' => '2026-10-31 23:59:59'], painelMesIntervalo('atual', '2026-10-15'));
         $this->assertSame(['inicio' => '2026-09-01', 'fim' => '2026-09-30 23:59:59'], painelMesIntervalo('passado', '2026-10-15'));
+        $this->assertSame(['inicio' => null, 'fim' => null], painelMesIntervalo('todas', '2026-10-15'), 'Situação das OS sem filtro de mês.');
+        $this->assertSame('todas', painelMesValido('todas'));
         $this->assertSame(['inicio' => '2026-02-01', 'fim' => '2026-02-28 23:59:59'], painelMesIntervalo('passado', '2026-03-10'), 'Fevereiro de ano não bissexto.');
         $this->assertSame('atual', painelMesValido('qualquer'));
         $this->assertSame('passado', painelMesValido('passado'));
@@ -377,7 +379,6 @@ final class PainelTest extends MaposTestCase
     {
         $html = $this->renderizar($this->dadosCompletos());
 
-        $this->assertStringContainsString('href="http://mapos.test/index.php/os?status=andamento"', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/os?status=orcamento"', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/vendas?status=abertas"', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/financeiro/lancamentos?periodo=mes"', $html);

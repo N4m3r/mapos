@@ -15,14 +15,11 @@ $saldo = (int) ($totais['saldo_banco_min'] ?? 0);
 $qs = $rh_voltar_qs ?? '';
 $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1" . ($qs ? '&' . substr($qs, 1) : ''));
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/navegacao') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/navegacao') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'colaboradores']); ?>
     <?php $this->load->view('rh/_migalha', ['atual' => 'Espelho de ponto de ' . $colaborador->nome]); ?>
 
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Espelho de ponto — <?= e($colaborador->nome) ?></h1>
-        <p class="text-caption text-muted">Batidas, horas trabalhadas e saldo do banco de horas por dia.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Espelho de ponto — ' . ($colaborador->nome), 'subtitle' => 'Batidas, horas trabalhadas e saldo do banco de horas por dia.', 'icon' => 'file-text']) ?>
 
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="w-full max-w-xs" data-rh-ir-base="<?= e(site_url('rh/espelho/' . $colaborador->id) . '/') ?>" data-rh-ir-sufixo="<?= e($qs) ?>">
@@ -30,13 +27,13 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
         </div>
         <div class="flex flex-wrap gap-2">
             <?php if ($podeEditar) { ?>
-                <?= component('button', ['label' => 'Ajustar ponto', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url("rh/ajustarPonto/{$colaborador->id}/{$competencia}")]) ?>
-                <?= component('button', ['label' => 'Recalcular horas', 'icon' => 'history', 'variant' => 'outline', 'href' => site_url("rh/recalcular/{$colaborador->id}/{$competencia}") . $qs, 'attrs' => ['title' => 'Recalcula as horas e o banco de horas desta competência']]) ?>
+                <?= component('button', ['label' => 'Ajustar ponto', 'icon' => 'pencil', 'variant' => 'orange', 'href' => site_url("rh/ajustarPonto/{$colaborador->id}/{$competencia}")]) ?>
+                <?= component('button', ['label' => 'Recalcular horas', 'icon' => 'history', 'variant' => 'blue', 'href' => site_url("rh/recalcular/{$colaborador->id}/{$competencia}") . $qs, 'attrs' => ['title' => 'Recalcula as horas e o banco de horas desta competência']]) ?>
                 <?php if ($podeFin) { ?>
-                    <?= component('button', ['label' => 'Gerar horas extras', 'icon' => 'banknote', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'gerar-extras']]) ?>
+                    <?= component('button', ['label' => 'Gerar horas extras', 'icon' => 'banknote', 'variant' => 'success', 'attrs' => ['data-modal-abrir' => 'gerar-extras']]) ?>
                 <?php } ?>
             <?php } ?>
-            <?= component('button', ['label' => 'PDF', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url("rh/espelhoPdf/{$colaborador->id}/{$competencia}"), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?= component('button', ['label' => 'PDF', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url("rh/espelhoPdf/{$colaborador->id}/{$competencia}"), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
         </div>
     </div>
 
@@ -55,10 +52,10 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
     <?php } ?>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <?= component('kpi-card', ['label' => 'Semana (seg–dom)', 'value' => $fmt($sem['minutos_trabalhados'] ?? 0), 'icon' => 'history', 'accent' => 'progress',
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Semana (seg–dom)', 'value' => $fmt($sem['minutos_trabalhados'] ?? 0), 'icon' => 'history', 'accent' => 'progress',
             'caption' => 'Deve ' . $fmt($sem['minutos_faltas'] ?? 0) . ' · saldo ' . $fmt($sem['saldo_banco_min'] ?? 0) . (! empty($sem['inicio']) ? ' · ' . date('d/m', strtotime($sem['inicio'])) . '–' . date('d/m', strtotime($sem['fim'])) : '')]) ?>
-        <?= component('kpi-card', ['label' => 'Banco de horas (mês)', 'value' => $fmt($saldo), 'icon' => 'banknote', 'accent' => $saldo < 0 ? 'warning' : 'success', 'caption' => 'Faltas no mês: ' . $fmt($totais['minutos_faltas'] ?? 0)]) ?>
-        <?= component('kpi-card', ['label' => 'Extras (mês)', 'value' => $fmt(($totais['minutos_extras_50'] ?? 0) + ($totais['minutos_extras_100'] ?? 0)), 'icon' => 'circle-dollar-sign', 'accent' => 'info', 'caption' => '50% ' . $fmt($totais['minutos_extras_50'] ?? 0) . ' · 100% ' . $fmt($totais['minutos_extras_100'] ?? 0)]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Banco de horas (mês)', 'value' => $fmt($saldo), 'icon' => 'banknote', 'accent' => $saldo < 0 ? 'warning' : 'success', 'caption' => 'Faltas no mês: ' . $fmt($totais['minutos_faltas'] ?? 0)]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Extras (mês)', 'value' => $fmt(($totais['minutos_extras_50'] ?? 0) + ($totais['minutos_extras_100'] ?? 0)), 'icon' => 'circle-dollar-sign', 'accent' => 'info', 'caption' => '50% ' . $fmt($totais['minutos_extras_50'] ?? 0) . ' · 100% ' . $fmt($totais['minutos_extras_100'] ?? 0)]) ?>
     </div>
 
     <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -69,6 +66,8 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
             </div>
         <?php } ?>
     </dl>
+
+    <p class="text-caption text-muted">Legenda: Entrada, Início int., Fim int. e Saída são as batidas do dia; <em>mapa</em> abre o local da batida e <em>sem GPS</em> indica batida sem localização.</p>
 
     <?= component('data-table', [
         'caption' => 'Dias da competência',
@@ -85,7 +84,7 @@ $extrasUrl = site_url("rh/recalcular/{$colaborador->id}/{$competencia}?extras=1"
                     $itens[] = rhBloco('inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 text-caption', array_filter([
                         rhBloco('font-medium text-text', [$lblBat[$b->tipo] ?? $b->tipo], 'span'),
                         date('H:i', strtotime($b->data_hora)),
-                        ! empty($b->latitude) && ! empty($b->longitude) ? component('link', ['label' => 'mapa', 'href' => rhMapaUrl($b->latitude, $b->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'title' => 'Lat ' . $b->latitude . ', Lng ' . $b->longitude]]) : null,
+                        ! empty($b->latitude) && ! empty($b->longitude) ? component('link', ['label' => 'mapa', 'href' => rhMapaUrl($b->latitude, $b->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'title' => 'Local da batida: lat ' . $b->latitude . ', lng ' . $b->longitude]]) : rhBloco('text-muted', ['sem GPS'], 'span', ['title' => 'Sem GPS']),
                         ! empty($b->os_id) ? 'OS#' . sprintf('%04d', $b->os_id) : null,
                     ]), 'span');
                 }

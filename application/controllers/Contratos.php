@@ -36,9 +36,7 @@ class Contratos extends MY_Controller
         $this->data['kpis'] = $this->contratos_model->kpis();
         $this->data['recentes'] = $this->contratos_model->getContratos(8, 0, ['status' => 'ativo']);
         $this->data['contrato_menu'] = 'painel';
-        if ($this->permite('cContrato')) {
-            $this->data['topbar_acao'] = ['label' => 'Novo contrato', 'icon' => 'plus', 'href' => site_url('contratos/adicionar')];
-        }
+        $this->data['pode_criar'] = $this->permite('cContrato');
         $this->data['view'] = 'contratos/painel';
         return $this->layout();
     }
@@ -52,23 +50,26 @@ class Contratos extends MY_Controller
             'status' => ['ativo', 'suspenso', 'encerrado'],
         ], $this->input->get());
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->contratos_model->count($filtros);
 
         $this->data['results'] = $this->contratos_model->getContratos(
-            (int) $this->data['configuration']['per_page'],
+            $porPagina,
             $offset,
             $filtros
         );
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['paginacao'] = $this->paginacao(site_url('contratos/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['paginacao'] = $this->paginacao(site_url('contratos/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'editar' => $this->permite('eContrato'),
             'excluir' => $this->permite('dContrato'),
+            'criar' => $this->permite('cContrato'),
         ];
-        if ($this->permite('cContrato')) {
-            $this->data['topbar_acao'] = ['label' => 'Novo contrato', 'icon' => 'plus', 'href' => site_url('contratos/adicionar')];
-        }
         $this->data['contrato_menu'] = 'contratos';
         $this->data['view'] = 'contratos/gerenciar';
         return $this->layout();

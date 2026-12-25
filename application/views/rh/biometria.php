@@ -8,17 +8,14 @@
  * @var bool   $tem_biometria
  */
 ?>
-<div class="flex max-w-xl flex-col gap-4 pt-2 pb-8"
+<div class="max-w-xl mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none"
      <?= js_module('rh/biometria') ?>
      data-colaborador="<?= (int) $colaborador->id ?>"
      data-salvar-url="<?= e(site_url('rh/salvarBiometria')) ?>"
      data-voltar-url="<?= e(site_url('rh/colaboradores')) ?>"
      data-modelos-url="<?= e(base_url('assets/models/face')) ?>"
      data-site-base="<?= e(base_url()) ?>">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Biometria facial</h1>
-        <p class="text-caption text-muted">Colaborador: <?= e($colaborador->nome) ?>.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Biometria facial', 'subtitle' => 'Colaborador: ' . ($colaborador->nome) . '.', 'icon' => 'fingerprint']) ?>
 
     <section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6">
         <p class="text-body-md text-text">

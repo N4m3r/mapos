@@ -54,16 +54,11 @@ foreach ($fotosPeriodo as $fp) {
 $dashboard = $dashboard ?? [];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorioos/relatorio') ?>>
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Relatório de OS realizadas</h1>
-            <p class="text-caption text-muted"><?= e($periodo['rotulo']) ?></p>
-            <p class="hidden text-caption text-muted print:block">
-                Técnico: <?= e($usuarioNome) ?> | Cliente: <?= e($clienteNome) ?> | Status: <?= e($statusNome) ?> | Período: <?= e($tiposRotulo[$periodo['tipo']] ?? '') ?>
-            </p>
-        </div>
-        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'class' => 'print:hidden', 'attrs' => ['data-acao' => 'imprimir']]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'chart-column', 'title' => 'Relatório de OS realizadas', 'subtitle' => $periodo['rotulo'], 'actions' => [component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'class' => 'print:hidden', 'attrs' => ['data-acao' => 'imprimir']])]]) ?>
+
+    <p class="hidden px-1 text-caption text-muted print:block">
+        Técnico: <?= e($usuarioNome) ?> | Cliente: <?= e($clienteNome) ?> | Status: <?= e($statusNome) ?> | Período: <?= e($tiposRotulo[$periodo['tipo']] ?? '') ?>
+    </p>
 
     <form action="<?= e(site_url('relatorioos')) ?>" method="get" role="search" aria-label="Filtrar o relatório" class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 print:hidden">
         <input type="hidden" name="tipo" value="<?= e($filtro['tipo']) ?>">

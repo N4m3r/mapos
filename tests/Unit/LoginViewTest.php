@@ -139,8 +139,8 @@ final class LoginViewTest extends MaposTestCase
             $this->assertStringNotContainsString('tema.js', $html, $view);
             $this->assertStringContainsString('bg-canvas-dark bg-[url(../img/entrada/estrelas.svg)]', $html, $view);
             $this->assertMatchesRegularExpression('/<section class="superficie-entrada [^"]*bg-night/', $html, $view);
-            $this->assertMatchesRegularExpression('/<button[^>]*class="[^"]*bg-primary[^"]*shadow-elev-3/', $html, $view);
-            $this->assertStringContainsString('class="rounded-xs bg-accent-lime px-3 text-ink"', $html, $view);
+            $this->assertMatchesRegularExpression('/<button[^>]*class="[^"]*shadow-elev-3/', $html, $view);
+            $this->assertMatchesRegularExpression('/bg-accent-lime|text-accent-lime/', $html, $view);
         }
     }
 

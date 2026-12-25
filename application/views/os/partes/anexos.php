@@ -46,14 +46,14 @@ if ($anexos === []) { ?>
                 <span class="min-w-0 truncate text-caption text-muted"><?= e($nome) ?></span>
                 <div class="flex shrink-0">
                     <?php if (! $ausente) { ?>
-                        <?= component('button', ['label' => 'Baixar ' . $nome, 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/downloadanexo/' . (int) $anexo->idAnexos)]) ?>
+                        <?= component('button', ['label' => 'Baixar ' . $nome, 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('os/downloadanexo/' . (int) $anexo->idAnexos)]) ?>
                     <?php } ?>
                     <?php if ($pode['editar']) { ?>
                         <?= component('button', [
                             'label' => 'Excluir ' . $nome,
                             'icon' => 'trash-2',
                             'icon_only' => true,
-                            'variant' => 'ghost',
+                            'tone' => 'delete',
                             'size' => 'sm',
                             'attrs' => ['data-modal-abrir' => 'excluir-anexo', 'data-valor-id' => (string) $anexo->idAnexos, 'data-valor-nome' => $nome],
                         ]) ?>

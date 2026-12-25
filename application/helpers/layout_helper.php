@@ -60,7 +60,7 @@ if (! function_exists('layoutMenu')) {
      * ficavam em menus da topbar sem verificação nenhuma: agora seguem a
      * permissão da rota de destino.
      *
-     * - grupo: seção da sidebar (Operação, Comercial e Projetos, Financeiro, Fiscal, Relatórios e análise,
+     * - grupo: seção da sidebar (Operação, Cadastros, Comercial e Projetos, Financeiro, Fiscal, Relatórios e análise,
      *   Sistema), ver
      *   layoutMenuGrupos()
      * - url: caminho para site_url() ('' é a página inicial)
@@ -74,6 +74,7 @@ if (! function_exists('layoutMenu')) {
     function layoutMenu(): array
     {
         $operacao = 'Operação';
+        $cadastros = 'Cadastros';
         $comercial = 'Comercial e Projetos';
         $financeiro = 'Financeiro';
         $fiscal = 'Fiscal';
@@ -88,11 +89,11 @@ if (! function_exists('layoutMenu')) {
             ['grupo' => $operacao, 'label' => 'OS realizadas', 'icon' => 'shield-check', 'url' => 'relatorioos', 'rota' => ['Relatorioos', 'index'], 'ativo' => ['Relatorioos']],
             ['grupo' => $operacao, 'label' => 'Prazos (SLA)', 'icon' => 'history', 'url' => 'sla', 'rota' => ['Sla', 'index'], 'ativo' => ['Sla']],
             ['grupo' => $operacao, 'label' => 'Gestão no Mapa', 'icon' => 'image', 'url' => 'localizacao/mapa', 'rota' => ['Localizacao', 'mapa'], 'ativo' => ['Localizacao']],
-            ['grupo' => $operacao, 'label' => 'Cliente / Fornecedor', 'icon' => 'user', 'url' => 'clientes', 'rota' => ['Clientes', 'index'], 'ativo' => ['Clientes']],
-            ['grupo' => $operacao, 'label' => 'Produtos', 'icon' => 'shopping-basket', 'url' => 'produtos', 'rota' => ['Produtos', 'index'], 'ativo' => ['Produtos']],
-            ['grupo' => $operacao, 'label' => 'Serviços', 'icon' => 'wrench', 'url' => 'servicos', 'rota' => ['Servicos', 'index'], 'ativo' => ['Servicos']],
-            ['grupo' => $operacao, 'label' => 'Termos de Garantias', 'icon' => 'receipt', 'url' => 'garantias', 'rota' => ['Garantias', 'index'], 'ativo' => ['Garantias']],
-            ['grupo' => $operacao, 'label' => 'Recursos Humanos', 'icon' => 'id-card', 'url' => 'rh', 'rota' => ['Rh', 'index'], 'ativo' => ['Rh', 'Ponto']],
+            ['grupo' => $cadastros, 'label' => 'Cliente / Fornecedor', 'icon' => 'user', 'url' => 'clientes', 'rota' => ['Clientes', 'index'], 'ativo' => ['Clientes']],
+            ['grupo' => $cadastros, 'label' => 'Produtos', 'icon' => 'shopping-basket', 'url' => 'produtos', 'rota' => ['Produtos', 'index'], 'ativo' => ['Produtos']],
+            ['grupo' => $cadastros, 'label' => 'Serviços', 'icon' => 'wrench', 'url' => 'servicos', 'rota' => ['Servicos', 'index'], 'ativo' => ['Servicos']],
+            ['grupo' => $cadastros, 'label' => 'Termos de Garantias', 'icon' => 'receipt', 'url' => 'garantias', 'rota' => ['Garantias', 'index'], 'ativo' => ['Garantias']],
+            ['grupo' => $cadastros, 'label' => 'Recursos Humanos', 'icon' => 'id-card', 'url' => 'rh', 'rota' => ['Rh', 'index'], 'ativo' => ['Rh', 'Ponto']],
             ['grupo' => $comercial, 'label' => 'Vendas', 'icon' => 'shopping-cart', 'url' => 'vendas', 'rota' => ['Vendas', 'index'], 'ativo' => ['Vendas']],
             ['grupo' => $comercial, 'label' => 'PDV', 'icon' => 'barcode', 'url' => 'pdv', 'rota' => ['Pdv', 'index'], 'ativo' => ['Pdv']],
             ['grupo' => $comercial, 'label' => 'Caixa', 'icon' => 'banknote', 'url' => 'caixa', 'rota' => ['Caixa', 'index'], 'ativo' => ['Caixa']],
@@ -285,6 +286,68 @@ if (! defined('LAYOUT_ROTULOS')) {
         'novoscodigosdoisfatores' => 'Autenticação em dois fatores',
         'desativardoisfatores' => 'Autenticação em dois fatores',
         'minhaconta' => 'Minha conta',
+        'agenda' => 'Agenda',
+        'ajustarponto' => 'Ajustar ponto',
+        'alterarsenha' => 'Alterar senha',
+        'aprovacoes' => 'Aprovações',
+        'apuracao' => 'Apuração',
+        'arquivos' => 'Arquivos',
+        'adicionarcolaborador' => 'Adicionar colaborador',
+        'adicionaros' => 'Nova OS',
+        'atendimentos' => 'Atendimentos',
+        'atribuir' => 'Central de atendimento',
+        'ausencias' => 'Ausências',
+        'automacao' => 'Automação',
+        'backups' => 'Backup',
+        'biometria' => 'Biometria',
+        'central' => 'Central tributária',
+        'chamadoscobranca' => 'Cobrança dos chamados',
+        'ciclofaturamento' => 'Ciclo de faturamento',
+        'colaborador' => 'Área do colaborador',
+        'colaboradores' => 'Colaboradores',
+        'comprasugerida' => 'Compra sugerida',
+        'conciliacao' => 'Conciliação bancária',
+        'configcora' => 'Cora (API)',
+        'contar' => 'Contagem',
+        'descontosclt' => 'Descontos CLT',
+        'editarcolaborador' => 'Editar colaborador',
+        'editardados' => 'Editar dados',
+        'editarlayout' => 'Layout do e-mail',
+        'emailtemplates' => 'Modelos de e-mail',
+        'espelho' => 'Espelho de ponto',
+        'formularios' => 'Formulários',
+        'inventarios' => 'Inventários',
+        'jornadas' => 'Jornadas',
+        'localizacao' => 'Localização',
+        'margem' => 'Custo e margem',
+        'movimentacoes' => 'Movimentações',
+        'nfe' => 'Notas fiscais',
+        'notificacoes' => 'Notificações',
+        'nps' => 'Satisfação (NPS)',
+        'obraequipe' => 'Equipe do projeto',
+        'obraetiquetas' => 'Etiquetas do projeto',
+        'obraimportar' => 'Importar projeto',
+        'obramaterial' => 'Material do projeto',
+        'obras' => 'Projetos',
+        'ocorrencias' => 'Ocorrências',
+        'painelgerencial' => 'Painel gerencial',
+        'pdv' => 'PDV',
+        'poretapa' => 'Por etapa',
+        'previa' => 'Prévia',
+        'receitasbrutasmei' => 'Receitas brutas (MEI)',
+        'relatorioatendimentos' => 'Relatório de atendimentos',
+        'relatoriocobranca' => 'Cobrança do mês',
+        'relatorioos' => 'OS realizadas',
+        'relatorioprojetos' => 'Relatório de projetos',
+        'rh' => 'Recursos Humanos',
+        'simulador' => 'Simulador IVA',
+        'sla' => 'Prazos (SLA)',
+        'tabelas' => 'Tabelas tributárias',
+        'tecnico' => 'Área do técnico',
+        'tributacao' => 'Tributação',
+        'unidades' => 'Unidades',
+        'whatsapp' => 'WhatsApp',
+        'whatsapptemplates' => 'Modelos de WhatsApp',
     ]);
 }
 
@@ -367,7 +430,7 @@ if (! function_exists('assetUrl')) {
 
 if (! function_exists('layoutAtalhos')) {
     /**
-     * Atalhos de teclado do painel (F1 a F4, como na v4), só para as telas que
+     * Atalhos de teclado do painel (F1 a F4, F6 e F7, como na v4), só para as telas que
      * o usuário pode abrir: saem do mesmo menu já filtrado por permissão.
      *
      * @param  list<array<string, mixed>>  $menu  Saída de layoutMenuVisivel()
@@ -375,7 +438,7 @@ if (! function_exists('layoutAtalhos')) {
      */
     function layoutAtalhos(array $menu, callable $siteUrl): array
     {
-        $teclas = ['clientes' => 'F1', 'produtos' => 'F2', 'servicos' => 'F3', 'os' => 'F4'];
+        $teclas = ['clientes' => 'F1', 'produtos' => 'F2', 'servicos' => 'F3', 'os' => 'F4', 'vendas' => 'F6', 'financeiro/lancamentos' => 'F7'];
         $atalhos = [];
 
         foreach ($menu as $item) {

@@ -6,11 +6,8 @@
  * @var object $obra
  */
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" id="obra-material" <?= js_module('obramaterial/material') ?> data-buscar-url="<?= e(site_url('obramaterial/buscarProduto')) ?>" data-modo="receber">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Receber material</h1>
-        <p class="text-caption text-muted">Projeto: <?= e($obra->nome) ?>. Registre a entrada de material no almoxarifado da obra.</p>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" id="obra-material" <?= js_module('obramaterial/material') ?> data-buscar-url="<?= e(site_url('obramaterial/buscarProduto')) ?>" data-modo="receber">
+    <?= component('page-header', ['title' => 'Receber material', 'subtitle' => 'Projeto: ' . ($obra->nome) . '. Registre a entrada de material no almoxarifado da obra.', 'icon' => 'download']) ?>
 
     <form action="<?= e(current_url()) ?>" method="post" class="flex flex-col gap-4">
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
@@ -24,8 +21,8 @@
         <?php $this->load->view('obramaterial/_leitor', ['modo' => 'receber', 'rotulo_qtd' => 'Qtd. recebida', 'rotulo_assinatura' => 'Assinatura de quem entregou', 'rotulo_fotos' => 'Fotos do material / romaneio']); ?>
 
         <div class="flex flex-wrap justify-center gap-2">
-            <?= component('button', ['label' => 'Confirmar recebimento', 'icon' => 'save', 'type' => 'submit']) ?>
-            <?= component('button', ['label' => 'Voltar', 'variant' => 'outline', 'href' => site_url('obras/visualizar/' . (int) $obra->idObra)]) ?>
+            <?= component('button', ['label' => 'Confirmar recebimento', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'orange', 'href' => site_url('obras/visualizar/' . (int) $obra->idObra)]) ?>
         </div>
     </form>
 </div>

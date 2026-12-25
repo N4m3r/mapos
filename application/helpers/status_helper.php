@@ -56,12 +56,25 @@ if (! function_exists('dinheiro')) {
     }
 }
 
+if (! function_exists('dataSemValor')) {
+    /**
+     * Data não informada: vazia, zerada ou o "zero do relógio" (31/12/1969 ou
+     * 01/01/1970) que versões antigas gravavam ao converter um campo vazio.
+     */
+    function dataSemValor(?string $data): bool
+    {
+        $data = trim((string) $data);
+
+        return $data === '' || in_array(substr($data, 0, 10), ['0000-00-00', '1969-12-31', '1970-01-01'], true);
+    }
+}
+
 if (! function_exists('dataBr')) {
     /** Data AAAA-MM-DD (ou data e hora) em DD/MM/AAAA; vazio para data vazia ou zerada. */
     function dataBr(?string $data): string
     {
         $data = trim((string) $data);
-        if ($data === '' || str_starts_with($data, '0000-00-00')) {
+        if (dataSemValor($data)) {
             return '';
         }
 

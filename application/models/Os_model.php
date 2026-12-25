@@ -796,7 +796,7 @@ class Os_model extends CI_Model
             strip_tags($os->observacoes),
             strip_tags($os->defeito),
             strip_tags($os->laudoTecnico),
-            date('d/m/Y', strtotime($os->dataFinal)),
+            dataBr($os->dataFinal),
             date('d/m/Y', strtotime($os->dataInicial)),
             formatar_garantia($os->garantia),
         ];

@@ -1,4 +1,7 @@
 {
+    "replace": {
+        "tecnickcom/tcpdf": "6.99.0"
+    },
     "require": {
         "php": ">=8.2",
         "ext-curl": "*",

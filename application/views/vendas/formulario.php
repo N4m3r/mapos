@@ -25,8 +25,8 @@ $editando = $venda !== null;
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
-$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
+$grade = 'flex flex-col gap-4';
 
 /*
  * Autocomplete: input visível (o texto) + oculto (o id), num wrapper que diz
@@ -46,6 +46,7 @@ $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
     'name' => $nome,
     'label' => $label,
     'rows' => 4,
+    'label_pos' => 'left',
     'value' => $valores[$nome] !== '' ? $valores[$nome] : null,
     'error' => $errosDeCampo[$nome] ?? null,
     'help' => in_array($nome, $formatados, true)
@@ -55,26 +56,16 @@ $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
 
 $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES));
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('vendas/formulario') ?>>
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex flex-col gap-1">
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar venda #' . $venda->idVendas : 'Nova venda') ?></h1>
-                <?php if ($editando) { ?>
-                    <?= component('pill-status', osStatusPill($venda->status)) ?>
-                <?php } ?>
-            </div>
-            <p class="text-caption text-muted"><?= e($editando ? $venda->nomeCliente : 'Os produtos são adicionados depois de criar a venda.') ?></p>
-        </div>
-        <?php if ($pode['ver_venda']) { ?>
-            <?= component('button', [
-                'label' => 'Ver venda, produtos e faturamento',
-                'icon' => 'eye',
-                'variant' => 'outline',
-                'href' => site_url('vendas/visualizar/' . (int) $venda->idVendas),
-            ]) ?>
-        <?php } ?>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('vendas/formulario') ?>>
+    <?= component('page-header', [
+        'icon' => 'shopping-cart',
+        'title' => $editando ? 'Editar venda #' . $venda->idVendas : 'Nova venda',
+        'subtitle' => $editando ? $venda->nomeCliente : 'Os produtos são adicionados depois de criar a venda.',
+        'badge' => $editando ? component('pill-status', osStatusPill($venda->status)) : null,
+        'actions' => array_filter([
+            $pode['ver_venda'] ? component('button', ['label' => 'Ver venda, produtos e faturamento', 'icon' => 'eye', 'variant' => 'blue', 'href' => site_url('vendas/visualizar/' . (int) $venda->idVendas)]) : null,
+        ]),
+    ]) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -86,7 +77,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-responsaveis">
-            <h2 id="secao-responsaveis" class="text-heading-sm text-text">Cliente e vendedor</h2>
+            <h2 id="secao-responsaveis" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Detalhes da venda</h2>
             <div class="<?= e($grade) ?>">
                 <div<?= componenteAtributos($wrapper(site_url('os/autoCompleteCliente'), 'clientes_id', $pode['cadastrar_cliente'] ? [
                     'data-autocomplete-novo' => site_url('clientes/adicionar'),
@@ -95,6 +86,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
                 ] : [])) ?>>
                     <?= component('input', $visivel('cliente', [
                         'label' => 'Cliente',
+                        'label_pos' => 'left',
                         'required' => true,
                         'placeholder' => 'Nome, documento ou telefone',
                         'attrs' => [
@@ -108,6 +100,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
                 <div<?= componenteAtributos($wrapper(site_url('os/autoCompleteUsuario'), 'usuarios_id')) ?>>
                     <?= component('input', $visivel('vendedor', [
                         'label' => 'Vendedor',
+                        'label_pos' => 'left',
                         'required' => true,
                         'placeholder' => 'Nome do vendedor',
                         'attrs' => [
@@ -117,15 +110,10 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
                     ])) ?>
                     <input<?= componenteAtributos($oculto('usuarios_id')) ?>>
                 </div>
-            </div>
-        </section>
-
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-situacao">
-            <h2 id="secao-situacao" class="text-heading-sm text-text">Situação e garantia</h2>
-            <div class="<?= e($grade) ?>">
                 <?= component('select', [
                     'name' => 'status',
                     'label' => 'Status',
+                    'label_pos' => 'left',
                     'required' => true,
                     'options' => $statusOpcoes,
                     'selected' => $valores['status'] !== '' ? $valores['status'] : null,
@@ -135,6 +123,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
                 <?= component('input', [
                     'name' => 'dataVenda',
                     'label' => 'Data da venda',
+                    'label_pos' => 'left',
                     'type' => 'date',
                     'required' => true,
                     'value' => $valores['dataVenda'] !== '' ? $valores['dataVenda'] : null,
@@ -144,26 +133,21 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
                 <?= component('input', [
                     'name' => 'garantia',
                     'label' => 'Garantia (dias)',
+                    'label_pos' => 'left',
                     'type' => 'number',
                     'value' => $valores['garantia'] !== '' ? $valores['garantia'] : null,
                     'error' => $errosDeCampo['garantia'] ?? null,
                     'help' => 'Em branco ou 0 quando não há garantia. Conta a partir da data da venda.',
                     'attrs' => ['min' => 0, 'max' => 9999, 'step' => 1, 'inputmode' => 'numeric', 'data-msg-invalido' => 'Informe a garantia em dias, de 0 a 9999.'],
                 ]) ?>
-            </div>
-        </section>
-
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-observacoes">
-            <h2 id="secao-observacoes" class="text-heading-sm text-text">Observações</h2>
-            <div class="<?= e($grade) ?>">
                 <?= component('textarea', $texto('observacoes', 'Observações internas', 'O cliente não vê este texto.')) ?>
                 <?= component('textarea', $texto('observacoes_cliente', 'Observações ao cliente', 'Aparece nas impressões da venda e na área do cliente.')) ?>
             </div>
         </section>
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('vendas')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Criar venda', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Cancelar', 'variant' => 'orange', 'href' => site_url('vendas')]) ?>
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Criar venda', 'icon' => 'save', 'type' => 'submit', 'variant' => 'success', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
     </form>
 

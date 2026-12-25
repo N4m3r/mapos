@@ -30,16 +30,16 @@ $colunas = [
         // A descrição já leva à ficha: sem botão "ver", para a tabela caber a partir de 640px.
         $acoes = [];
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Entrada de estoque de ' . $p->descricao, 'icon' => 'package-plus', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Entrada de estoque de ' . $p->descricao, 'icon' => 'package-plus', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'estoque-produto',
                 'data-valor-id' => (string) $p->idProdutos,
                 'data-valor-nome' => $p->descricao,
                 'data-valor-atual' => (int) $p->estoque . ' ' . $p->unidade,
             ]]);
-            $acoes[] = component('button', ['label' => 'Editar ' . $p->descricao, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('produtos/editar/' . $p->idProdutos)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $p->descricao, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('produtos/editar/' . $p->idProdutos)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $p->descricao, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $p->descricao, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-produto',
                 'data-valor-id' => (string) $p->idProdutos,
                 'data-valor-nome' => $p->descricao,
@@ -67,22 +67,15 @@ $vazio = $temFiltro
     ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Produtos</h1>
-            <p class="text-caption text-muted" aria-live="polite">
-                <?= e(($total === 1 ? '1 produto' : number_format($total, 0, ',', '.') . ' produtos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '')) ?>
-            </p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Movimentações', 'icon' => 'history', 'variant' => 'outline', 'href' => site_url('produtos/movimentacoes')]) ?>
-            <?php if ($pode['etiquetas']) { ?>
-                <?= component('button', ['label' => 'Etiquetas', 'icon' => 'barcode', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'etiquetas-produtos']]) ?>
-            <?php } ?>
-        </div>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'shopping-basket', 'title' => 'Produtos', 'subtitle' => 'Itens para venda e controle de estoque. Busque por nome ou código de barras. ' . ($total === 1 ? '1 produto' : number_format($total, 0, ',', '.') . ' produtos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '') . '.',
+            'actions' => [...($pode['adicionar'] ? [component('button', ['label' => 'Produtos', 'icon' => 'plus', 'href' => site_url('produtos/adicionar'), 'variant' => 'success'])] : []),
+            ...($pode['etiquetas'] ? [component('button', ['label' => 'Gerar Etiquetas', 'icon' => 'barcode', 'variant' => 'orange', 'attrs' => ['data-modal-abrir' => 'etiquetas-produtos']])] : []),
+            component('button', ['label' => 'Movimentações', 'icon' => 'history', 'href' => site_url('produtos/movimentacoes'), 'variant' => 'teal'])
+            ]]) ?>
 
-    <form method="get" action="<?= e(site_url('produtos')) ?>" role="search" aria-label="Filtrar produtos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+    <form method="get" action="<?= e(site_url('produtos')) ?>" role="search" aria-label="Filtrar produtos" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', [
             'name' => 'pesquisa',
             'label' => 'Buscar',
@@ -99,7 +92,7 @@ $vazio = $temFiltro
             'selected' => $filtros['estoque'] ?? null,
         ]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('produtos')]) ?>
             <?php } ?>
@@ -111,9 +104,17 @@ $vazio = $temFiltro
         'rows' => $results,
         'empty' => $vazio,
         'caption' => 'Produtos',
+        'toolbar' => [
+            'action' => site_url('produtos'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <?php if ($pode['editar']) { ?>

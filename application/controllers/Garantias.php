@@ -36,12 +36,17 @@ class Garantias extends MY_Controller
 
         $filtros = listagemFiltros(self::FILTROS, $this->input->get());
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->garantias_model->contar($filtros);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->garantias_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('garantias/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['results'] = $this->garantias_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('garantias/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aGarantia'),
             'editar' => $this->permite('eGarantia'),
@@ -49,7 +54,6 @@ class Garantias extends MY_Controller
         ];
 
         if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo termo', 'icon' => 'plus', 'href' => site_url('garantias/adicionar')];
         }
 
         $this->data['view'] = 'garantias/garantias';
@@ -131,6 +135,9 @@ class Garantias extends MY_Controller
             'textoGarantia' => is_array($post) ? (string) ($post['textoGarantia'] ?? '') : osTextoParaEdicao($garantia->textoGarantia ?? ''),
         ];
         $this->data['erros'] = $erros;
+        // Data e responsável do termo (só leitura), como no formulário do fork.
+        $this->data['data_termo'] = $garantia !== null ? dataBr($garantia->dataGarantia) : date('d/m/Y');
+        $this->data['responsavel'] = $garantia !== null ? (string) ($garantia->nome ?? '') : (string) $this->session->userdata('nome_admin');
         $this->data['view'] = 'garantias/formulario';
 
         return $this->layout();
@@ -149,15 +156,13 @@ class Garantias extends MY_Controller
             redirect(base_url());
         }
 
+        $this->load->model('mapos_model');
+        $this->data['emitente'] = $this->mapos_model->getEmitente();
         $this->data['result'] = $garantia;
         $this->data['pode'] = [
             'editar' => $this->permite('eGarantia'),
             'excluir' => $this->permite('dGarantia'),
         ];
-
-        if ($this->data['pode']['editar']) {
-            $this->data['topbar_acao'] = ['label' => 'Editar termo', 'icon' => 'pencil', 'href' => site_url('garantias/editar/' . (int) $garantia->idGarantias)];
-        }
 
         $this->data['view'] = 'garantias/visualizar';
 

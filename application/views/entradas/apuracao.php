@@ -25,21 +25,18 @@ $colunas = [
     ['label' => 'CBS', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($l) => $fmt($l['v_cbs'] ?? 0)],
     ['label' => 'Créd. presumido ZFM', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($l) => $fmt($l['v_zfm'] ?? 0)],
 ];
-$quadro = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$quadro = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('entradas/apuracao') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Apuração de IBS/CBS: <?= e($competencia) ?></h1>
-        <p class="text-caption text-muted">O imposto das suas vendas e serviços, menos o imposto das compras já pagas.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'receipt', 'title' => 'Apuração de IBS/CBS: ' . $competencia, 'subtitle' => 'O imposto das suas vendas e serviços, menos o imposto das compras já pagas.']) ?>
 
     <div class="flex flex-wrap items-end gap-3 print:hidden">
         <form action="<?= e(site_url('entradas/apuracao')) ?>" method="get" <?= js_module('entradas/enviar-ao-mudar') ?>>
             <?= component('input', ['name' => 'competencia', 'label' => 'Mês', 'type' => 'month', 'value' => $competencia]) ?>
         </form>
-        <?= component('button', ['label' => 'Baixar CSV', 'icon' => 'download', 'variant' => 'outline', 'href' => site_url('entradas/apuracaoCsv?competencia=' . urlencode($competencia))]) ?>
-        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'attrs' => ['data-apuracao-imprimir' => true]]) ?>
-        <?= component('button', ['label' => 'Voltar às entradas', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('entradas?competencia=' . urlencode($competencia))]) ?>
+        <?= component('button', ['label' => 'Baixar CSV', 'icon' => 'download', 'variant' => 'blue', 'href' => site_url('entradas/apuracaoCsv?competencia=' . urlencode($competencia))]) ?>
+        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'attrs' => ['data-apuracao-imprimir' => true]]) ?>
+        <?= component('button', ['label' => 'Voltar às entradas', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('entradas?competencia=' . urlencode($competencia))]) ?>
     </div>
 
     <?= component('alert', ['variant' => 'warning', 'title' => 'Apuração assistida', 'message' => 'Confira com a apuração oficial da Receita/CG-IBS e com o seu contador. Em 2026 os valores são de teste e não são recolhidos.']) ?>

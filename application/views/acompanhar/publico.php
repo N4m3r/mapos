@@ -12,11 +12,11 @@
  * @var object|null $avaliacao
  * @var bool        $podeAvaliar
  */
-$publico = ['titulo' => 'Acompanhamento da OS #' . (int) $os->idOs, 'emitente' => $emitente ?? null, 'largura' => 'max-w-xl'];
+$publico = ['titulo' => 'Acompanhamento da OS #' . (int) $os->idOs, 'emitente' => $emitente ?? null, 'cor' => 'azul', 'cabecalho' => 'Acompanhamento da OS'];
 include APPPATH . 'views/publico/inicio.php';
 
 $data = static fn ($d, bool $hora = false) => ($d && strpos((string) $d, '0000') !== 0) ? date($hora ? 'd/m/Y H:i' : 'd/m/Y', strtotime((string) $d)) : '';
-$caixa = 'rounded-xl border border-border bg-surface p-5 sm:p-6';
+$caixa = 'border-t border-border pt-5';
 $sucesso = $this->session->flashdata('success');
 $erro = $this->session->flashdata('error');
 ?>

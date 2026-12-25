@@ -12,7 +12,7 @@ $this->load->view('tecnico/_topo', [
 ]);
 
 $lista = 'absolute inset-x-0 top-full z-30 mt-1 max-h-60 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface shadow-overlay';
-$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
+$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-elev-1';
 ?>
 <div class="flex flex-col gap-4" <?= js_module('tecnico/nova-atividade') ?> data-url-base="<?= e(site_url('tecnico')) ?>">
     <?= component('alert', ['variant' => 'info', 'message' => 'Use para registrar um atendimento que não estava na agenda. Preencha cliente e descrição.']) ?>

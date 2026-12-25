@@ -72,6 +72,6 @@ $produto = $tipo === 'produto';
     ],
     'footer' => [
         component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
-        component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['form' => $idForm, 'data-rotulo-carregando' => 'Salvando…']]),
+        component('button', ['label' => 'Salvar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['form' => $idForm, 'data-rotulo-carregando' => 'Salvando…']]),
     ],
 ]) ?>

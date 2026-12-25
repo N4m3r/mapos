@@ -44,18 +44,13 @@ $secoes = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="font-display text-heading-xl [overflow-wrap:anywhere] text-text"><?= e($produto->descricao) ?></h1>
-                <?php if ($baixo) { ?><?= component('pill-status', ['label' => 'Estoque baixo', 'variant' => 'warning']) ?><?php } ?>
-            </div>
-            <p class="text-caption [overflow-wrap:anywhere] text-muted"><?= e('Produto nº ' . $id . ($produto->codDeBarra ? ' · ' . $produto->codDeBarra : '')) ?></p>
-        </div>
-        <?php if ($pode['excluir']) { ?>
-            <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-produto']]) ?>
-        <?php } ?>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'shopping-basket', 'title' => $produto->descricao . ($baixo ? ' · Estoque baixo' : ''), 'subtitle' => 'Produto nº ' . $id . ($produto->codDeBarra ? ' · ' . $produto->codDeBarra : ''),
+            'actions' => [...($pode['editar'] ? [component('button', ['label' => 'Editar', 'icon' => 'pencil', 'href' => site_url('produtos/editar/' . $id), 'variant' => 'success'])] : []),
+                ...($pode['excluir'] ? [component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-produto']])] : []),
+                component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'href' => site_url('produtos'), 'variant' => 'orange']),
+            ]]) ?>
+    </section>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <?php foreach ($secoes as $titulo => $itens) {

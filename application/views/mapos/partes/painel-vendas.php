@@ -14,9 +14,9 @@
     'columns' => [
         ['label' => 'Nº', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => component('link', ['label' => (string) $v->idVendas, 'href' => site_url('vendas/visualizar/' . (int) $v->idVendas)])],
         ['label' => 'Cliente', 'class' => 'min-w-32 [overflow-wrap:anywhere]', 'render' => fn ($v) => (string) ($v->nomeCliente ?? 'Cliente removido')],
-        ['label' => 'Data', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dataBr($v->dataVenda)],
+        ['label' => 'Data', 'align' => 'right', 'nowrap' => true, 'hide_until' => '2xl', 'render' => fn ($v) => dataBr($v->dataVenda)],
         ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))],
-        ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($acoes_vendas) {
+        ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'fixa' => true, 'render' => function ($v) use ($acoes_vendas) {
             $acoes = [];
             if ($acoes_vendas['ver']) {
                 $acoes[] = component('button', ['label' => 'Ver venda ' . $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/visualizar/' . (int) $v->idVendas)]);

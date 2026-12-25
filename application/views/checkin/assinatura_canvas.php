@@ -34,10 +34,10 @@ $previewId = $id . '-preview';
     </div>
 
     <div class="flex flex-wrap gap-2">
-        <?= component('button', ['label' => 'Assinar em tela cheia', 'icon' => 'pencil', 'variant' => 'outline', 'attrs' => ['data-assinatura-acao' => 'ampliar', 'data-titulo' => $titulo]]) ?>
-        <?= component('button', ['label' => 'Desfazer', 'icon' => 'chevron-left', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'desfazer']]) ?>
-        <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'limpar']]) ?>
-        <?= component('button', ['label' => 'Pré-visualizar', 'icon' => 'eye', 'variant' => 'ghost', 'attrs' => ['data-assinatura-acao' => 'preview']]) ?>
+        <?= component('button', ['label' => 'Assinar em tela cheia', 'icon' => 'pencil', 'variant' => 'teal', 'attrs' => ['data-assinatura-acao' => 'ampliar', 'data-titulo' => $titulo]]) ?>
+        <?= component('button', ['label' => 'Desfazer', 'icon' => 'chevron-left', 'variant' => 'orange', 'attrs' => ['data-assinatura-acao' => 'desfazer']]) ?>
+        <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'red', 'attrs' => ['data-assinatura-acao' => 'limpar']]) ?>
+        <?= component('button', ['label' => 'Pré-visualizar', 'icon' => 'eye', 'variant' => 'dark', 'attrs' => ['data-assinatura-acao' => 'preview']]) ?>
     </div>
 
     <div id="<?= e($previewId) ?>" hidden data-assinatura-preview>

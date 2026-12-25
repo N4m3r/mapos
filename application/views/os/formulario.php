@@ -33,8 +33,6 @@ $editando = $os !== null;
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
-$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 
 /*
  * Autocomplete: input visível (o texto) + oculto (o id), num wrapper que diz
@@ -42,6 +40,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
  * id (data-autocomplete-alvo).
  */
 $visivel = static fn (string $nome, array $props) => $props + [
+    'label_pos' => 'left',
     'name' => $nome,
     'value' => $valores[$nome] !== '' ? $valores[$nome] : null,
     'error' => $errosDeCampo[$nome] ?? null,
@@ -51,6 +50,7 @@ $wrapper = static fn (string $url, string $oculto, array $extras = []) => ['clas
 $oculto = static fn (string $nome) => ['type' => 'hidden', 'id' => componenteId($nome), 'name' => $nome, 'value' => $valores[$nome]];
 
 $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
+    'label_pos' => 'left',
     'name' => $nome,
     'label' => $label,
     'rows' => 4,
@@ -64,26 +64,48 @@ $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
 $statusNomes = [...array_keys(OS_STATUS_VARIANTES), ...array_keys(OS_STATUS_FORK)];
 $statusOpcoes = array_combine($statusNomes, $statusNomes);
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('os/formulario') ?>>
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex flex-col gap-1">
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar OS #' . $os->idOs : 'Nova OS') ?></h1>
-                <?php if ($editando) { ?>
-                    <?= component('pill-status', osStatusPillOs($os->status)) ?>
-                <?php } ?>
-            </div>
-            <p class="text-caption text-muted"><?= e($editando ? $os->nomeCliente : 'Os produtos e serviços são adicionados depois de criar a OS.') ?></p>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('os/formulario') ?>>
+    <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <?php
+        $botoesCabecalho = [];
+if ($editando && $pode['ver_os']) {
+    $idEdicao = (int) $os->idOs;
+    $botoesCabecalho[] = component('button', ['label' => 'Visualizar OS', 'icon' => 'eye', 'variant' => 'blue', 'href' => site_url('os/visualizar/' . $idEdicao)]);
+    $botoesCabecalho[] = component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('os/imprimir/' . $idEdicao), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+    $botoesCabecalho[] = component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'success', 'href' => site_url('os/visualizar/' . $idEdicao) . listagemQuery(['aba' => 'notas'])]);
+}
+?>
+        <div class="border-b border-border p-4">
+            <?= component('page-header', [
+        'icon' => 'file-text',
+        'title' => $editando ? 'Editar Ordem de Serviço' : 'Adicionar Ordem de Serviço',
+        'badge' => $editando ? component('pill-status', osStatusPillOs($os->status)) : null,
+        'subtitle' => $editando ? 'OS nº ' . $os->idOs . ' · ' . $os->nomeCliente : 'Os produtos e serviços são adicionados depois de criar a OS.',
+        'actions' => $botoesCabecalho !== [] ? $botoesCabecalho : null,
+        'class' => 'mb-0',
+    ]) ?>
         </div>
-        <?php if ($pode['ver_os']) { ?>
-            <?= component('button', [
-                'label' => 'Ver OS, itens e faturamento',
-                'icon' => 'eye',
-                'variant' => 'outline',
-                'href' => site_url('os/visualizar/' . (int) $os->idOs),
-            ]) ?>
+        <?php if ($editando && $pode['ver_os']) {
+            $aba = static fn (string $nome) => site_url('os/visualizar/' . $idEdicao) . listagemQuery(['aba' => $nome]); ?>
+            <div class="px-4 py-3"><?= component('tabs', [
+                'label' => 'Seções da OS',
+                'variant' => 'pills',
+                'items' => [
+                    ['label' => 'Detalhes da OS', 'url' => current_url(), 'active' => true, 'icon' => 'file-text', 'color' => 'success'],
+                    ['label' => 'Desconto', 'url' => $aba('resumo'), 'icon' => 'percent', 'color' => 'orange'],
+                    ['label' => 'Produtos', 'url' => $aba('produtos'), 'icon' => 'package', 'color' => 'teal'],
+                    ['label' => 'Serviços', 'url' => $aba('servicos'), 'icon' => 'wrench', 'color' => 'blue'],
+                    ['label' => 'Anexos', 'url' => $aba('anexos'), 'icon' => 'paperclip', 'color' => 'dark'],
+                    ['label' => 'Anotações', 'short' => 'Anot.', 'url' => $aba('anotacoes'), 'icon' => 'pencil', 'color' => 'teal'],
+                    ['label' => 'Check-in', 'url' => $aba('atendimento'), 'icon' => 'wrench', 'color' => 'success'],
+                    ['label' => 'Notas fiscais', 'short' => 'Notas', 'url' => $aba('notas'), 'icon' => 'receipt', 'color' => 'blue'],
+                ],
+            ]) ?></div>
         <?php } ?>
-    </header>
+        <div class="flex flex-col gap-4 p-4">
+    <?php if ($editando) {
+        $this->load->view('os/partes/projeto-selo', ['os' => $os, 'vinculoProjeto' => $vinculoProjeto ?? null, 'podeVerProjeto' => ! empty($podeVerProjeto), 'podeVincularProjeto' => false, 'podeCriarProjeto' => false]);
+    } ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -94,9 +116,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-responsaveis">
-            <h2 id="secao-responsaveis" class="text-heading-sm text-text">Cliente e responsável</h2>
-            <div class="<?= e($grade) ?>">
+        <?php componenteCapturaInicio(); ?>
                 <div<?= componenteAtributos($wrapper(site_url('os/autoCompleteCliente'), 'clientes_id', $pode['cadastrar_cliente'] ? [
                     'data-autocomplete-novo' => site_url('clientes/adicionar'),
                     'data-autocomplete-novo-modal' => 'cliente-rapido',
@@ -126,13 +146,11 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     ])) ?>
                     <input<?= componenteAtributos($oculto('usuarios_id')) ?>>
                 </div>
-            </div>
-        </section>
+        <?php echo component('form-section', ['id' => 'secao-responsaveis', 'title' => 'Cliente e responsável', 'icon' => 'user', 'body' => componenteCapturaFim()]); ?>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-situacao">
-            <h2 id="secao-situacao" class="text-heading-sm text-text">Situação e prazos</h2>
-            <div class="<?= e($grade) ?>">
+        <?php componenteCapturaInicio(); ?>
                 <?= component('select', [
+                    'label_pos' => 'left',
                     'name' => 'status',
                     'label' => 'Status',
                     'required' => true,
@@ -143,17 +161,17 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                 ]) ?>
                 <?php if ($tiposServico !== []) { ?>
                     <?= component('select', [
+                        'label_pos' => 'left',
                         'name' => 'tipo_servico',
                         'label' => 'Tipo de serviço',
                         'placeholder' => 'Não informado',
                         'options' => array_map(static fn ($t) => $t['rotulo'], $tiposServico),
                         'selected' => $extras['tipo_servico'] !== '' ? $extras['tipo_servico'] : null,
                     ]) ?>
-                <?php } else { ?>
-                    <div class="hidden sm:block" aria-hidden="true"></div>
                 <?php } ?>
                 <?php if ($temChamado) { ?>
                     <?= component('input', [
+                        'label_pos' => 'left',
                         'name' => 'chamado_id',
                         'label' => 'Nº do chamado',
                         'value' => $extras['chamado_id'] !== '' ? $extras['chamado_id'] : null,
@@ -162,6 +180,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     ]) ?>
                 <?php } ?>
                 <?= component('input', [
+                    'label_pos' => 'left',
                     'name' => 'dataInicial',
                     'label' => 'Data inicial',
                     'type' => 'date',
@@ -171,6 +190,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     'attrs' => ['data-msg-vazio' => 'Informe a data inicial.'],
                 ]) ?>
                 <?= component('input', [
+                    'label_pos' => 'left',
                     'name' => 'dataFinal',
                     'label' => 'Data final',
                     'type' => 'date',
@@ -181,6 +201,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     'attrs' => ['data-msg-vazio' => 'Informe a data final.'],
                 ]) ?>
                 <?= component('input', [
+                    'label_pos' => 'left',
                     'name' => 'garantia',
                     'label' => 'Garantia (dias)',
                     'type' => 'number',
@@ -198,15 +219,13 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     ])) ?>
                     <input<?= componenteAtributos($oculto('garantias_id')) ?>>
                 </div>
-            </div>
-        </section>
+        <?php echo component('form-section', ['id' => 'secao-situacao', 'title' => 'Situação e prazos', 'icon' => 'calendar', 'body' => componenteCapturaFim()]); ?>
 
         <?php if ($temContrato || $temEquipe) { ?>
-            <section class="<?= e($caixa) ?>" aria-labelledby="secao-contrato">
-                <h2 id="secao-contrato" class="text-heading-sm text-text">Contrato e equipe</h2>
-                <div class="<?= e($grade) ?>">
+            <?php componenteCapturaInicio(); ?>
                     <?php if ($temContrato) { ?>
                         <?= component('select', [
+                            'label_pos' => 'left',
                             'name' => 'contrato_id',
                             'label' => 'Contrato de manutenção',
                             'placeholder' => 'Sem contrato',
@@ -214,6 +233,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                             'selected' => $extras['contrato_id'] !== '' ? $extras['contrato_id'] : null,
                         ]) ?>
                         <?= component('select', [
+                            'label_pos' => 'left',
                             'name' => 'prioridade',
                             'label' => 'Prioridade (SLA)',
                             'placeholder' => 'Não definida',
@@ -243,6 +263,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                     <?php } ?>
                     <?php if ($temEquipe) { ?>
                         <?= component('select', [
+                            'label_pos' => 'left',
                             'name' => 'equipe_id',
                             'label' => 'Equipe designada',
                             'placeholder' => 'Nenhuma',
@@ -251,6 +272,7 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                         ]) ?>
                         <?php if ($podeVerCusto) { ?>
                             <?= component('input', [
+                                'label_pos' => 'left',
                                 'name' => 'custo_equipe',
                                 'label' => 'Custo da equipe (R$)',
                                 'value' => $extras['custo_equipe'] !== '' ? $extras['custo_equipe'] : null,
@@ -260,25 +282,24 @@ $statusOpcoes = array_combine($statusNomes, $statusNomes);
                             ]) ?>
                         <?php } ?>
                     <?php } ?>
-                </div>
-            </section>
+            <?php echo component('form-section', ['id' => 'secao-contrato', 'title' => 'Contrato e equipe', 'icon' => 'file-text', 'body' => componenteCapturaFim()]); ?>
         <?php } ?>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-equipamento">
-            <h2 id="secao-equipamento" class="text-heading-sm text-text">Equipamento e serviço</h2>
-            <div class="<?= e($grade) ?>">
+        <?php componenteCapturaInicio(); ?>
                 <?= component('textarea', $texto('descricaoProduto', 'Descrição do produto ou serviço', 'Equipamento, modelo, número de série, acessórios.')) ?>
                 <?= component('textarea', $texto('defeito', 'Defeito', 'O que o cliente relatou.')) ?>
                 <?= component('textarea', $texto('observacoes', 'Observações')) ?>
                 <?= component('textarea', $texto('laudoTecnico', 'Laudo técnico', 'Diagnóstico e o que foi feito.')) ?>
-            </div>
-        </section>
+        <?php echo component('form-section', ['id' => 'secao-equipamento', 'title' => 'Equipamento e serviço', 'icon' => 'wrench', 'body' => componenteCapturaFim()]); ?>
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('os')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Criar OS', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('os')]) ?>
+            <?= component('button', ['label' => $editando ? 'Atualizar' : 'Adicionar', 'icon' => 'save', 'variant' => 'blue', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
     </form>
+
+        </div>
+    </div>
 
     <?php if ($pode['cadastrar_cliente']) { ?>
         <?php $this->load->view('clientes/partes/cadastro-rapido') ?>

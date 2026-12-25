@@ -21,7 +21,7 @@ foreach ($batidasRef as $b) {
 }
 ?>
 <div class="flex flex-col gap-4" <?= js_module('colaborador/ocorrencias') ?> data-url-batidas="<?= e(site_url('colaborador/batidasDoDia')) ?>">
-    <form method="post" action="<?= e(site_url('colaborador/solicitarOcorrencia')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+    <form method="post" action="<?= e(site_url('colaborador/solicitarOcorrencia')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
         <?= tecnicoCsrf() ?>
         <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('plus', ['class' => 'size-4']) ?>Nova solicitação</h2>
         <?= component('select', ['name' => 'tipo', 'id' => 'oc-tipo', 'label' => 'Tipo', 'options' => $tipos, 'selected' => $refData ? 'correcao_ponto' : null]) ?>
@@ -44,26 +44,30 @@ foreach ($batidasRef as $b) {
     </form>
 
     <h2 class="inline-flex items-center gap-2 text-heading-sm text-text"><?= icon('history', ['class' => 'size-5']) ?>Minhas solicitações</h2>
-    <?php if (empty($ocorrencias)) { ?>
-        <?= component('empty-state', ['title' => 'Nenhuma solicitação ainda', 'icon' => 'inbox']) ?>
-    <?php } else { ?>
-        <ul class="flex flex-col gap-3">
-            <?php foreach ($ocorrencias as $o) { ?>
-                <li class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
-                    <div class="flex items-center justify-between gap-2">
-                        <strong class="text-label-md text-text"><?= e($tipos[$o->tipo] ?? $o->tipo) ?></strong>
-                        <?= component('pill-status', ['label' => ucfirst((string) $o->status), 'variant' => $variantes[strtolower((string) $o->status)] ?? 'neutral']) ?>
-                    </div>
-                    <?php if ($o->data_referencia) { ?><p class="text-caption text-muted">Ref: <?= e(date('d/m/Y', strtotime($o->data_referencia))) ?></p><?php } ?>
-                    <?php if (! empty($o->correcao_tipo)) { ?>
-                        <p class="text-caption text-muted">Batida: <?= e($lblBat[$o->correcao_tipo] ?? $o->correcao_tipo) ?><?= ! empty($o->correcao_data_hora) ? e(' → ' . date('d/m/Y H:i', strtotime($o->correcao_data_hora))) : '' ?></p>
-                    <?php } ?>
-                    <p class="text-body-md text-text"><?= nl2br(e($o->descricao)) ?></p>
-                    <?php if (! empty($o->anexo_base64)) { ?><?= component('link', ['label' => 'Ver anexo', 'href' => site_url('colaborador/anexo/ocorrencia/' . (int) $o->id), 'external' => true, 'class' => 'text-caption']) ?><?php } ?>
-                    <?php if ($o->resposta) { ?><p class="text-caption text-success-ink">RH: <?= e($o->resposta) ?></p><?php } ?>
-                </li>
-            <?php } ?>
-        </ul>
-    <?php } ?>
+    <?= component('data-table', [
+        'caption' => 'Minhas solicitações',
+        'rows' => $ocorrencias,
+        'empty' => component('empty-state', ['title' => 'Nenhuma solicitação ainda', 'icon' => 'inbox', 'class' => 'border-0']),
+        'columns' => [
+            ['label' => 'Tipo', 'render' => static fn ($o) => (string) ($tipos[$o->tipo] ?? $o->tipo)],
+            ['label' => 'Ref.', 'nowrap' => true, 'render' => static fn ($o) => $o->data_referencia ? date('d/m/Y', strtotime($o->data_referencia)) : '-'],
+            ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => static function ($o) use ($lblBat) {
+                $txt = (string) $o->descricao;
+                if (! empty($o->correcao_tipo)) {
+                    $txt = 'Batida: ' . ($lblBat[$o->correcao_tipo] ?? $o->correcao_tipo) . (! empty($o->correcao_data_hora) ? ' → ' . date('d/m/Y H:i', strtotime($o->correcao_data_hora)) : '') . ' · ' . $txt;
+                }
+                $partes = [$txt];
+                if (! empty($o->anexo_base64)) {
+                    $partes[] = component('link', ['label' => 'Ver anexo', 'href' => site_url('colaborador/anexo/ocorrencia/' . (int) $o->id), 'external' => true, 'class' => 'text-caption']);
+                }
+                if ($o->resposta) {
+                    $partes[] = 'RH: ' . $o->resposta;
+                }
+
+                return $partes;
+            }],
+            ['label' => 'Situação', 'nowrap' => true, 'render' => static fn ($o) => component('pill-status', ['label' => ucfirst((string) $o->status), 'variant' => $variantes[strtolower((string) $o->status)] ?? 'neutral'])],
+        ],
+    ]) ?>
 </div>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => 'solicitacoes', 'pode_bater_ponto' => $pode_bater_ponto]); ?>

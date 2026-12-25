@@ -55,29 +55,27 @@ $vazio = $temFiltro
     ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Contratos</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e(($total === 1 ? '1 contrato' : number_format($total, 0, ',', '.') . ' contratos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '')) ?>
-        </p>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+    <?= component('page-header', ['icon' => 'file-text', 'title' => 'Contratos', 'subtitle' => ($total === 1 ? '1 contrato' : number_format($total, 0, ',', '.') . ' contratos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : ''), 'actions' => ! empty($pode['criar']) ? [component('button', ['label' => 'Contrato', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('contratos/adicionar')])] : null]) ?>
 
     <?php $this->load->view('contratos/_nav'); ?>
 
-    <form method="get" action="<?= e(site_url('contratos/gerenciar')) ?>" role="search" aria-label="Filtrar contratos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+    <form method="get" action="<?= e(site_url('contratos/gerenciar')) ?>" role="search" aria-label="Filtrar contratos" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $filtros['pesquisa'] ?? null, 'placeholder' => 'Descrição, código ou cliente', 'attrs' => ['maxlength' => 100]]) ?>
         <?= component('select', ['name' => 'status', 'label' => 'Status', 'placeholder' => 'Todos os status', 'options' => $statusRotulos, 'selected' => $filtros['status'] ?? null]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('contratos/gerenciar')]) ?>
             <?php } ?>
         </div>
     </form>
 
-    <?= component('data-table', ['columns' => $colunas, 'rows' => $results, 'empty' => $vazio, 'caption' => 'Contratos']) ?>
+    <?= component('data-table', ['columns' => $colunas, 'rows' => $results, 'empty' => $vazio, 'caption' => 'Contratos', 'toolbar' => ['action' => site_url('contratos/gerenciar'), 'per_page' => $por_pagina ?? 10, 'search_name' => 'pesquisa', 'search' => $filtros['pesquisa'] ?? '', 'hidden' => array_diff_key($filtros, ['pesquisa' => 1])]]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <?php if ($pode['excluir']) { ?>

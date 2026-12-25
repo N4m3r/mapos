@@ -9,11 +9,17 @@
  */
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Aprovações</h1>
-        <p class="text-caption text-muted">Confira cada orçamento e escolha Aprovar ou Reprovar. A observação é opcional.</p>
+    <h1 class="sr-only">Aprovações</h1>
+    <?php /* Corpo com formulários (POST + CSRF): não cabe no slot do card, então o cartão é escrito à mão com as mesmas classes. */ ?>
+    <section class="overflow-hidden rounded-lg border border-border bg-surface text-text shadow-card" aria-labelledby="aprov-titulo">
+    <header class="flex items-center gap-2 border-b border-border px-4 py-3">
+        <?= icon('circle-check', ['class' => 'size-4.5 shrink-0 text-muted']) ?>
+        <div class="min-w-0">
+            <h2 id="aprov-titulo" class="text-heading-sm text-text">Ordens de Serviço pendentes de aprovação</h2>
+        </div>
     </header>
-
+    <div class="flex flex-col gap-4 p-4">
+        <?= component('alert', ['variant' => 'info', 'message' => 'Confira cada orçamento e toque em Aprovar ou Reprovar. A observação é opcional.']) ?>
     <?php if ($results === []) { ?>
         <?= component('empty-state', [
             'title' => 'Nenhuma OS pendente de aprovação',
@@ -27,7 +33,7 @@
                 $idOs = (int) $os->idOs;
                 $documento = trim((string) $os->documento);
                 ?>
-                <li class="rounded-xl border border-border bg-surface p-4 sm:p-6">
+                <li class="rounded-md border border-border bg-surface-subtle p-4 sm:p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
                             <h2 class="text-heading-sm text-text"><?= component('link', ['label' => 'OS #' . $idOs, 'href' => site_url('mine/visualizarOs/' . $idOs)]) ?></h2>
@@ -42,8 +48,8 @@
                         <input type="hidden" name="idOs" value="<?= e((string) $idOs) ?>">
                         <?= component('input', ['name' => 'obs', 'id' => 'obs-' . $idOs, 'label' => 'Observação (opcional)', 'attrs' => ['maxlength' => 500]]) ?>
                         <div class="flex flex-wrap gap-2">
-                            <?= component('button', ['label' => 'Aprovar', 'icon' => 'circle-check', 'type' => 'submit', 'attrs' => ['name' => 'decisao', 'value' => 'aprovado']]) ?>
-                            <?= component('button', ['label' => 'Reprovar', 'icon' => 'x', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'reprovar-' . $idOs]]) ?>
+                            <?= component('button', ['label' => 'Aprovar', 'icon' => 'circle-check', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['name' => 'decisao', 'value' => 'aprovado']]) ?>
+                            <?= component('button', ['label' => 'Reprovar', 'icon' => 'x', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'reprovar-' . $idOs]]) ?>
                         </div>
                     </form>
 
@@ -58,4 +64,6 @@
             <?php } ?>
         </ul>
     <?php } ?>
+    </div>
+    </section>
 </div>

@@ -24,8 +24,11 @@ $temFiltro = $filtros !== [];
 
 $colunas = [
     ['key' => 'idClientes', 'label' => 'Cód.', 'align' => 'right', 'nowrap' => true],
-    ['label' => 'Nome', 'class' => 'min-w-40', 'render' => fn ($c) => component('link', ['label' => $c->nomeCliente, 'href' => site_url('clientes/visualizar/' . $c->idClientes), 'class' => 'font-medium'])],
-    ['key' => 'documento', 'label' => 'CPF/CNPJ', 'nowrap' => true, 'hide_until' => '2xl'],
+    ['label' => 'Nome', 'class' => 'min-w-40', 'render' => fn ($c) => new HtmlSeguro('<div>'
+        . component('link', ['label' => $c->nomeCliente, 'href' => site_url('clientes/visualizar/' . $c->idClientes), 'class' => 'font-medium'])
+        . (trim((string) ($c->contato ?? '')) !== '' ? '<div class="text-caption text-muted [overflow-wrap:anywhere]">' . e('Contato: ' . $c->contato) . '</div>' : '')
+        . '</div>')],
+    ['key' => 'documento', 'label' => 'CPF/CNPJ', 'nowrap' => true, 'hide_until' => 'xl'],
     ['label' => 'Telefone', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($c) => $c->celular ?: $c->telefone],
     // E-mail longo trunca com reticências na tabela (o valor completo fica no
     // title); no cartão do celular, quebra.
@@ -38,16 +41,16 @@ $colunas = [
     ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($c) => component('pill-status', $c->fornecedor ? ['label' => 'Fornecedor', 'variant' => 'info'] : ['label' => 'Cliente', 'variant' => 'neutral'])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($c) use ($pode) {
         $acoes = [
-            component('button', ['label' => 'Ver ' . $c->nomeCliente, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('clientes/visualizar/' . $c->idClientes)]),
+            component('button', ['label' => 'Ver ' . $c->nomeCliente, 'icon' => 'eye', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('clientes/visualizar/' . $c->idClientes)]),
         ];
         if ($c->email) {
-            $acoes[] = component('button', ['label' => 'Área do cliente de ' . $c->nomeCliente, 'icon' => 'key-round', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine') . '?' . http_build_query(['e' => $c->email]), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+            $acoes[] = component('button', ['label' => 'Área do cliente de ' . $c->nomeCliente, 'icon' => 'key-round', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => site_url('mine') . '?' . http_build_query(['e' => $c->email]), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
         }
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $c->nomeCliente, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('clientes/editar/' . $c->idClientes)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $c->nomeCliente, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('clientes/editar/' . $c->idClientes)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $c->nomeCliente, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $c->nomeCliente, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-cliente',
                 'data-valor-id' => (string) $c->idClientes,
                 'data-valor-nome' => $c->nomeCliente,
@@ -75,45 +78,51 @@ $vazio = $temFiltro
     ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Clientes e fornecedores</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e(($total === 1 ? '1 cadastro' : number_format($total, 0, ',', '.') . ' cadastros') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '')) ?>
-        </p>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'user', 'title' => 'Clientes', 'subtitle' => 'Clientes e fornecedores cadastrados. Busque, visualize ou edite um registro.'
+                . ' ' . ($total === 1 ? '1 cadastro' : number_format($total, 0, ',', '.') . ' cadastros') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '') . '.']) ?>
 
-    <form method="get" action="<?= e(site_url('clientes')) ?>" role="search" aria-label="Filtrar clientes" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
-        <?= component('input', [
-            'name' => 'pesquisa',
-            'label' => 'Buscar',
-            'type' => 'search',
-            'value' => $filtros['pesquisa'] ?? null,
-            'placeholder' => 'Nome, documento, e-mail ou telefone',
-            'attrs' => ['maxlength' => 100],
-        ]) ?>
-        <?= component('select', [
-            'name' => 'tipo',
-            'label' => 'Tipo',
-            'placeholder' => 'Todos',
-            'options' => ['cliente' => 'Clientes', 'fornecedor' => 'Fornecedores'],
-            'selected' => $filtros['tipo'] ?? null,
-        ]) ?>
-        <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
-            <?php if ($temFiltro) { ?>
-                <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('clientes')]) ?>
-            <?php } ?>
-        </div>
-    </form>
+        <form method="get" action="<?= e(site_url('clientes')) ?>" role="search" aria-label="Filtrar clientes" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
+            <?= component('input', [
+                'name' => 'pesquisa',
+                'label' => 'Buscar',
+                'type' => 'search',
+                'value' => $filtros['pesquisa'] ?? null,
+                'placeholder' => 'Nome, documento, e-mail ou telefone',
+                'attrs' => ['maxlength' => 100],
+            ]) ?>
+            <?= component('select', [
+                'name' => 'tipo',
+                'label' => 'Tipo',
+                'placeholder' => 'Todos',
+                'options' => ['cliente' => 'Clientes', 'fornecedor' => 'Fornecedores'],
+                'selected' => $filtros['tipo'] ?? null,
+            ]) ?>
+            <div class="flex gap-2">
+                <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
+                <?php if ($temFiltro) { ?>
+                    <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('clientes')]) ?>
+                <?php } ?>
+            </div>
+        </form>
 
     <?= component('data-table', [
         'columns' => $colunas,
         'rows' => $results,
         'empty' => $vazio,
         'caption' => 'Clientes e fornecedores',
+        'toolbar' => [
+            'action' => site_url('clientes'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
 
-    <?= component('pagination', $paginacao) ?>
+        <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <?php if ($pode['excluir']) { ?>

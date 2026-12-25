@@ -14,13 +14,10 @@ $ajuda = 'text-caption text-muted';
 $caixa = static fn (string $k, string $rotulo) => component('checkbox', ['name' => $k, 'id' => $k, 'label' => $rotulo, 'value' => '1', 'checked' => $chk($k)]);
 $campo = static fn (string $k, string $rotulo, string $padrao) => component('input', ['name' => $k, 'id' => $k, 'label' => $rotulo, 'value' => $g($k, $padrao), 'attrs' => ['inputmode' => 'decimal']]);
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('formulario/padrao') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('formulario/padrao') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'descontos']); ?>
 
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Descontos CLT e horas extras</h1>
-        <p class="text-caption text-muted">Percentuais de encargos, vale-transporte e hora extra usados na folha.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Descontos CLT e horas extras', 'subtitle' => 'Percentuais de encargos, vale-transporte e hora extra usados na folha.', 'icon' => 'percent']) ?>
 
     <?= component('alert', ['variant' => 'info', 'message' => new HtmlSeguro('Configuração conforme legislação trabalhista (CLT). Os valores e tabelas são <strong>editáveis</strong>: atualize anualmente as faixas de INSS/IRRF. Cálculo gerencial; o holerite contábil prevalece quando anexado.')]) ?>
 

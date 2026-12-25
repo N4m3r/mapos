@@ -35,13 +35,7 @@ $estadoDoArquivo = static function (string $caminho, string $nome, string $vazio
     data-url-testar="<?= e(site_url('cobrancas/testarCora')) ?>"
     data-url-diagnostico="<?= e(site_url('cobrancas/diagnosticarCora')) ?>"
     data-url-webhook="<?= e(site_url('cobrancas/registrarWebhookCora')) ?>">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Cobrança Cora (boleto + PIX)</h1>
-            <p class="text-caption text-muted">Credenciais e certificado para gerar boletos e PIX direto das OS e vendas.</p>
-        </div>
-        <?= component('button', ['label' => 'Cobranças', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('cobrancas/cobrancas')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'settings', 'title' => 'Cobrança Cora (boleto + PIX)', 'subtitle' => 'Credenciais e certificado para gerar boletos e PIX direto das OS e vendas.', 'actions' => [component('button', ['label' => 'Cobranças', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('cobrancas/cobrancas')])]]) ?>
 
     <?php if (! empty($custom_error)) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => (string) $custom_error]) ?>
@@ -70,8 +64,8 @@ $estadoDoArquivo = static function (string $caminho, string $nome, string $vazio
     <form method="post" action="<?= e(site_url('cobrancas/configCora')) ?>" enctype="multipart/form-data" novalidate <?= js_module('formulario/padrao') ?> class="flex flex-col gap-4">
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="cora-conta">
-            <h2 id="cora-conta" class="text-heading-sm text-text">Conta</h2>
+        <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="cora-conta">
+            <h2 id="cora-conta" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Conta</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <?= component('switch', ['name' => 'ativo', 'label' => 'Ativar cobrança Cora', 'value' => '1', 'checked' => (bool) $ativo, 'help' => 'Quando ativa, o botão "Gerar Boleto/PIX" aparece nas notas fiscais da OS.']) ?>
@@ -86,8 +80,8 @@ $estadoDoArquivo = static function (string $caminho, string $nome, string $vazio
             </div>
         </section>
 
-        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="cora-mtls">
-            <h2 id="cora-mtls" class="text-heading-sm text-text">Certificado mTLS</h2>
+        <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="cora-mtls">
+            <h2 id="cora-mtls" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Certificado mTLS</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <?php foreach ([
                     ['certificado', 'Certificado (.pem)', '.pem,.crt,.cer', $estadoDoArquivo((string) $certPath, 'o certificado', 'Nenhum certificado enviado ainda.')],
@@ -103,8 +97,8 @@ $estadoDoArquivo = static function (string $caminho, string $nome, string $vazio
             </div>
         </section>
 
-        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="cora-boleto">
-            <h2 id="cora-boleto" class="text-heading-sm text-text">Boleto</h2>
+        <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="cora-boleto">
+            <h2 id="cora-boleto" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Boleto</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <?= component('input', ['name' => 'boleto_expiration', 'label' => 'Vencimento', 'value' => $expiracao, 'required' => true, 'help' => 'ISO 8601 a partir de hoje. Ex.: P3D = 3 dias, P7D = 7 dias.', 'attrs' => ['maxlength' => 10]]) ?>
             </div>
@@ -119,8 +113,8 @@ $estadoDoArquivo = static function (string $caminho, string $nome, string $vazio
         <pre class="max-h-80 overflow-auto rounded-xl border border-border bg-surface-subtle p-3 text-caption text-text" data-cora-diagnostico hidden></pre>
     </form>
 
-    <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="cora-webhook">
-        <h2 id="cora-webhook" class="text-heading-sm text-text">Baixa automática (webhook)</h2>
+    <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="cora-webhook">
+        <h2 id="cora-webhook" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Baixa automática (webhook)</h2>
         <p class="mt-2 text-caption text-muted">Registre o webhook para a Cora avisar este sistema quando o boleto ou PIX for pago: a cobrança vira Paga e o lançamento financeiro recebe baixa automaticamente. O servidor precisa estar acessível pela internet (HTTPS) nesta URL.</p>
         <div class="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <?= component('input', ['name' => 'webhook_url', 'id' => 'webhook_url', 'label' => 'URL do webhook', 'value' => $webhookUrl, 'readonly' => true, 'help' => $webhookId !== '' ? 'Webhook registrado (id: ' . $webhookId . ').' : 'Ainda não registrado na Cora.']) ?>

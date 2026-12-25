@@ -22,10 +22,10 @@ $colunas = [
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($s) use ($pode) {
         $acoes = [];
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $s->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('servicos/editar/' . $s->idServicos)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $s->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('servicos/editar/' . $s->idServicos)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $s->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $s->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-servico',
                 'data-valor-id' => (string) $s->idServicos,
                 'data-valor-nome' => $s->nome,
@@ -53,14 +53,13 @@ $vazio = $temFiltro
     ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Serviços</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e(($total === 1 ? '1 serviço' : number_format($total, 0, ',', '.') . ' serviços') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' na busca' : '')) ?>
-        </p>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'wrench', 'title' => 'Serviços', 'subtitle' => 'Catálogo de serviços para as ordens de serviço. ' . ($total === 1 ? '1 serviço' : number_format($total, 0, ',', '.') . ' serviços') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' na busca' : '') . '.',
+            'actions' => [...($pode['adicionar'] ? [component('button', ['label' => 'Serviço', 'icon' => 'plus', 'href' => site_url('servicos/adicionar'), 'variant' => 'success'])] : [])
+            ]]) ?>
 
-    <form method="get" action="<?= e(site_url('servicos')) ?>" role="search" aria-label="Buscar serviços" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <form method="get" action="<?= e(site_url('servicos')) ?>" role="search" aria-label="Buscar serviços" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', [
             'name' => 'pesquisa',
             'label' => 'Buscar',
@@ -70,7 +69,7 @@ $vazio = $temFiltro
             'attrs' => ['maxlength' => 100],
         ]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('servicos')]) ?>
             <?php } ?>
@@ -82,9 +81,17 @@ $vazio = $temFiltro
         'rows' => $results,
         'empty' => $vazio,
         'caption' => 'Serviços',
+        'toolbar' => [
+            'action' => site_url('servicos'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <?php if ($pode['excluir']) { ?>

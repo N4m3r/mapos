@@ -42,7 +42,7 @@ confere "troco sem dinheiro e recusado" "$R" 'Troco s'
 R=$(post pdv/finalizar 'venda={"itens":[{"produto":'"$PRODUTO"',"quantidade":1}],"pagamentos":[{"forma":"dinheiro","valor":0.01}]}')
 confere "pagamento insuficiente e recusado" "$R" 'cobrem o total'
 
-CAIXA=$(curl -s -b "$J" "$BASE_URL/pdv" | sed -n 's/.*PDV - caixa #\([0-9]*\).*/\1/p' | head -1)
+CAIXA=$(curl -s -b "$J" "$BASE_URL/pdv" | sed -n 's/.*PDV: caixa #\([0-9]*\).*/\1/p' | head -1)
 post caixa/movimentar "caixa_id=$CAIXA" tipo=sangria valor=10 descricao=teste > /dev/null
 confere "sangria registrada" "$(curl -s -b "$J" "$BASE_URL/caixa/ver/$CAIXA")" 'Sangria'
 post caixa/fechar "caixa_id=$CAIXA" contado_dinheiro=0 observacao=smoke > /dev/null

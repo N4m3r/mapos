@@ -122,7 +122,8 @@ export function configuracaoOs(fatias, corDaVariante, cores, modo = 'qtd') {
             maintainAspectRatio: false,
             cutout: '68%',
             plugins: {
-                legend: { position: 'bottom', labels: { color: cores.texto, usePointStyle: true } },
+                // A lista de status abaixo do gráfico faz o papel da legenda.
+                legend: { display: false },
                 tooltip: { callbacks: { label: (contexto) => `${contexto.label}: ${modo === 'valor' ? moeda(contexto.parsed) : contexto.parsed}` } },
             },
         },
@@ -347,11 +348,11 @@ async function iniciarAgenda(raiz, { doc, get }) {
     filtro?.addEventListener('change', () => agenda.refetchEvents());
 }
 
-/** Mês escolhido no filtro do gráfico de OS (#3037): 'passado' ou 'atual'. */
+/** Período escolhido no filtro do gráfico de OS (#3037): 'todas', 'atual' ou 'passado'. */
 function mesSelecionado(raiz) {
     const sel = raiz.querySelector('[data-grafico-mes-opcao][aria-pressed="true"]');
 
-    return sel?.dataset.graficoMesOpcao === 'passado' ? 'passado' : 'atual';
+    return sel?.dataset.graficoMesOpcao ?? 'atual';
 }
 
 /**

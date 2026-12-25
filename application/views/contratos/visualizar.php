@@ -43,15 +43,7 @@ $dados = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-            <h1 class="font-display text-heading-xl text-text"><?= e($contrato->descricao) ?></h1>
-            <p class="text-caption text-muted">Dados do contrato, SLA, mensalidades geradas e OS vinculadas.</p>
-        </div>
-        <?php if ($pode['editar']) { ?>
-            <?= component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'outline', 'href' => site_url('contratos/editar/' . $contrato->idContrato)]) ?>
-        <?php } ?>
-    </header>
+    <?= component('page-header', ['icon' => 'file-text', 'title' => $contrato->descricao, 'subtitle' => 'Dados do contrato, SLA, mensalidades geradas e OS vinculadas.', 'actions' => ! empty($pode['editar']) ? [component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'success', 'href' => site_url('contratos/editar/' . $contrato->idContrato)])] : null]) ?>
 
     <?php $this->load->view('contratos/_nav', ['contrato_menu' => 'contratos']); ?>
 

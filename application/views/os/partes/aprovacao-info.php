@@ -6,13 +6,15 @@
  * existem depois das migrations de aprovação e aceite, por isso o uso de
  * empty(), que não dá aviso para propriedade inexistente.
  *
- * Com $impressao verdadeiro a marcação é a dos documentos (classes doc-*);
- * senão é a caixa da tela.
+ * Com $impressao verdadeiro a marcação é a dos documentos A4 (classes doc-*);
+ * com $termica, a do cupom térmico; senão é a caixa da tela.
  *
  * @var object $os
  * @var bool   $impressao
+ * @var bool   $termica
  */
 $impressao = ! empty($impressao);
+$termica = ! empty($termica);
 $temAprovacao = ! empty($os->aprovacao_status) && in_array($os->aprovacao_status, ['aprovado', 'reprovado'], true);
 $temAceite = ! empty($os->aceite_status) && in_array($os->aceite_status, ['aceito', 'recusado'], true);
 if (! $temAprovacao && ! $temAceite) {
@@ -22,7 +24,19 @@ if (! $temAprovacao && ! $temAceite) {
 $quando = static fn ($data): string => ! empty($data) ? ' em ' . date('d/m/Y H:i', strtotime((string) $data)) : '';
 $ip = static fn ($valor): string => ! empty($valor) ? ' (IP ' . $valor . ')' : '';
 ?>
-<?php if ($impressao) { ?>
+<?php if ($termica) { ?>
+    <div class="my-1 border border-hairline-cool p-1 text-xs">
+        <b class="block">REGISTRO DE APROVAÇÃO DO CLIENTE</b>
+        <?php if ($temAprovacao) { ?>
+            <p>Orçamento <b><?= e($os->aprovacao_status === 'aprovado' ? 'APROVADO' : 'REPROVADO') ?></b> por <b><?= e($os->aprovacao_nome ?: '—') ?></b><?= e($quando($os->aprovacao_data ?? null) . $ip($os->aprovacao_ip ?? null)) ?>
+                <?php if (! empty($os->aprovacao_obs)) { ?><br><i>Motivo: <?= e($os->aprovacao_obs) ?></i><?php } ?></p>
+        <?php } ?>
+        <?php if ($temAceite) { ?>
+            <p>Serviço <b><?= e($os->aceite_status === 'aceito' ? 'ACEITO' : 'RECUSADO') ?></b> por <b><?= e($os->aceite_nome ?: '—') ?></b><?= e($quando($os->aceite_data ?? null) . $ip($os->aceite_ip ?? null)) ?>
+                <?php if (! empty($os->aceite_obs)) { ?><br><i>Observação: <?= e($os->aceite_obs) ?></i><?php } ?></p>
+        <?php } ?>
+    </div>
+<?php } elseif ($impressao) { ?>
     <div class="doc-subtitulo">REGISTRO DE APROVAÇÃO DO CLIENTE</div>
     <div class="doc-dados font-normal">
         <div>

@@ -18,20 +18,16 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Auditoria</h1>
-            <p class="text-caption text-muted" aria-live="polite"><?= e(($total === 1 ? '1 registro' : number_format($total, 0, ',', '.') . ' registros') . ($temFiltro ? ' com os filtros' : '')) ?></p>
-        </div>
-        <?= component('button', ['label' => 'Limpar mais de 30 dias', 'icon' => 'trash-2', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'limpar-logs']]) ?>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+    <?= component('page-header', ['icon' => 'shield-check', 'title' => 'Auditoria', 'subtitle' => ($total === 1 ? '1 registro' : number_format($total, 0, ',', '.') . ' registros') . ($temFiltro ? ' com os filtros' : ''), 'actions' => [component('button', ['label' => 'Limpar mais de 30 dias', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'limpar-logs']])]]) ?>
 
-    <form method="get" action="<?= e(site_url('auditoria')) ?>" role="search" aria-label="Filtrar registros" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
+    <form method="get" action="<?= e(site_url('auditoria')) ?>" role="search" aria-label="Filtrar registros" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $filtros['pesquisa'] ?? null, 'placeholder' => 'Usuário, ação ou IP', 'attrs' => ['maxlength' => 100]]) ?>
         <?= component('input', ['name' => 'de', 'label' => 'De', 'type' => 'date', 'value' => $filtros['de'] ?? null]) ?>
         <?= component('input', ['name' => 'ate', 'label' => 'Até', 'type' => 'date', 'value' => $filtros['ate'] ?? null]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('auditoria')]) ?>
             <?php } ?>
@@ -49,9 +45,11 @@ $colunas = [
             'icon' => 'history',
             'class' => 'border-0',
         ]),
+        'toolbar' => ['action' => site_url('auditoria'), 'per_page' => $por_pagina ?? 10, 'search_name' => 'pesquisa', 'search' => $filtros['pesquisa'] ?? '', 'hidden' => array_diff_key($filtros, ['pesquisa' => 1])],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <form id="form-limpar-logs" method="post" action="<?= e(site_url('auditoria/clean')) ?>" hidden>

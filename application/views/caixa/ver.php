@@ -18,7 +18,7 @@ foreach ($formas as $chave => $nome) {
     $linhas[] = ['Vendas em ' . mb_strtolower($nome), $moeda($totais['por_forma'][$chave]), false];
 }
 $linhas[] = ['Suprimentos', $moeda($totais['suprimentos']), false];
-$linhas[] = ['Sangrias', '-' . $moeda($totais['sangrias']), false];
+$linhas[] = ['Sangrias', ($totais['sangrias'] > 0 ? '-' : '') . $moeda($totais['sangrias']), false];
 $linhas[] = ['Total vendido', $moeda($totais['vendas']), true];
 $linhas[] = ['Dinheiro esperado na gaveta', $moeda($totais['esperado_dinheiro']), true];
 $dif = null;
@@ -36,25 +36,21 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Caixa #<?= (int) $caixa->id ?> - <?= e($caixa->operador ?: '') ?></h1>
-            <p class="mt-1 flex flex-wrap items-center gap-2 text-caption text-muted">
-                <?= component('pill-status', ['label' => ucfirst((string) $caixa->status), 'variant' => $caixa->status === 'aberto' ? 'warning' : 'success']) ?>
-                Aberto em <?= e(date('d/m/Y H:i', strtotime($caixa->aberto_em))) ?><?= e($caixa->fechado_em ? ' · fechado em ' . date('d/m/Y H:i', strtotime($caixa->fechado_em)) : '') ?>.
-                Confira os totais, registre sangria ou suprimento e feche o caixa no fim do turno.
-            </p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Voltar aos caixas', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('caixa')]) ?>
-            <?php if ($meu) { ?><?= component('button', ['label' => 'Voltar ao PDV', 'icon' => 'shopping-cart', 'href' => site_url('pdv')]) ?><?php } ?>
-        </div>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'banknote',
+        'title' => 'Caixa #' . (int) $caixa->id . ' - ' . ($caixa->operador ?: ''),
+        'subtitle' => 'Aberto em ' . date('d/m/Y H:i', strtotime($caixa->aberto_em)) . ($caixa->fechado_em ? ' · fechado em ' . date('d/m/Y H:i', strtotime($caixa->fechado_em)) : '') . ($caixa->fechado_em ? '. Caixa encerrado: os totais ficam só para consulta.' : '. Confira os totais, registre sangria ou suprimento e feche o caixa no fim do turno.'),
+        'badge' => component('pill-status', ['label' => ucfirst((string) $caixa->status), 'variant' => $caixa->status === 'aberto' ? 'warning' : 'success']),
+        'actions' => array_filter([
+            component('button', ['label' => 'Voltar aos caixas', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('caixa')]),
+            $meu ? component('button', ['label' => 'Voltar ao PDV', 'icon' => 'shopping-cart', 'variant' => 'teal', 'href' => site_url('pdv')]) : null,
+        ]),
+    ]) ?>
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div class="flex flex-col gap-4">
-            <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-totais">
-                <h2 id="titulo-totais" class="text-heading-sm text-text">Totais</h2>
+            <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="titulo-totais">
+                <h2 id="titulo-totais" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Totais</h2>
                 <dl class="mt-3 flex flex-col divide-y divide-border">
                     <?php foreach ($linhas as [$rotulo, $valor, $forte]) { ?>
                         <div class="flex justify-between gap-3 py-2 text-body-md text-text">
@@ -73,8 +69,8 @@ $colunas = [
             </section>
 
             <?php if ($meu) { ?>
-                <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-sangria">
-                    <h2 id="titulo-sangria" class="text-heading-sm text-text">Sangria / suprimento</h2>
+                <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="titulo-sangria">
+                    <h2 id="titulo-sangria" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Sangria / suprimento</h2>
                     <p class="mt-1 text-caption text-muted">Sangria é retirada de dinheiro da gaveta; suprimento é reforço de troco.</p>
                     <form action="<?= e(site_url('caixa/movimentar')) ?>" method="post" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-3">
                         <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
@@ -86,8 +82,8 @@ $colunas = [
                     </form>
                 </section>
 
-                <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-fechar">
-                    <h2 id="titulo-fechar" class="text-heading-sm text-text">Fechar caixa</h2>
+                <section class="overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="titulo-fechar">
+                    <h2 id="titulo-fechar" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Fechar caixa</h2>
                     <form id="form-fechar-caixa" action="<?= e(site_url('caixa/fechar')) ?>" method="post" novalidate class="mt-4 flex flex-col gap-3">
                         <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
                         <input type="hidden" name="caixa_id" value="<?= (int) $caixa->id ?>">

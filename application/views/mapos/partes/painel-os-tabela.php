@@ -1,31 +1,26 @@
 <?php
 /**
- * Tabela "Ver como tabela" do gráfico de OS por status (#3037). Usada no
- * primeiro render (mapos/painel.php) e quando o filtro de mês troca a série
- * por AJAX (Mapos::painelGraficoOs). O Valor é sensível ao botão de olho.
+ * Lista "situação das OS" sob o gráfico (#3037): cada status com quantidade e
+ * valor, abrindo a listagem filtrada. Serve de legenda do gráfico e é trocada
+ * por AJAX (Mapos::painelGraficoOs) junto com o período.
  *
  * @var list<array{status: string, total: int, valor: float, variante: string}> $os_grafico
  */
 ?>
-<table class="w-full text-caption">
-    <caption class="sr-only">OS por status</caption>
-    <thead>
-        <tr class="text-left text-muted">
-            <th scope="col" class="py-1 pr-2 font-medium">Status</th>
-            <th scope="col" class="px-2 py-1 text-right font-medium">Qtd.</th>
-            <th scope="col" class="py-1 pl-2 text-right font-medium">Valor</th>
-        </tr>
-    </thead>
-    <tbody>
+<?php if ($os_grafico !== []) { ?>
+    <ul class="divide-y divide-border" aria-label="OS por status">
         <?php foreach ($os_grafico as $fatia) { ?>
-            <tr class="border-t border-border">
-                <td class="py-1 pr-2 text-text"><?= e($fatia['status']) ?></td>
-                <td class="px-2 py-1 text-right tabular-nums text-text"><?= e($fatia['total']) ?></td>
-                <td class="py-1 pl-2 text-right tabular-nums text-text"><?= component('valor-sensivel', ['value' => dinheiro($fatia['valor'])]) ?></td>
-            </tr>
+            <li>
+                <a class="flex items-center justify-between gap-3 rounded-md px-1 py-1.5 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring" href="<?= e(site_url('os/gerenciar') . '?status=' . rawurlencode($fatia['status'])) ?>">
+                    <?= component('pill-status', ['label' => $fatia['status'], 'variant' => $fatia['variante']]) ?>
+                    <span class="flex items-baseline gap-3 tabular-nums">
+                        <span class="text-caption text-muted"><?= component('valor-sensivel', ['value' => dinheiro($fatia['valor'] ?? 0)]) ?></span>
+                        <span class="min-w-6 text-right text-body-md font-semibold text-text"><?= e((string) $fatia['total']) ?></span>
+                    </span>
+                </a>
+            </li>
         <?php } ?>
-        <?php if ($os_grafico === []) { ?>
-            <tr class="border-t border-border"><td colspan="3" class="py-2 text-center text-muted">Nenhuma OS neste mês.</td></tr>
-        <?php } ?>
-    </tbody>
-</table>
+    </ul>
+<?php } else { ?>
+    <p class="text-center text-caption text-muted">Nenhuma OS neste período.</p>
+<?php } ?>

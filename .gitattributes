@@ -13,3 +13,6 @@
 *.zip binary
 *.pfx binary
 *.p12 binary
+
+# Cópia byte a byte do pacote npm (vem com CRLF); o CI compara o build com o commit.
+assets/vendor/leaflet/leaflet.css -text

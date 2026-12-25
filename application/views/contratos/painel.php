@@ -18,10 +18,7 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Painel de contratos</h1>
-        <p class="text-caption text-muted">Visão geral dos contratos ativos, receita recorrente e SLA em atraso.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'file-text', 'title' => 'Painel de contratos', 'subtitle' => 'Visão geral dos contratos ativos, receita recorrente e SLA em atraso.', 'actions' => ! empty($pode_criar) ? [component('button', ['label' => 'Contrato', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('contratos/adicionar')])] : null]) ?>
 
     <?php $this->load->view('contratos/_nav', ['contrato_menu' => 'painel']); ?>
 

@@ -9,7 +9,7 @@ A v5 envia cabeçalhos de segurança em toda resposta, pelo hook `pre_system`
 | `X-Frame-Options` | `SAMEORIGIN` | sempre |
 | `X-Content-Type-Options` | `nosniff` | sempre |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | sempre |
-| `Permissions-Policy` | câmera, microfone, localização, pagamento, USB e sensores desligados | sempre |
+| `Permissions-Policy` | câmera e localização só para a própria origem (ponto, biometria, check-in, técnico, leitor); microfone, pagamento, USB e sensores desligados | sempre |
 | `Strict-Transport-Security` | `max-age=31536000` | só em acesso por HTTPS |
 | `Content-Security-Policy` | política da v5, em enforce | sempre (`APP_CSP` muda o modo) |
 

@@ -55,6 +55,6 @@ $idForm = 'form-desconto-item-' . $tipo;
     ],
     'footer' => [
         component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
-        component('button', ['label' => 'Aplicar', 'icon' => 'percent', 'type' => 'submit', 'attrs' => ['form' => $idForm, 'data-rotulo-carregando' => 'Aplicando…']]),
+        component('button', ['label' => 'Aplicar', 'icon' => 'percent', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['form' => $idForm, 'data-rotulo-carregando' => 'Aplicando…']]),
     ],
 ]) ?>

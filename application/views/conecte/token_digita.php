@@ -32,7 +32,7 @@ include APPPATH . 'views/entrada/inicio.php';
                     'label' => 'Continuar',
                     'type' => 'submit',
                     'size' => 'lg',
-                    'icon' => 'key-round',
+                    'icon' => 'key-round', 'variant' => 'success',
                     'class' => 'mt-2 w-full shadow-elev-3',
                     'attrs' => ['data-rotulo-carregando' => 'Conferindo…'],
                 ]) ?>

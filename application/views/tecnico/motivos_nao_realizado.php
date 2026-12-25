@@ -12,7 +12,7 @@ $this->load->view('tecnico/_topo', [
 ]);
 ?>
 <div class="flex flex-col gap-4">
-    <section class="rounded-xl border border-border bg-surface p-4" aria-labelledby="novo-motivo">
+    <section class="rounded-xl border border-border bg-surface shadow-elev-1 p-4" aria-labelledby="novo-motivo">
         <h2 id="novo-motivo" class="mb-3 text-label-md text-text">Novo motivo</h2>
         <form method="post" action="<?= e(site_url('tecnico/salvar_motivo_nao_realizado')) ?>" <?= js_module('formulario/padrao') ?> novalidate class="flex items-end gap-2">
             <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
@@ -30,7 +30,7 @@ $this->load->view('tecnico/_topo', [
     <?php } else { ?>
         <ul class="flex flex-col gap-2">
             <?php foreach ($motivos as $m) { ?>
-                <li class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 <?= empty($m->ativo) ? 'opacity-70' : '' ?>">
+                <li class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-3 <?= empty($m->ativo) ? 'opacity-70' : '' ?>">
                     <span class="flex min-w-0 items-center gap-2 text-body-md text-text">
                         <?= e($m->nome) ?>
                         <form method="post" action="<?= e(site_url('tecnico/' . (empty($m->ativo) ? 'reativar' : 'remover') . '_motivo_nao_realizado/' . (int) $m->idMotivo)) ?>" <?= empty($m->ativo) ? '' : 'data-confirmar="Remover este motivo? Se já foi usado, ele apenas será desativado."' ?>>

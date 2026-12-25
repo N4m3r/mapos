@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo e($titulo); ?></title>
-    <style>
+    <style nonce="<?= e(segurancaNonceAtual()) ?>">
         * {
             margin: 0;
             padding: 0;
@@ -344,6 +344,21 @@
         .location-info strong {
             color: #2d335b;
         }
+            /* antes em style="", bloqueado pela CSP */
+        .e1 { max-height: 60px; margin-bottom: 10px; }
+        .e2 { margin-top: 15px; }
+        .e3 { flex: 2; }
+        .e4 { margin-top: 10px; }
+        .e5 { background: #f9f9f9; }
+        .e6 { text-align: center; color: #666; padding: 20px; }
+        .e7 { margin: 10px 0 6px; color: #2d335b; font-size: 13px; }
+        .e8 { border: 1px solid #ddd; border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; }
+        .e9 { font-weight: bold; margin-bottom: 6px; }
+        .e10 { width: 100%; border-collapse: collapse; }
+        .e11 { padding: 3px 8px 3px 0; color: #555; width: 40%; vertical-align: top; }
+        .e12 { padding: 3px 0; vertical-align: top; }
+        .e13 { color:#999; }
+        .e14 { margin-top: 10px; font-size: 8px; color: #999; }
     </style>
     <?= js_lib('acoes') ?>
 </head>
@@ -365,7 +380,7 @@
                 <div class="company-info">
                     <?php if ($emitente) { ?>
                         <?php if ($emitente->url_logo) { ?>
-                            <img src="<?php echo html_escape($emitente->url_logo); ?>" alt="Logo" style="max-height: 60px; margin-bottom: 10px;">
+                            <img class="e1" src="<?php echo html_escape($emitente->url_logo); ?>" alt="Logo">
                         <?php } ?>
                         <div class="company-name"><?php echo html_escape($emitente->nome); ?></div>
                         <div class="company-details">
@@ -424,7 +439,7 @@
                     </div>
                     <div class="info-item">
                         <div class="info-label">Data de Entrada</div>
-                        <div class="info-value"><?php echo date('d/m/Y', strtotime($os->dataInicial)); ?></div>
+                        <div class="info-value"><?php echo e(dataBr($os->dataInicial) ?: '-'); ?></div>
                     </div>
                     <div class="info-item">
                         <div class="info-label">Status</div>
@@ -432,12 +447,12 @@
                     </div>
                     <div class="info-item">
                         <div class="info-label">Data Prevista</div>
-                        <div class="info-value"><?php echo date('d/m/Y', strtotime($os->dataFinal)); ?></div>
+                        <div class="info-value"><?php echo e(dataBr($os->dataFinal) ?: '-'); ?></div>
                     </div>
                 </div>
 
-                <div class="info-grid" style="margin-top: 15px;">
-                    <div class="info-item" style="flex: 2;">
+                <div class="e2 info-grid">
+                    <div class="e3 info-item">
                         <div class="info-label">Descrição do Produto/Serviço</div>
                         <div class="info-value"><?php echo html_escape(strip_tags($os->descricaoProduto)); ?></div>
                     </div>
@@ -450,7 +465,7 @@
             <div class="section-header">Informações do Cliente</div>
             <div class="section-content">
                 <div class="info-grid">
-                    <div class="info-item" style="flex: 2;">
+                    <div class="e3 info-item">
                         <div class="info-label">Nome</div>
                         <div class="info-value"><?php echo html_escape($cliente->nomeCliente); ?></div>
                     </div>
@@ -460,8 +475,8 @@
                     </div>
                 </div>
 
-                <div class="info-grid" style="margin-top: 10px;">
-                    <div class="info-item" style="flex: 2;">
+                <div class="e4 info-grid">
+                    <div class="e3 info-item">
                         <div class="info-label">Endereço</div>
                         <div class="info-value">
                             <?php
@@ -495,7 +510,7 @@
                     </div>
                 </div>
 
-                <div class="info-grid" style="margin-top: 10px;">
+                <div class="e4 info-grid">
                     <div class="info-item">
                         <div class="info-label">Telefone</div>
                         <div class="info-value"><?php echo e($cliente->telefone ? $cliente->telefone : 'Não informado'); ?></div>
@@ -504,7 +519,7 @@
                         <div class="info-label">Celular</div>
                         <div class="info-value"><?php echo e($cliente->celular ? $cliente->celular : 'Não informado'); ?></div>
                     </div>
-                    <div class="info-item" style="flex: 2;">
+                    <div class="e3 info-item">
                         <div class="info-label">Email</div>
                         <div class="info-value"><?php echo e($cliente->email ? $cliente->email : 'Não informado'); ?></div>
                     </div>
@@ -570,7 +585,7 @@
                                     </td>
                                 </tr>
                                 <?php if ($checkin->observacao_entrada || $checkin->observacao_saida) { ?>
-                                    <tr style="background: #f9f9f9;">
+                                    <tr class="e5">
                                         <td colspan="6">
                                             <?php if ($checkin->observacao_entrada) { ?>
                                                 <strong>Obs. Entrada:</strong> <?php echo nl2br(e($checkin->observacao_entrada)); ?><br>
@@ -585,7 +600,7 @@
                         </tbody>
                     </table>
                 <?php } else { ?>
-                    <p style="text-align: center; color: #666; padding: 20px;">Nenhum atendimento registrado para esta OS.</p>
+                    <p class="e6">Nenhum atendimento registrado para esta OS.</p>
                 <?php } ?>
             </div>
         </div>
@@ -608,15 +623,15 @@
                         if (empty($respostasPorEtapa[$etapaKey])) {
                             continue;
                         } ?>
-                        <h4 style="margin: 10px 0 6px; color: #2d335b; font-size: 13px;"><?= htmlspecialchars($rotulosEtapa[$etapaKey]) ?></h4>
+                        <h4 class="e7"><?= htmlspecialchars($rotulosEtapa[$etapaKey]) ?></h4>
                         <?php foreach ($respostasPorEtapa[$etapaKey] as $resposta) { ?>
-                            <div style="border: 1px solid #ddd; border-radius: 5px; padding: 10px 12px; margin-bottom: 10px;">
-                                <div style="font-weight: bold; margin-bottom: 6px;"><?= htmlspecialchars($resposta->formulario_nome) ?></div>
-                                <table style="width: 100%; border-collapse: collapse;">
+                            <div class="e8">
+                                <div class="e9"><?= htmlspecialchars($resposta->formulario_nome) ?></div>
+                                <table class="e10">
                                     <?php foreach ($resposta->itens as $item) { ?>
                                         <tr>
-                                            <td style="padding: 3px 8px 3px 0; color: #555; width: 40%; vertical-align: top;"><?= htmlspecialchars($item->label) ?></td>
-                                            <td style="padding: 3px 0; vertical-align: top;"><?= $item->valor !== null && $item->valor !== '' ? nl2br(htmlspecialchars($item->valor)) : '<span style="color:#999">—</span>' ?></td>
+                                            <td class="e11"><?= htmlspecialchars($item->label) ?></td>
+                                            <td class="e12"><?= $item->valor !== null && $item->valor !== '' ? nl2br(htmlspecialchars($item->valor)) : '<span class="e13">—</span>' ?></td>
                                         </tr>
                                     <?php } ?>
                                 </table>
@@ -770,7 +785,7 @@
                 <strong><?php echo e($emitente ? $emitente->nome : 'Sistema MAP-OS'); ?></strong><br>
                 Documento gerado em <?php echo date('d/m/Y \à\s H:i:s'); ?>
             </div>
-            <div class="footer-info" style="margin-top: 10px; font-size: 8px; color: #999;">
+            <div class="e14 footer-info">
                 Este documento é um registro digital de atendimento e possui valor legal conforme assinaturas digitais registradas.
             </div>
         </div>

@@ -18,7 +18,7 @@ $this->load->view('tecnico/_topo', [
 
 $fone = ! empty($cliente->celular) ? $cliente->celular : (! empty($cliente->telefone) ? $cliente->telefone : '');
 $emailCliente = ! empty($cliente->email) ? $cliente->email : '';
-$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
+$cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-elev-1';
 $classeAba = 'inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
 ?>
 <div class="flex flex-col gap-4" <?= js_module('tecnico/assinatura-solicitante') ?> data-os-id="<?= (int) $os->idOs ?>" data-url-base="<?= e(site_url('tecnico')) ?>">

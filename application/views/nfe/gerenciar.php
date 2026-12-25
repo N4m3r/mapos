@@ -121,18 +121,12 @@ $vazio = $temFiltro
 $estaticoRetorno = static fn (string $id) => new HtmlSeguro('<div id="' . $id . '" class="mt-3 flex flex-col gap-2" role="status" aria-live="polite" data-nfe-retorno></div>');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Notas fiscais</h1>
-            <p class="text-caption text-muted" aria-live="polite">
-                Acompanhe NF-e e NFS-e emitidas, baixe XML, imprima e corrija notas rejeitadas.
-                <?= e(($total === 1 ? '1 nota' : number_format((int) $total, 0, ',', '.') . ' notas') . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : '')) ?>
-            </p>
-        </div>
-        <?php if ($pode['configurar']) { ?>
-            <?= component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'outline', 'href' => site_url('nfe/configuracoes')]) ?>
-        <?php } ?>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'receipt',
+        'title' => 'Notas fiscais',
+        'subtitle' => 'Acompanhe NF-e e NFS-e emitidas, baixe XML, imprima e corrija notas rejeitadas. ' . ($total === 1 ? '1 nota' : number_format((int) $total, 0, ',', '.') . ' notas') . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : ''),
+        'actions' => $pode['configurar'] ? [component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'orange', 'href' => site_url('nfe/configuracoes')])] : [],
+    ]) ?>
 
     <?php if (isset($configNfe) && (int) $configNfe->ambiente === 2) { ?>
         <?= component('alert', ['variant' => 'warning', 'title' => 'Ambiente de homologação', 'message' => 'As notas emitidas são apenas de teste e não têm valor fiscal. Mude para produção em Configurações fiscais quando estiver pronto.']) ?>
@@ -155,7 +149,7 @@ $estaticoRetorno = static fn (string $id) => new HtmlSeguro('<div id="' . $id . 
         <?= component('input', ['name' => 'de', 'label' => 'Emissão de', 'type' => 'date', 'value' => $filtros['de'] ?? null]) ?>
         <?= component('input', ['name' => 'ate', 'label' => 'Até', 'type' => 'date', 'value' => $filtros['ate'] ?? null]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('nfe/gerenciar')]) ?>
             <?php } ?>

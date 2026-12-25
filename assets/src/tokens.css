@@ -93,6 +93,8 @@
   /* Sidebar: tokens próprios para os temas de cor (data-tema) escurecerem a
      sidebar sem mexer no menu (ver .v5-sidebar no fim do arquivo). */
   --color-sidebar: var(--mapos-sidebar-bg);
+  --color-sidebar-ativo: var(--mapos-sidebar-active-bg);
+  --color-sidebar-ativo-texto: var(--mapos-sidebar-active-text);
 
   /* Foco: o único azul do sistema. Use outline-ring, opaco: com 50% de alfa o contraste cai para cerca de 1,8:1. */
   --color-ring: var(--mapos-ring);
@@ -130,6 +132,27 @@
   --color-roxo-ink: var(--mapos-roxo-ink);
   --color-roxo-soft: var(--mapos-roxo-soft);
 
+  /*
+   * Cores das ações (botões coloridos da versão anterior; DESIGN.md "Action
+   * colors"). Fixas nos dois modos; o rótulo é -on. Valores em
+   * scripts/contraste-temas.mjs (ACOES).
+   */
+  --color-act-success: #54c795;
+  --color-act-success-on: #10281d;
+  --color-act-teal: #1b8573;
+  --color-act-teal-on: #ffffff;
+  --color-act-orange: #faa732;
+  --color-act-orange-on: #2c2b31;
+  --color-act-blue: #2b66d9;
+  --color-act-blue-on: #ffffff;
+  --color-act-dark: #363636;
+  --color-act-dark-on: #ffffff;
+  --color-act-red: #e56982;
+  --color-act-red-on: #1f1b24;
+
+  /* Degradê da marca (cabeçalho do técnico e destaques): bg-brand-grad, rótulo text-on-primary. */
+  --background-image-brand-grad: linear-gradient(135deg, var(--mapos-primary) 0%, var(--mapos-primary-pressed) 100%);
+
   /* Marca e superfícies de entrada (login, área do cliente): fixas */
   --color-canvas-dark: #1f1633;
   --color-night: #150f23;
@@ -149,7 +172,7 @@
   --color-backdrop: rgb(21 15 35 / 55%);
 
   /* Tipografia (@font-face em assets/src/fonts.css, arquivos em assets/vendor/fonts) */
-  --font-sans: "Rubik", -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-sans: "Inter", "Rubik", -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-display: "Space Grotesk", "Rubik", system-ui, sans-serif;
   --font-mono: Monaco, Menlo, "Ubuntu Mono", monospace;
 
@@ -168,44 +191,44 @@
   --text-display-large: 3.75rem;
   --text-display-large--line-height: 1.1;
   --text-display-large--font-weight: 500;
-  --text-heading-xl: 1.875rem;
-  --text-heading-xl--line-height: 1.2;
-  --text-heading-xl--font-weight: 500;
-  --text-heading-lg: 1.6875rem;
+  --text-heading-xl: 1.5rem;
+  --text-heading-xl--line-height: 1.25;
+  --text-heading-xl--font-weight: 700;
+  --text-heading-lg: 1.375rem;
   --text-heading-lg--line-height: 1.25;
-  --text-heading-lg--font-weight: 500;
-  --text-heading-md: 1.5rem;
-  --text-heading-md--line-height: 1.25;
-  --text-heading-md--font-weight: 500;
-  --text-heading-sm: 1.25rem;
-  --text-heading-sm--line-height: 1.25;
+  --text-heading-lg--font-weight: 700;
+  --text-heading-md: 1.25rem;
+  --text-heading-md--line-height: 1.3;
+  --text-heading-md--font-weight: 700;
+  --text-heading-sm: 1rem;
+  --text-heading-sm--line-height: 1.3;
   --text-heading-sm--font-weight: 600;
-  --text-body-lg: 1rem;
-  --text-body-lg--line-height: 2;
+  --text-body-lg: 0.875rem;
+  --text-body-lg--line-height: 1.6;
   --text-body-lg--font-weight: 400;
-  --text-body-strong: 1rem;
+  --text-body-strong: 0.8125rem;
   --text-body-strong--line-height: 1.5;
   --text-body-strong--font-weight: 600;
-  --text-body-md: 1rem;
+  --text-body-md: 0.8125rem;
   --text-body-md--line-height: 1.5;
   --text-body-md--font-weight: 400;
-  --text-label-md: 1rem;
+  --text-label-md: 0.8125rem;
   --text-label-md--line-height: 1.5;
   --text-label-md--font-weight: 500;
   --text-eyebrow: 0.9375rem;
   --text-eyebrow--line-height: 1.4;
   --text-eyebrow--font-weight: 500;
   --text-eyebrow--letter-spacing: 0.2px;
-  --text-button-cap: 0.875rem;
-  --text-button-cap--line-height: 1.14;
-  --text-button-cap--font-weight: 700;
-  --text-button-cap--letter-spacing: 0.2px;
-  --text-button-cap-light: 0.875rem;
-  --text-button-cap-light--line-height: 1.29;
+  --text-button-cap: 0.8125rem;
+  --text-button-cap--line-height: 1.25;
+  --text-button-cap--font-weight: 500;
+  --text-button-cap--letter-spacing: 0;
+  --text-button-cap-light: 0.8125rem;
+  --text-button-cap-light--line-height: 1.25;
   --text-button-cap-light--font-weight: 500;
-  --text-button-cap-light--letter-spacing: 0.2px;
-  --text-caption: 0.875rem;
-  --text-caption--line-height: 1.43;
+  --text-button-cap-light--letter-spacing: 0;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
   --text-caption--font-weight: 400;
   --text-micro-cap: 0.625rem;
   --text-micro-cap--line-height: 1.8;
@@ -226,7 +249,7 @@
   --radius-xl: 12px;
   --radius-xxl: 18px;
   --radius-control: 8px;
-  --radius-card: 12px;
+  --radius-card: 10px;
   --radius-pill: 9999px;
 
   /*
@@ -243,9 +266,9 @@
   --shadow-overlay: var(--mapos-shadow-overlay);
 
   /* Medidas do layout (DESIGN.md, sidebar e topbar) */
-  --spacing-sidebar: 15.75rem;
+  --spacing-sidebar: 15rem;
   --spacing-sidebar-recolhida: 4.75rem;
-  --spacing-topbar: 4rem;
+  --spacing-topbar: 3.25rem;
 }
 
 @layer base {
@@ -253,35 +276,35 @@
   :root {
     color-scheme: light;
 
-    --mapos-bg: #ffffff;
+    --mapos-bg: #f3f4f6;
     --mapos-surface: #ffffff;
-    --mapos-surface-subtle: #f6f5f9;
-    --mapos-text: #1f1633;
-    --mapos-muted: #5b5470;
-    --mapos-border: #e5e7eb;
-    --mapos-input: #8a849c;
+    --mapos-surface-subtle: #f1f3f5;
+    --mapos-text: #333333;
+    --mapos-muted: #4f5864;
+    --mapos-border: #dfe2e6;
+    --mapos-input: #7f8691;
     --mapos-field: #ffffff;
-    --mapos-disabled: #8a849c;
+    --mapos-disabled: #8a8f98;
     --mapos-disabled-bg: #e5e7eb;
-    --mapos-primary-tint: #feeee7;
-    --mapos-primary-strong: #b34d1d;
+    --mapos-primary-tint: #fff3df;
+    --mapos-primary-strong: #a85205;
 
-    /* Cor de ação do tema padrão (laranja). Os temas (data-tema) a trocam. */
-    --mapos-primary: #f37338;
-    --mapos-primary-hover: #f47e48;
-    --mapos-primary-pressed: #db6230;
-    --mapos-on-primary: #1f1633;
+    /* Cor de ação do tema padrão (laranja da versão anterior). Os temas (data-tema) a trocam. */
+    --mapos-primary: #faa732;
+    --mapos-primary-hover: #f59a1b;
+    --mapos-primary-pressed: #e08a12;
+    --mapos-on-primary: #2c2b31;
 
-    /* Sidebar: por padrão igual ao conteúdo (nenhuma mudança visual). */
-    --mapos-sidebar-bg: var(--mapos-surface);
-    --mapos-sidebar-hover: var(--mapos-surface-subtle);
-    --mapos-sidebar-text: var(--mapos-text);
-    --mapos-sidebar-muted: var(--mapos-muted);
-    --mapos-sidebar-border: var(--mapos-border);
-    --mapos-sidebar-active-bg: var(--mapos-primary-tint);
-    --mapos-sidebar-active-text: var(--mapos-primary-strong);
-    --mapos-sidebar-accent: var(--mapos-primary);
-    --mapos-sidebar-accent-ink: var(--mapos-on-primary);
+    /* Sidebar do tema padrão: menu claro, item ativo cinza-azulado. */
+    --mapos-sidebar-bg: #f3f4f6;
+    --mapos-sidebar-hover: #e4e7ea;
+    --mapos-sidebar-text: #333333;
+    --mapos-sidebar-muted: #4f5864;
+    --mapos-sidebar-border: #dfe2e6;
+    --mapos-sidebar-active-bg: #c5d1d6;
+    --mapos-sidebar-active-text: #04395b;
+    --mapos-sidebar-accent: #a85205;
+    --mapos-sidebar-accent-ink: #ffffff;
     --mapos-sidebar-ring: #3b82f6;
     --mapos-ring: #3b82f6;
 
@@ -302,7 +325,7 @@
     --mapos-roxo-ink: #6b21a8;
     --mapos-roxo-soft: #ecd9fb;
 
-    --mapos-shadow-card: none;
+    --mapos-shadow-card: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
     --mapos-shadow-overlay: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
   }
 
@@ -325,12 +348,12 @@
     --mapos-field: #1f1633;
     --mapos-disabled: rgb(255 255 255 / 45%);
     --mapos-disabled-bg: rgb(255 255 255 / 8%);
-    --mapos-primary-tint: #391f26;
-    --mapos-primary-strong: #f37338;
+    --mapos-primary-tint: #3a2725;
+    --mapos-primary-strong: #faa732;
 
-    --mapos-primary: #f37338;
-    --mapos-primary-hover: #f47e48;
-    --mapos-primary-pressed: #db6230;
+    --mapos-primary: #faa732;
+    --mapos-primary-hover: #fbb44d;
+    --mapos-primary-pressed: #e8951c;
     --mapos-on-primary: #1f1633;
 
     /* Sidebar no escuro: acompanha o conteúdo (tela inteira escura). */
@@ -529,10 +552,10 @@
 
   /* Amostra do tema padrão (Configurações): sempre o laranja, qualquer que seja o tema ativo. */
   [data-tema="padrao"] {
-    --mapos-primary: #f37338;
-    --mapos-primary-hover: #f47e48;
-    --mapos-primary-pressed: #db6230;
-    --mapos-on-primary: #1f1633;
+    --mapos-primary: #faa732;
+    --mapos-primary-hover: #f59a1b;
+    --mapos-primary-pressed: #e08a12;
+    --mapos-on-primary: #2c2b31;
   }
 
   /* Grafite escuro: paleta neutra completa, ação laranja (tela inteira). */
@@ -567,11 +590,11 @@
 
   /* Entrada: sempre a marca, qualquer que seja o tema. */
   :root[data-tema] .superficie-entrada {
-    --mapos-primary: #f37338;
-    --mapos-primary-hover: #f47e48;
-    --mapos-primary-pressed: #db6230;
+    --mapos-primary: #faa732;
+    --mapos-primary-hover: #fbb44d;
+    --mapos-primary-pressed: #e8951c;
     --mapos-on-primary: #1f1633;
-    --mapos-primary-strong: #f37338;
-    --mapos-primary-tint: #391f26;
+    --mapos-primary-strong: #faa732;
+    --mapos-primary-tint: #3a2725;
   }
 }

@@ -27,7 +27,7 @@ $atributos = [
     'id' => $id,
     'role' => in_array($variant, ['warning', 'danger'], true) ? 'alert' : 'status',
     'data-module' => $dismissible ? 'componentes/dispensavel' : null,
-    'class' => componenteClasses('flex items-start gap-3 rounded-lg border border-current/28 px-4 py-3.5 text-[0.9375rem] leading-normal', $variantes[$variant]['caixa'], $class),
+    'class' => componenteClasses('flex items-start gap-3 rounded-lg border border-current/28 px-4 py-3 text-[0.8125rem] leading-normal', $variantes[$variant]['caixa'], $class),
 ];
 ?>
 <div<?= componenteAtributos(componenteMesclarAtributos($atributos, $attrs)) ?>>

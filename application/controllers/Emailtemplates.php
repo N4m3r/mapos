@@ -127,7 +127,7 @@ class Emailtemplates extends MY_Controller
     public function editarLayout()
     {
         $this->data['menuConfiguracoes'] = 'Email';
-        $this->data['layout'] = $this->emailtemplate->getLayout();
+        $this->data['email_layout'] = $this->emailtemplate->getLayout();
         $this->data['css'] = $this->emailtemplate->getCss();
 
         $this->data['view'] = 'emails/layoutTemplate';
@@ -159,6 +159,14 @@ class Emailtemplates extends MY_Controller
      */
     public function preview()
     {
+        // E-mail só se estiliza com <style> e style="", que a CSP do painel
+        // bloqueia. A prévia abre num iframe sandbox: libera estilo e imagem,
+        // e nada mais (sem script).
+        if (! headers_sent()) {
+            header_remove('Content-Security-Policy-Report-Only');
+            header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; frame-ancestors 'self'; sandbox");
+        }
+
         $slug = $this->input->post('slug') ?: 'os';
 
         $fake = (object) [

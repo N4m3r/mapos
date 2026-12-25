@@ -51,6 +51,12 @@ class Os extends MY_Controller
             $filtros['tecnico_responsavel'] = (string) $somenteDoTecnico;
         }
         $offset = (int) $this->uri->segment(3);
+        // "Mostrar N registros" da barra da tabela (10, 25, 50 ou 100); sem escolha vale a configuração.
+        $escolhido = (int) $this->input->get('por_pagina');
+        $porPagina = in_array($escolhido, [10, 25, 50, 100], true) ? $escolhido : max(1, (int) $this->data['configuration']['per_page']);
+        // A paginação lê o tamanho da página da configuração: usa o escolhido na barra da tabela.
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $statusVisiveis = osStatusVisiveis($this->data['configuration']['os_status_list'] ?? null);
         $total = $this->os_model->contar($filtros, $statusVisiveis);
 
@@ -58,8 +64,8 @@ class Os extends MY_Controller
         $this->data['total'] = $total;
         $this->data['status_ocultos'] = ! isset($filtros['pesquisa']) && ! isset($filtros['status']) && $statusVisiveis !== null
             && array_diff(array_keys(OS_STATUS_VARIANTES), $statusVisiveis) !== [];
-        $this->data['results'] = $this->os_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset, $statusVisiveis);
-        $this->data['paginacao'] = $this->paginacao(site_url('os/gerenciar'), $total, $offset, null, $this->data['filtros']);
+        $this->data['results'] = $this->os_model->listar($filtros, $porPagina, $offset, $statusVisiveis);
+        $this->data['paginacao'] = $this->paginacao(site_url('os/gerenciar'), $total, $offset, null, $this->data['filtros'] + ($escolhido === $porPagina ? ['por_pagina' => (string) $porPagina] : []));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aOs'),
             'editar' => $this->permite('eOs'),
@@ -72,14 +78,12 @@ class Os extends MY_Controller
         $this->data['projetosFiltro'] = $this->db->table_exists('obras') ? $this->obras_model->getProjetosParaVincular() : [];
         $this->data['vinculosPorOs'] = $this->vinculosDasOs($this->data['results']);
         $this->data['statusRapidos'] = $this->permite('eOs') ? $this->statusChamadoPermitidos() : [];
-        $this->data['pode'] += ['ver' => $this->permite('vOs'), 'duplicar' => $this->permite('aOs'), 'nfe' => $this->permite('eNfe'), 'central' => $this->permite('eOs')];
+        $this->data['pode'] += ['valores' => $this->valoresVisiveis(), 'ver' => $this->permite('vOs'), 'duplicar' => $this->permite('aOs'), 'nfe' => $this->permite('eNfe'), 'central' => $this->permite('eOs')];
         $this->load->model('mapos_model');
         $this->data['texto_de_notificacao'] = $this->data['configuration']['notifica_whats'] ?? '';
         $this->data['emitente'] = $this->mapos_model->getEmitente();
 
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
-        }
+        // "Nova OS" fica no cabeçalho da página, em verde, como na versão anterior.
 
         $this->data['view'] = 'os/os';
 
@@ -262,6 +266,12 @@ class Os extends MY_Controller
         );
         $this->data['erros'] = $erros;
         $this->data += $this->dadosExtrasDoFormulario($os);
+        if ($os !== null) {
+            // Selo "Projeto > Etapa" (somente leitura) no topo da edição.
+            $this->load->model('obras_model');
+            $this->data['vinculoProjeto'] = $this->obras_model->getVinculoDaOs((int) $os->idOs);
+            $this->data['podeVerProjeto'] = $this->permite('vObras');
+        }
         // Campos com formatação do editor antigo (Trumbowyg), que sai ao salvar.
         $this->data['formatados'] = $os === null ? [] : array_values(array_filter(OS_CAMPOS_TEXTO, static fn ($campo) => osTemFormatacao($os->{$campo} ?? null)));
         $this->data['pode'] = [
@@ -406,9 +416,6 @@ class Os extends MY_Controller
         $this->data = array_merge($this->data, $this->dadosDaTela($this->data['result'], $aba));
         $this->data = array_merge($this->data, $this->dadosDoFork($this->data['result'], $aba));
 
-        if ($this->data['pode']['editar']) {
-            $this->data['topbar_acao'] = ['label' => 'Editar OS', 'icon' => 'pencil', 'href' => site_url('os/editar/' . (int) $this->data['result']->idOs)];
-        }
 
         $this->load->helper('cobranca');
 
@@ -482,9 +489,11 @@ class Os extends MY_Controller
             'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
             'pode' => [
                 'editar' => $editavel,
-                'faturar' => $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
+                'faturar' => $this->valoresVisiveis() && $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
                 'excluir' => $editavel && $this->permite('dOs'),
-                'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
+                'cobrar' => $this->valoresVisiveis() && $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
+                // Pode vir a cobrar: a tela já leva o modal, mesmo com a OS ainda sem itens.
+                'pode_cobrar' => $this->valoresVisiveis() && $this->permite('aCobranca') && ! $cobrancas,
                 'ver_cobranca' => $this->permite('vCobranca'),
                 'ver_cliente' => $this->permite('vCliente'),
                 'valores' => $this->valoresVisiveis(),
@@ -1210,11 +1219,11 @@ class Os extends MY_Controller
     private function responderTrechos(int $idOs, string $tipo, string $mensagem, int $status = 200, array $extras = []): void
     {
         $partes = match ($tipo) {
-            'produto' => ['abas', 'produtos', 'totais', 'desconto', 'pix'],
-            'servico' => ['abas', 'servicos', 'totais', 'desconto', 'pix'],
+            'produto' => ['abas', 'produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'],
+            'servico' => ['abas', 'servicos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'],
             'anexo' => ['abas', 'anexos'],
             'anotacao' => ['abas', 'anotacoes'],
-            'desconto' => ['totais', 'desconto', 'pix'],
+            'desconto' => ['totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'],
             'cobranca' => ['abas'],
             default => throw new InvalidArgumentException("Tipo de trecho desconhecido: {$tipo}"),
         };
@@ -1223,8 +1232,7 @@ class Os extends MY_Controller
             'result' => $status < 400,
             'message' => $mensagem,
             'html' => $this->partesDaTela($idOs, $partes),
-            'totais' => $this->os_model->totais($this->os_model->getById($idOs)),
-        ] + $extras);
+        ] + ($this->valoresVisiveis() ? ['totais' => $this->os_model->totais($this->os_model->getById($idOs))] : []) + $extras);
     }
 
     /*
@@ -1376,10 +1384,19 @@ class Os extends MY_Controller
         $this->responderTrechos($idOs, 'produto', 'Valor dos produtos zerado.');
     }
 
-    /** Valores (preços, totais, desconto) visíveis: técnico do painel não vê, mesmo com eOs. */
+    /**
+     * Preços e totais da OS: quem edita OS e não usa o painel do técnico
+     * (painelTecnicoOcultaValores(); o administrador sempre vê).
+     */
     private function valoresVisiveis(): bool
     {
-        return $this->permite('eOs') && ! $this->permite('vTecnicoDashboard');
+        $this->load->helper('usuarios');
+
+        return $this->permite('eOs') && ! painelTecnicoOcultaValores(
+            $this->permite('vTecnicoDashboard'),
+            (int) $this->session->userdata('permissao'),
+            (int) $this->session->userdata('id_admin')
+        );
     }
 
     /**
@@ -1524,6 +1541,7 @@ class Os extends MY_Controller
             $dados['automacao'] = [
                 'ativa' => ($override !== null && $override !== '') ? ((int) $override === 1) : ! empty($os->automacao_aprovacao),
                 'global' => (($this->data['configuration']['automacao_aprovacao_ativa'] ?? '0') === '1'),
+                'propria' => $override !== null && $override !== '',
             ];
         }
 
@@ -1791,7 +1809,7 @@ class Os extends MY_Controller
      */
     public function faturar()
     {
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs') || ! $this->valoresVisiveis()) {
             $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
 
             return;
@@ -2261,9 +2279,6 @@ class Os extends MY_Controller
 
         // Ativar menu
         $this->data['menuAtribuir'] = 'Atribuir';
-        if ($this->permission->checkPermission($this->session->userdata('permissao'), 'aOs')) {
-            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
-        }
         $this->data['view'] = 'os/atribuir_tecnico';
 
         return $this->layout();

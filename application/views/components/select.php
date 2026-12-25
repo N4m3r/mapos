@@ -12,6 +12,7 @@
  * @var string|null            $error
  * @var bool                   $required
  * @var bool                   $disabled
+ * @var string                 $label_pos   top | left (left: rótulo à esquerda em telas largas, em cima no celular)
  * @var bool                   $hide_label
  * @var string|null            $id
  * @var string                 $class
@@ -48,7 +49,7 @@ $atributos = [
     'aria-invalid' => $error !== null ? 'true' : null,
     'aria-describedby' => trim(($idAjuda ?? '') . ' ' . ($idErro ?? '')) ?: null,
     'class' => componenteClasses(
-        'block w-full rounded-sm border bg-field px-3 py-2 text-body-md text-text',
+        'block w-full rounded-sm border bg-field px-3 py-1.5 text-body-md text-text',
         // O múltiplo mantém a aparência nativa (lista com rolagem); a opção
         // marcada usa o tint do item ativo em vez do azul do sistema, e a barra
         // de rolagem usa os tokens (sem a calha clara do sistema no escuro).
@@ -62,8 +63,9 @@ $atributos = [
     ),
 ];
 ?>
-<div class="flex flex-col gap-1.5">
-    <label for="<?= e($id) ?>" class="<?= e($hide_label ? 'sr-only' : 'text-label-md text-text') ?>">
+<?php $esquerda = $label_pos === 'left' && ! $hide_label; ?>
+<div class="<?= e($esquerda ? 'flex flex-col gap-1.5 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-x-3' : 'flex flex-col gap-1.5') ?>">
+    <label for="<?= e($id) ?>" class="<?= e($hide_label ? 'sr-only' : ($esquerda ? 'text-label-md text-text sm:pt-2' : 'text-label-md text-text')) ?>">
         <?= e($label) ?><?php if ($required) { ?> <span class="text-danger-ink" aria-hidden="true">*</span><?php } ?>
     </label>
     <div class="relative">
@@ -81,6 +83,6 @@ $atributos = [
         </select>
         <?php if (! $multiple) { ?><?= icon('chevron-down', ['class' => 'pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted']) ?><?php } ?>
     </div>
-    <?php if ($help !== null) { ?><p id="<?= e($idAjuda) ?>" class="text-caption text-muted"><?= e($help) ?></p><?php } ?>
-    <?php if ($error !== null) { ?><p id="<?= e($idErro) ?>" class="flex items-start gap-1.5 text-caption text-danger-ink"><?= icon('circle-alert', ['class' => 'mt-0.5 size-4']) ?><span><?= e($error) ?></span></p><?php } ?>
+    <?php if ($help !== null) { ?><p id="<?= e($idAjuda) ?>" class="text-caption text-muted<?= $esquerda ? ' sm:col-start-2' : '' ?>"><?= e($help) ?></p><?php } ?>
+    <?php if ($error !== null) { ?><p id="<?= e($idErro) ?>" class="flex items-start gap-1.5 text-caption text-danger-ink<?= $esquerda ? ' sm:col-start-2' : '' ?>"><?= icon('circle-alert', ['class' => 'mt-0.5 size-4']) ?><span><?= e($error) ?></span></p><?php } ?>
 </div>

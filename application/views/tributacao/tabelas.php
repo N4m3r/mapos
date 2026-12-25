@@ -10,13 +10,7 @@ $hash = e($this->security->get_csrf_hash());
 $data = static fn ($valor, string $formato = 'd/m/Y') => $valor ? date($formato, strtotime((string) $valor)) : '-';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Tabelas da Reforma Tributária</h1>
-            <p class="text-caption text-muted">Códigos oficiais usados nas notas (CST, cClassTrib, crédito presumido e NFS-e). Atualize quando o governo publicar uma nova versão.</p>
-        </div>
-        <?= component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'ghost', 'href' => site_url('nfe/configuracoes')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'percent', 'title' => 'Tabelas da Reforma Tributária', 'subtitle' => 'Códigos oficiais usados nas notas (CST, cClassTrib, crédito presumido e NFS-e). Atualize quando o governo publicar uma nova versão.', 'actions' => [component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'dark', 'href' => site_url('nfe/configuracoes')])]]) ?>
 
     <?php if (! empty($oficiais)) { ?>
         <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="titulo-oficiais">

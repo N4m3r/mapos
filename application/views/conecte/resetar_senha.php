@@ -14,7 +14,7 @@ include APPPATH . 'views/entrada/inicio.php';
 ?>
     <main class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6 lg:py-12">
         <section class="superficie-entrada w-full rounded-xxl border border-hairline-violet bg-night p-6 text-text sm:p-8" aria-labelledby="titulo-recuperar">
-            <h1 id="titulo-recuperar" class="font-display text-heading-md text-text">Esqueceu a senha?</h1>
+            <h1 id="titulo-recuperar" class="font-display text-heading-md text-text">Recuperar Senha do Sistema</h1>
             <p class="mt-2 text-body-md text-muted">Informe o e-mail do cadastro. Enviamos um link e um código para criar uma senha nova, válidos por 1 hora.</p>
 
             <?php if (! empty($erro)) { ?>
@@ -32,14 +32,10 @@ include APPPATH . 'views/entrada/inicio.php';
                     'placeholder' => 'voce@email.com.br',
                     'attrs' => ['autofocus' => true, 'inputmode' => 'email', 'maxlength' => 100, 'data-msg-vazio' => 'Informe o e-mail.', 'data-msg-invalido' => 'Informe um e-mail válido.'],
                 ]) ?>
-                <?= component('button', [
-                    'label' => 'Enviar instruções',
-                    'type' => 'submit',
-                    'size' => 'lg',
-                    'icon' => 'mail',
-                    'class' => 'mt-2 w-full shadow-elev-3',
-                    'attrs' => ['data-rotulo-carregando' => 'Enviando…'],
-                ]) ?>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <?= component('button', ['label' => 'Enviar', 'type' => 'submit', 'icon' => 'mail', 'variant' => 'success', 'class' => 'shadow-elev-3', 'attrs' => ['data-rotulo-carregando' => 'Enviando…']]) ?>
+                    <?= component('button', ['label' => 'Acessar', 'icon' => 'log-in', 'variant' => 'ghost', 'href' => site_url('mine')]) ?>
+                </div>
             </form>
 
             <p class="mt-6 text-body-md">

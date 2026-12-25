@@ -22,20 +22,18 @@ $atalhos = [
     ['rh/jornadas', 'Jornadas', 'history', 0, true],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8">
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none">
     <?php $this->load->view('rh/_subnav', ['ativo' => 'painel']); ?>
 
-    <header>
-        <h1 class="font-display text-heading-xl text-text">RH — Painel</h1>
-        <p class="text-caption text-muted">O que precisa de ação hoje. Toque em um quadro para abrir a lista já filtrada.</p>
-    </header>
+    <?= component('page-header', ['title' => 'RH — Painel', 'subtitle' => 'O que precisa de ação hoje. Toque em um quadro para abrir a lista já filtrada.', 'icon' => 'chart-column']) ?>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <?php foreach ($kpis as $k) { ?>
             <?php if (! $k['mostrar']) {
                 continue;
             } ?>
             <?= component('kpi-card', [
+                'flat' => true,
                 'label' => $k['rotulo'],
                 'value' => $k['valor'],
                 'icon' => $k['icone'],
@@ -45,6 +43,7 @@ $atalhos = [
             ]) ?>
         <?php } ?>
         <?= component('kpi-card', [
+                'flat' => true,
             'label' => 'Colaboradores ativos',
             'value' => (int) $total_colaboradores,
             'icon' => 'users',

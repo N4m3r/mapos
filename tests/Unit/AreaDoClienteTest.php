@@ -229,17 +229,16 @@ final class AreaDoClienteTest extends MaposTestCase
         $this->semScriptInline($html);
         $this->assertStringContainsString('<html lang="pt-br" class="dark" data-tema-modo="escuro" data-tema-fixo="1">', $html, 'Segue o modo de cor das Configurações e fica na marca (sem a cor do tema do painel).');
         $this->assertStringContainsString('assets/js/tema.js', $html);
-        $this->assertStringContainsString('<header class="bg-canvas-dark text-on-dark">', $html, 'Top Nav escura.');
+        $this->assertStringContainsString('bg-canvas-dark text-on-dark', $html, 'Barra de topo escura.');
         $this->assertMatchesRegularExpression('#<nav class="fixed inset-x-0 bottom-0[^"]*lg:hidden" aria-label="Área do cliente">#', $html, 'tabbar-mobile no celular.');
-        $this->assertSame(2, preg_match_all('#href="http://mapos.test/index.php/mine/painel"\s+class="relative#', $html), 'Início na Top Nav e na tabbar.');
-        $this->assertSame(2, substr_count($html, 'aria-current="page"'), 'O item ativo nos dois menus.');
-        $this->assertMatchesRegularExpression('#<nav class="ml-2 hidden lg:block"#', $html, 'Top Nav a partir de lg; abaixo, a tabbar.');
-        $this->assertDoesNotMatchRegularExpression('#rounded-md px-3(?! whitespace-nowrap)[^"]*text-on-dark-muted#', $html, 'Rótulos da Top Nav numa linha só.');
-        $this->assertStringNotContainsString('>Ordens de serviço</a>', $html, 'Top Nav com os rótulos curtos.');
+        $this->assertStringContainsString('<aside class="fixed inset-y-0 left-0 z-30 hidden w-60', $html, 'Menu lateral escuro a partir de lg; abaixo, a tabbar.');
+        $this->assertSame(2, substr_count($html, 'aria-current="page"'), 'O item ativo no menu lateral e na tabbar.');
+        $this->assertStringContainsString('<span class="truncate">Ordens de Serviço</span>', $html, 'Menu lateral com os rótulos da versão anterior.');
+        $this->assertStringContainsString('<span class="truncate">Relatório de Atendimento</span>', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/mine/sair"', $html);
         $this->assertStringNotContainsString('login/sair', $html, 'Sair da área do cliente, não do painel.');
-        $this->assertSame(2, substr_count($html, 'bg-primary text-on-primary text-button-cap'), 'Só "Abrir OS" é button-primary (texto e só ícone).');
-        $this->assertStringContainsString('Olá, Ana', $html);
+        $this->assertSame(1, substr_count($html, 'bg-primary text-on-primary text-button-cap'), 'Só "Abrir OS" é button-primary.');
+        $this->assertStringContainsString('Ordens de Serviço', $html, 'Atalhos coloridos do painel.');
         $this->assertStringContainsString('Nenhuma ordem de serviço ainda', $html);
     }
 
@@ -327,7 +326,7 @@ final class AreaDoClienteTest extends MaposTestCase
 
         $this->semScriptInline($html);
         $this->assertStringNotContainsString($xss, $html);
-        $this->assertStringContainsString('OS #7', $html);
+        $this->assertStringContainsString('Ordem de Serviço #7', $html);
         $this->assertStringContainsString('Em Andamento', $html);
         $this->assertStringContainsString('R$ 150,00', $html);
         $this->assertStringNotContainsString('trash-2', $html, 'Sem as ações de edição do painel.');

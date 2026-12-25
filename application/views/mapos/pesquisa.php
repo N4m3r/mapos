@@ -39,6 +39,7 @@ $grupos = [
             ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => component('link', ['label' => 'OS #' . (int) $o->idOs, 'href' => site_url('os/visualizar/' . (int) $o->idOs), 'class' => 'font-medium'])],
             ['label' => 'Equipamento', 'class' => 'min-w-32 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto, 60) ?: '—'],
             ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($o) => dataBr($o->dataInicial)],
+            ['label' => 'Defeito', 'class' => 'min-w-32 [overflow-wrap:anywhere]', 'hide_until' => 'xl', 'render' => fn ($o) => osTextoCurto($o->defeito ?? '', 60) ?: '—'],
             ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))],
             ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => array_filter([
                 $acao('Ver OS #' . (int) $o->idOs, 'eye', 'os/visualizar/' . (int) $o->idOs),
@@ -79,12 +80,7 @@ $visiveis = array_filter($grupos, static fn (string $chave) => $pode[$chave], AR
 $total = array_sum(array_map(static fn (array $g) => count($g['linhas']), $visiveis));
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Busca</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e($termo === '' ? 'Procure clientes, OS, produtos e serviços.' : ($total === 0 ? 'Nada encontrado para “' . $termo . '”.' : ($total === 1 ? '1 resultado' : $total . ' resultados') . ' para “' . $termo . '”.')) ?>
-        </p>
-    </header>
+    <?= component('page-header', ['icon' => 'search', 'title' => 'Busca', 'subtitle' => ($termo === '' ? 'Procure clientes, OS, produtos e serviços.' : ($total === 0 ? 'Nada encontrado para “' . $termo . '”.' : ($total === 1 ? '1 resultado' : $total . ' resultados') . ' para “' . $termo . '”.'))]) ?>
 
     <form method="get" action="<?= e(site_url('mapos/pesquisar')) ?>" role="search" aria-label="Buscar no sistema" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <?= component('input', [

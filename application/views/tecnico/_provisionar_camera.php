@@ -21,7 +21,7 @@ foreach (($cftv_nvrs ?? []) as $n) {
     $opcoesNvrs[(string) (int) $n->idPonto] = $n->identificacao . ' · ' . $n->ip . (! empty($n->local) ? ' — ' . $n->local : '');
 }
 ?>
-<section class="flex items-center gap-3 rounded-xl border border-border bg-surface p-4" <?= $podeLer ? js_module('tecnico/provisionar-camera') : '' ?>>
+<section class="flex items-center gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4" <?= $podeLer ? js_module('tecnico/provisionar-camera') : '' ?>>
     <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-text"><?= icon('qr-code', ['class' => 'size-6']) ?></span>
     <div class="min-w-0 flex-1">
         <h2 class="text-label-md text-text">Configurar câmera pelo QR</h2>

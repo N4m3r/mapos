@@ -18,7 +18,7 @@ export default async function iniciar(raiz) {
         .catch(() => dizer('Câmera indisponível'));
 
     const facial = await carregarFacial(raiz.dataset.siteBase ?? siteBase);
-    const ok = facial ? await facial.init(raiz.dataset.modelosUrl, 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model') : false;
+    const ok = facial ? await facial.init(raiz.dataset.modelosUrl, new URL('../../../vendor/face-api/model', import.meta.url).href) : false;
     if (!ok) {
         dizer('Modelos faciais indisponíveis (sem conexão e sem arquivos locais em assets/models/face)');
         return;

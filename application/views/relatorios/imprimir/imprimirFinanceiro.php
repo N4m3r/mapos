@@ -2,7 +2,7 @@
 $totalReceita = 0;
 $totalDespesa = 0;
 foreach ($lancamentos as $l) {
-    $valor = $l->valor_desconto != 0 ? $l->valor_desconto : $l->valor;
+    $valor = financeiroLiquido($l);
     if ($l->tipo == 'receita') {
         $totalReceita += $valor;
     } else {
@@ -32,9 +32,9 @@ $this->load->view('relatorios/imprimir/partes/inicio', ['tituloDoc' => 'Relatór
                     <td class="rel-td"><?= e($l->tipo) ?></td>
                     <td class="rel-td">R$ <?= number_format($l->valor, 2, ',', '.') ?></td>
                     <td class="rel-td"><?= e(($l->tipo_desconto == 'real' ? 'R$ ' : '') . number_format($l->desconto, 2, ',', '.') . ($l->tipo_desconto == 'porcento' ? ' %' : '')) ?></td>
-                    <td class="rel-td">R$ <?= number_format($l->valor_desconto != 0 ? $l->valor_desconto : $l->valor, 2, ',', '.') ?></td>
+                    <td class="rel-td">R$ <?= number_format(financeiroLiquido($l), 2, ',', '.') ?></td>
                     <td class="rel-td"><?= e(date('d/m/Y', strtotime($l->data_vencimento))) ?></td>
-                    <td class="rel-td"><?= e(date('d/m/Y', strtotime($l->data_pagamento))) ?></td>
+                    <td class="rel-td"><?= e($l->baixado == 1 && ! empty($l->data_pagamento) ? date('d/m/Y', strtotime($l->data_pagamento)) : '—') ?></td>
                     <td class="rel-td"><?= e($l->forma_pgto) ?></td>
                     <td class="rel-td"><?= e($l->baixado == 1 ? 'Pago' : 'Pendente') ?></td>
                 </tr>

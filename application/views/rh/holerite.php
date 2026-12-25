@@ -16,20 +16,17 @@ $csrf = new HtmlSeguro('<input type="hidden" name="' . e($this->security->get_cs
 $ocultos = new HtmlSeguro('<input type="hidden" name="colaborador_id" value="' . (int) $colaborador->id . '"><input type="hidden" name="competencia" value="' . e($competencia) . '">');
 $cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('colaborador/competencia') ?> data-url-base="<?= e(site_url('rh/holerite/' . (int) $colaborador->id)) ?>">
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('colaborador/competencia') ?> data-url-base="<?= e(site_url('rh/holerite/' . (int) $colaborador->id)) ?>">
     <?php $this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'folha']); ?>
     <?php $this->load->view('rh/_migalha', ['atual' => 'Holerite de ' . $colaborador->nome]); ?>
 
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Holerite: <?= e($colaborador->nome) ?></h1>
-        <p class="text-caption text-muted">Competência <?= e(date('m/Y', strtotime($competencia . '-01'))) ?>. Gere o holerite pelo sistema ou anexe o PDF da contabilidade e libere para o colaborador.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Holerite: ' . ($colaborador->nome), 'subtitle' => 'Competência ' . (date('m/Y', strtotime($competencia . '-01'))) . '. Gere o holerite pelo sistema ou anexe o PDF da contabilidade e libere para o colaborador.', 'icon' => 'receipt']) ?>
 
     <div class="flex flex-wrap items-end justify-between gap-3">
         <?= component('input', ['name' => 'competencia_nav', 'id' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-competencia' => '']]) ?>
         <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Pré-visualizar PDF', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?= component('button', ['label' => 'Gerar e liberar para o colaborador', 'icon' => 'send', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'gerar-liberar']]) ?>
+            <?= component('button', ['label' => 'Pré-visualizar PDF', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('rh/holeritePdf/' . (int) $colaborador->id . '/' . $competencia), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+            <?= component('button', ['label' => 'Gerar e liberar para o colaborador', 'icon' => 'send', 'variant' => 'success', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'gerar-liberar']]) ?>
         </div>
     </div>
 
@@ -88,14 +85,14 @@ $cartao = 'flex flex-col gap-3 rounded-xl border border-border bg-surface p-4';
                 <?= component('textarea', ['name' => 'observacao', 'id' => 'hol-obs', 'label' => 'Observação', 'rows' => 2, 'value' => $holerite ? (string) $holerite->observacao : '']) ?>
                 <?= component('checkbox', ['name' => 'liberar_colaborador', 'id' => 'hol-liberar', 'label' => 'Liberar para o colaborador ao salvar', 'value' => '1', 'checked' => $liberado, 'help' => 'Marcado: o colaborador passa a ver este holerite na área dele. Desmarcado: fica guardado só para o RH.']) ?>
                 <div class="flex flex-wrap gap-2">
-                    <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit']) ?>
+                    <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit']) ?>
                     <?php if ($holerite) { ?><?= component('button', ['label' => 'Remover', 'variant' => 'danger', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'remover-holerite']]) ?><?php } ?>
                 </div>
             </form>
         </section>
     </div>
 
-    <div><?= component('button', ['label' => $rh_voltar_rotulo ?? 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => (string) ($rh_voltar_url ?? site_url('rh/ficha/' . (int) $colaborador->id))]) ?></div>
+    <div><?= component('button', ['label' => $rh_voltar_rotulo ?? 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => (string) ($rh_voltar_url ?? site_url('rh/ficha/' . (int) $colaborador->id))]) ?></div>
 </div>
 
 <?= component('modal-confirm', ['id' => 'gerar-liberar', 'title' => 'Gerar e liberar?', 'message' => 'Gera o holerite e libera para o colaborador ver na área dele.', 'confirm_label' => 'Gerar e liberar', 'confirm_attrs' => ['form' => 'form-gerar-liberar']]) ?>

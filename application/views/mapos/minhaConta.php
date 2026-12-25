@@ -15,79 +15,109 @@ $dados = array_filter([
     'Nome' => (string) $usuario->nome,
     'E-mail' => (string) $usuario->email,
     'Telefone' => (string) $usuario->telefone,
+    'Celular' => (string) ($usuario->celular ?? ''),
     'Nível de acesso' => (string) $usuario->permissao,
     'Acesso expira em' => dataBr($usuario->dataExpiracao) ?: 'Sem data de expiração',
 ], static fn ($valor) => trim($valor) !== '');
 $errosDeCampo = $erros;
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Minha conta</h1>
-        <p class="text-caption text-muted">Seus dados, a foto e a senha de acesso ao sistema.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'circle-user', 'title' => 'Minha Conta', 'subtitle' => 'Seus dados, foto, aparência do painel, senha e verificação em duas etapas.']) ?>
 
     <?php if ($errosDeCampo !== []) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => count($errosDeCampo) === 1 ? 'Confira o campo destacado.' : 'Confira os ' . count($errosDeCampo) . ' campos destacados.']) ?>
     <?php } ?>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-dados">
-            <h2 id="secao-dados" class="text-heading-sm text-text">Meus dados</h2>
-
-            <div class="mt-4 flex items-center gap-4">
+    <div class="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <section class="<?= e($caixa) ?> self-start" aria-labelledby="secao-dados">
+            <h2 id="secao-dados" class="sr-only">Meus dados</h2>
+            <div class="flex flex-col items-center gap-1 text-center">
                 <?php if ($tem_foto) { ?>
                     <img src="<?= e($avatar) ?>" alt="Sua foto" class="size-24 shrink-0 rounded-full border border-border object-cover">
                 <?php } else { ?>
                     <span class="inline-flex size-24 shrink-0 items-center justify-center rounded-full bg-accent-violet-mid font-display text-heading-lg text-on-dark" aria-hidden="true"><?= e(layoutIniciais((string) $usuario->nome)) ?></span>
                 <?php } ?>
                 <?php if ($pode_foto) { ?>
-                    <?= component('button', ['label' => $tem_foto ? 'Trocar foto' : 'Enviar foto', 'icon' => 'image', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'trocar-foto']]) ?>
+                    <?= component('button', ['label' => $tem_foto ? 'Trocar foto' : 'Enviar foto', 'icon' => 'camera', 'variant' => 'teal', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'trocar-foto']]) ?>
                 <?php } ?>
+                <p class="mt-2 text-heading-sm font-semibold text-text [overflow-wrap:anywhere]"><?= e((string) $usuario->nome) ?></p>
+                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e((string) $usuario->email) ?></p>
+                <?= component('pill-status', ['label' => (string) $usuario->permissao, 'variant' => 'neutral', 'dot' => false]) ?>
             </div>
-
-            <dl class="mt-5 flex flex-col gap-3">
-                <?php foreach ($dados as $rotulo => $valor) { ?>
-                    <div>
-                        <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
-                        <dd class="text-body-md [overflow-wrap:anywhere] text-text"><?= e($valor) ?></dd>
+            <dl class="mt-4 divide-y divide-border border-t border-border">
+                <?php foreach (array_diff_key($dados, ['Nome' => 1, 'E-mail' => 1, 'Nível de acesso' => 1]) as $rotulo => $valor) { ?>
+                    <div class="flex items-center justify-between gap-3 py-2">
+                        <dt class="text-caption font-medium text-text"><?= e($rotulo) ?></dt>
+                        <dd class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($valor) ?></dd>
                     </div>
                 <?php } ?>
+                <div class="flex items-center justify-between gap-3 py-2">
+                    <dt class="text-caption font-medium text-text">Verificação em duas etapas</dt>
+                    <dd><?= component('pill-status', ['label' => $dois_fatores_ativo ? 'Ativa' : 'Desativada', 'variant' => $dois_fatores_ativo ? 'success' : 'warning']) ?></dd>
+                </div>
             </dl>
         </section>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-2fa">
-            <div class="flex flex-wrap items-center gap-2">
-                <h2 id="secao-2fa" class="text-heading-sm text-text">Autenticação em dois fatores</h2>
-                <?= component('pill-status', ['label' => $dois_fatores_ativo ? 'Ativada' : 'Desativada', 'variant' => $dois_fatores_ativo ? 'success' : 'neutral']) ?>
+        <div class="flex min-w-0 flex-col gap-4">
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-aparencia" data-conta-aparencia>
+            <h2 id="secao-aparencia" class="text-heading-sm text-text">Aparência</h2>
+            <p class="mt-0.5 text-caption text-muted">Vale só para você. É o mesmo que o botão de modo e a cor do tema no topo.</p>
+            <div class="mt-4 grid sm:grid-cols-3 gap-2" role="group" aria-label="Modo de cor do painel">
+                <?php foreach (['claro' => ['Claro', 'sun'], 'escuro' => ['Escuro', 'moon'], 'sistema' => ['Como o sistema', 'monitor']] as $modo => [$rotulo, $icone]) { ?>
+                    <?= component('button', [
+                        'label' => $rotulo,
+                        'icon' => $icone,
+                        'variant' => 'outline',
+                        'class' => 'w-full aria-pressed:bg-surface-subtle aria-pressed:font-semibold aria-pressed:text-text',
+                        'attrs' => ['data-tema-escolher' => $modo, 'aria-pressed' => 'false'],
+                    ]) ?>
+                <?php } ?>
             </div>
-            <p class="mt-0.5 text-caption text-muted">Além da senha, o login pede um código do aplicativo autenticador no seu celular.</p>
-            <div class="mt-4"><?= component('button', ['label' => $dois_fatores_ativo ? 'Gerenciar' : 'Configurar', 'icon' => 'shield-check', 'variant' => 'outline', 'href' => site_url('mapos/doisFatores')]) ?></div>
+            <p class="mt-4 text-label-md text-text">Cor do tema</p>
+            <div class="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="Cor do tema">
+                <?php foreach (temaCoresRotulos() as $cor => $rotulo) { ?>
+                    <button type="button" data-tema-cor-escolher="<?= e($cor) ?>" aria-pressed="false" aria-label="<?= e($rotulo) ?>" title="<?= e($rotulo) ?>" class="group inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-text">
+                        <span data-tema="<?= e($cor) ?>" class="inline-flex size-6 items-center justify-center rounded-full bg-primary text-on-primary"><?= icon('check', ['class' => 'size-3.5 opacity-0 group-aria-pressed:opacity-100']) ?></span>
+                    </button>
+                <?php } ?>
+            </div>
         </section>
 
+            <div class="grid gap-4 xl:grid-cols-2">
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-senha">
             <h2 id="secao-senha" class="text-heading-sm text-text">Alterar minha senha</h2>
             <p class="mt-0.5 text-caption text-muted">A nova senha precisa de pelo menos 8 caracteres.</p>
 
             <form method="post" action="<?= e(site_url('mapos/alterarSenha')) ?>" novalidate class="mt-4 flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
                 <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
-                <?= component('input', [
-                    'name' => 'oldSenha',
-                    'label' => 'Senha atual',
-                    'type' => 'password',
-                    'required' => true,
-                    'autocomplete' => 'current-password',
-                    'error' => $errosDeCampo['oldSenha'] ?? null,
-                    'attrs' => ['maxlength' => 72, 'data-msg-vazio' => 'Informe a senha atual.'],
-                ]) ?>
-                <?= component('input', [
-                    'name' => 'novaSenha',
-                    'label' => 'Nova senha',
-                    'type' => 'password',
-                    'required' => true,
-                    'autocomplete' => 'new-password',
-                    'error' => $errosDeCampo['novaSenha'] ?? null,
-                    'attrs' => ['minlength' => 8, 'maxlength' => 72, 'data-msg-vazio' => 'Crie uma senha nova.', 'data-msg-invalido' => 'A senha precisa de pelo menos 8 caracteres.'],
-                ]) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <?= component('input', [
+                        'name' => 'oldSenha',
+                        'label' => 'Senha atual',
+                        'type' => 'password',
+                        'required' => true,
+                        'autocomplete' => 'current-password',
+                        'error' => $errosDeCampo['oldSenha'] ?? null,
+                        'attrs' => ['maxlength' => 72, 'data-msg-vazio' => 'Informe a senha atual.'],
+                    ]) ?>
+                    <?= component('button', ['label' => 'Mostrar senha', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'class' => 'mt-7', 'attrs' => ['data-mostrar-senha' => 'campo-oldSenha', 'aria-controls' => 'campo-oldSenha', 'aria-pressed' => 'false']]) ?>
+                </div>
+                <div <?= js_module('usuarios/forca-senha') ?>>
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                        <?= component('input', [
+                            'name' => 'novaSenha',
+                            'label' => 'Nova senha',
+                            'type' => 'password',
+                            'required' => true,
+                            'autocomplete' => 'new-password',
+                            'error' => $errosDeCampo['novaSenha'] ?? null,
+                            'attrs' => ['data-forca-senha' => true, 'minlength' => 8, 'maxlength' => 72, 'data-msg-vazio' => 'Crie uma senha nova.', 'data-msg-invalido' => 'A senha precisa de pelo menos 8 caracteres.'],
+                        ]) ?>
+                        <?= component('button', ['label' => 'Mostrar senha', 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'class' => 'mt-7', 'attrs' => ['data-mostrar-senha' => 'campo-novaSenha', 'aria-controls' => 'campo-novaSenha', 'aria-pressed' => 'false']]) ?>
+                    </div>
+                    <progress class="mt-1 h-1.5 w-full" max="4" value="0" data-forca-barra aria-label="Segurança da senha digitada"></progress>
+                    <p class="mt-1 text-caption text-muted" data-forca-texto aria-live="polite">Mínimo de 8 caracteres. Misture letras, números e símbolos.</p>
+                </div>
                 <?= component('input', [
                     'name' => 'confirmarSenha',
                     'label' => 'Repita a nova senha',
@@ -98,28 +128,55 @@ $errosDeCampo = $erros;
                     'attrs' => ['maxlength' => 72, 'data-msg-vazio' => 'Repita a senha nova para confirmar.'],
                 ]) ?>
                 <div class="flex sm:justify-end">
-                    <?= component('button', ['label' => 'Alterar senha', 'icon' => 'key-round', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+                    <?= component('button', ['label' => 'Alterar senha', 'icon' => 'key-round', 'variant' => 'blue', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
                 </div>
             </form>
         </section>
-
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-2fa">
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 id="secao-2fa" class="text-heading-sm text-text">Autenticação em dois fatores</h2>
+                <?= component('pill-status', ['label' => $dois_fatores_ativo ? 'Ativada' : 'Desativada', 'variant' => $dois_fatores_ativo ? 'success' : 'neutral']) ?>
+            </div>
+            <p class="mt-0.5 text-caption text-muted">Além da senha, o login pede um código do aplicativo autenticador no seu celular.</p>
+            <?php if ($dois_fatores_ativo) { ?>
+                <p class="mt-3 text-body-md text-text">Códigos de recuperação restantes: <strong class="font-semibold"><?= e((string) (int) ($codigos_restantes ?? 0)) ?></strong></p>
+                <?php if ((int) ($codigos_restantes ?? 0) <= 3) { ?>
+                    <div class="mt-3"><?= component('alert', ['variant' => 'warning', 'message' => 'Restam poucos códigos de recuperação. Gere novos.']) ?></div>
+                <?php } ?>
+            <?php } ?>
+            <div class="mt-4"><?= component('button', ['label' => $dois_fatores_ativo ? 'Gerenciar' : 'Configurar', 'icon' => 'shield-check', 'variant' => $dois_fatores_ativo ? 'dark' : 'success', 'href' => site_url('mapos/doisFatores')]) ?></div>
+        </section>
+            </div>
         <?php $acessosRecentes = $acessosRecentes ?? []; ?>
-        <section class="<?= e($caixa) ?> lg:col-span-2" aria-labelledby="secao-acessos">
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-acessos">
             <h2 id="secao-acessos" class="text-heading-sm text-text">Acessos recentes</h2>
             <p class="mt-0.5 text-caption text-muted">Os últimos logins da sua conta. Se algum não foi você, troque a senha.</p>
             <?php if ($acessosRecentes === []) { ?>
                 <p id="acessosVazio" class="mt-4 text-body-md text-muted">Nenhum acesso registrado ainda.</p>
             <?php } else { ?>
-                <ul class="mt-4 flex flex-col divide-y divide-border">
-                    <?php foreach ($acessosRecentes as $acesso) { ?>
-                        <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-body-md text-text">
-                            <span><?= e(dataBr((string) $acesso->data)) ?> às <?= e(substr((string) $acesso->hora, 0, 5)) ?></span>
-                            <span class="text-caption text-muted"><?= e((string) $acesso->ip) ?></span>
-                        </li>
-                    <?php } ?>
-                </ul>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left text-body-md">
+                        <thead>
+                            <tr class="border-b border-border bg-surface-subtle text-caption font-semibold uppercase text-muted">
+                                <th scope="col" class="px-3 py-2">Data</th>
+                                <th scope="col" class="px-3 py-2">Hora</th>
+                                <th scope="col" class="px-3 py-2">IP</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border text-text">
+                            <?php foreach ($acessosRecentes as $acesso) { ?>
+                                <tr>
+                                    <td class="px-3 py-2 tabular-nums"><?= e(dataBr((string) $acesso->data)) ?></td>
+                                    <td class="px-3 py-2 tabular-nums"><?= e(substr((string) $acesso->hora, 0, 5)) ?></td>
+                                    <td class="px-3 py-2 tabular-nums text-muted"><?= e((string) $acesso->ip) ?></td>
+                                </tr>
+                            <?php } ?>
+                        </tbody>
+                    </table>
+                </div>
             <?php } ?>
         </section>
+        </div>
     </div>
 </div>
 

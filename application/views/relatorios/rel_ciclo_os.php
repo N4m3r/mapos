@@ -29,10 +29,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $clienteId = (string) ($filtro['cliente'] ?? '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorios/ciclo-os') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Ciclo e faturamento das OS</h1>
-        <p class="text-caption text-muted">Orçamentos por período: veja quanto tempo leva da abertura à aprovação, ao aceite e à nota fiscal.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'chart-column', 'title' => 'Ciclo e faturamento das OS', 'subtitle' => 'Orçamentos por período: veja quanto tempo leva da abertura à aprovação, ao aceite e à nota fiscal.']) ?>
 
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-filtro">
         <h2 id="secao-filtro" class="sr-only">Filtros</h2>

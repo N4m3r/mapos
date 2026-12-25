@@ -13,19 +13,21 @@
  * @var bool         $disponivel   coluna data_agendamento existe
  * @var list<object> $semData      OS com técnico e sem data
  */
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('agenda/agenda') ?>
      data-eventos="<?= e(site_url('agenda/eventos')) ?>"
      data-mover="<?= e(site_url('agenda/mover')) ?>"
      data-editavel="<?= $podeEditar ? 'true' : 'false' ?>">
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Agenda da equipe</h1>
-            <p class="text-caption text-muted">Visão semanal das OS de cada técnico<?= $podeEditar ? '. Arraste uma OS para outro horário para reagendar.' : '.' ?></p>
-        </div>
-        <?= component('button', ['label' => 'Painel de SLA', 'icon' => 'history', 'variant' => 'outline', 'href' => site_url('sla')]) ?>
-    </header>
+    <?= component('page-header', [
+        'title' => 'Agenda da equipe',
+        'icon' => 'calendar',
+        'subtitle' => 'Visão semanal das OS de cada técnico' . ($podeEditar ? '. Arraste uma OS para outro horário para reagendar.' : '.'),
+        'actions' => array_values(array_filter([
+            $podeEditar ? component('button', ['label' => 'Atribuir / agendar OS', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('os/atribuir')]) : null,
+            component('button', ['label' => 'Painel de SLA', 'icon' => 'history', 'variant' => 'teal', 'href' => site_url('sla')]),
+        ])),
+    ]) ?>
 
     <?php if (! $disponivel) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'O campo de agendamento ainda não existe no banco. Rode as migrations (Configurações > Atualizar banco de dados).']) ?>

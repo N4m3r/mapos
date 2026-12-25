@@ -7,6 +7,8 @@
  * @var array        $kpis       Sla_model::indicadores()
  * @var list<object> $lista
  * @var array        $filtros    tecnico, contrato, prioridade, situacao
+ * @var array|null   $paginacao  props do componente pagination
+ * @var array        $busca      q, por_pagina (barra do data-table)
  * @var bool         $disponivel
  * @var list<object> $tecnicos
  * @var list<object> $contratos
@@ -35,32 +37,31 @@ $prazo = static fn ($data, $situacao) => $data ? [date('d/m H:i', strtotime((str
 $temFiltro = array_filter($filtros) !== [];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Painel de SLA</h1>
-            <p class="text-caption text-muted">Prazos de resposta e solução das OS com contrato. Clique num indicador para filtrar a lista.</p>
-        </div>
-        <?= component('button', ['label' => 'Agenda da equipe', 'icon' => 'history', 'variant' => 'outline', 'href' => site_url('agenda')]) ?>
-    </header>
+    <?= component('page-header', [
+        'title' => 'Painel de SLA',
+        'icon' => 'history',
+        'subtitle' => 'Prazos de resposta e solução das OS com contrato. Clique num indicador para filtrar a lista.',
+        'actions' => [component('button', ['label' => 'Agenda da equipe', 'icon' => 'calendar', 'variant' => 'teal', 'href' => site_url('agenda')])],
+    ]) ?>
 
     <?php if (! $disponivel) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'Os campos de SLA ainda não existem no banco. Rode as migrations (Configurações > Atualizar banco de dados).']) ?>
     <?php } ?>
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <?= component('kpi-card', ['label' => 'OS abertas com SLA', 'value' => (int) $kpis['abertas'], 'icon' => 'file-text', 'href' => $link(null), 'caption' => $filtros['situacao'] === null ? 'Mostrando todas' : null]) ?>
-        <?= component('kpi-card', ['label' => 'Estourados', 'value' => (int) $kpis['estourado'], 'icon' => 'triangle-alert', 'accent' => 'warning', 'href' => $link('estourado'), 'caption' => $filtros['situacao'] === 'estourado' ? 'Filtro ativo' : null]) ?>
-        <?= component('kpi-card', ['label' => 'Vencem em até ' . Sla_model::HORAS_RISCO . 'h', 'value' => (int) $kpis['risco'], 'icon' => 'history', 'accent' => 'info', 'href' => $link('risco'), 'caption' => $filtros['situacao'] === 'risco' ? 'Filtro ativo' : null]) ?>
-        <?= component('kpi-card', ['label' => 'Solução no prazo (mês)', 'value' => $kpis['percentual_mes'] === null ? '-' : $kpis['percentual_mes'] . '%', 'icon' => 'circle-check', 'accent' => 'success', 'caption' => (int) $kpis['cumpridas_mes'] . ' de ' . (int) $kpis['solucionadas_mes'] . ' OS solucionadas']) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'OS abertas com SLA', 'value' => (int) $kpis['abertas'], 'icon' => 'file-text', 'href' => $link(null), 'caption' => $filtros['situacao'] === null ? 'Mostrando todas' : null]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Estourados', 'value' => (int) $kpis['estourado'], 'icon' => 'triangle-alert', 'accent' => 'warning', 'href' => $link('estourado'), 'caption' => $filtros['situacao'] === 'estourado' ? 'Filtro ativo' : null]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Vencem em até ' . Sla_model::HORAS_RISCO . 'h', 'value' => (int) $kpis['risco'], 'icon' => 'history', 'accent' => 'info', 'href' => $link('risco'), 'caption' => $filtros['situacao'] === 'risco' ? 'Filtro ativo' : null]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Solução no prazo (mês)', 'value' => $kpis['percentual_mes'] === null ? '-' : $kpis['percentual_mes'] . '%', 'icon' => 'circle-check', 'accent' => 'success', 'caption' => (int) $kpis['cumpridas_mes'] . ' de ' . (int) $kpis['solucionadas_mes'] . ' OS solucionadas']) ?>
     </div>
 
-    <form method="get" action="<?= e(site_url('sla')) ?>" role="search" aria-label="Filtrar o painel de SLA" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+    <form method="get" action="<?= e(site_url('sla')) ?>" role="search" aria-label="Filtrar o painel de SLA" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
         <?= component('select', ['name' => 'tecnico', 'label' => 'Técnico', 'placeholder' => 'Todos', 'options' => array_column(array_map(static fn ($t) => [(string) (int) $t->idUsuarios, (string) $t->nome], $tecnicos), 1, 0), 'selected' => $filtros['tecnico'] ? (string) $filtros['tecnico'] : null]) ?>
         <?= component('select', ['name' => 'contrato', 'label' => 'Contrato', 'placeholder' => 'Todos', 'options' => array_column(array_map(static fn ($c) => [(string) (int) $c->id, trim(($c->codigo ? $c->codigo . ' - ' : '') . $c->descricao)], $contratos), 1, 0), 'selected' => $filtros['contrato'] ? (string) $filtros['contrato'] : null]) ?>
         <?= component('select', ['name' => 'prioridade', 'label' => 'Prioridade', 'placeholder' => 'Todas', 'options' => array_combine($prioridades, $prioridades), 'selected' => $filtros['prioridade']]) ?>
         <?php if ($filtros['situacao']) { ?><input type="hidden" name="situacao" value="<?= e($filtros['situacao']) ?>"><?php } ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('sla')]) ?>
             <?php } ?>
@@ -69,6 +70,14 @@ $temFiltro = array_filter($filtros) !== [];
 
     <?= component('data-table', [
         'caption' => 'OS abertas com SLA',
+        'toolbar' => [
+            'action' => site_url('sla'),
+            'per_page' => $busca['por_pagina'] ?? 25,
+            'per_page_name' => 'por_pagina',
+            'search_name' => 'q',
+            'search' => $busca['q'] ?? '',
+            'hidden' => array_filter($filtros),
+        ],
         'rows' => $lista,
         'empty' => component('empty-state', ['title' => 'Nenhuma OS aberta com SLA' . ($filtros['situacao'] ? ' nesta situação' : ''), 'message' => 'O SLA é calculado quando a OS tem contrato e prioridade.', 'icon' => 'shield-check', 'class' => 'border-0']),
         'columns' => [
@@ -83,4 +92,7 @@ $temFiltro = array_filter($filtros) !== [];
             ['label' => 'Situação', 'nowrap' => true, 'render' => static fn ($o) => $selo($o->situacao) ?: '-'],
         ],
     ]) ?>
+    <?php if (! empty($paginacao)) { ?>
+        <?= component('pagination', $paginacao) ?>
+    <?php } ?>
 </div>

@@ -29,7 +29,7 @@ $ultimo = count($items) - 1;
 $atributos = [
     'id' => $id,
     'aria-label' => $label,
-    'class' => componenteClasses('text-sm', $class),
+    'class' => componenteClasses('text-[0.8125rem]', $class),
 ];
 ?>
 <nav<?= componenteAtributos(componenteMesclarAtributos($atributos, $attrs)) ?>>
@@ -37,13 +37,12 @@ $atributos = [
         <?php foreach ($items as $i => $item) { ?>
             <li class="flex items-center gap-1.5">
                 <?php if ($i < $ultimo && ! empty($item['url'])) { ?>
-                    <a<?= componenteAtributos(['href' => $item['url']]) ?> class="rounded-sm hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"><?= e($item['label']) ?></a>
+                    <a<?= componenteAtributos(['href' => $item['url']]) ?> class="rounded-sm border border-input px-1.5 py-px hover:bg-surface-subtle hover:text-text focus-visible:outline-2 focus-visible:outline-ring"><?= e($item['label']) ?></a>
                 <?php } elseif ($i === $ultimo) { ?>
-                    <span aria-current="page" class="font-medium text-text"><?= e($item['label']) ?></span>
+                    <span aria-current="page" class="rounded-sm border border-primary px-1.5 py-px font-medium text-primary-strong"><?= e($item['label']) ?></span>
                 <?php } else { ?>
                     <span><?= e($item['label']) ?></span>
                 <?php } ?>
-                <?php if ($i < $ultimo) { ?><span aria-hidden="true" class="text-border">/</span><?php } ?>
             </li>
         <?php } ?>
     </ol>

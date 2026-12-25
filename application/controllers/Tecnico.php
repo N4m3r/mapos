@@ -1437,7 +1437,8 @@ class Tecnico extends MY_Controller
         // Verificar token/autenticacao
         $tecnico_id = $this->session->userdata('id_admin');
 
-        $os = $this->tecnico_model->getMinhasOs($tecnico_id, 'todos');
+        $this->load->helper('os');
+        $os = array_map('osSemValores', $this->tecnico_model->getMinhasOs($tecnico_id, 'todos'));
 
         header('Content-Type: application/json');
         echo json_encode([
@@ -1467,6 +1468,7 @@ class Tecnico extends MY_Controller
         }
 
         // Carregar dados adicionais
+        $this->load->helper('os');
         $cliente = $this->clientes_model->getById($os->clientes_id);
         $checkin = $this->checkin_model->getCheckinAtivo($os_id);
 
@@ -1474,8 +1476,8 @@ class Tecnico extends MY_Controller
         echo json_encode([
             'success' => true,
             'data' => [
-                'os' => $os,
-                'cliente' => $cliente,
+                'os' => osSemValores($os),
+                'cliente' => osSemValores($cliente ?: null),
                 'checkin_ativo' => $checkin
             ]
         ]);

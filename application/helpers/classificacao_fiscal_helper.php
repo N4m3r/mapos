@@ -136,7 +136,8 @@ if (! function_exists('classificacao_aplicar_post')) {
         $r = classificacao_dados_post($CI->input->post() ?: [], $tipo);
         foreach ($r['dados'] as $campo => $valor) {
             if ($CI->db->field_exists($campo, $tabela)) {
-                $data[$campo] = $valor;
+                // produtos.origem é NOT NULL (0 = nacional) no banco consolidado: vazio grava o padrão.
+                $data[$campo] = $campo === 'origem' && $valor === null ? 0 : $valor;
             }
         }
         if ($r['erros']) {

@@ -328,7 +328,7 @@ if (! function_exists('formatar_chave_pix')) {
 
 if (! function_exists('csp_nonce')) {
     /**
-     * Nonce da Content-Security-Policy desta requisicao (hooks/csp.php).
+     * Nonce da Content-Security-Policy desta requisicao (ver seguranca_cabecalhos_helper.php).
      * Todo <script> das views leva nonce="<?= csp_nonce() ?>"; script injetado (XSS) nao tem e e bloqueado.
      */
     function csp_nonce()

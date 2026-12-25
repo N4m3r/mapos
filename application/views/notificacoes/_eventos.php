@@ -133,12 +133,13 @@ $tokenHash = $this->security->get_csrf_hash();
                         <?php } ?>
 
                         <div class="flex flex-wrap gap-2">
-                            <?= component('button', ['label' => 'Configurar ' . $info['nome'], 'icon' => 'settings', 'variant' => 'outline', 'size' => 'sm', 'href' => $linkEvento]) ?>
+                            <?= component('button', ['label' => 'Configurar', 'icon' => 'settings', 'variant' => 'outline', 'size' => 'sm', 'href' => $linkEvento, 'attrs' => ['aria-label' => 'Configurar ' . $info['nome']]]) ?>
                             <?php if ($podeSistema && $principal) { ?>
                                 <form method="post" action="<?= e(site_url('notificacoes/alternar/' . rawurlencode($slug))) ?>">
                                     <input type="hidden" name="<?= e($tokenName) ?>" value="<?= e($tokenHash) ?>">
                                     <?= component('button', [
-                                        'label' => $resumo['ativo'] ? 'Desligar ' . $info['nome'] : 'Ligar ' . $info['nome'],
+                                        'label' => $resumo['ativo'] ? 'Desligar' : 'Ligar',
+                                        'attrs' => ['aria-label' => ($resumo['ativo'] ? 'Desligar ' : 'Ligar ') . $info['nome']],
                                         'icon' => $resumo['ativo'] ? 'eye-off' : 'eye',
                                         'variant' => 'ghost',
                                         'size' => 'sm',

@@ -13,7 +13,7 @@
  * @var array{editar: bool, excluir: bool, ver_os: bool, ver_venda: bool, ver_cliente: bool} $pode
  */
 $id = (int) $result->idCobranca;
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 $campos = static fn (array $itens) => array_filter($itens, static fn ($valor) => $valor !== null && $valor !== '');
 
 $referencia = null;
@@ -68,36 +68,27 @@ $dados = $campos([
 ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('cobrancas/whatsapp') ?>>
-    <header class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="font-display text-heading-xl text-text"><?= e('Cobrança #' . $id) ?></h1>
-                <?= component('pill-status', cobrancaStatusPill($result->status)) ?>
-            </div>
-            <p class="text-caption [overflow-wrap:anywhere] text-muted"><?= e(cobrancaDescricaoDoStatus($gateways, $result->payment_gateway, $result->status)) ?></p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('cobrancas/cobrancas')]) ?>
-            <?php if ($pode['editar']) { ?>
-                <?php if ($podeWhatsapp) { ?>
-                    <?= component('button', ['label' => 'Enviar por WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'attrs' => [
-                        'data-whatsapp-cobranca' => (string) $id,
-                        'data-url' => site_url('whatsapp/enviarCobranca/' . $id),
-                    ]]) ?>
-                <?php } ?>
-                <?= component('button', ['label' => 'E-mail', 'icon' => 'mail', 'variant' => 'outline', 'type' => 'submit', 'attrs' => ['form' => 'form-acao-cobranca', 'formaction' => site_url('cobrancas/enviarEmail/' . $id)]]) ?>
-                <?= component('button', ['label' => 'Atualizar status', 'icon' => 'history', 'variant' => 'outline', 'type' => 'submit', 'attrs' => ['form' => 'form-acao-cobranca', 'formaction' => site_url('cobrancas/atualizar/' . $id)]]) ?>
-                <?= component('button', ['label' => 'Cancelar cobrança', 'icon' => 'x', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'cancelar-cobranca']]) ?>
-            <?php } ?>
-            <?php if ($pode['excluir']) { ?>
-                <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-cobranca']]) ?>
-            <?php } ?>
-        </div>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'banknote',
+        'title' => 'Cobrança #' . $id,
+        'subtitle' => cobrancaDescricaoDoStatus($gateways, $result->payment_gateway, $result->status),
+        'badge' => component('pill-status', cobrancaStatusPill($result->status)),
+        'actions' => array_filter([
+            component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('cobrancas/cobrancas')]),
+            $pode['editar'] && $podeWhatsapp ? component('button', ['label' => 'Enviar por WhatsApp', 'icon' => 'message-circle', 'variant' => 'success', 'attrs' => [
+                'data-whatsapp-cobranca' => (string) $id,
+                'data-url' => site_url('whatsapp/enviarCobranca/' . $id),
+            ]]) : null,
+            $pode['editar'] ? component('button', ['label' => 'E-mail', 'icon' => 'mail', 'variant' => 'blue', 'type' => 'submit', 'attrs' => ['form' => 'form-acao-cobranca', 'formaction' => site_url('cobrancas/enviarEmail/' . $id)]]) : null,
+            $pode['editar'] ? component('button', ['label' => 'Atualizar status', 'icon' => 'history', 'variant' => 'teal', 'type' => 'submit', 'attrs' => ['form' => 'form-acao-cobranca', 'formaction' => site_url('cobrancas/atualizar/' . $id)]]) : null,
+            $pode['editar'] ? component('button', ['label' => 'Cancelar cobrança', 'icon' => 'x', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'cancelar-cobranca']]) : null,
+            $pode['excluir'] ? component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-cobranca']]) : null,
+        ]),
+    ]) ?>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-cliente">
-            <h2 id="secao-cliente" class="text-heading-sm text-text">Cliente</h2>
+            <h2 id="secao-cliente" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Cliente</h2>
             <?php if ($cliente === []) { ?>
                 <p class="mt-3 text-caption text-muted">Sem cliente vinculado a esta cobrança.</p>
             <?php } ?>
@@ -111,7 +102,7 @@ $dados = $campos([
             </dl>
         </section>
         <section class="<?= e($caixa) ?> lg:col-span-2" aria-labelledby="secao-cobranca">
-            <h2 id="secao-cobranca" class="text-heading-sm text-text">Dados da cobrança</h2>
+            <h2 id="secao-cobranca" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Dados da cobrança</h2>
             <dl class="mt-3 grid gap-4 sm:grid-cols-2">
                 <?php foreach ($dados as $rotulo => $valor) { ?>
                     <div>

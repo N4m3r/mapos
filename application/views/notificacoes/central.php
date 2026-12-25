@@ -48,16 +48,7 @@ foreach ($abas as $slug => [$rotulo, $icone]) {
 }
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('notificacoes/central') ?>>
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Central de notificações</h1>
-            <p class="text-caption text-muted">Avisos automáticos do sistema: eventos, canais, textos e o histórico dos envios.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <?= component('pill-status', ['label' => 'E-mail ' . ($emailPronto ? 'pronto' : 'sem SMTP'), 'variant' => $emailPronto ? 'success' : 'neutral', 'dot' => true]) ?>
-            <?= component('pill-status', ['label' => 'WhatsApp ' . (($wppPronto && $whatsappAtivo) ? 'pronto' : 'desligado'), 'variant' => ($wppPronto && $whatsappAtivo) ? 'success' : 'neutral', 'dot' => true]) ?>
-        </div>
-    </header>
+    <?= component('page-header', ['icon' => 'bell', 'title' => 'Central de notificações', 'subtitle' => 'Avisos automáticos do sistema: eventos, canais, textos e o histórico dos envios.', 'actions' => [component('pill-status', ['label' => 'E-mail ' . ($emailPronto ? 'pronto' : 'sem SMTP'), 'variant' => $emailPronto ? 'success' : 'neutral', 'dot' => true]), component('pill-status', ['label' => 'WhatsApp ' . (($wppPronto && $whatsappAtivo) ? 'pronto' : 'desligado'), 'variant' => ($wppPronto && $whatsappAtivo) ? 'success' : 'neutral', 'dot' => true])]]) ?>
 
     <?= component('tabs', ['label' => 'Seções da central de notificações', 'items' => $itensAbas, 'class' => 'nt-abas']) ?>
 

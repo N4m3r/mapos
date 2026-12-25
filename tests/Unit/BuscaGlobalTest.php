@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Busca global Ctrl+K e atalhos F1–F4 (#2850).
+ * Busca global Ctrl+K e atalhos F1–F7 (#2850).
  */
 final class BuscaGlobalTest extends MaposTestCase
 {
@@ -87,7 +87,7 @@ final class BuscaGlobalTest extends MaposTestCase
         ];
 
         $this->assertSame(
-            ['F1' => 'http://x/clientes', 'F3' => 'http://x/servicos', 'F4' => 'http://x/os'],
+            ['F1' => 'http://x/clientes', 'F3' => 'http://x/servicos', 'F4' => 'http://x/os', 'F6' => 'http://x/vendas'],
             layoutAtalhos($menu, static fn ($caminho) => 'http://x/' . $caminho),
             'Produtos não está no menu: sem F2.'
         );
@@ -105,7 +105,7 @@ final class BuscaGlobalTest extends MaposTestCase
         $this->assertStringContainsString('role="combobox"', $busca);
         $this->assertStringContainsString('aria-live="polite"', $busca);
 
-        $topbar = (string) file_get_contents(APPPATH . 'views/tema/conteudo.php');
-        $this->assertStringContainsString("'data-busca-abrir' => true", $topbar, 'Botão de busca do celular.');
+        $menu = (string) file_get_contents(APPPATH . 'views/tema/menu.php');
+        $this->assertStringContainsString('id="v5-pesquisa"', $menu, 'O campo "Pesquise aqui..." da sidebar abre a paleta (também na gaveta do celular).');
     }
 }

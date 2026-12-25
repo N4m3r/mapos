@@ -35,13 +35,10 @@ foreach ($usuarios as $u) {
 }
 $this->load->view('rh/_subnav', ['ativo' => $rh_ativo ?? 'colaboradores']);
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('rh/colaborador-form') ?>>
+<div class="max-w-4xl mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/colaborador-form') ?>>
     <?php $this->load->view('rh/_migalha', ['atual' => $edit ? 'Editar ' . $c->nome : 'Novo colaborador']); ?>
 
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($edit ? 'Editar colaborador' : 'Novo colaborador') ?></h1>
-        <p class="text-caption text-muted">Dados cadastrais e vínculo do colaborador. Só o nome é obrigatório.</p>
-    </header>
+    <?= component('page-header', ['title' => ($edit ? 'Editar colaborador' : 'Novo colaborador'), 'subtitle' => 'Dados cadastrais e vínculo do colaborador. Só o nome é obrigatório.', 'icon' => 'user-plus']) ?>
 
     <?php if ($erroGeral !== '') { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>

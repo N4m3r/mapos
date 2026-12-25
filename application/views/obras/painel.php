@@ -94,14 +94,8 @@ $tabela = fn (array $colunas, $linhas, string $vazioTitulo, string $legenda) => 
     'empty' => component('empty-state', ['title' => $vazioTitulo, 'class' => 'border-0']),
 ]);
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Painel de projetos</h1>
-            <p class="text-caption text-muted">O que precisa de atenção hoje e como estão os projetos.</p>
-        </div>
-        <?= component('button', ['label' => 'Relatório da semana', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('relatorioprojetos')]) ?>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none">
+    <?= component('page-header', ['title' => 'Painel de projetos', 'subtitle' => 'O que precisa de atenção hoje e como estão os projetos.', 'icon' => 'chart-column', 'actions' => [$this->permission->checkPermission($this->session->userdata('permissao'), 'cObras') ? component('button', ['label' => 'Novo projeto', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('obras/adicionar')]) : '', component('button', ['label' => 'Relatório da semana', 'icon' => 'file-text', 'variant' => 'teal', 'href' => site_url('relatorioprojetos')])]]) ?>
 
     <?php $this->load->view('obras/_nav'); ?>
 
@@ -137,11 +131,11 @@ $tabela = fn (array $colunas, $linhas, string $vazioTitulo, string $legenda) => 
     </section>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <?= component('kpi-card', ['label' => 'Em execução', 'value' => (string) (int) $kpis['em_execucao'], 'icon' => 'wrench', 'accent' => 'success']) ?>
-        <?= component('kpi-card', ['label' => 'Paralisados', 'value' => (string) (int) $kpis['paralisadas'], 'icon' => 'triangle-alert', 'accent' => 'warning']) ?>
-        <?= component('kpi-card', ['label' => 'Progresso médio', 'value' => obraNumero($kpis['progresso_medio'], 1) . '%', 'icon' => 'chart-column', 'accent' => 'progress']) ?>
-        <?= component('kpi-card', ['label' => 'Medições a aprovar', 'value' => (string) (int) $kpis['medicoes_abertas'], 'icon' => 'receipt', 'accent' => 'info']) ?>
-        <?= component('kpi-card', ['label' => 'Em contratos', 'value' => 'R$ ' . obraNumero($kpis['valor_contratos']), 'icon' => 'banknote', 'accent' => 'success', 'sensitive' => true]) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Em execução', 'value' => (string) (int) $kpis['em_execucao'], 'icon' => 'wrench', 'accent' => 'success']) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Paralisados', 'value' => (string) (int) $kpis['paralisadas'], 'icon' => 'triangle-alert', 'accent' => 'warning']) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Progresso médio', 'value' => obraNumero($kpis['progresso_medio'], 1) . '%', 'icon' => 'chart-column', 'accent' => 'progress']) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Medições a aprovar', 'value' => (string) (int) $kpis['medicoes_abertas'], 'icon' => 'receipt', 'accent' => 'info']) ?>
+        <?= component('kpi-card', ['flat' => true, 'label' => 'Em contratos', 'value' => 'R$ ' . obraNumero($kpis['valor_contratos']), 'icon' => 'banknote', 'accent' => 'success', 'sensitive' => true]) ?>
     </div>
 
     <?php
@@ -180,7 +174,7 @@ $tabela = fn (array $colunas, $linhas, string $vazioTitulo, string $legenda) => 
 
             return implode('; ', $linhas);
         }],
-        ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => component('button', ['label' => 'Relatório de ' . ($p['nome'] ?? ''), 'icon' => 'file-text', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('relatorioprojetos') . '?tipo=semanal&obra_id=' . (int) $p['idObra']])],
+        ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($p) => component('button', ['label' => 'Relatório de ' . ($p['nome'] ?? ''), 'icon' => 'file-text', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('relatorioprojetos') . '?tipo=semanal&obra_id=' . (int) $p['idObra']])],
     ];
 echo componenteConteudo($bloco('Situação de cada projeto', $partesNiveis ? implode(', ', $partesNiveis) : 'nenhum projeto ativo', $tabela($colSituacao, $acomp['projetos'] ?? [], 'Nenhum projeto em planejamento ou execução', 'Situação de cada projeto')));
 
@@ -262,7 +256,7 @@ $colMed = [
     ['label' => 'Projeto', 'render' => fn ($m) => $m->obra_nome],
     ['label' => 'Nº', 'nowrap' => true, 'render' => fn ($m) => (string) (int) $m->numero],
     ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($m) => 'R$ ' . obraNumero($m->valor_medido)],
-    ['label' => 'Ver', 'align' => 'right', 'nowrap' => true, 'render' => fn ($m) => component('button', ['label' => 'Ver medição de ' . $m->obra_nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $m->obra_id) . '#medicao'])],
+    ['label' => 'Ver', 'align' => 'right', 'nowrap' => true, 'render' => fn ($m) => component('button', ['label' => 'Ver medição de ' . $m->obra_nome, 'icon' => 'eye', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $m->obra_id) . '#medicao'])],
 ];
 echo componenteConteudo($bloco('Medições aguardando aprovação', $medicoes_abertas ? $plural(count($medicoes_abertas), 'medição', 'medições') : 'nenhuma pendente', $tabela($colMed, $medicoes_abertas, 'Nenhuma medição pendente', 'Medições aguardando aprovação (medição é a cobrança parcial do que foi executado)')));
 
@@ -278,9 +272,9 @@ echo componenteConteudo($bloco('Registros do dia recentes', $rdos_recentes ? $pl
 
 // Outros números
 $outros = new HtmlSeguro('<div class="grid gap-4 p-4 sm:grid-cols-3">'
-    . component('kpi-card', ['label' => 'Projetos cadastrados', 'value' => (string) (int) $kpis['total'], 'icon' => 'folder-open', 'accent' => 'progress'])
-    . component('kpi-card', ['label' => 'Concluídos', 'value' => (string) (int) $kpis['concluidas'], 'icon' => 'circle-check', 'accent' => 'info'])
-    . component('kpi-card', ['label' => 'Material do cliente (custódia)', 'value' => obraNumero($kpis['custodia_cliente'], 0), 'icon' => 'package', 'accent' => 'neutral'])
+    . component('kpi-card', ['flat' => true, 'label' => 'Projetos cadastrados', 'value' => (string) (int) $kpis['total'], 'icon' => 'folder-open', 'accent' => 'progress'])
+    . component('kpi-card', ['flat' => true, 'label' => 'Concluídos', 'value' => (string) (int) $kpis['concluidas'], 'icon' => 'circle-check', 'accent' => 'info'])
+    . component('kpi-card', ['flat' => true, 'label' => 'Material do cliente (custódia)', 'value' => obraNumero($kpis['custodia_cliente'], 0), 'icon' => 'package', 'accent' => 'neutral'])
     . '</div>');
 echo componenteConteudo($bloco('Outros números', (int) $kpis['total'] . ' projetos, ' . (int) $kpis['concluidas'] . ' concluídos', $outros));
 ?>

@@ -79,10 +79,18 @@ export default function iniciar(raiz) {
             return t.status === 'atendimento' ? '#27ae60' : '#2980b9';
         }
 
+        // Cor pela CSSOM: atributo style no HTML montado é bloqueado pela CSP.
+        function bolinhaDoTecnico(cor) {
+            var bolinha = document.createElement('div');
+            bolinha.className = 'size-[18px] rounded-full border-[3px] border-surface shadow-elev-2';
+            bolinha.style.background = cor;
+            return bolinha;
+        }
+
         function iconeTecnico(t) {
             return L.divIcon({
                 className: 'tec-icon',
-                html: '<div class="size-[18px] rounded-full border-[3px] border-surface shadow-elev-2" style="background:' + corTecnico(t) + '"></div>',
+                html: bolinhaDoTecnico(corTecnico(t)),
                 iconSize: [18, 18],
                 iconAnchor: [9, 9],
                 popupAnchor: [0, -10]
@@ -305,13 +313,15 @@ export default function iniciar(raiz) {
                         }).addTo(camada).bindPopup('<b>Fim</b><br>' + infoOs + '<br>' + escapar(fmtHora(fim.data_hora)));
                     }
                 }
-                legendaHtml += '<div><span class="mr-1 inline-block size-3 rounded-xs align-middle" style="background:' + cor + '"></span>' +
+                legendaHtml += '<div><span class="mr-1 inline-block size-3 rounded-xs align-middle" data-cor="' + cor + '"></span>' +
                     (seg.os_id ? 'OS #' + pad(seg.os_id) : 'Atendimento') +
                     (seg.cliente ? ' — ' + escapar(seg.cliente) : '') +
                     ' &middot; ' + escapar(fmtHora(seg.inicio)) + '–' + escapar(fmtHora(seg.fim)) +
                     ' &middot; ' + fmtDist(seg.distancia_m) + ' &middot; ' + seg.total_pontos + ' pts</div>';
             });
-            document.getElementById('traj-legenda').innerHTML = legendaHtml;
+            var legenda = document.getElementById('traj-legenda');
+            legenda.innerHTML = legendaHtml;
+            legenda.querySelectorAll('[data-cor]').forEach(function (el) { el.style.background = el.dataset.cor; });
         }
 
         // Mapa auxiliar: os_id -> primeiro ponto real do atendimento (do trajeto).
@@ -400,7 +410,7 @@ export default function iniciar(raiz) {
                     tag += ' <span class="mt-1 inline-block rounded-full px-1.5 text-micro-cap bg-neutral-soft text-neutral-ink">sem local</span>';
                 }
 
-                cards += '<div class="cursor-pointer rounded-md border border-l-4 border-border p-2 hover:bg-surface-subtle" data-os="' + os.idOs + '" style="border-left-color:' +
+                cards += '<div class="cursor-pointer rounded-md border border-l-4 border-border p-2 hover:bg-surface-subtle" data-os="' + os.idOs + '" data-cor="' +
                     (visitou ? '#27ae60' : (temCoord ? '#8e44ad' : '#bbb')) + '">' +
                     '<div class="flex items-center justify-between gap-1.5">' +
                         '<span class="text-label-md text-text">' + (seq != null ? '<span class="mr-1 inline-flex size-5 items-center justify-center rounded-full bg-progress text-micro-cap text-on-dark">' + seq + '</span>' : '') + '#' + pad(os.idOs) + '</span>' +
@@ -413,6 +423,7 @@ export default function iniciar(raiz) {
                     '</div>';
             });
             elLista.innerHTML = cards;
+            elLista.querySelectorAll('[data-cor]').forEach(function (el) { el.style.borderLeftColor = el.dataset.cor; });
 
             Array.prototype.forEach.call(elLista.querySelectorAll('.os-card'), function (card) {
                 card.addEventListener('click', function () {
@@ -748,9 +759,8 @@ export default function iniciar(raiz) {
         botoes.forEach(function (b) {
             var ativa = b.getAttribute('data-tab') === tab;
             b.setAttribute('aria-selected', String(ativa));
-            ['border-primary', 'bg-primary-tint', 'font-semibold', 'text-text'].forEach(function (c) { b.classList.toggle(c, ativa); });
-            b.classList.toggle('text-muted', !ativa);
-            b.classList.toggle('border-border', !ativa);
+            ['border-azulescuro', 'bg-azulescuro', 'font-semibold', 'text-on-dark'].forEach(function (c) { b.classList.toggle(c, ativa); });
+            ['bg-surface', 'text-text', 'border-border'].forEach(function (c) { b.classList.toggle(c, !ativa); });
         });
         Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== tab; });
         if (tab === 'tempo-real') {

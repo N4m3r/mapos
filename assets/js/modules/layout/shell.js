@@ -55,12 +55,13 @@ export function ehAtalhoBusca(evento) {
     return Boolean(evento.ctrlKey || evento.metaKey) && !evento.altKey && !evento.shiftKey && String(evento.key).toLowerCase() === 'k';
 }
 
-// F1 a F4 levam às telas principais (como na v4), sem Ctrl/Alt/Shift/⌘. Só
+// F1 a F4, F6 e F7 levam às telas principais (como na v4), sem Ctrl/Alt/Shift/⌘. Só
 // valem as teclas que o servidor mandou: telas que o usuário não pode abrir
 // não têm atalho. Dentro de um campo de formulário não agem: navegar
 // descartaria o que a pessoa está digitando.
 export function urlDoAtalho(evento, atalhos) {
-    if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) {
+    // A tela já usou a tecla (PDV: F2 busca, F4 finaliza): não navega por cima.
+    if (evento.defaultPrevented || evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) {
         return null;
     }
 

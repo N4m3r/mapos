@@ -15,13 +15,13 @@
  * @var string      $token
  * @var object|null $emitente
  */
-$publico = ['titulo' => 'Aprovação de orçamento', 'emitente' => $emitente ?? null];
+$publico = ['titulo' => 'Aprovação de orçamento', 'cor' => 'azul', 'cabecalho' => 'Aprovação de Ordem de Serviço', 'emitente' => $emitente ?? null];
 include APPPATH . 'views/publico/inicio.php';
 
 $dataHora = static fn ($d) => $d ? date('d/m/Y H:i', strtotime((string) $d)) : '';
 $variantes = ['pendente' => 'warning', 'aprovado' => 'success', 'reprovado' => 'danger'];
 $rotulos = ['pendente' => 'Aguardando sua aprovação', 'aprovado' => 'Aprovada', 'reprovado' => 'Reprovada'];
-$caixa = 'rounded-xl border border-border bg-surface p-5 sm:p-6';
+$caixa = 'border-t border-border pt-5';
 $csrfNome = $this->security->get_csrf_token_name();
 $csrfHash = $this->security->get_csrf_hash();
 ?>
@@ -141,7 +141,7 @@ $csrfHash = $this->security->get_csrf_hash();
     <?php if ($situacao === 'pendente' && ! $precisaVerificar) { ?>
         <section class="<?= e($caixa) ?> flex flex-col gap-4" aria-labelledby="titulo-decisao">
             <div>
-                <p class="text-caption text-muted">Seu próximo passo: revise o orçamento e escolha Aprovar ou Reprovar.</p>
+                <p class="mb-2 text-caption text-muted">Seu próximo passo: revise o orçamento e escolha Aprovar ou Reprovar.</p>
                 <h2 id="titulo-decisao" class="text-heading-sm text-text">Confirme sua decisão</h2>
                 <p class="mt-1 text-body-md text-muted">Revise o orçamento acima e informe se autoriza a execução do serviço.</p>
             </div>

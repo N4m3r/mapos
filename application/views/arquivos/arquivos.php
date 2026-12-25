@@ -24,12 +24,12 @@ $colunas = [
     ['label' => 'Tamanho', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($a) => tamanhoDeArquivo($a->tamanho)],
     ['label' => 'Tipo', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($a) => component('pill-status', ['label' => strtoupper(ltrim((string) $a->tipo, '.')) ?: '—', 'variant' => 'neutral'])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($a) use ($pode) {
-        $acoes = [component('button', ['label' => 'Baixar ' . $a->documento, 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('arquivos/download/' . (int) $a->idDocumentos)])];
+        $acoes = [component('button', ['label' => 'Baixar ' . $a->documento, 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('arquivos/download/' . (int) $a->idDocumentos)])];
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $a->documento, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('arquivos/editar/' . (int) $a->idDocumentos)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $a->documento, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('arquivos/editar/' . (int) $a->idDocumentos)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $a->documento, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $a->documento, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-arquivo',
                 'data-valor-id' => (string) $a->idDocumentos,
                 'data-valor-nome' => $a->documento,
@@ -57,14 +57,11 @@ $vazio = $temFiltro
     ]);
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Arquivos</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e(($total === 1 ? '1 arquivo' : number_format($total, 0, ',', '.') . ' arquivos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '')) ?>
-        </p>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+    <?= component('page-header', ['icon' => 'folder-open', 'title' => 'Arquivos', 'subtitle' => ($total === 1 ? '1 arquivo' : number_format($total, 0, ',', '.') . ' arquivos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : ''), 'actions' => ! empty($pode['adicionar']) ? [component('button', ['label' => 'Arquivo', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('arquivos/adicionar')])] : null]) ?>
 
-    <form method="get" action="<?= e(site_url('arquivos')) ?>" role="search" aria-label="Filtrar arquivos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_11.5rem_11.5rem_auto]">
+    <form method="get" action="<?= e(site_url('arquivos')) ?>" role="search" aria-label="Filtrar arquivos" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_11.5rem_11.5rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', [
             'name' => 'pesquisa',
             'label' => 'Buscar',
@@ -76,7 +73,7 @@ $vazio = $temFiltro
         <?= component('input', ['name' => 'de', 'label' => 'De', 'type' => 'date', 'value' => $filtros['de'] ?? null]) ?>
         <?= component('input', ['name' => 'ate', 'label' => 'Até', 'type' => 'date', 'value' => $filtros['ate'] ?? null]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('arquivos')]) ?>
             <?php } ?>
@@ -88,9 +85,11 @@ $vazio = $temFiltro
         'rows' => $results,
         'empty' => $vazio,
         'caption' => 'Arquivos',
+        'toolbar' => ['action' => site_url('arquivos'), 'per_page' => $por_pagina ?? 10, 'search_name' => 'pesquisa', 'search' => $filtros['pesquisa'] ?? '', 'hidden' => array_diff_key($filtros, ['pesquisa' => 1])],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <?php if ($pode['excluir']) { ?>

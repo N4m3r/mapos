@@ -12,13 +12,14 @@ $contato = array_values(array_filter([
     trim((string) ($emitente->email ?? '')),
 ]));
 ?>
-    </main>
+        </main>
 
-    <footer class="px-4 pb-8 text-center text-caption text-muted">
+        <footer class="px-4 pt-4 text-center text-caption text-muted">
         <?php if ($contato !== []) { ?>
             <p><?= e(implode(' · ', $contato)) ?></p>
         <?php } ?>
         <p><?= e((string) ($this->config->item('app_name') ?: 'Map-OS')) ?></p>
-    </footer>
+        </footer>
+    </div>
 </body>
 </html>

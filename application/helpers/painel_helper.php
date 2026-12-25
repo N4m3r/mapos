@@ -26,7 +26,7 @@ if (! defined('PAINEL_OS_ABAS')) {
 
 if (! defined('PAINEL_VENDAS_ABAS')) {
     // Status mostrados como abas na seção de Vendas do painel (#3036), nesta ordem.
-    define('PAINEL_VENDAS_ABAS', ['Aberto', 'Aprovado', 'Aguardando Peças', 'Finalizado']);
+    define('PAINEL_VENDAS_ABAS', ['Orçamento', 'Aberto', 'Aprovado', 'Aguardando Peças', 'Finalizado']);
 }
 
 if (! defined('PAINEL_GRUPOS_STATUS')) {
@@ -237,10 +237,14 @@ if (! function_exists('painelMesIntervalo')) {
      * 'passado' é o mês anterior, qualquer outro valor é o mês de $hoje. O fim
      * inclui o último dia até 23:59:59 (os.dataInicial costuma ter hora).
      *
-     * @return array{inicio: string, fim: string}
+     * @return array{inicio: string|null, fim: string|null}  Nulos em 'todas' (sem filtro de mês)
      */
     function painelMesIntervalo(string $mes, string $hoje): array
     {
+        if ($mes === 'todas') {
+            return ['inicio' => null, 'fim' => null];
+        }
+
         $ts = strtotime($hoje) ?: time();
         $base = $mes === 'passado' ? strtotime('first day of last month', $ts) : strtotime('first day of this month', $ts);
 
@@ -249,10 +253,10 @@ if (! function_exists('painelMesIntervalo')) {
 }
 
 if (! function_exists('painelMesValido')) {
-    /** O mês pedido quando é 'atual' ou 'passado'; senão 'atual'. */
+    /** O período pedido quando é 'atual', 'passado' ou 'todas'; senão 'atual'. */
     function painelMesValido($mes): string
     {
-        return (is_scalar($mes) ? (string) $mes : '') === 'passado' ? 'passado' : 'atual';
+        return in_array($mes, ['passado', 'todas'], true) ? $mes : 'atual';
     }
 }
 

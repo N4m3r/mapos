@@ -23,8 +23,8 @@ window.RhFacial = (function () {
 
     /**
      * Carrega os modelos. Tenta `modelsUrl` (tipicamente local) e, se falhar,
-     * cai para `fallbackUrl` (CDN) automaticamente. Assim funciona out-of-the-box
-     * e passa a usar os arquivos locais quando estiverem presentes.
+     * cai para `fallbackUrl` (assets/vendor/face-api/model, servido daqui). Arquivos
+     * postos em assets/models/face/ têm prioridade.
      */
     async function init(modelsUrl, fallbackUrl) {
         if (state.ready || state.loading) return state.ready;
@@ -42,10 +42,10 @@ window.RhFacial = (function () {
                 try {
                     await carregar(fallbackUrl);
                     state.ready = true;
-                    state.origem = 'cdn';
+                    state.origem = 'vendor';
                 } catch (e2) {
                     state.error = 'modelos-indisponiveis';
-                    if (window.console) console.warn('RhFacial: modelos não carregaram (local nem CDN) —', e2);
+                    if (window.console) console.warn('RhFacial: modelos não carregaram (assets/models/face nem assets/vendor) —', e2);
                 }
             } else {
                 state.error = 'modelos-indisponiveis';

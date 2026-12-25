@@ -13,11 +13,9 @@ $editando = $servico !== null;
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 ?>
-<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar serviço' : 'Novo serviço') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? $servico->nome : 'Mão de obra ou serviço cobrado nas ordens de serviço.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+  <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'wrench', 'title' => $editando ? 'Editar serviço' : 'Novo serviço', 'subtitle' => $editando ? $servico->nome : 'Mão de obra ou serviço cobrado nas ordens de serviço.']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -28,7 +26,7 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="grid gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:p-6" aria-label="Dados do serviço">
+        <section class="grid gap-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_12rem]" aria-label="Dados do serviço">
             <?= component('input', [
                 'name' => 'nome',
                 'label' => 'Nome',
@@ -58,9 +56,9 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
             </div>
         </section>
 
-        <section class="grid gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6" aria-labelledby="secao-nfse">
+        <section class="grid gap-4 border-t border-border pt-4 sm:grid-cols-2" aria-labelledby="secao-nfse">
             <div class="sm:col-span-2">
-                <h2 id="secao-nfse" class="text-heading-sm text-text">NFS-e</h2>
+                <h2 id="secao-nfse" class="border-b border-border pb-1 text-label-md font-semibold text-text">NFS-e</h2>
                 <p class="mt-0.5 text-caption text-muted">Códigos usados na emissão da nota de serviço.</p>
             </div>
             <?= component('input', [
@@ -84,9 +82,10 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 
         <?php $this->load->view('tributacao/_classificacao_item', ['tipo' => 'servico', 'valores' => $classificacao, 'erros' => $errosDeCampo]); ?>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('servicos')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Cadastrar serviço', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Adicionar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('servicos')]) ?>
         </div>
     </form>
+  </section>
 </div>

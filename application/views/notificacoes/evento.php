@@ -34,14 +34,8 @@ $opcoesTexto = static function ($modelos) {
 };
 $chipClasses = 'inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle py-1 pr-1 pl-3 text-caption text-text';
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('notificacoes/evento') ?>>
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="flex items-center gap-2 font-display text-heading-xl text-text"><?= icon(notif_evento_icone($eventoSlug), ['class' => 'size-6 text-muted']) ?> <?= e($eventoInfo['nome']) ?></h1>
-            <p class="text-caption text-muted"><?= e($eventoInfo['grupo']) ?> · por onde este aviso sai, para quem e com qual texto.</p>
-        </div>
-        <?= component('button', ['label' => 'Voltar à central', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => site_url('notificacoes')]) ?>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('notificacoes/evento') ?>>
+    <?= component('page-header', ['icon' => notif_evento_icone($eventoSlug), 'title' => $eventoInfo['nome'], 'subtitle' => $eventoInfo['grupo'] . ' · por onde este aviso sai, para quem e com qual texto.', 'actions' => [component('button', ['label' => 'Voltar à central', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('notificacoes')])]]) ?>
 
     <?php if (! $podeSistema) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'Seu perfil pode consultar este evento, mas só quem configura o sistema pode alterá-lo.']) ?>

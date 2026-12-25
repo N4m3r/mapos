@@ -13,7 +13,7 @@ foreach ($pontos as $pt) {
 <head>
     <meta charset="utf-8">
     <title>As-built — <?= html_escape($obra->nome ?? '') ?></title>
-    <style>
+    <style nonce="<?= e(segurancaNonceAtual()) ?>">
         * { box-sizing: border-box; }
         @page { size: A4; margin: 12mm; }
         body { font-family: Arial, Helvetica, sans-serif; color: #222; margin: 24px; font-size: 12px; }
@@ -41,6 +41,7 @@ foreach ($pontos as $pt) {
         .ab-acoes a { font-size: 12px; color: #2b7; text-decoration: none; border: 1px solid #2b7; border-radius: 4px; padding: 4px 10px; }
         .ab-foto img { display: block; max-width: 110px; max-height: 110px; height: auto; width: auto; border: 1px solid #ccc; }
         @media print { .btn-print, .ab-nao-imprimir { display: none !important; } body { margin: 0; } }
+        .largo { min-width: 100%; }
     </style>
     <?= js_lib('acoes') ?>
 </head>
@@ -73,7 +74,7 @@ foreach ($pontos as $pt) {
         <div><span class="lbl">Projeto</span><br><?= html_escape($obra->nome ?? '—') ?><?= ! empty($obra->codigo) ? ' (#' . html_escape($obra->codigo) . ')' : '' ?></div>
         <div><span class="lbl">Cliente</span><br><?= html_escape($obra->nomeCliente ?? '—') ?></div>
         <div><span class="lbl">Tipo</span><br><?= html_escape($obra->tipo_obra ?: '—') ?></div>
-        <div style="min-width:100%"><span class="lbl">Local</span><br><?= html_escape($end ?: '—') ?></div>
+        <div class="largo"><span class="lbl">Local</span><br><?= html_escape($end ?: '—') ?></div>
     </div>
 
     <h2>Resumo</h2>

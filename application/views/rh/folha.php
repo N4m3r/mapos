@@ -39,19 +39,32 @@ $colunas = [
 
         return component('pill-status', ['label' => $s[0], 'variant' => $s[1]]);
     }],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => [
-        component('button', ['label' => 'Holerite em PDF de ' . $l['colaborador']->nome, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('rh/holeritePdf/' . $l['colaborador']->id . '/' . $competencia), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
-        component('button', ['label' => 'Gerenciar holerite de ' . $l['colaborador']->nome, 'icon' => 'receipt', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('rh/holerite/' . $l['colaborador']->id . '/' . $competencia) . $voltarFolha]),
-        component('button', ['label' => 'Espelho de ponto de ' . $l['colaborador']->nome, 'icon' => 'file-text', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('rh/espelho/' . $l['colaborador']->id . '/' . $competencia) . $voltarFolha]),
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($l) => [
+        component('button', ['label' => 'Holerite em PDF de ' . $l['colaborador']->nome, 'icon' => 'printer', 'icon_only' => true, 'tone' => 'print', 'size' => 'sm', 'href' => site_url('rh/holeritePdf/' . $l['colaborador']->id . '/' . $competencia), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+        component('button', ['label' => 'Gerenciar holerite de ' . $l['colaborador']->nome, 'icon' => 'receipt', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => site_url('rh/holerite/' . $l['colaborador']->id . '/' . $competencia) . $voltarFolha]),
+        component('button', ['label' => 'Espelho de ponto de ' . $l['colaborador']->nome, 'icon' => 'file-text', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('rh/espelho/' . $l['colaborador']->id . '/' . $competencia) . $voltarFolha]),
     ]],
 ];
+// Linha de totais dentro da tabela (como na versão anterior): uma linha extra
+// marcada com __total, cujas células vêm de $totais.
+$totais = [
+    'Colaborador' => 'TOTAIS (' . $totalLinhas . ')' . ($soNaoLiberados ? ', folha completa' : ''),
+    'Trab.' => $fmt($tot['trab']), 'Extras' => $fmt($tot['extras']), 'Faltas' => $fmt($tot['faltas']),
+    'Salário base' => rhBrl($tot['salario']), 'Proventos' => rhBrl($tot['proventos']), 'Descontos' => rhBrl($tot['descontos']), 'Líquido' => rhBrl($tot['liquido']),
+];
+foreach ($colunas as $i => $col) {
+    $original = $col['render'];
+    $rotuloCol = $col['label'];
+    $colunas[$i]['render'] = fn ($l) => ! empty($l['__total']) ? rhBloco('font-semibold', [$totais[$rotuloCol] ?? ''], 'span') : $original($l);
+}
+$linhasTabela = $linhas;
+if ($linhas) {
+    $linhasTabela[] = ['__total' => true];
+}
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/navegacao') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/navegacao') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'folha']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Folha de pagamento</h1>
-        <p class="text-caption text-muted">Competência <?= e($compLabel) ?></p>
-    </header>
+    <?= component('page-header', ['title' => 'Folha de pagamento', 'subtitle' => 'Competência ' . ($compLabel), 'icon' => 'file-text']) ?>
 
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-end gap-4" data-rh-ir-base="<?= e(site_url('rh/folha') . '/') ?>">
@@ -62,12 +75,12 @@ $colunas = [
                 <?= component('checkbox', ['name' => 'so_nao_liberados', 'value' => '1', 'label' => 'Só holerites não liberados', 'checked' => $soNaoLiberados, 'attrs' => ['data-rh-ir-flag' => 'holerite=nao']]) ?>
             </div>
         </div>
-        <?= component('button', ['label' => 'Folha em PDF', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url("rh/folhaPdf/{$competencia}"), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+        <?= component('button', ['label' => 'Folha em PDF', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url("rh/folhaPdf/{$competencia}"), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
     </div>
 
     <?= component('data-table', [
         'columns' => $colunas,
-        'rows' => $linhas,
+        'rows' => $linhasTabela,
         'caption' => 'Folha de pagamento',
         'empty' => component('empty-state', [
             'title' => $soNaoLiberados && $totalLinhas > 0 ? 'Todos os holerites desta competência já foram liberados' : 'Nenhum colaborador ativo',
@@ -76,21 +89,6 @@ $colunas = [
             'class' => 'border-0',
         ]),
     ]) ?>
-
-    <?php if (! empty($linhas)) { ?>
-        <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-4 lg:grid-cols-7">
-            <?php foreach ([
-                ['Totais (' . $totalLinhas . ')' . ($soNaoLiberados ? ', folha completa' : ''), null],
-                ['Trabalhadas', $fmt($tot['trab'])], ['Extras', $fmt($tot['extras'])], ['Faltas', $fmt($tot['faltas'])],
-                ['Salário base', rhBrl($tot['salario'])], ['Proventos', rhBrl($tot['proventos'])], ['Descontos', rhBrl($tot['descontos'])], ['Líquido', rhBrl($tot['liquido'])],
-            ] as [$rotulo, $valor]) { ?>
-                <div>
-                    <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
-                    <?php if ($valor !== null) { ?><dd class="text-label-md text-text tabular-nums"><?= e($valor) ?></dd><?php } ?>
-                </div>
-            <?php } ?>
-        </dl>
-    <?php } ?>
 
     <p class="text-caption text-muted">
         Relatório gerencial. Proventos = salário base + lançamentos aprovados; não inclui encargos fiscais (INSS/IRRF/FGTS), que ficam com a contabilidade.

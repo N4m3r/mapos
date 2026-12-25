@@ -17,22 +17,16 @@ $colunas = [
     ['label' => 'Tipo de serviço', 'nowrap' => true, 'render' => fn ($r) => ! empty($r->tipo_servico) ? tipo_servico_rotulo($r->tipo_servico) : 'Todos'],
     ['label' => 'Campos', 'align' => 'right', 'render' => fn ($r) => (string) (int) ($camposCount[$r->idFormulario] ?? 0)],
     ['label' => 'Status', 'nowrap' => true, 'render' => fn ($r) => component('pill-status', (int) $r->ativo === 1 ? ['label' => 'Ativo', 'variant' => 'success'] : ['label' => 'Desativado', 'variant' => 'warning'])],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($r) => [
-        component('button', ['label' => 'Editar ' . $r->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('formularios/editar/' . (int) $r->idFormulario)]),
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($r) => [
+        component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'blue', 'size' => 'sm', 'attrs' => ['aria-label' => 'Editar ' . $r->nome], 'href' => site_url('formularios/editar/' . (int) $r->idFormulario)]),
         new HtmlSeguro('<form action="' . e(site_url('formularios/duplicar/' . (int) $r->idFormulario)) . '" method="post" class="inline"><input type="hidden" name="' . e($this->security->get_csrf_token_name()) . '" value="' . e($this->security->get_csrf_hash()) . '">'
-            . component('button', ['label' => 'Duplicar ' . $r->nome, 'icon' => 'copy', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit']) . '</form>'),
-        component('button', ['label' => 'Excluir ' . $r->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-formulario', 'data-valor-id' => (string) (int) $r->idFormulario, 'data-valor-nome' => (string) $r->nome]]),
+            . component('button', ['label' => 'Duplicar ' . $r->nome, 'icon' => 'copy', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'type' => 'submit']) . '</form>'),
+        component('button', ['label' => 'Excluir ' . $r->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'red', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'excluir-formulario', 'data-valor-id' => (string) (int) $r->idFormulario, 'data-valor-nome' => (string) $r->nome]]),
     ]],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('formularios/gerenciar') ?>>
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Formulários de Atendimento</h1>
-            <p class="text-caption text-muted">Perguntas que o técnico responde ao iniciar, durante e finalizar um atendimento.</p>
-        </div>
-        <?= component('button', ['label' => 'Novo formulário', 'icon' => 'plus', 'href' => site_url('formularios/adicionar')]) ?>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('formularios/gerenciar') ?>>
+    <?= component('page-header', ['title' => 'Formulários de Atendimento', 'subtitle' => 'Perguntas que o técnico responde ao iniciar, durante e finalizar um atendimento.', 'icon' => 'clipboard-list', 'actions' => [component('button', ['label' => 'Novo formulário', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('formularios/adicionar')])]]) ?>
 
     <p class="text-body-md text-muted">Monte formulários personalizados (texto, área de texto, seleção suspensa e mais) para o técnico preencher em cada etapa do atendimento: <strong class="font-semibold text-text">ao iniciar</strong>, <strong class="font-semibold text-text">durante</strong> e <strong class="font-semibold text-text">ao finalizar</strong> a atividade.</p>
 

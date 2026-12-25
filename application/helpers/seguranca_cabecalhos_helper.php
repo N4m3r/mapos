@@ -142,9 +142,10 @@ function segurancaCabecalhos(array $env, array $server, $nonce = '')
         'X-Frame-Options' => 'SAMEORIGIN',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
-        // Nenhuma tela usa câmera, microfone, localização ou sensores. A
-        // leitura do QR Code do PIX é feita sobre a imagem, sem câmera.
-        'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()',
+        // Câmera e localização só para a própria origem: ponto, biometria,
+        // check-in, posição do técnico e leitor de código de barras. Microfone,
+        // pagamento, USB e sensores seguem negados; frames de fora, também.
+        'Permissions-Policy' => 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()',
     ];
 
     // Em desenvolvimento o HSTS fica desligado por padrão: o navegador guarda

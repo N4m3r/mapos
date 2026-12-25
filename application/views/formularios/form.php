@@ -27,14 +27,8 @@ $camposExistentes = array_map(function ($c) {
     ];
 }, $campos);
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('formularios/form') ?>>
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text"><?= $isEdit ? 'Editar formulário' : 'Novo formulário' ?></h1>
-            <p class="text-caption text-muted">Defina o nome, quando o formulário aparece e os campos que o técnico preenche.</p>
-        </div>
-        <?= component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => site_url('formularios')]) ?>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('formularios/form') ?>>
+    <?= component('page-header', ['title' => ($isEdit ? 'Editar formulário' : 'Novo formulário'), 'subtitle' => 'Defina o nome, quando o formulário aparece e os campos que o técnico preenche.', 'icon' => 'clipboard-list', 'actions' => [component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => site_url('formularios')])]]) ?>
 
     <?= page_data('formulario-dados', ['tipos' => $tipos, 'comOpcoes' => array_values($comOpcoes), 'campos' => $camposExistentes]) ?>
 

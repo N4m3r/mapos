@@ -32,29 +32,26 @@ $colunas = [
                 . component('button', ['label' => 'Aprovar', 'type' => 'submit', 'variant' => 'outline', 'size' => 'sm']) . '</form>'),
         ];
     }],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => [
-        component('button', ['label' => 'Editar lançamento', 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($l) => [
+        component('button', ['label' => 'Editar lançamento', 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'modal-lancamento',
             'data-rh-dados' => rhJson(['id' => $l->id, 'colaborador_id' => (string) $l->colaborador_id, 'competencia' => $l->competencia, 'tipo' => $l->tipo, 'descricao' => $l->descricao, 'quantidade' => $l->quantidade, 'valor' => $l->valor, 'aprovado' => (int) $l->aprovado, '_titulo' => 'Editar lançamento']),
         ]]),
-        component('button', ['label' => 'Excluir lançamento', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+        component('button', ['label' => 'Excluir lançamento', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'excluir-lancamento', 'data-valor-id' => (string) $l->id,
             'data-valor-nome' => ($l->nome_colaborador ?: '#' . $l->colaborador_id) . ' - ' . ($tipos[$l->tipo] ?? $l->tipo) . ' (' . rhBrl($l->valor) . ')',
         ]]),
     ]],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'lancamentos']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Lançamentos e extras</h1>
-        <p class="text-caption text-muted"><?= e($somente_pendentes ? 'Mostrando só as horas extras aguardando aprovação (todas as competências).' : 'Valores extras e descontos lançados por colaborador.') ?></p>
-    </header>
+    <?= component('page-header', ['title' => 'Lançamentos e extras', 'subtitle' => ($somente_pendentes ? 'Mostrando só as horas extras aguardando aprovação (todas as competências).' : 'Valores extras e descontos lançados por colaborador.'), 'icon' => 'banknote']) ?>
 
-    <form method="get" action="<?= e(site_url('rh/lancamentos')) ?>" aria-label="Filtrar lançamentos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
+    <form method="get" action="<?= e(site_url('rh/lancamentos')) ?>" aria-label="Filtrar lançamentos" class="grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
         <?= component('input', ['name' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia]) ?>
         <?= component('select', ['name' => 'colaborador_id', 'label' => 'Colaborador', 'placeholder' => 'Todos os colaboradores', 'options' => $opcColab, 'selected' => (string) $colaborador_id]) ?>
-        <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+        <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
     </form>
 
     <?= component('data-table', [

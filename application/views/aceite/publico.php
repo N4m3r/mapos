@@ -19,13 +19,13 @@
  * @var list<object> $assinaturas
  * @var bool        $exigeChamado
  */
-$publico = ['titulo' => 'Aceite do serviço', 'emitente' => $emitente ?? null];
+$publico = ['titulo' => 'Aceite do serviço', 'cor' => 'success', 'cabecalho' => 'Aceite do Serviço Realizado', 'emitente' => $emitente ?? null];
 include APPPATH . 'views/publico/inicio.php';
 
 $dataHora = static fn ($d) => $d ? date('d/m/Y H:i', strtotime((string) $d)) : '';
 $variantes = ['pendente' => 'warning', 'aceito' => 'success', 'recusado' => 'danger'];
 $rotulos = ['pendente' => 'Aguardando seu aceite', 'aceito' => 'Aceito', 'recusado' => 'Recusado'];
-$caixa = 'rounded-xl border border-border bg-surface p-5 sm:p-6';
+$caixa = 'border-t border-border pt-5';
 $totalFotos = count($fotos_etapa['entrada']) + count($fotos_etapa['durante']) + count($fotos_etapa['saida']);
 ?>
 <?php if ($situacao === 'invalido') { ?>
@@ -135,7 +135,7 @@ $totalFotos = count($fotos_etapa['entrada']) + count($fotos_etapa['durante']) + 
     <?php if ($situacao === 'pendente') { ?>
         <section class="<?= e($caixa) ?> flex flex-col gap-4" aria-labelledby="titulo-aceite">
             <div>
-                <p class="text-caption text-muted">Falta só 1 passo: confira o serviço, assine no quadro e toque em confirmar.</p>
+                <p class="mb-2 text-caption text-muted">Falta só 1 passo: confira o serviço, assine no quadro e toque em confirmar.</p>
                 <h2 id="titulo-aceite" class="text-heading-sm text-text">Confirme o aceite do serviço</h2>
                 <p class="mt-1 text-body-md text-muted">Confirme que o serviço foi realizado a contento. Ao aceitar, assine no quadro abaixo.</p>
             </div>

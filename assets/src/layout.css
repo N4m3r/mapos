@@ -246,8 +246,19 @@ html[data-gaveta="aberta"] .v5-sidebar {
 @layer utilities {
   @media (min-width: 64rem) {
     html[data-sidebar="recolhida"] .v5-sidebar .v5-rotulo,
+    html[data-sidebar="recolhida"] .v5-sidebar .v5-grupo-titulo,
     html[data-sidebar="recolhida"] .v5-sidebar .v5-subitens {
       display: none !important;
+    }
+
+    /* Trilho: logo reduzido e todos os grupos abertos (só os ícones). */
+    html[data-sidebar="recolhida"] .v5-sidebar .v5-logo-icone {
+      margin-right: 0 !important;
+    }
+
+    html[data-sidebar="recolhida"] .v5-sidebar .v5-grupo::details-content {
+      content-visibility: visible !important;
+      display: block !important;
     }
 
     html[data-sidebar="recolhida"] .v5-sidebar :where(a, summary),

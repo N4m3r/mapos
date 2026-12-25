@@ -79,9 +79,9 @@ if ($etapaSugeridaDestaque && ! $projetoEncerrado) {
 
 // Acao principal do topo: registrar execucao quando em execucao e pode executar; senao o proximo passo.
 if ($obra->status === 'em_execucao' && ! empty($pode_executar)) {
-    $acaoTopo = $botaoAlvo('#modal-registro', 'Registrar execução', 'primary', 'circle-check');
+    $acaoTopo = $botaoAlvo('#modal-registro', 'Registrar execução', 'blue', 'circle-check');
 } else {
-    $acaoTopo = $botaoAlvo($guia['alvo'], $guia['botao_rotulo'], 'primary');
+    $acaoTopo = $botaoAlvo($guia['alvo'], $guia['botao_rotulo'], 'success');
 }
 $botaoPasso = $botaoAlvo($guia['alvo'], $guia['botao_rotulo'], 'outline');
 
@@ -95,17 +95,17 @@ $abas = [
 ];
 $linkMenu = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-body-md text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring';
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('obras/visualizar') ?>>
+<div class="mb-8 flex flex-col gap-4" <?= js_module('obras/visualizar') ?>>
 
-    <header class="flex flex-wrap items-start justify-between gap-3">
+    <header class="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div class="flex flex-wrap items-center gap-3">
-            <h1 class="font-display text-heading-xl text-text"><?= e($obra->nome) ?><?= $obra->codigo ? ' ' : '' ?><?php if ($obra->codigo) { ?><small class="text-body-md font-normal text-muted">#<?= e($obra->codigo) ?></small><?php } ?></h1>
+            <h1 class="flex items-center gap-2 text-heading-md text-text"><?= icon('folder-open', ['class' => 'size-6 shrink-0 text-muted']) ?><?= e($obra->nome) ?><?= $obra->codigo ? ' ' : '' ?><?php if ($obra->codigo) { ?><small class="text-body-md font-normal text-muted">#<?= e($obra->codigo) ?></small><?php } ?></h1>
             <?= component('pill-status', ['label' => $statusLabels[$obra->status] ?? (string) $obra->status, 'variant' => $statusVariantes[$obra->status] ?? 'neutral']) ?>
         </div>
         <div class="flex items-start gap-2">
             <?= componenteConteudo($acaoTopo) ?>
             <details data-menu-mais class="relative">
-                <summary class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-input px-4 text-button-cap text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring" aria-label="Mais ações do projeto"><?= icon('menu', ['class' => 'size-5']) ?>Mais</summary>
+                <summary class="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-md border border-input px-3 text-label-md text-text max-sm:h-11 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring" aria-label="Mais ações do projeto"><?= icon('menu', ['class' => 'size-5']) ?>Mais</summary>
                 <ul class="absolute right-0 z-30 mt-1 flex w-72 flex-col rounded-xl border border-border bg-surface p-1 shadow-overlay">
                     <?php if ($perm('eObras')) { ?><li><a class="<?= e($linkMenu) ?>" href="<?= e(site_url('obras/editar/' . $obra->idObra)) ?>"><?= icon('pencil', ['class' => 'size-4']) ?>Editar projeto</a></li><?php } ?>
                     <li><a class="<?= e($linkMenu) ?>" href="<?= e(site_url('obras/asbuilt/' . (int) $obra->idObra)) ?>" target="_blank" rel="noopener"><?= icon('printer', ['class' => 'size-4']) ?>Documentação final (as-built)</a></li>
@@ -130,15 +130,14 @@ $linkMenu = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left t
         <?= component('pill-status', ['label' => (string) $prazo['texto'], 'variant' => $variante((string) $prazo['classe']), 'dot' => false]) ?>
     </p>
 
-    <ol class="grid grid-cols-4 gap-2" aria-label="Fases do projeto">
-        <?php foreach ($trilho as $n => $rot) {
-            $estado = $projetoEncerrado ? 'feito' : ($fasePasso === 0 ? 'futuro' : ($n < $fasePasso ? 'feito' : ($n === $fasePasso ? 'atual' : 'futuro'))); ?>
-            <li class="flex items-center gap-2 rounded-lg border px-3 py-2 text-caption <?= e($estado === 'atual' ? 'border-primary bg-primary-tint font-semibold text-text' : ($estado === 'feito' ? 'border-border bg-surface-subtle text-text' : 'border-border text-muted')) ?>"<?= $estado === 'atual' ? ' aria-current="step"' : '' ?>>
-                <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-label-md"><?= $estado === 'feito' ? icon('check', ['class' => 'size-4']) : (int) $n ?></span>
-                <span><?= e($rot) ?></span>
-            </li>
-        <?php } ?>
-    </ol>
+    <?php
+    $passos = [];
+foreach ($trilho as $n => $rot) {
+    $estado = $projetoEncerrado ? 'feito' : ($fasePasso === 0 ? 'futuro' : ($n < $fasePasso ? 'feito' : ($n === $fasePasso ? 'atual' : 'futuro')));
+    $passos[] = ['label' => $rot, 'state' => ['feito' => 'done', 'atual' => 'current', 'futuro' => 'pending'][$estado]];
+}
+?>
+    <?= component('stepper', ['steps' => $passos, 'label' => 'Fases do projeto']) ?>
 
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
         <p class="text-body-md text-text"><strong class="font-semibold"><?= $projetoEncerrado || $fasePasso === 0 ? 'Situação' : 'Próximo passo' ?>:</strong> <span class="text-muted"><?= e($guia['texto']) ?></span></p>

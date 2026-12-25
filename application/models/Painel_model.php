@@ -65,6 +65,8 @@ class Painel_model extends CI_Model
         // Atrasada: data combinada ja venceu e a OS continua em andamento
         $this->db->where_not_in('status', $encerrados);
         $this->db->where($campo . ' IS NOT NULL', null, false);
+        // Datas "zero" de versões antigas (1969/1970) não são atraso.
+        $this->db->where($campo . ' >', '1970-01-02');
         $this->db->where($campo . ' <', $agendamento ? date('Y-m-d H:i:s') : $hoje);
         $atrasadas = (int) $this->db->count_all_results('os');
 
@@ -97,7 +99,8 @@ class Painel_model extends CI_Model
             $this->db->join('usuarios', 'usuarios.idUsuarios = os.tecnico_responsavel', 'left');
         }
         $this->db->where_in('os.status', self::EM_ABERTO);
-        $this->db->order_by("COALESCE(os.{$campo}, os.dataFinal, os.dataInicial)", 'ASC', false);
+        $data = static fn (string $coluna): string => "CASE WHEN os.{$coluna} > '1970-01-02' THEN os.{$coluna} END";
+        $this->db->order_by("COALESCE({$data($campo)}, {$data('dataFinal')}, os.dataInicial)", 'ASC', false);
         $this->db->order_by('os.idOs', 'DESC');
         $this->db->limit($limite);
 
@@ -124,6 +127,40 @@ class Painel_model extends CI_Model
         $query = $this->db->get();
 
         return $query ? $query->result() : [];
+    }
+
+    /** Lançamentos em aberto que ainda vão vencer, do mais próximo para o mais distante. */
+    public function lancamentosAVencer($limite, $liquido)
+    {
+        return $this->db
+            ->select('lancamentos.idLancamentos, lancamentos.tipo, lancamentos.descricao, lancamentos.cliente_fornecedor, lancamentos.data_vencimento')
+            ->select('(' . $liquido . ') AS liquido', false)
+            ->from('lancamentos')
+            ->group_start()->where('lancamentos.baixado', 0)->or_where('lancamentos.baixado IS NULL', null, false)->group_end()
+            ->where('lancamentos.data_vencimento >=', date('Y-m-d'))
+            ->order_by('lancamentos.data_vencimento', 'ASC')
+            ->limit((int) $limite)
+            ->get()
+            ->result();
+    }
+
+    /** Receita e despesa pagas hoje. */
+    public function financeiroDeHoje($liquido)
+    {
+        $linha = $this->db->query(
+            "SELECT SUM(CASE WHEN tipo = 'receita' THEN {$liquido} ELSE 0 END) AS receita, "
+            . "SUM(CASE WHEN tipo = 'despesa' THEN {$liquido} ELSE 0 END) AS despesa "
+            . 'FROM lancamentos WHERE baixado = 1 AND data_pagamento = ?',
+            [date('Y-m-d')]
+        )->row();
+
+        return ['receita' => (float) ($linha->receita ?? 0), 'despesa' => (float) ($linha->despesa ?? 0)];
+    }
+
+    /** Total de registros de um cadastro, para os atalhos do topo. */
+    public function totalRegistros($tabela)
+    {
+        return $this->db->table_exists($tabela) ? (int) $this->db->count_all($tabela) : 0;
     }
 
     /** Totais da fila: receita e despesa pendentes, vencidas e a vencer. */

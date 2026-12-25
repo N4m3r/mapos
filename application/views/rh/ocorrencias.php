@@ -20,7 +20,7 @@ $colunas = [
     ['label' => 'Descrição', 'hide_until' => 'lg', 'render' => fn ($x) => (string) $x->descricao],
     ['label' => 'Anexo', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($x) => $anexo($x) !== '' ? component('link', ['label' => 'Ver anexo', 'href' => $anexo($x), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) : '-'],
     ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($x) => component('pill-status', rhStatusPill($x->status))],
-    ['label' => 'Ações', 'align' => 'right', 'render' => fn ($x) => $x->status === 'pendente' && $podeAprovar
+    ['label' => 'Ações', 'render' => fn ($x) => $x->status === 'pendente' && $podeAprovar
         ? component('button', ['label' => 'Analisar', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'modal-analise', 'data-rh-dados' => rhJson([
             'id' => (int) $x->id, 'colaborador' => $x->nome_colaborador ?: '#' . $x->colaborador_id, 'tipo' => $tipos[$x->tipo] ?? $x->tipo,
             'quando' => rhDataBr($x->data_referencia), 'descricao' => (string) $x->descricao,
@@ -30,16 +30,13 @@ $colunas = [
         : ($x->resposta ?: '-')],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'ocorrencias']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Ocorrências</h1>
-        <p class="text-caption text-muted">Correções e justificativas de ponto. Por padrão aparecem só as pendentes de análise.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Ocorrências', 'subtitle' => 'Correções e justificativas de ponto. Por padrão aparecem só as pendentes de análise.', 'icon' => 'circle-alert']) ?>
 
     <form method="get" action="<?= e(site_url('rh/ocorrencias')) ?>" aria-label="Filtrar por situação" class="max-w-xs" <?= js_module('rh/navegacao') ?>>
         <?= component('select', ['name' => 'status', 'label' => 'Situação', 'options' => ['' => 'Todas', 'pendente' => 'Pendentes', 'aprovado' => 'Aprovadas', 'recusado' => 'Recusadas'], 'selected' => $status, 'attrs' => ['data-rh-enviar' => true]]) ?>
-        <noscript><?= component('button', ['label' => 'Filtrar', 'type' => 'submit', 'variant' => 'outline']) ?></noscript>
+        <noscript><?= component('button', ['label' => 'Filtrar', 'type' => 'submit', 'variant' => 'orange']) ?></noscript>
     </form>
 
     <?= component('data-table', [

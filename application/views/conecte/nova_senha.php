@@ -51,7 +51,7 @@ include APPPATH . 'views/entrada/inicio.php';
                     'label' => 'Salvar senha',
                     'type' => 'submit',
                     'size' => 'lg',
-                    'icon' => 'save',
+                    'icon' => 'save', 'variant' => 'success',
                     'class' => 'mt-2 w-full shadow-elev-3',
                     'attrs' => ['data-rotulo-carregando' => 'Salvando…'],
                 ]) ?>

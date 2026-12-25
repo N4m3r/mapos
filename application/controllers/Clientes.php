@@ -41,21 +41,22 @@ class Clientes extends MY_Controller
 
         $filtros = listagemFiltros(self::FILTROS, $this->input->get());
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->clientes_model->contar($filtros);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->clientes_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('clientes/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['results'] = $this->clientes_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('clientes/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aCliente'),
             'editar' => $this->permite('eCliente'),
             'excluir' => $this->permite('dCliente'),
         ];
-
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo cliente', 'icon' => 'plus', 'href' => site_url('clientes/adicionar')];
-        }
 
         $this->data['view'] = 'clientes/clientes';
 
@@ -266,10 +267,6 @@ class Clientes extends MY_Controller
             'ver_venda' => $this->permite('vVenda'),
             'editar_venda' => $this->permite('eVenda'),
         ];
-
-        if ($this->data['pode']['editar']) {
-            $this->data['topbar_acao'] = ['label' => 'Editar cliente', 'icon' => 'pencil', 'href' => site_url('clientes/editar/' . $id)];
-        }
 
         $this->data['view'] = 'clientes/visualizar';
 

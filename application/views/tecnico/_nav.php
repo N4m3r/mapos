@@ -28,7 +28,7 @@ foreach (['success' => ['success', 'Sucesso!', 5000], 'error' => ['danger', 'Fal
 ?>
     </main>
 
-    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Área do técnico">
+    <nav class="fixed inset-x-0 bottom-0 z-40 bg-surface pb-[env(safe-area-inset-bottom)] shadow-elev-2" aria-label="Área do técnico">
         <ul class="grid <?= e($colunasNav) ?>">
             <?php foreach ($itensNav as [$id, $rotulo, $icone, $rota]) { ?>
                 <li>
@@ -40,15 +40,15 @@ foreach (['success' => ['success', 'Sucesso!', 5000], 'error' => ['danger', 'Fal
                 </li>
             <?php } ?>
             <li>
-                <button type="button" data-tec-menu-abrir class="relative flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-[0.75rem] leading-none font-medium text-muted hover:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring" aria-haspopup="dialog" aria-controls="tec-menu">
-                    <?= icon('menu', ['class' => 'size-6']) ?>
-                    <span>Menu</span>
-                </button>
+                <a href="<?= e(site_url('login/sair')) ?>" class="relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.75rem] leading-none font-medium text-muted hover:text-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">
+                    <?= icon('log-out', ['class' => 'size-6']) ?>
+                    <span>Sair</span>
+                </a>
             </li>
         </ul>
     </nav>
 
-    <div data-toast-region class="pointer-events-none fixed right-4 bottom-20 z-50 flex flex-col items-end gap-2 lg:bottom-4">
+    <div data-toast-region class="pointer-events-none fixed right-4 bottom-20 z-50 flex flex-col items-end gap-2">
         <?php foreach ($flash as $mensagem) { ?>
             <?= component('toast', ['variant' => $mensagem['variant'], 'title' => $mensagem['title'], 'duration' => $mensagem['duration'], 'message' => html_purificado($mensagem['message'])]) ?>
         <?php } ?>

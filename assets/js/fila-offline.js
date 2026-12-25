@@ -88,8 +88,10 @@
                 'background:#2d3436;color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;' +
                 'box-shadow:0 6px 18px rgba(0,0,0,.25);align-items:center;gap:10px;justify-content:space-between';
             el.innerHTML = '<span id="fila-offline-texto"></span>' +
-                '<button type="button" id="fila-offline-botao" style="background:#00b894;color:#fff;border:0;border-radius:6px;padding:6px 10px;font-weight:600">Enviar agora</button>';
+                '<button type="button" id="fila-offline-botao">Enviar agora</button>';
             document.body.appendChild(el);
+            // Pelo CSSOM: a CSP bloqueia style="" escrito via innerHTML.
+            document.getElementById('fila-offline-botao').style.cssText = 'background:#00b894;color:#fff;border:0;border-radius:6px;padding:6px 10px;font-weight:600';
             document.getElementById('fila-offline-botao').addEventListener('click', function () {
                 FilaOffline.sincronizar(true);
             });

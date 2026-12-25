@@ -41,12 +41,17 @@ class Produtos extends MY_Controller
 
         $filtros = listagemFiltros(self::FILTROS, $this->input->get());
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->produtos_model->contar($filtros);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->produtos_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('produtos/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['results'] = $this->produtos_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('produtos/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aProduto'),
             'editar' => $this->permite('eProduto'),
@@ -55,7 +60,6 @@ class Produtos extends MY_Controller
         ];
 
         if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo produto', 'icon' => 'plus', 'href' => site_url('produtos/adicionar')];
         }
 
         $this->data['view'] = 'produtos/produtos';
@@ -100,6 +104,14 @@ class Produtos extends MY_Controller
                 $precos[$campo] = valorDecimal($this->input->post($campo));
                 if (! isset($erros[$campo]) && $precos[$campo] === null) {
                     $erros[$campo] = 'Informe o valor em reais, como 150,00 (até 99.999.999,99).';
+                }
+            }
+
+            // Código fiscal incompleto só apareceria na emissão da nota.
+            foreach (['ncm' => ['O NCM', 8], 'cest' => ['O CEST', 7], 'cfop' => ['O CFOP', 4]] as $campo => [$nome, $digitos]) {
+                $informado = trim((string) $this->input->post($campo));
+                if (! isset($erros[$campo]) && $informado !== '' && strlen((string) preg_replace('/\D/', '', $informado)) !== $digitos) {
+                    $erros[$campo] = $nome . ' tem ' . $digitos . ' dígitos, ou deixe em branco.';
                 }
             }
 
@@ -174,10 +186,6 @@ class Produtos extends MY_Controller
             'editar' => $this->permite('eProduto'),
             'excluir' => $this->permite('dProduto'),
         ];
-
-        if ($this->data['pode']['editar']) {
-            $this->data['topbar_acao'] = ['label' => 'Editar produto', 'icon' => 'pencil', 'href' => site_url('produtos/editar/' . (int) $produto->idProdutos)];
-        }
 
         $this->data['movimentacoes'] = $this->produtos_model->getMovimentacoes(['produto' => (int) $produto->idProdutos], 15);
         $this->data['view'] = 'produtos/visualizar';

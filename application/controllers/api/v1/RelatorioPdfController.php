@@ -24,7 +24,7 @@ class RelatorioPdfController extends AreaApiController
         $this->load->model('mapos_model');
         $this->load->model('obras_model');
         $this->load->model('obra_pontos_model');
-        $this->load->helper('mpdf');
+        $this->load->helper(['mpdf', 'usuarios']);
     }
 
     /** GET /api/v1/os/{id}/pdf */
@@ -51,6 +51,12 @@ class RelatorioPdfController extends AreaApiController
             'produtos' => $this->os_model->getProdutos($osId),
             'servicos' => $this->os_model->getServicos($osId),
             'emitente' => $this->mapos_model->getEmitente(),
+            // Quem usa o painel do técnico leva a OS sem preços nem totais.
+            'semValores' => painelTecnicoOcultaValores(
+                (bool) $this->permission->checkPermission($user->level, 'vTecnicoDashboard'),
+                (int) $user->level,
+                $uid
+            ),
         ], true);
 
         $this->servirPdf($html, 'OS-' . str_pad((string) $osId, 4, '0', STR_PAD_LEFT));

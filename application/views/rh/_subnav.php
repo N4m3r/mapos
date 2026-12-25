@@ -39,10 +39,11 @@ foreach ($itens as $it) {
         'url' => site_url($it['url']),
         'icon' => $it['icon'],
         'active' => $ativo === $it['key'],
+        'color' => 'blue',
         'count' => $rotulo !== '' ? $rotulo : null,
     ];
 }
 ?>
 <div class="mb-4">
-    <?= component('tabs', ['label' => 'Seções do RH', 'items' => $abas]) ?>
+    <?= component('tabs', ['label' => 'Seções do RH', 'items' => $abas, 'variant' => 'pills']) ?>
 </div>

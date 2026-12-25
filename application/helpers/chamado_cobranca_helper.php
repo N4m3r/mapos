@@ -203,3 +203,20 @@ if (! function_exists('chamado_documento_confere')) {
         return $a !== '' && $b !== '' && $a === $b;
     }
 }
+
+if (! function_exists('chamadoCobrancaSemRepetidas')) {
+    /**
+     * OS aguardando aprovação do cliente ainda não é "a cobrar": sai desta
+     * lista para não aparecer nem somar duas vezes.
+     *
+     * @param  list<array{chave: string}>  $pendentes
+     * @param  list<array{chave: string}>  $aCobrar
+     * @return list<array{chave: string}>
+     */
+    function chamadoCobrancaSemRepetidas(array $pendentes, array $aCobrar): array
+    {
+        $chaves = array_column($pendentes, 'chave');
+
+        return array_values(array_filter($aCobrar, static fn (array $item): bool => ! in_array($item['chave'], $chaves, true)));
+    }
+}

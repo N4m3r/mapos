@@ -15,11 +15,9 @@ $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 $erroArquivo = $errosDeCampo['userfile'] ?? null;
 ?>
-<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar arquivo' : 'Enviar arquivo') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? $arquivo->documento : 'TXT, JPG, GIF, PNG ou PDF. Imagens de até 3000 × 2000 px.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'folder-open', 'title' => ($editando ? 'Editar arquivo' : 'Enviar arquivo'), 'subtitle' => ($editando ? $arquivo->documento : 'TXT, JPG, GIF, PNG ou PDF. Imagens de até 3000 × 2000 px.')]) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -30,7 +28,7 @@ $erroArquivo = $errosDeCampo['userfile'] ?? null;
     <form method="post" action="<?= e($editando ? site_url('arquivos/editar/' . (int) $arquivo->idDocumentos) : site_url('arquivos/adicionar')) ?>"<?= $editando ? '' : ' enctype="multipart/form-data"' ?> novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="grid gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:p-6" aria-label="Dados do arquivo">
+        <section class="grid gap-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_12rem]" aria-label="Dados do arquivo">
             <?= component('input', [
                 'name' => 'nome',
                 'label' => 'Nome',
@@ -82,9 +80,10 @@ $erroArquivo = $errosDeCampo['userfile'] ?? null;
             </div>
         </section>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('arquivos')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Enviar arquivo', 'icon' => $editando ? 'save' : 'upload', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => $editando ? 'Salvando…' : 'Enviando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Enviar arquivo', 'icon' => $editando ? 'save' : 'upload', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => $editando ? 'Salvando…' : 'Enviando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('arquivos')]) ?>
         </div>
     </form>
+  </section>
 </div>

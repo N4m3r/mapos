@@ -12,7 +12,7 @@
  */
 $atributos = [
     'id' => $id,
-    'class' => componenteClasses('flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center', $class),
+    'class' => componenteClasses('flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center', $class),
 ];
 ?>
 <div<?= componenteAtributos(componenteMesclarAtributos($atributos, $attrs)) ?>>

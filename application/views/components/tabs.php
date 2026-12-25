@@ -26,6 +26,8 @@
  * rola a aba focada para a vista, e o scroll-padding a mantém fora das
  * setas), então elas ficam fora da ordem de foco e escondidas do leitor de
  * tela (tabindex -1 e aria-hidden, como no Material).
+ * @var string      $variant underline (padrão) | pills (pills preenchidos quando ativos, como as abas de RH/projetos/OS da versão anterior).
+ *                       Em pills cada item aceita 'color' (success | teal | orange | blue | dark | red): cor do pill ativo e do texto/borda dos inativos.
  * @var string      $label Nome da navegação para leitores de tela
  * @var string|null $id
  * @var string      $class
@@ -44,12 +46,29 @@ foreach ($items as $item) {
     }
 }
 
+$pillsAtivo = [
+    'success' => 'border-act-success bg-act-success text-act-success-on',
+    'teal' => 'border-act-teal bg-act-teal text-act-teal-on',
+    'orange' => 'border-act-orange bg-act-orange text-act-orange-on',
+    'blue' => 'border-act-blue bg-act-blue text-act-blue-on',
+    'dark' => 'border-act-dark bg-act-dark text-act-dark-on',
+    'red' => 'border-act-red bg-act-red text-act-red-on',
+];
+$pillsInativo = [
+    'success' => 'border-success bg-surface text-success hover:bg-success-soft',
+    'teal' => 'border-act-teal bg-surface text-act-teal hover:bg-info-soft',
+    'orange' => 'border-primary-strong bg-surface text-primary-strong hover:bg-primary-tint',
+    'blue' => 'border-act-blue bg-surface text-act-blue hover:bg-info-soft',
+    'dark' => 'border-input bg-surface text-text hover:bg-surface-subtle',
+    'red' => 'border-danger bg-surface text-danger-ink hover:bg-danger-soft',
+];
+
 // A linha de base fica na nav, fora da faixa que esmaece nas pontas.
 $atributos = [
     'id' => $id,
     'aria-label' => $label,
     'data-module' => 'componentes/abas',
-    'class' => componenteClasses('relative shadow-[inset_0_-1px_0_var(--color-border)]', $class),
+    'class' => componenteClasses('relative', $variant === 'pills' ? null : 'shadow-[inset_0_-1px_0_var(--color-border)]', $class),
 ];
 
 // Setas das pontas: hidden até o módulo mostrar. O degradê usa o fundo da
@@ -61,19 +80,27 @@ $setas = [
 ];
 ?>
 <nav<?= componenteAtributos(componenteMesclarAtributos($atributos, $attrs)) ?>>
-    <div data-abas-lista class="abas-rolagem flex gap-1 overflow-x-auto scroll-px-16 [scrollbar-width:none]">
+    <div data-abas-lista class="abas-rolagem flex gap-1 overflow-x-auto relative scroll-px-16 [scrollbar-width:none]">
         <?php foreach ($items as $item) { ?>
             <?php $ativa = ! empty($item['active']); ?>
             <a<?= componenteAtributos([
                 'href' => $item['url'],
                 'aria-current' => $ativa ? 'page' : null,
-                'class' => componenteClasses(
-                    'relative inline-flex items-center gap-2 px-3.5 py-3 text-[0.9375rem] leading-tight whitespace-nowrap rounded-t-md',
-                    'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring',
-                    $ativa
-                        ? 'font-semibold text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
-                        : 'font-medium text-muted hover:text-text'
-                ),
+                'class' => $variant === 'pills'
+                    ? componenteClasses(
+                        'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.8125rem] leading-tight whitespace-nowrap',
+                        'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        $ativa
+                            ? ($pillsAtivo[$item['color'] ?? ''] ?? 'border-primary bg-primary text-on-primary') . ' font-semibold'
+                            : (($pillsInativo[$item['color'] ?? ''] ?? 'border-border bg-surface text-muted hover:bg-surface-subtle hover:text-text') . ' font-medium')
+                    )
+                    : componenteClasses(
+                        'relative inline-flex items-center gap-2 px-3 py-2 text-[0.8125rem] leading-tight whitespace-nowrap rounded-t-md',
+                        'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring',
+                        $ativa
+                            ? 'font-semibold text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
+                            : 'font-medium text-muted hover:text-text'
+                    ),
             ]) ?>>
                 <?php if (! empty($item['icon'])) { ?><?= icon((string) $item['icon'], ['class' => 'size-4 max-sm:hidden']) ?><?php } ?>
                 <?php if (! empty($item['short'])) { ?>

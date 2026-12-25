@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Etiquetas - <?= html_escape($obra->nome) ?></title>
-<style>
+<style nonce="<?= e(segurancaNonceAtual()) ?>">
     @page { size: A4; margin: 8mm; }
     body { font-family: Arial, sans-serif; margin: 0; color: #000; }
     .barra { padding: 10px; background: #eee; }

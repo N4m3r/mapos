@@ -41,12 +41,12 @@ const razao = (a, b) => {
 
 /* ---- Bases dos modos (iguais ao DESIGN.md / tokens.css atuais) ---- */
 const CLARO = {
-  canvas: '#ffffff',
+  canvas: '#f3f4f6',
   surface: '#ffffff',
-  subtle: '#f6f5f9',
-  text: '#1f1633',
-  muted: '#5b5470',
-  input: '#8a849c',
+  subtle: '#f1f3f5',
+  text: '#333333',
+  muted: '#4f5864',
+  input: '#7f8691',
   ring: '#3b82f6',
 };
 const ESCURO = {
@@ -73,12 +73,14 @@ const escuro = (extra) => ({ ...ESCURO, ...extra });
 export const TEMAS = {
   padrao: {
     light: claro({
-      primary: '#f37338', hover: '#f47e48', pressed: '#db6230', onPrimary: '#1f1633',
-      strong: '#b34d1d', tint: '#feeee7', sidebar: null,
+      primary: '#faa732', hover: '#f59a1b', pressed: '#e08a12', onPrimary: '#2c2b31',
+      strong: '#a85205', tint: '#fff3df',
+      // Menu claro da versão anterior: mesmo cinza da página, item ativo cinza-azulado.
+      sidebar: { bg: '#f3f4f6', hover: '#e4e7ea', text: '#333333', muted: '#4f5864', activeBg: '#c5d1d6', activeText: '#04395b', accent: '#a85205', accentInk: '#ffffff', ring: '#3b82f6' },
     }),
     dark: escuro({
-      primary: '#f37338', hover: '#f47e48', pressed: '#db6230', onPrimary: '#1f1633',
-      strong: '#f37338', tint: '#391f26', sidebar: null,
+      primary: '#faa732', hover: '#fbb44d', pressed: '#e8951c', onPrimary: '#1f1633',
+      strong: '#faa732', tint: tint('#faa732', '#150f23', 0.16), sidebar: null,
     }),
   },
   azul: {
@@ -127,6 +129,19 @@ export const TEMAS = {
       strong: '#fb923c', tint: '#2a2015', sidebar: null,
     },
   },
+};
+
+/**
+ * Cores das ações (botões coloridos da versão anterior, DESIGN.md "Action
+ * colors"). Fixas nos dois modos: bg é o fundo do botão, on o rótulo.
+ */
+export const ACOES = {
+  success: { bg: '#54c795', on: '#10281d' },
+  teal: { bg: '#1b8573', on: '#ffffff' },
+  orange: { bg: '#faa732', on: '#2c2b31' },
+  blue: { bg: '#2b66d9', on: '#ffffff' },
+  dark: { bg: '#363636', on: '#ffffff' },
+  red: { bg: '#e56982', on: '#1f1b24' },
 };
 
 /**
@@ -214,6 +229,10 @@ const PARES_TEMA = [
   ['sidebar: logo label on accent', 4.5, (t) => (t.sidebar ? [t.sidebar.accentInk, t.sidebar.accent] : null)],
   ['sidebar: active item', 4.5, (t) => [t.sidebar?.activeText ?? t.strong, t.sidebar?.activeBg ?? t.tint]],
 ];
+
+for (const [nome, { bg, on }] of Object.entries(ACOES)) {
+  PARES_KPI.push([`action ${nome}: label on bg`, 4.5, () => [on, bg]]);
+}
 
 const PARES = [...PARES_TEMA, ...PARES_KPI];
 

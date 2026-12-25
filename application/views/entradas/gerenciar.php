@@ -13,7 +13,7 @@ $fmt = static fn ($v) => number_format((float) $v, 2, ',', '.');
 $token = e($this->security->get_csrf_token_name());
 $hash = e($this->security->get_csrf_hash());
 $urlApuracao = site_url('entradas/apuracao' . ($competencia ? '?competencia=' . urlencode($competencia) : ''));
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 
 $colunas = [
     ['label' => 'Emissão', 'nowrap' => true, 'render' => static fn ($e) => $e->data_emissao ? date('d/m/Y', strtotime($e->data_emissao)) : '—'],
@@ -35,17 +35,14 @@ $colunas = [
     ['label' => 'Credita?', 'nowrap' => true, 'render' => static fn ($e) => component('pill-status', ['label' => $e->credita ? 'Sim' : 'Não', 'variant' => $e->credita ? 'success' : 'neutral', 'dot' => false])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($e) => [
         new HtmlSeguro('<form action="' . e(site_url('entradas/toggleCredita/' . $e->idEntrada)) . '" method="post" class="inline"><input type="hidden" name="' . $token . '" value="' . $hash . '">'),
-        component('button', ['label' => 'Alternar aproveitamento do crédito da nota ' . $e->numero, 'icon' => 'check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'submit']),
+        component('button', ['label' => 'Alternar aproveitamento do crédito da nota ' . $e->numero, 'icon' => 'check', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'type' => 'submit']),
         new HtmlSeguro('</form>'),
-        component('button', ['label' => 'Excluir a entrada da nota ' . $e->numero, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-entrada', 'data-valor-href' => site_url('entradas/excluir/' . $e->idEntrada)]]),
+        component('button', ['label' => 'Excluir a entrada da nota ' . $e->numero, 'icon' => 'trash-2', 'icon_only' => true, 'size' => 'sm', 'tone' => 'delete', 'attrs' => ['data-modal-abrir' => 'excluir-entrada', 'data-valor-href' => site_url('entradas/excluir/' . $e->idEntrada)]]),
     ]],
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('entradas/gerenciar') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Entradas e créditos de IBS/CBS</h1>
-        <p class="text-caption text-muted">Notas de compra que geram crédito de imposto. Importe XML ou lance manualmente.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'receipt', 'title' => 'Entradas e créditos de IBS/CBS', 'subtitle' => 'Notas de compra que geram crédito de imposto. Importe XML ou lance manualmente.']) ?>
 
     <?= component('alert', ['variant' => 'info', 'message' => 'Registre aqui as notas de compra dos seus fornecedores. É delas que sai o crédito de IBS/CBS que reduz o imposto a pagar. Veja o resultado em Apuração do período.']) ?>
 
@@ -54,13 +51,13 @@ $colunas = [
             <?= component('input', ['name' => 'competencia', 'label' => 'Competência (AAAA-MM)', 'type' => 'month', 'value' => $competencia ?: null]) ?>
             <?php if ($competencia) { ?><?= component('button', ['label' => 'Limpar', 'variant' => 'ghost', 'href' => site_url('entradas')]) ?><?php } ?>
         </form>
-        <?= component('button', ['label' => 'Importar XML', 'icon' => 'upload', 'variant' => 'outline', 'attrs' => ['data-alternar' => 'boxImportar', 'aria-controls' => 'boxImportar']]) ?>
-        <?= component('button', ['label' => 'Lançar manual', 'icon' => 'plus', 'variant' => 'outline', 'attrs' => ['data-alternar' => 'boxManual', 'aria-controls' => 'boxManual']]) ?>
-        <?= component('button', ['label' => 'Apuração do período', 'icon' => 'percent', 'href' => $urlApuracao]) ?>
+        <?= component('button', ['label' => 'Importar XML', 'icon' => 'upload', 'variant' => 'success', 'attrs' => ['data-alternar' => 'boxImportar', 'aria-controls' => 'boxImportar']]) ?>
+        <?= component('button', ['label' => 'Lançar manual', 'icon' => 'plus', 'variant' => 'blue', 'attrs' => ['data-alternar' => 'boxManual', 'aria-controls' => 'boxManual']]) ?>
+        <?= component('button', ['label' => 'Apuração do período', 'icon' => 'percent', 'variant' => 'orange', 'href' => $urlApuracao]) ?>
     </div>
 
     <section id="boxImportar" class="hidden <?= e($caixa) ?>" aria-labelledby="titulo-importar">
-        <h2 id="titulo-importar" class="text-heading-sm text-text">Importar NF-e de compra (XML)</h2>
+        <h2 id="titulo-importar" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Importar NF-e de compra (XML)</h2>
         <form action="<?= e(site_url('entradas/importar')) ?>" method="post" enctype="multipart/form-data" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-3">
             <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
             <div class="flex min-w-0 flex-col gap-1.5">
@@ -69,12 +66,12 @@ $colunas = [
                        class="block w-full rounded-sm border border-input bg-field px-3 py-2 text-body-md text-text file:mr-3 file:rounded-sm file:border-0 file:bg-surface-subtle file:px-3 file:py-1 file:text-label-md file:text-text focus:outline-3 focus:outline-offset-0 focus:outline-ring">
                 <p id="xml-importar-ajuda" class="text-caption text-muted">Selecione um ou vários XMLs de NF-e recebidas. A chave duplicada é ignorada automaticamente.</p>
             </div>
-            <div><?= component('button', ['label' => 'Importar', 'icon' => 'upload', 'type' => 'submit']) ?></div>
+            <div><?= component('button', ['label' => 'Importar', 'icon' => 'upload', 'type' => 'submit', 'variant' => 'success']) ?></div>
         </form>
     </section>
 
     <section id="boxManual" class="hidden <?= e($caixa) ?>" aria-labelledby="titulo-manual">
-        <h2 id="titulo-manual" class="text-heading-sm text-text">Lançar entrada manual (ex.: serviço sem XML)</h2>
+        <h2 id="titulo-manual" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Lançar entrada manual (ex.: serviço sem XML)</h2>
         <form action="<?= e(site_url('entradas/salvarManual')) ?>" method="post" novalidate <?= js_module('formulario/padrao') ?> class="mt-4 flex flex-col gap-4">
             <input type="hidden" name="<?= e($token) ?>" value="<?= e($hash) ?>">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -92,7 +89,7 @@ $colunas = [
             </div>
             <?= component('checkbox', ['name' => 'credita', 'label' => 'Aproveitar este crédito', 'checked' => true]) ?>
             <?= component('input', ['name' => 'observacao', 'label' => 'Observação']) ?>
-            <div><?= component('button', ['label' => 'Salvar entrada', 'icon' => 'save', 'type' => 'submit']) ?></div>
+            <div><?= component('button', ['label' => 'Salvar entrada', 'icon' => 'save', 'type' => 'submit', 'variant' => 'success']) ?></div>
         </form>
     </section>
 

@@ -64,22 +64,18 @@ foreach ($projetos as $pj) {
 ?>
 
 <div class="flex flex-col gap-4" <?= js_module('tecnico/compartilhar') ?>>
-    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" aria-label="Período do relatório">
+    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4" aria-label="Período do relatório">
         <div class="flex items-center justify-between gap-2">
             <?= component('button', ['label' => 'Período anterior', 'icon' => 'chevron-left', 'icon_only' => true, 'variant' => 'ghost', 'href' => $url($tipo, $periodo['anterior']), 'class' => 'min-h-12 min-w-12']) ?>
             <strong class="flex-1 text-center text-label-md text-text"><?= e($periodo['rotulo']) ?></strong>
             <?= component('button', ['label' => 'Próximo período', 'icon' => 'chevron-right', 'icon_only' => true, 'variant' => 'ghost', 'href' => $url($tipo, $periodo['proximo']), 'class' => 'min-h-12 min-w-12']) ?>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-            <?php foreach (['diario' => 'Dia', 'semanal' => 'Semana', 'mensal' => 'Mês'] as $k => $nome) { ?>
-                <a href="<?= e($url($k, $ref)) ?>" class="inline-flex min-h-12 items-center justify-center rounded-full border text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring <?= $tipo === $k ? 'border-primary bg-primary-tint font-semibold text-text' : 'border-border text-muted hover:text-text' ?>"<?= $tipo === $k ? ' aria-current="true"' : '' ?>><?= e($nome) ?></a>
-            <?php } ?>
-        </div>
+        <?= component('tabs', ['variant' => 'pills', 'label' => 'Tipo de período', 'items' => array_map(static fn ($k, $nome) => ['label' => $nome, 'url' => $url($k, $ref), 'active' => $tipo === $k, 'color' => 'blue'], ['diario', 'semanal', 'mensal'], ['Dia', 'Semana', 'Mês'])]) ?>
     </section>
 
     <div class="grid grid-cols-2 gap-3">
         <?php foreach ([['registros', 'Registros', 'pencil'], ['projetos', 'Projetos', 'folder-open'], ['fotos', 'Fotos', 'camera'], ['ocorrencias', 'Ocorrências', 'circle-alert'], ['avancos', 'Pontos avançados', 'git-branch'], ['cabo_m', 'Cabo (m)', 'ruler']] as $c) { ?>
-            <?= component('kpi-card', ['label' => $c[1], 'value' => $c[0] === 'cabo_m' ? $qtd($totais['cabo_m'] ?? 0) : $tot($c[0]), 'icon' => $c[2], 'accent' => $c[0] === 'ocorrencias' ? 'warning' : 'neutral']) ?>
+            <?= component('kpi-card', ['flat' => true, 'label' => $c[1], 'value' => $c[0] === 'cabo_m' ? $qtd($totais['cabo_m'] ?? 0) : $tot($c[0]), 'icon' => $c[2], 'accent' => $c[0] === 'ocorrencias' ? 'warning' : 'neutral']) ?>
         <?php } ?>
     </div>
 
@@ -93,7 +89,7 @@ foreach ($projetos as $pj) {
         <?php foreach ($projetos as $pj) {
             $o = $pj['obra'];
             $pct = max(0, min(100, (float) $o['percentual_concluido'])); ?>
-            <article class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+            <article class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
                 <header class="flex flex-col gap-1">
                     <h2 class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('folder-open', ['class' => 'size-4']) ?><?= e($o['nome']) ?></h2>
                     <p class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('user', ['class' => 'size-4']) ?><?= e($o['cliente'] ?: '—') ?></p>

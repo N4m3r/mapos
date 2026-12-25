@@ -244,8 +244,18 @@ final class ConfiguracoesTest extends MaposTestCase
             $carregador = new class() {
                 public object $security;
 
+                public object $load;
+
                 public function __construct()
                 {
+                    // A aba MCP é uma parte própria, carregada por $this->load->view().
+                    $this->load = new class() {
+                        public function view($nome, array $variaveis = [])
+                        {
+                            extract($variaveis);
+                            include APPPATH . 'views/' . $nome . '.php';
+                        }
+                    };
                     $this->security = new class() {
                         public function get_csrf_token_name()
                         {
@@ -269,7 +279,7 @@ final class ConfiguracoesTest extends MaposTestCase
                 }
             };
 
-            $env = ['EMAIL_SMTP_PASS' => 'senha-secreta', 'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY' => 'chave-secreta', 'EMAIL_PROTOCOL' => 'smtp'];
+            $env = ['EMAIL_SMTP_PASS' => 'senha-secreta', 'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY' => 'chave-secreta', 'EMAIL_PROTOCOL' => 'smtp', 'API_ENABLED' => 'true', 'API_JWT_KEY' => str_repeat('chave-secreta-', 3)];
             $html = $carregador->render([
                 'aba' => $aba,
                 'campos' => configuracaoCampos($aba),
@@ -277,6 +287,7 @@ final class ConfiguracoesTest extends MaposTestCase
                 'erros' => [],
                 'pode_backup' => true,
                 'tema_pessoal' => 'Escuro · Azul',
+                'mcp' => $aba === 'mcp' ? configuracaoMcp('https://empresa.example/', $env) : null,
             ]);
 
             if ($aba === 'geral') {
@@ -288,7 +299,32 @@ final class ConfiguracoesTest extends MaposTestCase
             $this->assertStringNotContainsString('chave-secreta', $html, $aba);
             $this->assertStringNotContainsString('<b>OS</b>', $html, $aba);
             $this->assertStringNotContainsString('<script', $html, $aba);
-            $this->assertStringContainsString('hash-csrf', $html, $aba);
+            // A aba MCP é só leitura: não tem formulário nem token.
+            if ($aba === 'mcp') {
+                $this->assertStringContainsString('claude mcp add mapos', $html);
+                $this->assertStringNotContainsString('<form', $html);
+            } else {
+                $this->assertStringContainsString('hash-csrf', $html, $aba);
+            }
         }
+    }
+
+    public function testAbaMcpNuncaDevolveAChaveEAvisaOQueFalta(): void
+    {
+        $chave = str_repeat('segredo-', 6);
+        $mcp = configuracaoMcp('https://empresa.example/mapos', ['API_ENABLED' => 'true', 'API_JWT_KEY' => $chave]);
+
+        $this->assertTrue($mcp['api_ligada']);
+        $this->assertTrue($mcp['chave_ok']);
+        $this->assertTrue($mcp['url_segura']);
+        $this->assertStringNotContainsString($chave, implode(' ', array_map('strval', $mcp)));
+        $this->assertStringContainsString('"MAPOS_URL=https://empresa.example/mapos/"', $mcp['comando']);
+        $this->assertStringNotContainsString('PERMITIR', $mcp['comando'] . $mcp['desktop']);
+        $this->assertStringNotContainsString('EXCLUSAO', $mcp['comando_alteracoes']);
+
+        $mcp = configuracaoMcp('http://empresa.example/', ['API_ENABLED' => 'false', 'API_JWT_KEY' => 'curta']);
+        $this->assertFalse($mcp['api_ligada']);
+        $this->assertFalse($mcp['chave_ok']);
+        $this->assertFalse($mcp['url_segura']);
     }
 }

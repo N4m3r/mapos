@@ -26,18 +26,15 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Caixas do PDV</h1>
-            <p class="text-caption text-muted">Histórico de aberturas e fechamentos de caixa, com total vendido e diferença de dinheiro em cada turno.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?php if ($meuCaixa) { ?>
-                <?= component('button', ['label' => 'Meu caixa aberto (#' . (int) $meuCaixa->id . ')', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('caixa/ver/' . (int) $meuCaixa->id)]) ?>
-            <?php } ?>
-            <?= component('button', ['label' => $meuCaixa ? 'Ir para o PDV' : 'Abrir caixa / PDV', 'icon' => 'shopping-cart', 'href' => site_url('pdv')]) ?>
-        </div>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'banknote',
+        'title' => 'Caixas do PDV',
+        'subtitle' => 'Histórico de aberturas e fechamentos de caixa, com total vendido e diferença de dinheiro em cada turno.',
+        'actions' => array_filter([
+            $meuCaixa ? component('button', ['label' => 'Meu caixa aberto (#' . (int) $meuCaixa->id . ')', 'icon' => 'banknote', 'variant' => 'orange', 'href' => site_url('caixa/ver/' . (int) $meuCaixa->id)]) : null,
+            component('button', ['label' => $meuCaixa ? 'Ir para o PDV' : 'Abrir caixa / PDV', 'icon' => 'shopping-cart', 'variant' => 'teal', 'href' => site_url('pdv')]),
+        ]),
+    ]) ?>
 
     <?= component('data-table', [
         'columns' => $colunas,

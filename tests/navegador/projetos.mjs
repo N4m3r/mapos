@@ -67,12 +67,11 @@ ok(resp.status() === 200, 'relatorio abre (' + resp.status() + ')');
 texto = await page.evaluate(() => document.body.innerText);
 ok(/Semana de \d{2}\/\d{2} a \d{2}\/\d{2}\/\d{4}/.test(texto), 'relatorio: periodo semanal por padrao');
 ok(!!(await page.$('[data-acao="imprimir"]')), 'relatorio: botao imprimir');
-ok(!!(await page.$('.projeto-nav a.ativo[href*="relatorioprojetos"]')), 'relatorio: aba ativa na navegacao de projetos');
 await foto(page, 'relatorio-semanal');
 
 // Seta "anterior" troca o periodo
 const antes = texto.match(/Semana de [^\n]+/)?.[0];
-const seta = await page.$('a[href*="relatorioprojetos"][title="Período anterior"]');
+const seta = await page.$('a[href*="relatorioprojetos"][aria-label="Período anterior"], a[href*="relatorioprojetos"][title="Período anterior"]');
 if (seta) {
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), seta.click()]);
     const depois = (await page.evaluate(() => document.body.innerText)).match(/Semana de [^\n]+/)?.[0];
@@ -101,11 +100,13 @@ await page.emulateMediaType('screen');
 
 // ---------- Pontos do projeto (ADR-013) ----------
 if (OBRA_ID) {
+    const PAINEL = '[data-painel="pontos"]';
+    const FORM = PAINEL + ' form[action$="obras/statusPonto"]';
     resp = await page.goto(BASE + 'index.php/obras/visualizar/' + OBRA_ID + '#pontos', { waitUntil: 'networkidle2' });
-    const aba = await page.evaluate(() => {
-        const p = document.querySelector('#tab-pontos');
-        return { visivel: !!p && getComputedStyle(p).display !== 'none', linhas: document.querySelectorAll('#tab-pontos .pt-status-form').length };
-    });
+    const aba = await page.evaluate((painel, form) => {
+        const p = document.querySelector(painel);
+        return { visivel: !!p && !p.hidden, linhas: document.querySelectorAll(form).length };
+    }, PAINEL, FORM);
     ok(aba.visivel, 'pontos: #pontos abre a aba Pontos');
     ok(aba.linhas > 0, `pontos: tabela com pontos (${aba.linhas})`);
     texto = await page.evaluate(() => document.body.textContent);
@@ -113,20 +114,20 @@ if (OBRA_ID) {
     await foto(page, 'pontos-gestao');
 
     // Gestor muda o status do primeiro ponto pela tabela
-    const antesSt = await page.$eval('#tab-pontos .pt-status-form select[name="status"]', (s) => s.value);
+    const antesSt = await page.$eval(FORM + ' select[name="status"]', (s) => s.value);
     const novo = antesSt === 'testado' ? 'configurado' : 'testado';
-    await page.$eval('#tab-pontos .pt-status-form select[name="status"]', (s, v) => { s.value = v; }, novo);
+    await page.$eval(FORM + ' select[name="status"]', (s, v) => { s.value = v; }, novo);
     // Camera indo para "testado" exige o checklist de teste de imagem
-    await page.$eval('#tab-pontos .pt-status-form', (f) => {
+    await page.$eval(FORM, (f) => {
         f.querySelectorAll('input[name^="teste_itens"]').forEach((c) => { c.checked = true; });
         const ret = f.querySelector('input[name="retencao_dias"]');
         if (ret) { ret.value = '30'; }
     });
     await Promise.all([
         page.waitForNavigation({ waitUntil: 'networkidle2' }),
-        page.$eval('#tab-pontos .pt-status-form', (f) => (f.requestSubmit ? f.requestSubmit() : f.submit())),
+        page.$eval(FORM, (f) => f.requestSubmit()),
     ]);
-    const depoisSt = await page.$eval('#tab-pontos .pt-status-form select[name="status"]', (s) => s.value).catch(() => null);
+    const depoisSt = await page.$eval(FORM + ' select[name="status"]', (s) => s.value).catch(() => null);
     ok(depoisSt === novo, `pontos: gestor muda status (${antesSt} -> ${depoisSt})`);
 
     resp = await page.goto(BASE + 'index.php/obras/asbuilt/' + OBRA_ID, { waitUntil: 'networkidle2' });

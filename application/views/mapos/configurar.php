@@ -16,18 +16,32 @@
  * @var array<string, mixed>  $valores
  * @var array<string, string> $erros
  * @var bool                  $pode_backup
+ * @var array|null            $mcp           dados da aba MCP (configuracaoMcp())
  * @var string                $tema_pessoal  modo · cor que a pessoa logada usa (só informativo)
  */
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
-$icones = ['geral' => 'settings', 'os' => 'wrench', 'vendas' => 'shopping-cart', 'financeiro' => 'circle-dollar-sign', 'email' => 'mail', 'pagamentos' => 'banknote', 'api' => 'key-round', 'sistema' => 'download'];
-$curtos = ['os' => 'OS', 'vendas' => 'Vendas', 'pagamentos' => 'Gateways', 'sistema' => 'Atualizar'];
+$caixa = 'min-w-0 border-t border-border pt-4';
+$icones = ['geral' => 'settings', 'os' => 'wrench', 'vendas' => 'shopping-cart', 'financeiro' => 'circle-dollar-sign', 'email' => 'mail', 'pagamentos' => 'banknote', 'api' => 'key-round', 'mcp' => 'plug', 'sistema' => 'download'];
+$curtos = ['os' => 'OS', 'vendas' => 'Vendas', 'pagamentos' => 'Gateways', 'mcp' => 'MCP', 'sistema' => 'Atualizar'];
 
 $abas = [];
 foreach (CONFIG_ABAS as $chave => $rotulo) {
     $abas[] = ['label' => $rotulo, 'short' => $curtos[$chave] ?? null, 'url' => site_url('mapos/configurar') . ($chave === 'geral' ? '' : listagemQuery(['aba' => $chave])), 'active' => $aba === $chave, 'icon' => $icones[$chave]];
 }
+
+$descricoes = [
+    'geral' => 'Dados gerais: nome do sistema, tema, quantidade de linhas nas listas e cor padrão.',
+    'os' => 'Ordens de serviço: status visíveis, controles de edição, mensagens e impressão.',
+    'vendas' => 'Vendas e estoque: controles de edição, estoque e produtos.',
+    'financeiro' => 'Financeiro: lançamentos, vencimentos e regras de cobrança.',
+    'email' => 'E-mail: servidor de envio (SMTP) usado nas cobranças e notificações.',
+    'pagamentos' => 'Pagamentos: credenciais dos gateways de pagamento e boletos.',
+    'api' => 'API: acesso do aplicativo do Map-OS ao sistema.',
+    'mcp' => 'MCP: conecte o Claude para consultar OS, baixar o PDF e, se você liberar, gravar.',
+    'sistema' => 'Atualizações: banco de dados e versão do Map-OS.',
+];
+$descricaoAba = $descricoes[$aba] ?? (string) (CONFIG_ABAS[$aba] ?? 'Configurações');
 
 /** Um campo de configuracaoCampos() como componente. */
 $campo = static function (string $nome, array $def) use ($valores, $errosDeCampo, $tema_pessoal) {
@@ -62,13 +76,13 @@ foreach ($campos as $nome => $def) {
     $grupos[$atual][$nome] = $def;
 }
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('configuracoes/configurar') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Configurações</h1>
-        <p class="text-caption text-muted">Preferências do Map-OS para todos os usuários.</p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('configuracoes/configurar') ?>>
+    <?= component('page-header', ['icon' => 'settings', 'title' => 'Configurações do Sistema', 'subtitle' => 'Escolha uma aba para ajustar esta parte do sistema. Salvar grava as abas desta tela; notificações, e-mail e WhatsApp ficam na Central de Notificações.']) ?>
 
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
     <?= component('tabs', ['label' => 'Seções das configurações', 'items' => $abas]) ?>
+
+    <?= component('alert', ['variant' => 'info', 'message' => $descricaoAba, 'class' => 'my-4']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -78,32 +92,34 @@ foreach ($campos as $nome => $def) {
 
     <?php if ($aba === 'sistema') { ?>
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-banco">
-            <h2 id="secao-banco" class="text-heading-sm text-text">Banco de dados</h2>
+            <h2 id="secao-banco" class="mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Banco de dados</h2>
             <p class="mt-1 text-caption text-muted">Aplica as migrations que ainda não rodaram (mudanças de tabelas das versões novas). Faça um backup antes.</p>
             <div class="mt-4 flex flex-wrap gap-2">
-                <?= component('button', ['label' => 'Atualizar banco de dados', 'icon' => 'download', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'atualizar-banco']]) ?>
+                <?= component('button', ['label' => 'Atualizar banco de dados', 'icon' => 'download', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'atualizar-banco']]) ?>
                 <?php if ($pode_backup) { ?>
-                    <?= component('button', ['label' => 'Baixar backup', 'icon' => 'archive', 'variant' => 'ghost', 'href' => site_url('mapos/backup')]) ?>
+                    <?= component('button', ['label' => 'Baixar backup', 'icon' => 'archive', 'variant' => 'dark', 'href' => site_url('mapos/backup')]) ?>
                 <?php } ?>
             </div>
         </section>
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-mapos">
-            <h2 id="secao-mapos" class="text-heading-sm text-text">Map-OS</h2>
+            <h2 id="secao-mapos" class="mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Map-OS</h2>
             <p class="mt-1 text-caption text-muted">Consulta a última release do GitHub, mostra o que mudou e, se você confirmar, substitui os arquivos depois de conferir o SHA256 do zip. O <code>.env</code> e os uploads não são alterados.</p>
             <div class="mt-4">
-                <?= component('button', ['label' => 'Verificar atualização', 'icon' => 'download', 'variant' => 'outline', 'href' => site_url('mapos/atualizacao')]) ?>
+                <?= component('button', ['label' => 'Verificar atualização', 'icon' => 'download', 'variant' => 'success', 'href' => site_url('mapos/atualizacao')]) ?>
             </div>
         </section>
 
         <form id="form-atualizar-banco" method="post" action="<?= e(site_url('mapos/atualizarBanco')) ?>" hidden><input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>"></form>
         <?= component('modal-confirm', ['id' => 'atualizar-banco', 'title' => 'Atualizar o banco de dados?', 'message' => 'As migrations pendentes alteram as tabelas. Recomendamos baixar um backup antes.', 'confirm_label' => 'Atualizar', 'icon' => 'download', 'confirm_attrs' => ['form' => 'form-atualizar-banco']]) ?>
+    <?php } elseif ($aba === 'mcp') { ?>
+        <?php $this->load->view('mapos/partes/configurar-mcp', ['mcp' => $mcp]); ?>
     <?php } else { ?>
-        <form method="post" action="<?= e(site_url('mapos/configurar') . listagemQuery(['aba' => $aba])) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <form method="post" action="<?= e(site_url('mapos/configurar') . listagemQuery(['aba' => $aba])) ?>" novalidate class="flex flex-col gap-5" <?= js_module('formulario/padrao') ?>>
             <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
             <?php if ($aba === 'api') { ?>
                 <section class="<?= e($caixa) ?>" aria-labelledby="secao-api-url">
-                    <h2 id="secao-api-url" class="text-heading-sm text-text">Endereço da API</h2>
+                    <h2 id="secao-api-url" class="mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Endereço da API</h2>
                     <p class="mt-1 mb-4 text-caption text-muted">Informe no aplicativo do Map-OS. Só responde com a API ligada.</p>
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <div class="min-w-0 flex-1">
@@ -116,7 +132,7 @@ foreach ($campos as $nome => $def) {
 
             <?php if ($aba === 'email') { ?>
                 <section class="<?= e($caixa) ?>" aria-labelledby="secao-teste-email">
-                    <h2 id="secao-teste-email" class="text-heading-sm text-text">Testar o envio</h2>
+                    <h2 id="secao-teste-email" class="mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Testar o envio</h2>
                     <p class="mt-1 mb-4 text-caption text-muted">Envia agora, fora da fila, um e-mail com um PDF de exemplo anexado (simula NF-e e boleto) usando o SMTP salvo.</p>
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-end" data-teste-email-url="<?= e(site_url('mapos/testarEmailAnexo')) ?>">
                         <div class="min-w-0 flex-1">
@@ -130,7 +146,7 @@ foreach ($campos as $nome => $def) {
             <?php foreach ($grupos as $titulo => $lista) { ?>
                 <section class="<?= e($caixa) ?>" aria-label="<?= e($titulo !== '' ? $titulo : CONFIG_ABAS[$aba]) ?>">
                     <?php if ($titulo !== '') { ?>
-                        <h2 class="mb-4 text-heading-sm text-text"><?= e($titulo) ?></h2>
+                        <h2 class="mb-3 border-b border-border pb-1 text-label-md font-semibold text-text"><?= e($titulo) ?></h2>
                     <?php } ?>
                     <div class="grid gap-5 sm:grid-cols-2">
                         <?php foreach ($lista as $nome => $def) { ?>
@@ -165,8 +181,9 @@ foreach ($campos as $nome => $def) {
             <?php } ?>
 
             <div class="flex justify-end">
-                <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+                <?= component('button', ['label' => 'Salvar', 'icon' => 'save', 'type' => 'submit', 'variant' => 'blue', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
             </div>
         </form>
     <?php } ?>
+    </div>
 </div>

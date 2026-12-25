@@ -146,13 +146,18 @@ class Mapos_model extends CI_Model
         $this->db->limit(15);
         $data['clientes'] = $this->db->get('clientes')->result();
 
-        // buscando os (numero exato primeiro)
-        $this->db->like('idOs', $termo);
-        $this->db->or_like('descricaoProduto', $termo);
+        // buscando os (numero exato primeiro); o nome do cliente também vale, como na paleta Ctrl+K
+        $this->db->select('os.*');
+        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id', 'left');
+        $this->db->group_start();
+        $this->db->like('os.idOs', $termo);
+        $this->db->or_like('os.descricaoProduto', $termo);
+        $this->db->or_like('clientes.nomeCliente', $termo);
+        $this->db->group_end();
         if (ctype_digit($termo)) {
-            $this->db->order_by('idOs = ' . (int) $termo, 'DESC', false);
+            $this->db->order_by('os.idOs = ' . (int) $termo, 'DESC', false);
         }
-        $this->db->order_by('idOs', 'DESC');
+        $this->db->order_by('os.idOs', 'DESC');
         $this->db->limit(15);
         $data['os'] = $this->db->get('os')->result();
 
@@ -358,7 +363,8 @@ class Mapos_model extends CI_Model
         }
 
         return $this->db
-            ->order_by('os.dataFinal IS NULL', 'ASC', false)
+            // Sem data (ou "zero" de 1969/1970 de versões antigas) vai para o fim.
+            ->order_by("(os.dataFinal IS NULL OR os.dataFinal <= '1970-01-02')", 'ASC', false)
             ->order_by('os.dataFinal', 'ASC')
             ->order_by('os.idOs', 'DESC')
             ->limit($limite)

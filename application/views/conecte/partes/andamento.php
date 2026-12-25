@@ -19,8 +19,9 @@ $marcas = [
     'pendente' => 'border-border bg-surface-subtle text-muted',
 ];
 ?>
-<section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-andamento">
-    <h2 id="secao-andamento" class="text-heading-sm text-text">Andamento da ordem de serviço</h2>
+<section class="overflow-hidden rounded-xl border border-border bg-surface shadow-card" aria-labelledby="secao-andamento">
+    <h2 id="secao-andamento" class="flex items-center gap-2 border-b border-border bg-surface-subtle px-4 py-3 text-heading-sm text-text"><?= icon('clipboard-list', ['class' => 'size-5 text-muted']) ?>Andamento da ordem de serviço</h2>
+<div class="p-4 sm:p-6">
 
     <?php if (! empty($timeline['cancelado'])) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => 'Esta OS foi cancelada.', 'class' => 'mt-3']) ?>
@@ -28,15 +29,15 @@ $marcas = [
         <?= component('alert', ['variant' => 'warning', 'message' => 'Atendimento não realizado: aguardando reagendamento.', 'class' => 'mt-3']) ?>
     <?php } ?>
 
-    <ol class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <ol class="mt-1 grid gap-3 sm:grid-cols-2 lg:flex lg:gap-0">
         <?php foreach ($timeline['stages'] as $etapa) { ?>
             <?php
             $estado = $etapa['estado'] ?? 'pendente';
             $data = ! empty($etapa['data']) ? strtotime((string) $etapa['data']) : false;
             $dataTexto = $data ? (date('H:i', $data) === '00:00' ? date('d/m/Y', $data) : date('d/m/Y H:i', $data)) : ($estado === 'atual' ? 'em andamento' : '—');
             ?>
-            <li class="flex items-start gap-3"<?= $estado === 'atual' ? ' aria-current="step"' : '' ?>>
-                <span class="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 <?= e($marcas[$estado] ?? $marcas['pendente']) ?>" aria-hidden="true">
+            <li class="relative flex items-start gap-3 lg:flex-1 lg:flex-col lg:items-center lg:gap-1 lg:text-center lg:not-first:before:absolute lg:not-first:before:top-3 lg:not-first:before:right-1/2 lg:not-first:before:left-[-50%] lg:not-first:before:-z-0 lg:not-first:before:h-0.5 lg:not-first:before:bg-border"<?= $estado === 'atual' ? ' aria-current="step"' : '' ?>>
+                <span class="relative z-10 mt-0.5 inline-flex size-6 bg-surface shrink-0 items-center justify-center rounded-full border-2 <?= e($marcas[$estado] ?? $marcas['pendente']) ?>" aria-hidden="true">
                     <?= $estado === 'concluida' ? icon('check', ['class' => 'size-3.5']) : '' ?>
                 </span>
                 <span class="min-w-0">
@@ -46,4 +47,5 @@ $marcas = [
             </li>
         <?php } ?>
     </ol>
+</div>
 </section>

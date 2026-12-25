@@ -26,29 +26,26 @@ $colunas = [
         ! empty($r->os_id) ? rhBloco('text-caption text-muted', ['OS #' . sprintf('%04d', $r->os_id)], 'span') : null,
         $r->face_score !== null ? rhBloco('text-caption text-muted', ['facial ' . number_format($r->face_score, 2)], 'span') : null,
     ]))],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($r) => [
-        component('button', ['label' => 'Editar batida', 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($r) => [
+        component('button', ['label' => 'Editar batida', 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'modal-batida',
             'data-rh-dados' => rhJson(['id' => $r->id, 'data_hora' => date('Y-m-d\TH:i', strtotime($r->data_hora)), 'tipo' => $r->tipo, 'status' => in_array($r->status, ['valido', 'rejeitado'], true) ? $r->status : 'ajustado', '_titulo' => 'Editar batida', '_action' => site_url('rh/editarBatida')]),
         ]]),
-        component('button', ['label' => 'Excluir batida', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+        component('button', ['label' => 'Excluir batida', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'excluir-batida', 'data-valor-id' => (string) $r->id,
         ]]),
     ]],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'colaboradores']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Ajustar ponto</h1>
-        <p class="text-caption text-muted">Colaborador: <?= e($colaborador->nome) ?>. Corrija as batidas do dia.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Ajustar ponto', 'subtitle' => 'Colaborador: ' . ($colaborador->nome) . '. Corrija as batidas do dia.', 'icon' => 'clock']) ?>
 
     <div class="flex flex-wrap items-end justify-between gap-3" <?= js_module('rh/navegacao') ?>>
         <div class="w-full max-w-xs" data-rh-ir-base="<?= e(site_url('rh/ajustarPonto/' . $colaborador->id) . '/') ?>">
             <?= component('input', ['name' => 'competencia', 'label' => 'Competência', 'type' => 'month', 'value' => $competencia, 'attrs' => ['data-rh-ir-valor' => true]]) ?>
         </div>
-        <?= component('button', ['label' => 'Batida manual', 'icon' => 'plus', 'attrs' => ['data-modal-abrir' => 'modal-batida', 'data-rh-novo' => true]]) ?>
+        <?= component('button', ['label' => 'Batida manual', 'icon' => 'plus', 'variant' => 'success', 'attrs' => ['data-modal-abrir' => 'modal-batida', 'data-rh-novo' => true]]) ?>
     </div>
 
     <?= component('data-table', [
@@ -59,8 +56,8 @@ $colunas = [
     ]) ?>
 
     <div class="flex flex-wrap gap-2">
-        <?= component('button', ['label' => 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'ghost', 'href' => site_url('rh/ficha/' . $colaborador->id)]) ?>
-        <?= component('button', ['label' => 'Ver espelho', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('rh/espelho/' . $colaborador->id . '/' . $competencia)]) ?>
+        <?= component('button', ['label' => 'Voltar à ficha', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('rh/ficha/' . $colaborador->id)]) ?>
+        <?= component('button', ['label' => 'Ver espelho', 'icon' => 'file-text', 'variant' => 'dark', 'href' => site_url('rh/espelho/' . $colaborador->id . '/' . $competencia)]) ?>
     </div>
 </div>
 

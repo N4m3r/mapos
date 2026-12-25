@@ -85,12 +85,12 @@ $colsPlan = 4 + (! empty($plan_ativo) ? 2 : 0) + 2 + ($podeCrono ? 1 : 0);
                         </td>
                         <?php if ($podeCrono) { ?>
                             <td class="px-2 py-2 whitespace-nowrap">
-                                <?= component('button', ['label' => 'Editar etapa ' . $e->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'attrs' => [
+                                <?= component('button', ['label' => 'Editar etapa ' . $e->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'type' => 'button', 'attrs' => [
                                         'data-modal-abrir' => 'modal-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-codigo' => (string) $e->codigo_eap, 'data-valor-nome' => (string) $e->nome,
                                         'data-valor-peso' => (string) $e->peso_percentual, 'data-valor-valor' => (string) $e->valor_previsto, 'data-valor-pct' => (string) $e->percentual_concluido,
                                         'data-valor-inicio' => (string) $e->data_inicio_prevista, 'data-valor-fim' => (string) $e->data_fim_prevista,
                                 ]]) ?>
-                                <?= component('button', ['label' => 'Excluir etapa ' . $e->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-nome' => (string) $e->nome]]) ?>
+                                <?= component('button', ['label' => 'Excluir etapa ' . $e->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'excluir-etapa', 'data-valor-id' => (string) (int) $e->idEtapa, 'data-valor-nome' => (string) $e->nome]]) ?>
                             </td>
                         <?php } ?>
                     </tr>
@@ -135,7 +135,7 @@ $colsPlan = 4 + (! empty($plan_ativo) ? 2 : 0) + 2 + ($podeCrono ? 1 : 0);
                                                             <?= componenteConteudo($csrf) ?>
                                                             <input type="hidden" name="obra_id" value="<?= (int) $obra->idObra ?>">
                                                             <input type="hidden" name="idItem" value="<?= (int) $it->idItem ?>">
-                                                            <?= component('button', ['label' => 'Remover item', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-confirmar-envio' => 'Remover este item previsto?']]) ?>
+                                                            <?= component('button', ['label' => 'Remover item', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'type' => 'button', 'attrs' => ['data-confirmar-envio' => 'Remover este item previsto?']]) ?>
                                                         </form>
                                                     </td>
                                                 <?php } ?>
