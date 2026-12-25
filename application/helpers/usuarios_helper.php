@@ -394,3 +394,15 @@ if (! function_exists('usuarioPodeSerRemovido')) {
         return null;
     }
 }
+
+if (! function_exists('painelTecnicoOcultaValores')) {
+    /**
+     * Quem tem o painel do técnico não vê preços nem totais da OS, mesmo com
+     * permissão de ver e editar. Só o administrador (grupo ou usuário
+     * principal) é exceção.
+     */
+    function painelTecnicoOcultaValores(bool $temPainelTecnico, int $grupo, int $usuario): bool
+    {
+        return $temPainelTecnico && $grupo !== PERMISSAO_ADMIN && $usuario !== USUARIO_SUPER_ADMIN;
+    }
+}

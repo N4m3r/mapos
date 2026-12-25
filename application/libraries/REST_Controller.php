@@ -964,10 +964,16 @@ abstract class REST_Controller extends CI_Controller
     private function respostaSemValores(): bool
     {
         $nivel = $this->user->level ?? null;
+        if ($nivel === null) {
+            return false;
+        }
+        require_once APPPATH . 'helpers/usuarios_helper.php';
 
-        return $nivel !== null
-            && $this->permission->checkPermission($nivel, 'vTecnicoDashboard')
-            && ! $this->permission->checkPermission($nivel, 'vOs');
+        return painelTecnicoOcultaValores(
+            (bool) $this->permission->checkPermission($nivel, 'vTecnicoDashboard'),
+            (int) $nivel,
+            (int) ($this->user->usuario->idUsuarios ?? 0)
+        );
     }
 
     /**

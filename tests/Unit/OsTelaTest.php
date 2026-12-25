@@ -845,9 +845,11 @@ final class OsTelaTest extends MaposTestCase
         $controller->session = new class() {
             public array $flash = [];
 
+            public string $grupo = '1';
+
             public function userdata($chave)
             {
-                return ['id_admin' => '7', 'nome_admin' => 'Ana', 'permissao' => '1'][$chave] ?? null;
+                return ['id_admin' => '7', 'nome_admin' => 'Ana', 'permissao' => $this->grupo][$chave] ?? null;
             }
 
             public function set_flashdata($chave, $valor)
@@ -865,8 +867,10 @@ final class OsTelaTest extends MaposTestCase
     public static function quemVeValores(): array
     {
         return [
-            'técnico de campo com eOs' => [['eOs', 'vTecnicoDashboard'], false],
-            'administrador' => [['eOs', 'vOs', 'vTecnicoDashboard'], true],
+            'técnico de campo com eOs' => [['eOs', 'vTecnicoDashboard'], false, '4'],
+            'técnico que vê e edita OS' => [['eOs', 'vOs', 'vTecnicoDashboard'], false, '4'],
+            'sem painel do técnico' => [['eOs', 'vOs'], true, '4'],
+            'administrador' => [['eOs', 'vOs', 'vTecnicoDashboard'], true, '1'],
         ];
     }
 
@@ -877,16 +881,28 @@ final class OsTelaTest extends MaposTestCase
      * @param list<string> $permissoes
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('quemVeValores')]
-    public function testRespostaJsonSoLevaTotaisParaQuemVeValores(array $permissoes, bool $ve): void
+    public function testRespostaJsonSoLevaTotaisParaQuemVeValores(array $permissoes, bool $ve, string $grupo): void
     {
         $this->criarBanco();
         $controller = $this->controller($this->model(), ['idOs' => '1', 'idItem' => '1'], $permissoes);
+        $controller->session->grupo = $grupo;
 
         $controller->excluirProduto();
 
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status);
         $this->assertSame($ve, array_key_exists('totais', $corpo));
+    }
+
+    public function testTecnicoQueEditaOsNaoFatura(): void
+    {
+        $this->criarBanco();
+        $controller = $this->controller($this->model(), ['idOs' => '1'], ['eOs', 'vOs', 'vTecnicoDashboard']);
+        $controller->session->grupo = '4';
+
+        $controller->faturar();
+
+        $this->assertSame(403, $this->resposta($controller)[0]);
     }
 
     public function testJsonDaAreaDoTecnicoNaoLevaValoresNemSenha(): void

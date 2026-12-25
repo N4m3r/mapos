@@ -28,7 +28,7 @@ final class ApiRespostaSemSegredosTest extends MaposTestCase
      *
      * @param  list<string>  $permissoes
      */
-    private function responder(array $permissoes, bool $cliente = false): array
+    private function responder(array $permissoes, bool $cliente = false, int $grupo = 4): array
     {
         $controller = new class() extends OsController {
             public $config;
@@ -62,7 +62,7 @@ final class ApiRespostaSemSegredosTest extends MaposTestCase
         if ($cliente) {
             $controller->client = (object) ['usuario' => (object) []];
         } else {
-            $controller->user = (object) ['level' => 4];
+            $controller->user = (object) ['level' => $grupo, 'usuario' => (object) ['idUsuarios' => 9]];
         }
 
         ob_start();
@@ -89,9 +89,14 @@ final class ApiRespostaSemSegredosTest extends MaposTestCase
         $this->assertSame(['descricao' => 'Tela', 'quantidade' => 1], $os['produtos'][0]);
     }
 
+    public function testTecnicoQueTambemVeOsNaoRecebeValores(): void
+    {
+        $this->assertArrayNotHasKey('valorTotal', $this->responder(['vTecnicoDashboard', 'vOs', 'eOs']));
+    }
+
     public function testAdministradorContinuaRecebendoValores(): void
     {
-        $os = $this->responder(['vTecnicoDashboard', 'vOs']);
+        $os = $this->responder(['vTecnicoDashboard', 'vOs'], false, 1);
 
         $this->assertSame('9.00', $os['calcTotal']);
         $this->assertSame('2.00', $os['precoCompra']);

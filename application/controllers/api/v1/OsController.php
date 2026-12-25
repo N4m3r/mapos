@@ -439,6 +439,12 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
+        // Faturar mostra o total: quem não vê valores não fatura.
+        $this->load->helper('usuarios');
+        if (painelTecnicoOcultaValores((bool) $this->permission->checkPermission($usuario->level, 'vTecnicoDashboard'), (int) $usuario->level, (int) ($usuario->usuario->idUsuarios ?? 0))) {
+            $this->response(['status' => false, 'message' => 'Você não está autorizado a Faturar OS!'], REST_Controller::HTTP_UNAUTHORIZED);
+        }
+
         $os = ctype_digit((string) $id) ? $this->os_model->getById((int) $id) : null;
         if (! $os) {
             $this->response(['status' => false, 'message' => 'OS não encontrada.'], REST_Controller::HTTP_NOT_FOUND);

@@ -489,11 +489,11 @@ class Os extends MY_Controller
             'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
             'pode' => [
                 'editar' => $editavel,
-                'faturar' => $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
+                'faturar' => $this->valoresVisiveis() && $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
                 'excluir' => $editavel && $this->permite('dOs'),
-                'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
+                'cobrar' => $this->valoresVisiveis() && $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
                 // Pode vir a cobrar: a tela já leva o modal, mesmo com a OS ainda sem itens.
-                'pode_cobrar' => $this->permite('aCobranca') && ! $cobrancas,
+                'pode_cobrar' => $this->valoresVisiveis() && $this->permite('aCobranca') && ! $cobrancas,
                 'ver_cobranca' => $this->permite('vCobranca'),
                 'ver_cliente' => $this->permite('vCliente'),
                 'valores' => $this->valoresVisiveis(),
@@ -1385,13 +1385,18 @@ class Os extends MY_Controller
     }
 
     /**
-     * Valores (preços, totais, desconto) visíveis: técnico de campo não vê, mesmo
-     * com eOs. O Administrador tem vTecnicoDashboard e vOs, então vê
-     * (mesma regra de MY_Controller::isTecnico()).
+     * Preços e totais da OS: quem edita OS e não usa o painel do técnico
+     * (painelTecnicoOcultaValores(); o administrador sempre vê).
      */
     private function valoresVisiveis(): bool
     {
-        return $this->permite('eOs') && ! $this->isTecnico();
+        $this->load->helper('usuarios');
+
+        return $this->permite('eOs') && ! painelTecnicoOcultaValores(
+            $this->permite('vTecnicoDashboard'),
+            (int) $this->session->userdata('permissao'),
+            (int) $this->session->userdata('id_admin')
+        );
     }
 
     /**
@@ -1804,7 +1809,7 @@ class Os extends MY_Controller
      */
     public function faturar()
     {
-        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
+        if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs') || ! $this->valoresVisiveis()) {
             $this->responderJson(403, ['result' => false, 'message' => 'Você não tem permissão para editar O.S.']);
 
             return;

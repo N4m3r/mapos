@@ -40,9 +40,11 @@ class Chamado_cobranca_model extends CI_Model
         $chamado = trim((string) ($filtros['chamado'] ?? ''));
         $hoje = (string) ($filtros['hoje'] ?? date('Y-m-d'));
 
+        $pendentes = $this->pendentesAprovacao($busca, $chamado);
+
         $itens = array_merge(
-            $this->pendentesAprovacao($busca, $chamado),
-            $this->semCobranca($busca, $chamado),
+            $pendentes,
+            chamadoCobrancaSemRepetidas($pendentes, $this->semCobranca($busca, $chamado)),
             $this->cobrancas($busca, $chamado, $hoje)
         );
 

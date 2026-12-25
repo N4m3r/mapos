@@ -38,8 +38,8 @@ if (! function_exists('apiCamposOcultos')) {
     /**
      * Colunas que nenhuma resposta da API pode levar, conforme quem pergunta:
      * sempre o hash da senha e os tokens dos links públicos da OS (quem os tem
-     * aprova, assina e acompanha sem login); para o técnico de campo
-     * (vTecnicoDashboard sem vOs, como MY_Controller::isTecnico()), também
+     * aprova, assina e acompanha sem login); para quem usa o painel
+     * do técnico (painelTecnicoOcultaValores()), também
      * preços, totais e descontos; para o cliente do portal, o preço de custo.
      *
      * @return list<string>

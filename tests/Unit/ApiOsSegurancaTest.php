@@ -234,6 +234,15 @@ final class ApiOsSegurancaTest extends MaposTestCase
         $this->assertSame(0, $this->contar('lancamentos'));
     }
 
+    public function testRepetidaEmAprovacaoNaoContaComoACobrar(): void
+    {
+        require_once APPPATH . 'helpers/chamado_cobranca_helper.php';
+
+        $aCobrar = chamadoCobrancaSemRepetidas([['chave' => 'os:1']], [['chave' => 'os:1'], ['chave' => 'os:2'], ['chave' => 'venda:1']]);
+
+        $this->assertSame(['os:2', 'venda:1'], array_column($aCobrar, 'chave'));
+    }
+
     public function testFaturarCriaUmLancamentoEFechaAOs(): void
     {
         $this->prepararFinanceiro();
