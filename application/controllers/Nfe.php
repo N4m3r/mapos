@@ -691,7 +691,10 @@ class Nfe extends MY_Controller
 
             log_info("Emitiu NFS-e (DPS nº {$numero}) da OS {$idOs}");
 
-            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!", [
+            $this->load->helper('classificacao_fiscal');
+            $semCindop = fiscal_aviso_nfse_sem_cindop($servicos, $config);
+
+            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!" . ($semCindop !== null ? ' ' . $semCindop : ''), [
                 'idNota' => $idNota,
                 'chave' => $resultado['chave'],
                 'urlXml' => $xmlPath ? site_url("nfe/xml/{$idNota}") : null,
@@ -908,9 +911,13 @@ class Nfe extends MY_Controller
                     'subtotal' => $sub,
                 ];
             }
-            if (!empty($config->reforma_ativa)) {
-                $this->load->helper('classificacao_fiscal');
+            $this->load->helper('classificacao_fiscal');
+            if (fiscal_nfse_envia_ibscbs($config)) {
                 $servPrev = $this->os_model->getServicos($idOs);
+                $semCindop = fiscal_aviso_nfse_sem_cindop($servPrev, $config);
+                if ($semCindop !== null) {
+                    $avisos[] = $semCindop;
+                }
                 $avisos = array_merge($avisos, fiscal_prevalidar_itens($servPrev, $config, 55, 'servico'));
                 $chaves = [];
                 foreach ($servPrev as $sv) {

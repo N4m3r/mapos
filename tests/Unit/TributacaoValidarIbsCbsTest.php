@@ -45,7 +45,7 @@ class TributacaoValidarIbsCbsTest extends TestCase
         $item = (object) ['produtos_id' => 1, 'descricao' => 'Produto', 'ncm' => '85258929', 'cfop' => '5102',
             'quantidade' => 1, 'preco' => 100, 'unidade' => 'UN', 'cest' => null];
 
-        return (new NfeService($config, $emit))->montarXmlRascunho($venda, [$item], 1);
+        return (new NfeService($config, $emit))->montarXmlRascunho($venda, [$item], 1, ['emissao' => strtotime('2026-12-01')]);
     }
 
     public function testRegimeNormalSempreEnviaIbsCbs(): void

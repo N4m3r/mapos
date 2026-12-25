@@ -191,3 +191,29 @@ if (! function_exists('fiscal_ind_final_nfse')) {
         return classificacao_prop($config, 'reforma_indfinal') ?: '0';
     }
 }
+
+if (! function_exists('fiscal_nfse_envia_ibscbs')) {
+    /** A DPS leva o grupo IBSCBS: reforma ativa ou regime normal (op_simp_nac = 1), como na NF-e. */
+    function fiscal_nfse_envia_ibscbs(object $config): bool
+    {
+        return ! empty($config->reforma_ativa) || (int) ($config->op_simp_nac ?? 0) === 1;
+    }
+}
+
+if (! function_exists('fiscal_aviso_nfse_sem_cindop')) {
+    /** Aviso quando a NFS-e deveria levar IBS/CBS mas algum serviço não tem cIndOp válido; null se ok. */
+    function fiscal_aviso_nfse_sem_cindop(array $servicos, object $config): ?string
+    {
+        if (! fiscal_nfse_envia_ibscbs($config)) {
+            return null;
+        }
+        foreach ($servicos ?: [[]] as $servico) {
+            $c = classificacao_efetiva($servico, $config, 'servico');
+            if (strlen(preg_replace('/\D/', '', (string) $c['cindop'])) !== 6) {
+                return 'Atenção: a NFS-e vai SEM o grupo IBS/CBS porque falta o indicador de operação (cIndOp) no serviço ou na configuração fiscal.';
+            }
+        }
+
+        return null;
+    }
+}

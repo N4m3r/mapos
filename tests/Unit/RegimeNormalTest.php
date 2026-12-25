@@ -48,7 +48,7 @@ class RegimeNormalTest extends TestCase
         $this->assertSame(0.0, rn_pis_cofins_item(1000, $this->cfg(['pis_cofins_cst' => '49']))['vPIS']);
     }
 
-    private function xml(array $cfg, array $venda = []): string
+    private function xml(array $cfg, array $venda = [], array $extraItem = [], string $data = '2026-12-01 12:00:00'): string
     {
         $config = (object) ($cfg + (array) $this->cfg() + [
             'ambiente' => 2, 'codigo_municipio' => '3550308', 'cfop_padrao' => '5102', 'csosn_padrao' => '102',
@@ -58,10 +58,10 @@ class RegimeNormalTest extends TestCase
         $emit = (object) ['nome' => 'Empresa Teste', 'cnpj' => '11222333000181', 'ie' => '110042490114',
             'rua' => 'Rua A', 'numero' => '1', 'bairro' => 'Centro', 'cidade' => 'Sao Paulo', 'uf' => 'SP', 'cep' => '01001000', 'telefone' => '1133334444', 'email' => 'e@x.com'];
         $venda = (object) ($venda + ['idVendas' => 1, 'desconto' => 0, 'nomeCliente' => 'Cliente', 'documento' => '11444777000161', 'ie' => '110042490114', 'estado' => 'SP', 'email' => 'a@b.com']);
-        $item = (object) ['produtos_id' => 1, 'descricao' => 'Produto', 'ncm' => '85258929', 'cfop' => '5102',
-            'quantidade' => 2, 'preco' => 500, 'unidade' => 'UN', 'cest' => null];
+        $item = (object) ($extraItem + ['produtos_id' => 1, 'descricao' => 'Produto', 'ncm' => '85258929', 'cfop' => '5102',
+            'quantidade' => 2, 'preco' => 500, 'unidade' => 'UN', 'cest' => null]);
 
-        return (new NfeService($config, $emit))->montarXmlRascunho($venda, [$item], 1);
+        return (new NfeService($config, $emit))->montarXmlRascunho($venda, [$item], 1, ['emissao' => strtotime($data)]);
     }
 
     public function testXmlRegimeNormal(): void
@@ -75,6 +75,24 @@ class RegimeNormalTest extends TestCase
         $this->assertMatchesRegularExpression('#<vPIS>6.50</vPIS><vCOFINS>30.00</vCOFINS>#', $xml);
         $this->assertStringContainsString('<pPIS>0.6500</pPIS>', $xml);
         $this->assertStringContainsString('<pCOFINS>3.0000</pCOFINS>', $xml);
+    }
+
+    public function testReducaoMantemAliquotaCheia(): void
+    {
+        $xml = $this->xml([], [], ['p_red_ibscbs' => 60]);
+        $this->assertStringContainsString('<pCBS>0.9000</pCBS>', $xml);
+        $this->assertStringContainsString('<pAliqEfet>0.3600</pAliqEfet>', $xml);
+    }
+
+    public function testXml2027SemPisCofinsEComCbsDaTabela(): void
+    {
+        $xml = $this->xml(['parametros_anos' => [['ano' => 2027, 'cbs' => 10.4, 'ibs_uf' => 0.05, 'ibs_mun' => 0.05, 'confirmado' => 1]]], [], [], '2027-01-02 12:00:00');
+        $this->assertStringContainsString('<pCBS>10.4000</pCBS>', $xml);
+        $this->assertStringContainsString('<pIBSUF>0.0500</pIBSUF>', $xml);
+        $this->assertStringContainsString('<pIBSMun>0.05</pIBSMun>', $xml);
+        $this->assertStringNotContainsString('<PIS>', $xml);
+        $this->assertStringNotContainsString('<COFINS>', $xml);
+        $this->assertStringContainsString('<vPIS>0.00</vPIS>', $xml);
     }
 
     public function testXmlSimplesInalterado(): void

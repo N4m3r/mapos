@@ -15,7 +15,13 @@ class Nfe_model extends CI_Model
 
     public function getConfig()
     {
-        return $this->db->get_where('configuracoes_nfe', ['id' => 1])->row();
+        $config = $this->db->get_where('configuracoes_nfe', ['id' => 1])->row();
+        // Alíquotas por ano: a emissão de 2027 em diante lê daqui (tributacao_aliquotas_emissao)
+        if ($config && $this->db->table_exists('tributos_parametros')) {
+            $config->parametros_anos = $this->db->get('tributos_parametros')->result_array();
+        }
+
+        return $config;
     }
 
     public function saveConfig(array $data)

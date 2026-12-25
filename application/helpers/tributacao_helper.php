@@ -138,6 +138,33 @@ if (!function_exists('tributacao_parametros_do_ano')) {
     }
 }
 
+if (! function_exists('tributacao_aliquotas_emissao')) {
+    /**
+     * Aliquotas cheias de CBS/IBS de um documento emitido em $ano (a SEFAZ valida pela data de emissao).
+     * Ate 2026: campos da configuracao fiscal. De 2027 em diante: linha CONFIRMADA do ano em
+     * tributos_parametros ($config->parametros_anos); sem ela, lanca excecao em vez de emitir
+     * com a aliquota de outro ano.
+     *
+     * @return array{cbs:float,ibs_uf:float,ibs_mun:float}
+     */
+    function tributacao_aliquotas_emissao(object $config, int $ano): array
+    {
+        if ($ano <= 2026) {
+            return [
+                'cbs' => (float) ($config->reforma_cbs ?? 0),
+                'ibs_uf' => (float) ($config->reforma_ibs_uf ?? 0),
+                'ibs_mun' => (float) ($config->reforma_ibs_mun ?? 0),
+            ];
+        }
+        $p = tributacao_parametros_do_ano($ano, (array) ($config->parametros_anos ?? []));
+        if ($p['estimado'] || ! $p['confirmado']) {
+            throw new RuntimeException("Alíquotas de CBS/IBS de {$ano} não confirmadas. Atualize o banco de dados ou cadastre o ano antes de emitir a nota.");
+        }
+
+        return ['cbs' => $p['cbs'], 'ibs_uf' => $p['ibs_uf'], 'ibs_mun' => $p['ibs_mun']];
+    }
+}
+
 /* ---- IVA-T9: opcao semestral do Simples (IBS/CBS no DAS ou regime regular) ---- */
 
 if (! function_exists('tributacao_semestre')) {
