@@ -329,3 +329,8 @@ O fork N4m3r traz a base do Map-OS 5.3.3 mantendo as funcionalidades próprias (
 
 
 Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discussions) ou contato@mapos.com.br. Falhas de segurança **não** vão em issue pública: veja o [SECURITY.md](../SECURITY.md).
+
+## API: faturar e excluir OS
+
+- Rota nova `POST /api/v1/os/{id}/faturar` (`vencimento` aaaa-mm-dd, `formaPgto`, `recebido`, `recebimento`, `descricao` opcional). Exige `vOs` e `eOs`.
+- `DELETE /api/v1/os/{id}` agora recusa OS com pagamento baixado, como a tela.

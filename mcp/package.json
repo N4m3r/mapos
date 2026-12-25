@@ -1,0 +1,20 @@
+{
+  "name": "mapos-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor MCP do Map-OS: consulta OS e clientes e baixa o PDF da OS pela API v1",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "mapos-mcp": "server.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  }
+}

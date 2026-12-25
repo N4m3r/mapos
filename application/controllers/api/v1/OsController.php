@@ -9,6 +9,7 @@ class OsController extends REST_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('os');
 
         $this->load->model('os_model');
         $this->load->model('Api_model');
@@ -380,21 +381,40 @@ class OsController extends REST_Controller
             }
         }
 
-        $osStockRefund = $this->os_model->getById($id);
-        //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
-        if (strtolower($osStockRefund->status) != 'cancelado') {
+        $registro = $this->os_model->getById($id);
+        $idLancamento = isset($registro->lancamento) ? (int) $registro->lancamento : null;
+        $faturada = (int) $registro->faturado === 1;
+        // Mesma regra da tela: dinheiro já recebido não some junto com a OS.
+        if ($faturada && $this->os_model->faturaBaixada((int) $id, $idLancamento)) {
+            $this->response([
+                'status' => false,
+                'message' => 'A fatura desta OS já tem pagamento baixado: estorne o recebimento antes de excluir a OS.',
+            ], REST_Controller::HTTP_BAD_REQUEST);
+        }
+
+        if (strtolower($registro->status) != 'cancelado') {
             $this->devolucaoEstoque($id);
+        }
+
+        $this->load->library('projeto_sync');
+        $this->projeto_sync->removerVinculoDaOs((int) $id);
+
+        foreach (osArquivosDosAnexos($this->os_model->getAnexos($id), FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'anexos') as $arquivo) {
+            @unlink($arquivo);
         }
 
         $this->os_model->delete('servicos_os', 'os_id', $id);
         $this->os_model->delete('produtos_os', 'os_id', $id);
         $this->os_model->delete('anexos', 'os_id', $id);
-
-        if ((int) $os->faturado === 1) {
-            $this->os_model->delete('lancamentos', 'descricao', "Fatura de OS - #{$id}");
+        $this->os_model->delete('anotacoes_os', 'os_id', $id);
+        if ($this->os_model->historicoDisponivel()) {
+            $this->os_model->delete('os_historico', 'os_id', $id);
         }
 
         if ($this->os_model->delete('os', 'idOs', $id)) {
+            if ($faturada) {
+                $this->os_model->excluirFatura((int) $id, $idLancamento);
+            }
             $this->log_app('Removeu uma OS ID' . $id);
             $this->response([
                 'status' => true,
@@ -406,6 +426,71 @@ class OsController extends REST_Controller
             'status' => false,
             'message' => 'Não foi possível excluir a OS Avise ao Administrador.',
         ], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
+    }
+
+    /** POST /api/v1/os/{id}/faturar — mesmas regras do botão Faturar da tela. */
+    public function faturar_post($id)
+    {
+        $usuario = $this->logged_user();
+        if (! $this->permission->checkPermission($usuario->level, 'vOs') || ! $this->permission->checkPermission($usuario->level, 'eOs')) {
+            $this->response([
+                'status' => false,
+                'message' => 'Você não está autorizado a Faturar OS!',
+            ], REST_Controller::HTTP_UNAUTHORIZED);
+        }
+
+        $os = ctype_digit((string) $id) ? $this->os_model->getById((int) $id) : null;
+        if (! $os) {
+            $this->response(['status' => false, 'message' => 'OS não encontrada.'], REST_Controller::HTTP_NOT_FOUND);
+        }
+        $idOs = (int) $os->idOs;
+
+        // OS cobrada pela medição do projeto não fatura sozinha (ADR-015).
+        $this->load->model('obras_model');
+        $this->load->library('projeto_sync');
+        $vinculo = $this->obras_model->getVinculoDaOs($idOs);
+        if (! Projeto_sync::podeFaturarOsSozinha($vinculo)) {
+            $this->response(['status' => false, 'message' => 'Esta OS é cobrada pela medição do projeto. Fature pela medição.'], 422);
+        }
+        if ((int) $os->faturado === 1 || $os->status === 'Cancelado') {
+            $this->response(['status' => false, 'message' => 'Esta OS já foi faturada ou está cancelada.'], 422);
+        }
+
+        $entrada = (array) json_decode((string) file_get_contents('php://input'), true) ?: (array) $this->post();
+        $entrada['descricao'] ??= "Fatura de OS Nº: {$idOs}";
+        $totais = $this->os_model->totais($os);
+        [$lancamento, $erros] = osFaturaDoFormulario($entrada, $os, $totais, (int) ($usuario->usuario->idUsuarios ?? 0) ?: null);
+        if ($erros !== []) {
+            $this->response(['status' => false, 'message' => implode(' ', $erros)], 422);
+        }
+
+        $this->db->trans_start();
+        $idLancamento = $this->os_model->add('lancamentos', $lancamento, true);
+        if (! is_numeric($idLancamento)) {
+            $this->db->trans_rollback();
+            $this->response(['status' => false, 'message' => 'Não foi possível criar o lançamento.'], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
+        }
+        $this->os_model->edit('os', [
+            'faturado' => 1,
+            'valorTotal' => $totais['bruto'],
+            'desconto' => $totais['desconto'],
+            'valor_desconto' => $totais['total'],
+            'status' => 'Faturado',
+            'lancamento' => (int) $idLancamento,
+        ], 'idOs', $idOs);
+        $this->os_model->registrarStatus($idOs, (string) $os->status, 'Faturado', (int) ($usuario->usuario->idUsuarios ?? 0) ?: null);
+        $this->db->trans_complete();
+        if ($this->db->trans_status() === false) {
+            $this->response(['status' => false, 'message' => 'Não foi possível faturar a OS.'], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        $this->os_model->notificarMudancaStatus($idOs, (string) $os->status, 'Faturado');
+        $this->log_app('Faturou uma OS. ID: ' . $idOs);
+        $this->response([
+            'status' => true,
+            'message' => 'OS faturada.',
+            'result' => ['idOs' => $idOs, 'idLancamento' => (int) $idLancamento, 'valor' => $totais['total']],
+        ], REST_Controller::HTTP_CREATED);
     }
 
     public function desconto_post($id)
@@ -1204,6 +1289,20 @@ class OsController extends REST_Controller
 
     private function devolucaoEstoque($id)
     {
+        // OS cobrada no projeto (ADR-015): o material volta ao almoxarifado do projeto.
+        $this->load->library('projeto_sync');
+        $resProjeto = $this->projeto_sync->devolverMaterialDaOs((int) $id);
+        if ($resProjeto['origem'] === 'obra') {
+            if (! empty($resProjeto['sem_consumo']) && $this->getConfig('control_estoque')) {
+                $this->load->model('produtos_model');
+                foreach ($resProjeto['sem_consumo'] as $produtoId => $qtd) {
+                    $this->produtos_model->updateEstoque($produtoId, $qtd, '+', ['tipo' => 'api', 'referencia' => $id, 'observacao' => 'OS cancelada ou excluída']);
+                }
+            }
+
+            return;
+        }
+
         if ($produtos = $this->os_model->getProdutos($id)) {
             $this->load->model('produtos_model');
             if ($this->getConfig('control_estoque')) {

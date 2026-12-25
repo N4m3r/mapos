@@ -15,6 +15,8 @@ final class ApiOsSegurancaTest extends MaposTestCase
 
     private mixed $chaveAnterior;
 
+    private mixed $ciAnterior = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -68,6 +70,10 @@ final class ApiOsSegurancaTest extends MaposTestCase
 
             public $form_validation;
 
+            public $obras_model;
+
+            public $projeto_sync;
+
             public array $entrada = [];
 
             public array $configs = ['control_editos' => '0', 'control_estoque' => '0'];
@@ -82,6 +88,22 @@ final class ApiOsSegurancaTest extends MaposTestCase
                     public function __call($nome, $args)
                     {
                         return null;
+                    }
+                };
+                $this->obras_model = new class() {
+                    public function getVinculoDaOs($id)
+                    {
+                        return null;
+                    }
+                };
+                $this->projeto_sync = new class() {
+                    public function devolverMaterialDaOs($id)
+                    {
+                        return ['origem' => 'estoque'];
+                    }
+
+                    public function removerVinculoDaOs($id)
+                    {
                     }
                 };
                 $this->form_validation = new class() {
@@ -123,7 +145,7 @@ final class ApiOsSegurancaTest extends MaposTestCase
 
             public function post($key = null, $xss_clean = null)
             {
-                return $this->entrada[$key] ?? null;
+                return $key === null ? $this->entrada : ($this->entrada[$key] ?? null);
             }
         };
         $this->controller->permission = $permission;
@@ -133,6 +155,9 @@ final class ApiOsSegurancaTest extends MaposTestCase
     {
         if ($this->chaveAnterior === null) {
             unset($_ENV['APP_ENCRYPTION_KEY']);
+        }
+        if ($this->ciAnterior !== null) {
+            $GLOBALS['CI'] = $this->ciAnterior;
         }
         parent::tearDown();
     }
@@ -154,6 +179,94 @@ final class ApiOsSegurancaTest extends MaposTestCase
     private function contar(string $tabela, array $where = []): int
     {
         return (int) $this->db->where($where)->count_all_results($tabela);
+    }
+
+    private function prepararFinanceiro(): void
+    {
+        // Os_model::notificarMudancaStatus() busca a sincronização de projeto na instância do CI.
+        $this->ciAnterior = $GLOBALS['CI'] ?? null;
+        $GLOBALS['CI'] = new class() {
+            public $load;
+
+            public $projeto_sync;
+
+            public $db;
+
+            public function __construct()
+            {
+                $this->load = new class() {
+                    public function __call($nome, $args)
+                    {
+                        return null;
+                    }
+                };
+                $this->projeto_sync = new class() {
+                    public function aposMudarStatusOs($idOs, $anterior, $novo)
+                    {
+                    }
+                };
+            }
+        };
+
+        foreach ([
+            'CREATE TABLE lancamentos (idLancamentos INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, valor REAL, tipo_desconto TEXT, desconto REAL, valor_desconto REAL, clientes_id INTEGER, cliente_fornecedor TEXT, data_vencimento TEXT, data_pagamento TEXT, baixado INTEGER, forma_pgto TEXT, tipo TEXT, observacoes TEXT, usuarios_id INTEGER)',
+            'CREATE TABLE anexos (idAnexos INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, anexo TEXT, thumb TEXT, url TEXT, path TEXT)',
+            'CREATE TABLE cobrancas (idCobranca INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status TEXT)',
+            'ALTER TABLE os ADD COLUMN lancamento INTEGER',
+            'ALTER TABLE os ADD COLUMN valorTotal REAL',
+        ] as $sql) {
+            $this->db->query($sql);
+        }
+    }
+
+    public function testFaturarSemPermissaoOuOsFaturadaNaoLancaNada(): void
+    {
+        $this->prepararFinanceiro();
+        $dados = ['vencimento' => '2026-12-30', 'formaPgto' => 'Pix'];
+
+        $this->controller->permission->pode = false;
+        $this->assertSame(401, $this->chamar('faturar_post', [1], $dados)['code']);
+        $this->controller->permission->pode = true;
+
+        $this->assertSame(422, $this->chamar('faturar_post', [3], $dados)['code']);
+        $this->assertSame(422, $this->chamar('faturar_post', [1], ['formaPgto' => 'Fiado'])['code']);
+        $this->assertSame(404, $this->chamar('faturar_post', [99], $dados)['code']);
+        $this->assertSame(0, $this->contar('lancamentos'));
+    }
+
+    public function testFaturarCriaUmLancamentoEFechaAOs(): void
+    {
+        $this->prepararFinanceiro();
+        $resposta = $this->chamar('faturar_post', [1], ['vencimento' => '2026-12-30', 'formaPgto' => 'Pix', 'valor' => '1']);
+
+        $this->assertSame(201, $resposta['code']);
+        // O valor vem dos itens (100 + 50), nunca do que o cliente enviou.
+        $this->assertEquals(150, $this->db->get('lancamentos')->row()->valor);
+        $this->assertSame('Faturado', $this->db->get_where('os', ['idOs' => 1])->row()->status);
+        $this->assertSame(422, $this->chamar('faturar_post', [1], ['vencimento' => '2026-12-30', 'formaPgto' => 'Pix'])['code']);
+        $this->assertSame(1, $this->contar('lancamentos'));
+    }
+
+    public function testExcluirOsComPagamentoBaixadoERecusado(): void
+    {
+        $this->prepararFinanceiro();
+        $this->chamar('faturar_post', [1], ['vencimento' => '2026-12-30', 'formaPgto' => 'Pix', 'recebido' => '1', 'recebimento' => '2026-12-20']);
+
+        $this->assertSame(400, $this->chamar('index_delete', [1])['code']);
+        $this->assertSame(1, $this->contar('os', ['idOs' => 1]));
+        $this->assertSame(1, $this->contar('lancamentos'));
+    }
+
+    public function testExcluirOsFaturadaEmAbertoLevaItensAnotacoesELancamento(): void
+    {
+        $this->prepararFinanceiro();
+        $this->chamar('faturar_post', [1], ['vencimento' => '2026-12-30', 'formaPgto' => 'Boleto', 'descricao' => 'Outra descrição']);
+
+        $this->assertSame(200, $this->chamar('index_delete', [1])['code']);
+        foreach (['produtos_os', 'servicos_os', 'anotacoes_os'] as $tabela) {
+            $this->assertSame(0, $this->contar($tabela, ['os_id' => 1]), $tabela);
+        }
+        $this->assertSame(0, $this->contar('lancamentos'));
     }
 
     public function testItemDeOutraOsNaoEAlteradoNemExcluido(): void
