@@ -338,3 +338,7 @@ Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discus
 ## Dependência removida: tcpdf
 
 O `tecnickcom/tcpdf` não é mais instalado. Ao atualizar uma instalação existente, apague a pasta `application/vendor/tecnickcom/tcpdf`, se ela continuar no servidor.
+
+## Chaves do MCP
+
+Rode as migrations (cria `api_chaves`). As chaves são criadas e revogadas em Configurações → MCP (Claude) e substituem e-mail e senha no `mcp/`.

@@ -7,7 +7,7 @@ No sistema, **Configurações → MCP (Claude)** mostra estas instruções com o
 ## Antes
 
 1. No `.env` do Map-OS: `API_ENABLED=true` e `API_JWT_KEY` com pelo menos 32 caracteres (veja `docs/api-autenticacao.md`).
-2. Crie um usuário só para o MCP, num grupo com as permissões que ele precisa (`vOs`, `vCliente`, `vProduto`, `vServico`; para gravar, `aOs` e `eOs`; para excluir, `dOs`). O MCP não pede código de 2FA, então essa conta não pode ter 2FA ativo.
+2. Em **Configurações → MCP (Claude)**, crie uma chave: escolha o nível (somente leitura, com alterações ou com exclusão) e o usuário pelo qual ela age. A chave aparece uma única vez e pode ser revogada a qualquer momento. De preferência, use um usuário só para o MCP, com o mínimo de permissões.
 3. Instale: `cd mcp && npm ci` (Node 22 ou mais novo).
 
 ## Configuração
@@ -15,7 +15,8 @@ No sistema, **Configurações → MCP (Claude)** mostra estas instruções com o
 | Variável | Para quê |
 |---|---|
 | `MAPOS_URL` | Endereço do sistema, ex.: `https://empresa.com.br/mapos/`. `http` só em localhost. |
-| `MAPOS_EMAIL`, `MAPOS_SENHA` | Usuário do MCP. |
+| `MAPOS_CHAVE` | Chave criada em Configurações → MCP. |
+| `MAPOS_EMAIL`, `MAPOS_SENHA` | Alternativa à chave (não funciona com 2FA). |
 | `MAPOS_PASTA_DOWNLOADS` | Onde salvar os PDFs. Padrão: `Downloads/mapos`. |
 | `MAPOS_PERMITIR_ALTERACOES` | `true` libera criar, alterar e faturar. Sem ela, só leitura. |
 | `MAPOS_PERMITIR_EXCLUSAO` | `true` (junto com a anterior) libera excluir OS e itens. Não tem como desfazer. |
@@ -23,7 +24,7 @@ No sistema, **Configurações → MCP (Claude)** mostra estas instruções com o
 ### Claude Code
 
 ```sh
-claude mcp add mapos --env MAPOS_URL=https://empresa.com.br/mapos/ --env MAPOS_EMAIL=mcp@empresa.com.br --env MAPOS_SENHA=SUA_SENHA -- node /caminho/do/mapos/mcp/server.mjs
+claude mcp add mapos --env MAPOS_URL=https://empresa.com.br/mapos/ --env MAPOS_CHAVE=mapos_SUA_CHAVE -- node /caminho/do/mapos/mcp/server.mjs
 ```
 
 ### Claude Desktop
@@ -38,15 +39,14 @@ Em Configurações → Desenvolvedor → Editar configuração (`claude_desktop_
       "args": ["C:\\caminho\\do\\mapos\\mcp\\server.mjs"],
       "env": {
         "MAPOS_URL": "https://empresa.com.br/mapos/",
-        "MAPOS_EMAIL": "mcp@empresa.com.br",
-        "MAPOS_SENHA": "SUA_SENHA"
+        "MAPOS_CHAVE": "mapos_SUA_CHAVE"
       }
     }
   }
 }
 ```
 
-A senha fica em texto nesse arquivo de configuração: por isso o usuário próprio, com o mínimo de permissões.
+A chave fica em texto nesse arquivo de configuração: dê a ela só o nível necessário e revogue se o computador for perdido. Desativar o usuário também derruba a chave; trocar a senha dele, não.
 
 ## Exemplos de pedido
 

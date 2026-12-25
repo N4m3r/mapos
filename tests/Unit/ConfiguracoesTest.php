@@ -287,7 +287,10 @@ final class ConfiguracoesTest extends MaposTestCase
                 'erros' => [],
                 'pode_backup' => true,
                 'tema_pessoal' => 'Escuro · Azul',
-                'mcp' => $aba === 'mcp' ? configuracaoMcp('https://empresa.example/', $env) : null,
+                'mcp' => $aba === 'mcp' ? configuracaoMcp('https://empresa.example/', $env) + [
+                    'disponivel' => true, 'usuarios' => ['1' => 'Ana'], 'eu' => '1', 'nova' => null, 'erro' => null, 'csrf_nome' => 'MAPOS_TOKEN', 'csrf' => 'hash-csrf',
+                    'chaves' => [(object) ['id' => 3, 'nome' => '<b>pc</b>', 'prefixo' => 'mapos_abcdef', 'escopo' => 'leitura', 'usuario' => 'Ana', 'criada_em' => '2026-12-25 10:00:00', 'ultimo_uso_em' => null, 'revogada_em' => null]],
+                ] : null,
             ]);
 
             if ($aba === 'geral') {
@@ -299,13 +302,12 @@ final class ConfiguracoesTest extends MaposTestCase
             $this->assertStringNotContainsString('chave-secreta', $html, $aba);
             $this->assertStringNotContainsString('<b>OS</b>', $html, $aba);
             $this->assertStringNotContainsString('<script', $html, $aba);
-            // A aba MCP é só leitura: não tem formulário nem token.
             if ($aba === 'mcp') {
                 $this->assertStringContainsString('claude mcp add mapos', $html);
-                $this->assertStringNotContainsString('<form', $html);
-            } else {
-                $this->assertStringContainsString('hash-csrf', $html, $aba);
+                $this->assertStringContainsString('value="revogar"', $html);
+                $this->assertStringNotContainsString('<b>pc</b>', $html);
             }
+            $this->assertStringContainsString('hash-csrf', $html, $aba);
         }
     }
 

@@ -112,6 +112,7 @@ foreach ($campos as $nome => $def) {
         <form id="form-atualizar-banco" method="post" action="<?= e(site_url('mapos/atualizarBanco')) ?>" hidden><input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>"></form>
         <?= component('modal-confirm', ['id' => 'atualizar-banco', 'title' => 'Atualizar o banco de dados?', 'message' => 'As migrations pendentes alteram as tabelas. Recomendamos baixar um backup antes.', 'confirm_label' => 'Atualizar', 'icon' => 'download', 'confirm_attrs' => ['form' => 'form-atualizar-banco']]) ?>
     <?php } elseif ($aba === 'mcp') { ?>
+        <?php require_once APPPATH . 'helpers/api_chave_helper.php'; ?>
         <?php $this->load->view('mapos/partes/configurar-mcp', ['mcp' => $mcp]); ?>
     <?php } else { ?>
         <form method="post" action="<?= e(site_url('mapos/configurar') . listagemQuery(['aba' => $aba])) ?>" novalidate class="flex flex-col gap-5" <?= js_module('formulario/padrao') ?>>

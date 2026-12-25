@@ -14,7 +14,7 @@ const login = () => json({ status: true, result: { access_token: 't' } });
 
 test('recusa http fora de localhost e variáveis faltando', () => {
     assert.throws(() => lerConfig({ ...env, MAPOS_URL: 'http://empresa.example/' }), /https/);
-    assert.throws(() => lerConfig({}), /MAPOS_URL, MAPOS_EMAIL, MAPOS_SENHA/);
+    assert.throws(() => lerConfig({}), /MAPOS_URL, MAPOS_EMAIL, MAPOS_SENHA.*MAPOS_CHAVE/);
     assert.equal(lerConfig(env).base, 'http://localhost:8099/index.php/api/v1');
 });
 
@@ -100,4 +100,16 @@ test('excluir só aparece com as duas permissões e exige confirmar', async () =
     assert.equal(excluiu, false);
     assert.equal(lerConfig({ ...env, MAPOS_PERMITIR_EXCLUSAO: 'true' }).permitirExclusao, false);
     assert.equal(lerConfig({ ...env, MAPOS_PERMITIR_ALTERACOES: 'true' }).permitirExclusao, false);
+});
+
+test('com chave: não faz login e não repete em 403', async () => {
+    const urls = [];
+    const mapos = criarCliente(lerConfig({ MAPOS_URL: env.MAPOS_URL, MAPOS_CHAVE: 'mapos_abc' }), async (url, opcoes) => {
+        urls.push([url, opcoes.headers.Authorization]);
+
+        return json({ status: false, message: 'Chave de API inválida ou revogada.' }, 403);
+    });
+    await assert.rejects(mapos.verOs(1), /revogada/);
+    assert.equal(urls.length, 1);
+    assert.equal(urls[0][1], 'Bearer mapos_abc');
 });
