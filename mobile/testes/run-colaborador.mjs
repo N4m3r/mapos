@@ -169,7 +169,12 @@ async function main() {
 
     await page.getByRole('button', { name: '‹ Anterior' }).click();
     await page.waitForTimeout(900);
-    check('Navega para o mês anterior', await tem('outubro/2026'));
+    // O app abre no mês atual: o anterior depende do dia em que o teste roda.
+    const anterior = new Date();
+    anterior.setDate(1);
+    anterior.setMonth(anterior.getMonth() - 1);
+    const rotulo = `${anterior.toLocaleDateString('pt-BR', { month: 'long' })}/${anterior.getFullYear()}`;
+    check('Navega para o mês anterior', await tem(rotulo), rotulo);
     await shot('03-espelho');
   });
 

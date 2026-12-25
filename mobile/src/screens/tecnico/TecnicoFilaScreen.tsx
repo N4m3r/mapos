@@ -10,7 +10,7 @@ import type { FilaResult, PontoProjeto } from '../../lib/types-tecnico';
 
 export function TecnicoFilaScreen() {
   const { baseUrl, token, handle } = useApi();
-  const { data, loading, error, recarregar } = useCarga<FilaResult>((url, tk) => tec.fila(url, tk));
+  const { data, loading, error, recarregar } = useCarga<FilaResult>((url, tk) => tec.fila(url, tk), [], 'tec-fila');
   const [alvo, setAlvo] = useState<PontoProjeto | null>(null);
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string | null>(null);

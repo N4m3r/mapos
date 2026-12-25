@@ -2,15 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './App';
+import { aplicarAoAbrir } from './components/Atualizacao';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Elemento #root não encontrado');
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Versão nova já baixada entra agora, antes de a pessoa digitar qualquer coisa.
+void aplicarAoAbrir().finally(() => {
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
 
 // PWA: cache do shell para abertura offline (dados continuam vindo da API).
 // No APK os arquivos já são locais — service worker não acrescenta nada.

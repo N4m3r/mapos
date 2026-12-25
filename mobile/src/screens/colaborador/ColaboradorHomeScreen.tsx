@@ -26,8 +26,7 @@ export function ColaboradorHomeScreen() {
   const { brand, session, signOut } = useApp();
   const agora = useRelogio();
   const { data, loading, error, recarregar } = useCarga<ColaboradorDashboard>((baseUrl, token) =>
-    col.dashboard(baseUrl, token),
-  );
+    col.dashboard(baseUrl, token), [], 'col-inicio');
   const foto = useFotoPerfil(data?.colaborador.fotoUrl);
   const mes = data?.totaisMes;
   const semana = data?.totaisSemana;

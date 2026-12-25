@@ -1,5 +1,8 @@
 /** Estado global do app: servidor, sessão, área, branding e permissões. */
 
+import { limparDadosLocais } from './offline';
+import { definirRenovador } from './http';
+import { esquecerTelas } from './hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as api from './api';
@@ -31,6 +34,13 @@ interface AppState {
 }
 
 const AppContext = createContext<AppState | null>(null);
+
+
+/** Cópias de clientes, OS e RH não ficam no aparelho depois de sair da conta. */
+function apagarCopias(): void {
+  esquecerTelas();
+  void limparDadosLocais();
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [serverUrl, setServer] = useState<string | null>(() => resolveServerUrl());
@@ -149,10 +159,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // com o mesmo token (montagem, intervalo e volta ao primeiro plano juntos)
   // receberia 401 e derrubaria a sessão.
   const renovando = useRef<Promise<void> | null>(null);
-  const renovarSessao = useCallback((): Promise<void> => {
+  const renovarSessao = useCallback((forcar = false): Promise<void> => {
     if (renovando.current) return renovando.current;
     const atual = getSession();
-    if (!serverUrl || !atual?.refreshToken || !venceEm(atual)) return Promise.resolve();
+    if (!serverUrl || !atual?.refreshToken || (!forcar && !venceEm(atual))) return Promise.resolve();
     const refreshToken = atual.refreshToken;
     const tarefa = (async () => {
       try {
@@ -171,6 +181,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     renovando.current = tarefa;
     return tarefa;
   }, [serverUrl]);
+
+  // Pedido recusado por acesso vencido (fila enviada quando o sinal volta): o
+  // http renova por aqui e repete, sem derrubar a sessão.
+  useEffect(() => {
+    definirRenovador(async (usado) => {
+      const antes = getSession();
+      if (antes && antes.token !== usado) return antes.token;
+      if (!antes?.refreshToken) return null;
+      await renovarSessao(true);
+      const depois = getSession();
+      if (!depois) return null;
+      if (depois.token === usado) throw new ApiError('Sem internet para renovar o acesso.', 0);
+      return depois.token;
+    });
+    return () => definirRenovador(null);
+  }, [renovarSessao]);
 
   useEffect(() => {
     if (!session?.refreshToken) return undefined;
@@ -214,12 +240,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     clearSession();
+    apagarCopias();
     setSessionState(null);
     setStatus(serverUrl ? 'logged-out' : 'no-server');
   }, [serverUrl]);
 
   const connect = useCallback(async (url: string) => {
     clearSession();
+    apagarCopias();
     clearBrand();
     setSessionState(null);
     setBrandState(null);
@@ -231,6 +259,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     clearSession();
+    apagarCopias();
     clearServerUrl();
     clearBrand();
     setSessionState(null);

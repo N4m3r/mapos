@@ -7,6 +7,7 @@ import { navigate, useRoute } from './lib/router';
 import { homePathFor } from './lib/area';
 import { AreaTabBar } from './components/AreaTabBar';
 import { OfflineAviso } from './components/OfflineAviso';
+import { Atualizacao } from './components/Atualizacao';
 import { LoginScreen } from './screens/LoginScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { OsListScreen } from './screens/OsListScreen';
@@ -187,6 +188,7 @@ function Shell() {
 
   return (
     <>
+      <Atualizacao />
       <OfflineAviso />
       {screen}
       {mostrarTabs ? (

@@ -12,6 +12,9 @@ Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige
 
 ### Added
 - **API:** `POST /api/v1/os/{id}/faturar`; a exclusão de OS pela API passa a seguir a da tela (recusa pagamento baixado, remove a fatura em aberto, anotações e histórico e devolve o material ao projeto).
+- App: alvos de toque de 44px, listas em duas colunas no tablet, menos altura no celular deitado e telas de consulta que abrem na hora ao voltar (atualizam por trás).
+- **Modo offline:** envio repetido não grava duas vezes (`X-Envio-Id`, migration `20261225010000`); erro passageiro do servidor volta para a fila; envios recusados podem ser tentados de novo; registro com mais de 72 h só vai com confirmação; acesso vencido é renovado antes de reenviar; sair da conta apaga as cópias; backup do Android desligado; Capacitor 7.6.11.
+- **App 1.5.0:** as telas novas chegam pelo servidor, sem reinstalar o APK; o pacote da release passa a levar `mobile-app/`. Ver `docs/app-atualizacao.md`.
 - **Chaves do MCP** em Configurações: nível próprio (leitura, alterações ou exclusão), revogáveis e guardadas só como hash. Rode as migrations (`20261225000000`).
 - **Configurações → MCP (Claude):** situação da API, passo a passo e comandos prontos para copiar.
 - **MCP do Map-OS** (`mcp/`): conecta o Claude pela API v1 para consultar OS e clientes, baixar o PDF da OS e, se liberado, criar, atualizar, faturar e excluir OS. Somente leitura por padrão; ver `mcp/README.md`.

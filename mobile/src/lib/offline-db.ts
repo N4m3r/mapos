@@ -31,6 +31,10 @@ export interface ItemFila {
   tentativas: number;
   /** Mensagem do servidor quando ele recusou o envio (não adianta reenviar). */
   erro?: string | null;
+  /** Mesmo identificador em todas as tentativas (X-Envio-Id). */
+  envioId?: string;
+  /** A pessoa mandou enviar mesmo passado o prazo do horário. */
+  confirmado?: boolean;
 }
 
 type Gaveta = 'cache' | 'fila';

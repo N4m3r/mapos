@@ -109,7 +109,7 @@ export function OsListScreen() {
         ) : items.length === 0 ? (
           <Empty title="Nenhuma OS encontrada" message="Ajuste a busca ou o filtro de status." />
         ) : (
-          <div className="stack">
+          <div className="stack lista">
             {items.map((os) => (
               <Card key={os.idOs} onClick={() => navigate(`os/${os.idOs}`)}>
                 <div className="card__head">

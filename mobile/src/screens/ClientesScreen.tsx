@@ -83,7 +83,7 @@ export function ClientesScreen() {
         ) : items.length === 0 ? (
           <Empty title="Nenhum cliente" message="Tente outro termo de busca." />
         ) : (
-          <div className="stack">
+          <div className="stack lista">
             {items.map((c) => {
               const tel = telHref(c.celular ?? c.telefone);
               return (

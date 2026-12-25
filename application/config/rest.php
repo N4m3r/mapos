@@ -21,7 +21,7 @@ $origens = array_values(array_filter(array_map('trim', explode(',', (string) ($_
 $config['check_cors'] = $origens !== [];
 $config['allow_any_cors_domain'] = in_array('*', $origens, true);
 $config['allowed_cors_origins'] = array_values(array_diff($origens, ['*']));
-$config['allowed_cors_headers'] = ['Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'App-Version'];
+$config['allowed_cors_headers'] = ['Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'App-Version', 'X-Envio-Id'];
 $config['allowed_cors_methods'] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
 /*

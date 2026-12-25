@@ -41,7 +41,50 @@ abstract class AreaApiController extends REST_Controller
 
         $this->user = $user;
 
+        // Envio do app com identificador: repetição não grava de novo.
+        $metodo = strtolower((string) ($this->request->method ?? ''));
+        $envioId = (string) ($this->input->server('HTTP_X_ENVIO_ID') ?? '');
+        if (in_array($metodo, ['post', 'put'], true) && preg_match('/^[A-Za-z0-9-]{8,64}$/', $envioId) === 1) {
+            $this->reservarEnvio((int) $user->usuario->idUsuarios, $envioId);
+        }
+
         return $user;
+    }
+
+    /** @var array{0: int, 1: string}|null envio reservado neste pedido */
+    private $envio;
+
+    protected function reservarEnvio(int $idUsuario, string $envioId): void
+    {
+        $this->load->model('api_envios_model');
+        if (! $this->api_envios_model->disponivel()) {
+            return;
+        }
+
+        $reserva = $this->api_envios_model->reservar($idUsuario, $envioId);
+        if ($reserva['estado'] === 'repetido') {
+            $this->repetirResposta($reserva['resposta'], $reserva['codigo']);
+        } elseif ($reserva['estado'] === 'processando') {
+            $this->response(['status' => false, 'message' => 'Este envio ainda está sendo processado.'], 409);
+        } else {
+            $this->envio = [$idUsuario, $envioId];
+        }
+    }
+
+    protected function repetirResposta($resposta, int $codigo): void
+    {
+        $this->response($resposta, $codigo);
+    }
+
+    public function response($data = null, $http_code = null, $continue = false)
+    {
+        if ($this->envio !== null) {
+            [$idUsuario, $envioId] = $this->envio;
+            $this->envio = null;
+            $this->api_envios_model->concluir($idUsuario, $envioId, (int) ($http_code ?? 200), $data);
+        }
+
+        parent::response($data, $http_code, $continue);
     }
 
     /** 404 com a mesma forma de envelope das demais respostas. */

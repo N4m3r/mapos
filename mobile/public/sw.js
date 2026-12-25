@@ -30,6 +30,8 @@ self.addEventListener('fetch', (event) => {
 
   // Nunca cachear chamadas da API: dados precisam ser atuais.
   if (url.pathname.includes('/api/')) return;
+  // O manifesto de atualização do app instalado nunca pode vir do cache.
+  if (url.pathname.includes('/atualizacao/')) return;
 
   // Navegação: rede primeiro, caindo para o shell em offline.
   if (request.mode === 'navigate') {
