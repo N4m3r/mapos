@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c851e18649490e3dd6276e2b490b3f15",
+    "content-hash": "e2c8127bf2d4fb97bbdf62d9fdafa248",
     "packages": [
         {
             "name": "chillerlan/php-qrcode",
@@ -1089,16 +1089,16 @@
         },
         {
             "name": "mk-j/php_xlsxwriter",
-            "version": "0.38",
+            "version": "0.39",
             "source": {
                 "type": "git",
                 "url": "https://github.com/mk-j/PHP_XLSXWriter.git",
-                "reference": "00579529fea072851789505b2dec0d14cdfffe60"
+                "reference": "67541cff96eab25563aa7fcecba33e03368fa464"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/mk-j/PHP_XLSXWriter/zipball/00579529fea072851789505b2dec0d14cdfffe60",
-                "reference": "00579529fea072851789505b2dec0d14cdfffe60",
+                "url": "https://api.github.com/repos/mk-j/PHP_XLSXWriter/zipball/67541cff96eab25563aa7fcecba33e03368fa464",
+                "reference": "67541cff96eab25563aa7fcecba33e03368fa464",
                 "shasum": ""
             },
             "require": {
@@ -1129,9 +1129,9 @@
             ],
             "support": {
                 "issues": "https://github.com/mk-j/PHP_XLSXWriter/issues",
-                "source": "https://github.com/mk-j/PHP_XLSXWriter/tree/master"
+                "source": "https://github.com/mk-j/PHP_XLSXWriter/tree/0.39"
             },
-            "time": "2020-01-11T02:53:20+00:00"
+            "time": "2023-05-31T22:17:46+00:00"
         },
         {
             "name": "mpdf/mpdf",
