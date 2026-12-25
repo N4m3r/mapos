@@ -350,3 +350,9 @@ A partir do app 1.5.0 o pacote leva `mobile-app/`, e o app instalado se atualiza
 ## Envios do app sem duplicar
 
 Rode as migrations (cria `api_envios`). Sem ela o app funciona, mas um envio repetido pode gravar duas vezes. Quem usa a API de outra origem (CORS) já tem o cabeçalho `X-Envio-Id` liberado.
+
+## Alíquotas de 2027 (IBS/CBS)
+
+- Rode as migrations (`20261225020000_confirmar_aliquotas_2027`) **antes de 1º/01/2027**: ela grava CBS 10,4% e IBS 0,05% + 0,05% para 2027. Sem isso, a emissão de NF-e/NFC-e com IBS/CBS é bloqueada em 2027.
+- Até 2026 a nota usa as alíquotas da configuração fiscal; de 2027 em diante, a tabela anual (`tributos_parametros`). De 2028 em diante, cadastre o ano antes da virada.
+- No regime normal, a NF-e/NFC-e emitida a partir de 2027 não leva os grupos PIS e COFINS, e a NFS-e leva o grupo IBS/CBS mesmo com "reforma ativa" desligada.

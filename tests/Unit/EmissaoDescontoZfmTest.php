@@ -23,7 +23,7 @@ class EmissaoDescontoZfmTest extends TestCase
         ];
         $svc = new NfeService($config, $emit);
 
-        return simplexml_load_string(preg_replace('/ xmlns="[^"]+"/', '', $svc->montarXmlRascunho($v, $itens, 1)));
+        return simplexml_load_string(preg_replace('/ xmlns="[^"]+"/', '', $svc->montarXmlRascunho($v, $itens, 1, ['emissao' => strtotime('2026-12-01')])));
     }
 
     public function testDescontoRateadoCrt3(): void

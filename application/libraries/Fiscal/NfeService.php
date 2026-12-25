@@ -122,6 +122,11 @@ class NfeService
         }
         $make = $reforma ? new Make('PL_010') : new Make();
 
+        // 60s de folga no dhEmi; o ano dele define as alíquotas e o fim do PIS/COFINS
+        $emissao = (int) ($opcoes['emissao'] ?? time() - 60); // 'emissao' fixa a data nos testes
+        $ano = (int) date('Y', $emissao);
+        $aliquotas = $reforma ? tributacao_aliquotas_emissao($this->config, $ano) : null;
+
         $std = new stdClass();
         $std->versao = '4.00';
         $make->taginfNFe($std);
@@ -139,7 +144,7 @@ class NfeService
         $std->serie = (int) ($nfce ? ($this->config->serie_nfce ?? 1) : $this->config->serie_nfe);
         $std->nNF = $numero;
         // 60s de folga: a SEFAZ rejeita dhEmi posterior ao seu relógio.
-        $std->dhEmi = date('Y-m-d\TH:i:sP', time() - 60);
+        $std->dhEmi = date('Y-m-d\TH:i:sP', $emissao);
         $std->tpNF = 1;                                   // saída
         $std->idDest = $interestadual ? 2 : 1;
         $std->cMunFG = (int) $this->config->codigo_municipio;
@@ -343,27 +348,30 @@ class NfeService
                 $totIcms += $icms['vICMS'];
                 $make->tagICMS($std);
 
-                $pc = rn_pis_cofins_item($baseItem, $this->config);
-                $semValor = in_array($pc['cst'], ['04', '05', '06', '07', '08', '09'], true);
-                $std = new stdClass();
-                $std->item = $nItem;
-                $std->CST = $pc['cst'];
-                if (! $semValor) {
-                    $std->vBC = number_format($pc['vBC'], 2, '.', '');
-                    $std->pPIS = number_format($pc['pPIS'], 4, '.', '');
-                    $std->vPIS = number_format($pc['vPIS'], 2, '.', '');
-                }
-                $make->tagPIS($std);
+                // PIS e COFINS foram extintos a partir de 2027 (LC 214/2025): sem os grupos
+                if ($ano < 2027) {
+                    $pc = rn_pis_cofins_item($baseItem, $this->config);
+                    $semValor = in_array($pc['cst'], ['04', '05', '06', '07', '08', '09'], true);
+                    $std = new stdClass();
+                    $std->item = $nItem;
+                    $std->CST = $pc['cst'];
+                    if (! $semValor) {
+                        $std->vBC = number_format($pc['vBC'], 2, '.', '');
+                        $std->pPIS = number_format($pc['pPIS'], 4, '.', '');
+                        $std->vPIS = number_format($pc['vPIS'], 2, '.', '');
+                    }
+                    $make->tagPIS($std);
 
-                $std = new stdClass();
-                $std->item = $nItem;
-                $std->CST = $pc['cst'];
-                if (! $semValor) {
-                    $std->vBC = number_format($pc['vBC'], 2, '.', '');
-                    $std->pCOFINS = number_format($pc['pCOFINS'], 4, '.', '');
-                    $std->vCOFINS = number_format($pc['vCOFINS'], 2, '.', '');
+                    $std = new stdClass();
+                    $std->item = $nItem;
+                    $std->CST = $pc['cst'];
+                    if (! $semValor) {
+                        $std->vBC = number_format($pc['vBC'], 2, '.', '');
+                        $std->pCOFINS = number_format($pc['pCOFINS'], 4, '.', '');
+                        $std->vCOFINS = number_format($pc['vCOFINS'], 2, '.', '');
+                    }
+                    $make->tagCOFINS($std);
                 }
-                $make->tagCOFINS($std);
             } else {
                 // ICMS Simples Nacional
                 $std = new stdClass();
@@ -397,12 +405,10 @@ class NfeService
                 $cls = classificacao_efetiva($item, $this->config, 'produto');
                 $pRed = (float) ($item->p_red_ibscbs ?? 0);
                 $fator = 1 - max(0.0, min(100.0, $pRed)) / 100;
-                $pIBSUFBase = (float) ($this->config->reforma_ibs_uf ?? 0);
-                $pIBSMunBase = (float) ($this->config->reforma_ibs_mun ?? 0);
-                $pCBSBase = (float) ($this->config->reforma_cbs ?? 0);
-                $pIBSUF = round($pIBSUFBase * $fator, 4);
-                $pIBSMun = round($pIBSMunBase * $fator, 4);
-                $pCBS = round($pCBSBase * $fator, 4);
+                // p* = alíquota cheia do ano; pAliqEfet = já com a redução do item
+                $pIBSUF = round($aliquotas['ibs_uf'] * $fator, 4);
+                $pIBSMun = round($aliquotas['ibs_mun'] * $fator, 4);
+                $pCBS = round($aliquotas['cbs'] * $fator, 4);
                 $vIBSUF = round($baseItem * $pIBSUF / 100, 2);
                 $vIBSMun = round($baseItem * $pIBSMun / 100, 2);
                 $vCBS = round($baseItem * $pCBS / 100, 2);
@@ -412,12 +418,12 @@ class NfeService
                 $std->CST = $cls['cst'] ?: '000';
                 $std->cClassTrib = $cls['cclasstrib'] ?: '000001';
                 $std->vBC = number_format($baseItem, 2, '.', '');
-                $std->gIBSUF_pIBSUF = $pIBSUF;
+                $std->gIBSUF_pIBSUF = $aliquotas['ibs_uf'];
                 $std->gIBSUF_vIBSUF = number_format($vIBSUF, 2, '.', '');
-                $std->gIBSMun_pIBSMun = $pIBSMun;
+                $std->gIBSMun_pIBSMun = $aliquotas['ibs_mun'];
                 $std->gIBSMun_vIBSMun = number_format($vIBSMun, 2, '.', '');
                 $std->vIBS = number_format($vIBSUF + $vIBSMun, 2, '.', '');
-                $std->gCBS_pCBS = $pCBS;
+                $std->gCBS_pCBS = $aliquotas['cbs'];
                 $std->gCBS_vCBS = number_format($vCBS, 2, '.', '');
                 if ($pRed > 0) {
                     $std->gIBSUF_pRedAliq = $pRed;

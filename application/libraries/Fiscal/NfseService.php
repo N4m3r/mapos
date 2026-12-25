@@ -516,9 +516,9 @@ class NfseService
 
         $dps = new Dps($std);
         $xmlDps = $dps->render();
-        // Reforma Tributária: com reforma_ativa, injeta o grupo IBSCBS antes da assinatura
-        // (desligado = XML idêntico ao de antes). Vale também p/ Simples (opcional em 2026).
-        if (!empty($this->config->reforma_ativa)) {
+        // Reforma Tributária: injeta o grupo IBSCBS antes da assinatura. Sempre no regime normal;
+        // no Simples/MEI só com reforma_ativa (desligado = XML idêntico ao de antes).
+        if (fiscal_nfse_envia_ibscbs($this->config)) {
             $xmlDps = self::injetarIbsCbsXml($xmlDps, $this->paramsIbsCbs($servicos, $os, $documento));
         }
         $resposta = $this->tools->enviaDps($xmlDps);

@@ -183,7 +183,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
                     <span class="rounded-md bg-info-soft px-3 py-1.5 text-caption text-info-ink" id="reformaPrevia" aria-live="polite"></span>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-3">
-                    <?= component('input', ['name' => 'reforma_cbs', 'label' => 'CBS (%)', 'value' => $valorOu($configNfe->reforma_cbs ?? null, '0.9000'), 'help' => 'Imposto federal (substitui PIS/COFINS). Teste 2026: 0,9%.', 'attrs' => ['inputmode' => 'decimal']]) ?>
+                    <?= component('input', ['name' => 'reforma_cbs', 'label' => 'CBS (%)', 'value' => $valorOu($configNfe->reforma_cbs ?? null, '0.9000'), 'help' => 'Imposto federal (substitui PIS/COFINS). Vale para notas de 2026; de 2027 em diante o sistema usa a tabela anual.', 'attrs' => ['inputmode' => 'decimal']]) ?>
                     <?= component('input', ['name' => 'reforma_ibs_uf', 'label' => 'IBS estadual (%)', 'value' => $valorOu($configNfe->reforma_ibs_uf ?? null, '0.1000'), 'help' => 'Parte do estado. Teste 2026: 0,1%.', 'attrs' => ['inputmode' => 'decimal']]) ?>
                     <?= component('input', ['name' => 'reforma_ibs_mun', 'label' => 'IBS municipal (%)', 'value' => $valorOu($configNfe->reforma_ibs_mun ?? null, '0.0000'), 'help' => 'Parte do município. Em 2026 é 0.', 'attrs' => ['inputmode' => 'decimal']]) ?>
                 </div>
