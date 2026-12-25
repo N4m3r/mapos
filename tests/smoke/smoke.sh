@@ -84,16 +84,18 @@ for linha in $ROTAS; do
     fi
 done
 
-# CSP: cabecalho presente e scripts da pagina com o mesmo nonce do cabecalho
+# CSP: cabecalho presente, script-src sem inline/eval e nenhum <script> inline na pagina
 cab=$(curl -s -D - -o "$TMP/pagina" -b "$J" "$BASE_URL/mapos" | grep -i '^content-security-policy')
-nonce=$(printf '%s' "$cab" | sed -n "s/.*'nonce-\([A-Za-z0-9_-]*\)'.*/\1/p")
-sem=$(grep -oiE '<script[^>]*>' "$TMP/pagina" | grep -vcF "nonce=\"$nonce\"")
-if [ -z "$nonce" ] && [ "${APP_CSP:-relatorio}" != "desligado" ]; then
-    echo "FALHA CSP: cabecalho sem nonce"; falhas=$((falhas + 1))
-elif [ -n "$nonce" ] && [ "$sem" -gt 0 ]; then
-    echo "FALHA CSP: $sem <script> sem o nonce da pagina"; falhas=$((falhas + 1))
+scripts=$(printf '%s' "$cab" | tr ';' '\n' | grep -i 'script-src ' | head -n 1)
+inline=$(grep -oiE '<script[^>]*>' "$TMP/pagina" | grep -viE ' src=|type="application/(ld\+)?json"' | wc -l)
+if [ "${APP_CSP:-enforce}" != "off" ] && [ -z "$scripts" ]; then
+    echo "FALHA CSP: cabecalho sem script-src"; falhas=$((falhas + 1))
+elif printf '%s' "$scripts" | grep -qE "unsafe-inline|unsafe-eval"; then
+    echo "FALHA CSP: script-src libera inline ou eval"; falhas=$((falhas + 1))
+elif [ "$inline" -gt 0 ]; then
+    echo "FALHA CSP: $inline <script> inline na pagina"; falhas=$((falhas + 1))
 else
-    echo "OK    CSP (nonce nos scripts)"
+    echo "OK    CSP (sem script inline)"
 fi
 
 rm -rf "$TMP"

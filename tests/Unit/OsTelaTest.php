@@ -1191,7 +1191,20 @@ final class OsTelaTest extends MaposTestCase
             'valor' => '1',
         ]);
 
+        // Os_model::notificarMudancaStatus() busca a sincronização de projeto na instância do CI.
+        $sincronizacao = new class() {
+            public array $chamadas = [];
+
+            public function aposMudarStatusOs($idOs, $anterior, $novo)
+            {
+                $this->chamadas[] = [$idOs, $anterior, $novo];
+            }
+        };
+        get_instance()->projeto_sync = $sincronizacao;
+
         $controller->faturar();
+
+        $this->assertSame('Faturado', $sincronizacao->chamadas[0][2] ?? null);
 
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status, (string) json_encode($corpo));
