@@ -384,6 +384,8 @@ Map-OS doesn't use traditional photography — it uses **illustrated stickers an
 **`select-violet`** — the dropdown variant used inside dark contact panels.
 - Background `{colors.accent-violet-deep}`, text `{colors.on-dark}`, type `{typography.body-md}`, padding `{spacing.sm} {spacing.lg}`, rounded `{rounded.md}`. Distinctive because it doesn't mimic a plain text input — it reads as a deliberate brand surface. Reserved for entry surfaces; selects inside the dark panel mode use `select` with the dark-mode input tokens.
 
+**Long forms (service order).** Two columns from `lg`: what must be filled on the left, status and dates on the right. Labels on top. Rarely used fields live in a closed `<details>` that opens by itself when it holds a value or an error. The action bar is sticky at the bottom, with one `button-primary` and a `button-ghost` to cancel. Section pills in the header use a single color.
+
 ### Navigation
 
 > **Second-cue rule.** A thin orange indicator (a bar or underline of 3px or less) reads at only 2.87:1 on white, so it never marks a state alone. The active item always pairs it with weight 600 text in ink and, where the item has a surface, a `{colors.primary-tint}` background.
