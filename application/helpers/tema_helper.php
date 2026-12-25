@@ -19,7 +19,7 @@
  * as telas não o gravam mais: os tema-*.css saíram na #2855.
  */
 if (! defined('TEMA_MODOS')) {
-    define('TEMA_MODOS', ['claro', 'escuro', 'sistema']);
+    define('TEMA_MODOS', ['claro', 'escuro', 'preto', 'sistema']);
 }
 
 if (! defined('TEMA_CORES')) {
@@ -142,7 +142,7 @@ if (! function_exists('temaAtributosHtml')) {
         $tema = temaConfiguracao($configuration);
 
         $atributos = '';
-        if ($tema['modo'] === 'escuro') {
+        if (in_array($tema['modo'], ['escuro', 'preto'], true)) {
             $atributos .= ' class="dark"';
         }
 

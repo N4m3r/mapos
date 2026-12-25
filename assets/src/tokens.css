@@ -391,6 +391,22 @@
   }
 
   /*
+   * Modo preto (DESIGN.md, Black mode): o escuro com fundos pretos, para telas
+   * OLED. Só os neutros mudam; ação, status e cores de tema seguem os do
+   * escuro. Os temas de cor vêm depois no arquivo com a mesma especificidade e
+   * não redefinem estes neutros, exceto o grafite, coberto pelo [data-tema].
+   */
+  :root.dark[data-tema-modo="preto"],
+  :root.dark[data-tema-modo="preto"][data-tema] {
+    --mapos-bg: #000000;
+    --mapos-surface: #000000;
+    --mapos-surface-subtle: #111111;
+    --mapos-border: #2a2a2a;
+    --mapos-input: #6e6e6e;
+    --mapos-field: #000000;
+  }
+
+  /*
    * Nas telas de entrada os campos continuam claros (DESIGN.md text-input:
    * branco com borda hairline-input), também dentro do card escuro.
    */

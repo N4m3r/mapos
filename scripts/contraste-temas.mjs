@@ -70,6 +70,10 @@ const tint = (primary, base, a) => sobre(primary, a, base);
 const claro = (extra) => ({ ...CLARO, ...extra });
 const escuro = (extra) => ({ ...ESCURO, ...extra });
 
+/** Neutros do modo preto (tokens.css); o resto vem do escuro. */
+export const PRETO = { canvas: '#000000', surface: '#000000', subtle: '#111111', border: '#2a2a2a', input: '#6e6e6e' };
+export { razao, sobre };
+
 export const TEMAS = {
   padrao: {
     light: claro({

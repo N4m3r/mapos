@@ -109,7 +109,7 @@ if (! function_exists('configuracaoCampos')) {
             'geral' => [
                 'app_name' => ['destino' => 'config', 'tipo' => 'texto', 'rotulo' => 'Nome do sistema', 'obrigatorio' => true, 'max' => 100, 'ajuda' => 'Aparece no título das páginas e nos e-mails.'],
                 'per_page' => ['destino' => 'config', 'tipo' => 'opcao', 'rotulo' => 'Registros por página', 'opcoes' => ['10' => '10', '20' => '20', '50' => '50', '100' => '100']],
-                'app_tema_modo' => ['destino' => 'config', 'tipo' => 'opcao', 'rotulo' => 'Tema padrão', 'opcoes' => ['claro' => 'Claro', 'escuro' => 'Escuro', 'sistema' => 'Igual ao do sistema operacional'], 'ajuda' => 'Cada pessoa pode trocar o tema na barra do topo, e a escolha fica salva no perfil dela. Este é o modo de quem ainda não escolheu.'],
+                'app_tema_modo' => ['destino' => 'config', 'tipo' => 'opcao', 'rotulo' => 'Tema padrão', 'opcoes' => ['claro' => 'Claro', 'escuro' => 'Escuro', 'preto' => 'Preto (all black)', 'sistema' => 'Igual ao do sistema operacional'], 'ajuda' => 'Cada pessoa pode trocar o tema na barra do topo, e a escolha fica salva no perfil dela. Este é o modo de quem ainda não escolheu.'],
                 'app_tema_cor' => ['destino' => 'config', 'tipo' => 'opcao', 'rotulo' => 'Cor padrão do sistema', 'opcoes' => temaCoresRotulos(), 'ajuda' => 'Cada pessoa pode escolher a própria cor no menu do usuário. Esta é a cor de quem ainda não escolheu.'],
             ],
             'os' => [
@@ -357,7 +357,7 @@ if (! function_exists('configuracaoTemaPessoal')) {
      */
     function configuracaoTemaPessoal(array $configuracao): string
     {
-        $modos = ['claro' => 'Claro', 'escuro' => 'Escuro', 'sistema' => 'Igual ao do sistema operacional'];
+        $modos = ['claro' => 'Claro', 'escuro' => 'Escuro', 'preto' => 'Preto', 'sistema' => 'Igual ao do sistema operacional'];
 
         return $modos[temaConfiguracao($configuracao)['modo']] . ' · ' . temaCoresRotulos()[temaCorConfiguracao($configuracao)];
     }

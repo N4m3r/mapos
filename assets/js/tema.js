@@ -25,7 +25,7 @@
  */
 (function () {
   var html = document.documentElement;
-  var MODOS = ['claro', 'escuro', 'sistema'];
+  var MODOS = ['claro', 'escuro', 'preto', 'sistema'];
 
   function ler(chave) {
     try {
@@ -41,7 +41,7 @@
   var modoLocal = html.hasAttribute('data-tema-usuario') ? null : ler('mapos:tema-modo');
   if (MODOS.indexOf(modoLocal) !== -1) {
     html.setAttribute('data-tema-modo', modoLocal);
-    html.classList.toggle('dark', modoLocal === 'escuro');
+    html.classList.toggle('dark', modoLocal === 'escuro' || modoLocal === 'preto');
   }
 
   // Cor do tema (data-tema, #3032). O servidor já manda o atributo; o

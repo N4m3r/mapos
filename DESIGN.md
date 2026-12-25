@@ -139,6 +139,10 @@ Status in dark mode uses lighter bases that double as text, on a soft fill mixed
 
 `button-danger` keeps `{colors.danger}` with white text in both modes.
 
+### Black mode
+
+A fourth color mode (`preto`), for OLED screens and dark rooms. It is Panel Dark Mode with black neutrals: canvas and surface `#000000`, surface-subtle `#111111`, border `#2a2a2a`, input border `#6e6e6e`. Action, status and theme colors are the dark ones. "Follow the system" keeps using the violet dark. Contrast on `#000000`: text 21:1, muted 10.9:1, input border 4.1:1.
+
 ### Color Themes
 
 Orange is the default and the brand: a user who never opens the theme setting sees exactly the palette above. Each user may pick a **color theme** — Padrão (orange), Azul, Verde, Violeta or Grafite — saved per user like the color mode. Theme and mode are independent: five themes × Claro / Escuro / Sistema. A theme swaps the action color and, in light mode, the sidebar; it never touches status colors, inputs, muted text, disabled states, or the entry surfaces.

@@ -3,12 +3,12 @@
 // O <head> já aplica o modo antes da primeira pintura (assets/js/tema.js);
 // estas funções servem para trocar o modo com a página aberta.
 
-export const MODOS = ['claro', 'escuro', 'sistema'];
+export const MODOS = ['claro', 'escuro', 'preto', 'sistema'];
 export const CHAVE_MODO = 'mapos:tema-modo';
 
 export function aplicarModo(html, modo, prefereEscuro) {
     html.dataset.temaModo = modo;
-    html.classList.toggle('dark', modo === 'escuro' || (modo === 'sistema' && prefereEscuro));
+    html.classList.toggle('dark', modo === 'escuro' || modo === 'preto' || (modo === 'sistema' && prefereEscuro));
 }
 
 /**
