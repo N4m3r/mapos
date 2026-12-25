@@ -45,10 +45,12 @@ $colunas = [
             return '';
         }
 
-        return component('checkbox', ['name' => 'selecionados[]', 'id' => 'sel-' . md5($i['chave']), 'value' => (string) $i['chave'], 'label' => 'Selecionar ' . ($i['tipo'] === 'cob' ? 'cobrança #' : 'OS #') . (int) $i['ref_id']]);
+        return component('checkbox', ['name' => 'selecionados[]', 'id' => 'sel-' . md5($i['chave']), 'value' => (string) $i['chave'], 'label' => 'Selecionar ' . ($i['tipo'] === 'cob' ? 'cobrança #' : 'OS #') . (int) $i['ref_id'], 'class' => '[&>span:last-child]:sr-only']);
     }],
     ['label' => 'Chamado', 'nowrap' => true, 'render' => fn ($i) => $i['chamado'] ? (string) $i['chamado'] : '—'],
-    ['label' => 'OS / Cobrança', 'nowrap' => true, 'render' => fn ($i) => component('link', ['label' => ($i['tipo'] === 'cob' ? 'Cobrança #' : 'OS #') . (int) $i['ref_id'], 'href' => site_url($i['link'])])],
+    ['label' => 'Documento', 'nowrap' => true, 'render' => fn ($i) => component('link', ['label' => match ($i['tipo']) {
+        'cob' => 'Cobrança #', 'vend' => 'Venda #', default => 'OS #'
+    } . (int) $i['ref_id'], 'href' => site_url($i['link'])])],
     ['label' => 'Cliente', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'render' => fn ($i) => (string) $i['cliente']],
     ['label' => 'Data', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($i) => $data($i['data_ref'])],
     ['label' => 'Valor', 'nowrap' => true, 'render' => fn ($i) => new HtmlSeguro('<strong class="font-semibold tabular-nums">' . e($brl($i['valor'])) . '</strong>')],

@@ -14,20 +14,22 @@ $colunas = [
     ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($n) => dinheiro($n->valor_total)],
     ['label' => 'Status', 'nowrap' => true, 'render' => fn ($n) => component('pill-status', ['label' => ucfirst((string) $n->status), 'variant' => $n->status === 'autorizada' ? 'success' : 'neutral'])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($n) => [
-        component('button', ['label' => 'Ver ou imprimir a nota ' . $n->numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/notaDanfe/' . (int) $n->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
-        component('button', ['label' => 'Baixar o XML da nota ' . $n->numero, 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/notaXml/' . (int) $n->idNota)]),
+        component('button', ['label' => 'Ver ou imprimir a nota ' . $n->numero, 'icon' => 'printer', 'icon_only' => true, 'tone' => 'print', 'size' => 'sm', 'href' => site_url('mine/notaDanfe/' . (int) $n->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+        component('button', ['label' => 'Baixar o XML da nota ' . $n->numero, 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('mine/notaXml/' . (int) $n->idNota)]),
     ]],
 ];
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Notas fiscais</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e(count($results) === 1 ? '1 nota autorizada' : count($results) . ' notas autorizadas') ?></p>
-    </header>
-
-    <?= component('data-table', [
+    <h1 class="sr-only">Notas Fiscais</h1>
+    <?= component('card', [
+        'title' => 'Notas Fiscais',
+        'icon' => 'file-text',
+        'subtitle' => count($results) === 1 ? '1 nota autorizada' : count($results) . ' notas autorizadas',
+        'padded' => false,
+        'body' => component('data-table', [
         'columns' => $colunas,
         'rows' => $results,
+            'class' => 'rounded-none border-0 shadow-none',
         'caption' => 'Notas fiscais',
         'empty' => component('empty-state', [
             'title' => 'Nenhuma nota fiscal',
@@ -35,5 +37,5 @@ $colunas = [
             'icon' => 'file-text',
             'class' => 'border-0',
         ]),
-    ]) ?>
+    ])]) ?>
 </div>

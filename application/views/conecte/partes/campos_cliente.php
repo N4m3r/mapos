@@ -20,7 +20,7 @@ $campo = static fn (string $nome, array $props) => $props + [
     'value' => ($valores[$nome] ?? '') !== '' ? $valores[$nome] : null,
     'error' => $erros[$nome] ?? null,
 ];
-$grade = 'mt-4 grid gap-4 sm:grid-cols-2';
+$grade = ! empty($empilhado) ? 'mt-3 grid gap-4 sm:max-w-2xl' : 'mt-4 grid gap-4 sm:grid-cols-2';
 ?>
 <section class="<?= e($caixa_primeira ?? $caixa) ?>" aria-labelledby="secao-identificacao">
     <h2 id="secao-identificacao" class="text-heading-sm text-text">Identificação</h2>

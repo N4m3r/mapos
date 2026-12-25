@@ -6,7 +6,7 @@
  * resultados por grupo; ↑ ↓ escolhem, Enter abre e Esc fecha. Sem escolha, o
  * Enter vai para a página de resultados completa (mapos/pesquisar).
  *
- * Os atalhos de teclado do painel (F1 a F4) vêm do JSON abaixo, lido pelo
+ * Os atalhos de teclado do painel (F1 a F4, F6 e F7) vêm do JSON abaixo, lido pelo
  * shell.js, só com as telas que o usuário pode abrir.
  *
  * @var array $layout

@@ -15,11 +15,8 @@
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $notas = $release !== null ? trim($release['notas']) : '';
 ?>
-<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Atualizar o Map-OS</h1>
-        <p class="text-caption text-muted">Versão instalada: <?= e($versao_atual) ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <?= component('page-header', ['icon' => 'download', 'title' => 'Atualizar o Map-OS', 'subtitle' => 'Versão instalada: ' . $versao_atual]) ?>
 
     <?php if ($erro !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erro]) ?>

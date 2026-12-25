@@ -28,8 +28,8 @@ $colunasReg = [
     ['label' => 'Técnicos', 'align' => 'right', 'render' => fn ($i) => $i['tipo'] === 'rdo' ? (string) (int) $i['obj']->efetivo_total : '—'],
     ['label' => 'Responsável', 'render' => fn ($i) => (string) ($i['obj']->responsavel ?: '—')],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($i) => $i['tipo'] === 'rdo'
-        ? component('button', ['label' => 'Imprimir registro ' . $i['obj']->numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/imprimirRdo/' . $i['obj']->idRdo), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']])
-        : component('button', ['label' => 'Ver a OS ' . (int) $i['obj']->os_id, 'icon' => 'external-link', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . (int) $i['obj']->os_id)])],
+        ? component('button', ['label' => 'Imprimir registro ' . $i['obj']->numero, 'icon' => 'printer', 'icon_only' => true, 'tone' => 'print', 'size' => 'sm', 'href' => site_url('obras/imprimirRdo/' . $i['obj']->idRdo), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']])
+        : component('button', ['label' => 'Ver a OS ' . (int) $i['obj']->os_id, 'icon' => 'external-link', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => site_url('os/visualizar/' . (int) $i['obj']->os_id)])],
 ];
 
 $colunasMo = [
@@ -46,7 +46,7 @@ if ($verValor) {
     $colunasMo[] = ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => fn ($ap) => 'R$ ' . $fmt($ap->valor)];
 }
 if ($podeRdo) {
-    $colunasMo[] = ['label' => 'Ações', 'align' => 'right', 'render' => fn ($ap) => component('button', ['label' => 'Remover apontamento', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-apontamento', 'data-valor-id' => (string) (int) $ap->idApontamento]])];
+    $colunasMo[] = ['label' => 'Ações', 'align' => 'right', 'render' => fn ($ap) => component('button', ['label' => 'Remover apontamento', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'excluir-apontamento', 'data-valor-id' => (string) (int) $ap->idApontamento]])];
 }
 
 $colunasOs = [
@@ -58,7 +58,7 @@ $colunasOs = [
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($ptEdita) {
         $acoes = [component('button', ['label' => 'Executar', 'icon' => 'play', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('tecnico/visualizar/' . $o->idOs), 'attrs' => ['title' => 'Executar em campo']])];
         if ($ptEdita) {
-            $acoes[] = component('button', ['label' => 'Desvincular OS ' . (int) $o->idOs, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'desvincular-os', 'data-valor-id' => (string) (int) $o->idVinculo, 'data-valor-nome' => '#' . (int) $o->idOs]]);
+            $acoes[] = component('button', ['label' => 'Desvincular OS ' . (int) $o->idOs, 'icon' => 'x', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'desvincular-os', 'data-valor-id' => (string) (int) $o->idVinculo, 'data-valor-nome' => '#' . (int) $o->idOs]]);
         }
 
         return $acoes;

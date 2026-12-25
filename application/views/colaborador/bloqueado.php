@@ -13,7 +13,7 @@ $mensagem = isset($mensagem) ? $mensagem : 'Não foi possível abrir a Área do 
 // string pelo controller antes do exit), e não no buffer de saída do CI.
 echo componenteConteudo(new HtmlSeguro($this->load->view('colaborador/_topo', ['titulo' => $titulo], true)));
 ?>
-<div class="mx-auto mt-6 flex max-w-lg flex-col items-center gap-3 rounded-xl border border-border bg-surface p-6 text-center">
+<div class="mx-auto mt-6 flex max-w-lg flex-col items-center gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-6 text-center">
     <span class="inline-flex size-14 items-center justify-center rounded-full bg-warning-soft text-warning-ink"><?= icon('triangle-alert', ['class' => 'size-7']) ?></span>
     <h2 class="text-heading-sm text-text">Acesso indisponível</h2>
     <p class="text-body-md text-muted"><?= e($mensagem) ?></p>

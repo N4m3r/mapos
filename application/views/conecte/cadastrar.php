@@ -19,12 +19,8 @@ $entrada = [
 include APPPATH . 'views/entrada/inicio.php';
 ?>
     <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-6 lg:py-10" <?= js_module('clientes/formulario') ?>>
-        <header class="mb-6">
-            <h1 class="font-display text-display-hero-sm font-bold text-on-dark sm:text-display-large">Crie sua <span class="rounded-xs bg-accent-lime px-3 text-ink">conta</span>.</h1>
-            <p class="mt-2 max-w-xl text-body-lg text-on-dark-muted">Acompanhe as ordens de serviço, as compras e as cobranças pela área do cliente.</p>
-        </header>
-
         <div class="superficie-entrada flex flex-col gap-4 rounded-xxl border border-hairline-violet bg-night p-4 text-text sm:p-8">
+            <h1 class="font-display text-heading-md text-text">Cadastre-se no Sistema</h1>
             <?php if ($erroGeral !== null) { ?>
                 <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
             <?php } elseif ($errosDeCampo !== []) { ?>
@@ -52,15 +48,10 @@ include APPPATH . 'views/entrada/inicio.php';
                     </div>
                 </section>
 
-                <?= component('button', [
-                    'label' => 'Criar conta',
-                    'type' => 'submit',
-                    'size' => 'lg',
-                    'icon' => 'circle-user',
-                    // DESIGN.md: na superfície de entrada o button-primary leva o halo nível 3.
-                    'class' => 'w-full shadow-elev-3 sm:ml-auto sm:w-auto',
-                    'attrs' => ['data-rotulo-carregando' => 'Criando…'],
-                ]) ?>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <?= component('button', ['label' => 'Cadastrar', 'type' => 'submit', 'icon' => 'circle-user', 'variant' => 'success', 'class' => 'shadow-elev-3', 'attrs' => ['data-rotulo-carregando' => 'Criando…']]) ?>
+                    <?= component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'orange', 'href' => site_url('mine')]) ?>
+                </div>
             </form>
         </div>
     </main>

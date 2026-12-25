@@ -57,15 +57,15 @@ $colunaBoleto = static function ($nota) use ($boletosPorNota, $gateways, $pode, 
             . (! empty($boleto->expire_at) ? ' · venc. ' . date('d/m/Y', strtotime($boleto->expire_at)) : '')
             . ((float) $boleto->valor_iss_retido > 0 ? ' · ISS ret. R$ ' . number_format($boleto->valor_iss_retido, 2, ',', '.') : '');
         if (! empty($boleto->pdf)) {
-            $partes[] = component('button', ['label' => 'Baixar boleto (PDF)', 'icon' => 'barcode', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => (string) $boleto->pdf, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+            $partes[] = component('button', ['label' => 'Baixar boleto (PDF)', 'icon' => 'barcode', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => (string) $boleto->pdf, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
         }
         if (! empty($boleto->pix)) {
-            $partes[] = component('button', ['label' => 'Copiar código PIX', 'icon' => 'qr-code', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-os-pix-copiar' => true, 'data-pix' => (string) $boleto->pix]]);
+            $partes[] = component('button', ['label' => 'Copiar código PIX', 'icon' => 'qr-code', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => ['data-os-pix-copiar' => true, 'data-pix' => (string) $boleto->pix]]);
         }
         if (! $pago && ! empty($pode['ver_cobranca_nfe'])) {
-            $partes[] = component('button', ['label' => 'Verificar pagamento', 'icon' => 'search', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-os-boleto-verificar' => true, 'data-id' => (string) $boleto->idCobranca, 'data-url' => site_url('cobrancas/verificarPagamento')]]);
+            $partes[] = component('button', ['label' => 'Verificar pagamento', 'icon' => 'search', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => ['data-os-boleto-verificar' => true, 'data-id' => (string) $boleto->idCobranca, 'data-url' => site_url('cobrancas/verificarPagamento')]]);
             if ($coraStage) {
-                $partes[] = component('button', ['label' => 'Simular pagamento (homologação)', 'icon' => 'circle-check', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-os-boleto-simular' => true, 'data-id' => (string) $boleto->idCobranca, 'data-url' => site_url('cobrancas/simularPagamentoCora')]]);
+                $partes[] = component('button', ['label' => 'Simular pagamento (homologação)', 'icon' => 'circle-check', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => ['data-os-boleto-simular' => true, 'data-id' => (string) $boleto->idCobranca, 'data-url' => site_url('cobrancas/simularPagamentoCora')]]);
             }
         }
         $partes[] = new HtmlSeguro('<span class="basis-full"></span>');
@@ -86,12 +86,12 @@ $colunas = [
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => static function ($n) use ($pode) {
         $botoes = [];
         if (in_array($n->status, ['autorizada', 'cancelada'], true)) {
-            $botoes[] = component('button', ['label' => 'Baixar XML da nota ' . $n->numero, 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('nfe/xml/' . (int) $n->idNota)]);
+            $botoes[] = component('button', ['label' => 'Baixar XML da nota ' . $n->numero, 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('nfe/xml/' . (int) $n->idNota)]);
         }
         if ($n->status === 'autorizada') {
-            $botoes[] = component('button', ['label' => 'Imprimir ' . ($n->tipo === 'nfe' ? 'DANFE' : 'DANFSe') . ' da nota ' . $n->numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('nfe/danfe/' . (int) $n->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+            $botoes[] = component('button', ['label' => 'Imprimir ' . ($n->tipo === 'nfe' ? 'DANFE' : 'DANFSe') . ' da nota ' . $n->numero, 'icon' => 'printer', 'icon_only' => true, 'tone' => 'print', 'size' => 'sm', 'href' => site_url('nfe/danfe/' . (int) $n->idNota), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
             if (! empty($pode['cancelar_nfe'])) {
-                $botoes[] = component('button', ['label' => 'Cancelar a nota ' . $n->numero . ' (na tela de notas fiscais)', 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('nfe/gerenciar?status=autorizada')]);
+                $botoes[] = component('button', ['label' => 'Cancelar a nota ' . $n->numero . ' (na tela de notas fiscais)', 'icon' => 'x', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'href' => site_url('nfe/gerenciar?status=autorizada')]);
             }
         }
         if (in_array($n->status, ['rejeitada', 'erro'], true) && ! empty($pode['emitir_nfe']) && ! empty($n->os_id)) {
@@ -116,7 +116,7 @@ $colunas = [
     ]) ?>
     <?php if (! empty($pode['ver_nfe'])) { ?>
         <div class="text-right">
-            <?= component('button', ['label' => 'Gerenciar notas fiscais', 'icon' => 'external-link', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('nfe/gerenciar')]) ?>
+            <?= component('button', ['label' => 'Gerenciar notas fiscais', 'icon' => 'list', 'variant' => 'dark', 'block' => true, 'href' => site_url('nfe/gerenciar')]) ?>
         </div>
     <?php } ?>
 </div>

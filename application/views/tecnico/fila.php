@@ -69,7 +69,7 @@ $cartao = function ($it, $minha) use ($executores, $uidAtual, $status_lista, $ha
     $ocultos = static fn (array $extra = []) => tecnicoCamposOcultos(['obra_id' => $oid, 'ponto_id' => $pid, 'voltar' => 'fila'] + $extra);
     $meta = 'inline-flex items-start gap-2 text-body-md text-muted';
     ?>
-    <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4" id="item-<?= e($pid) ?>">
+    <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4" id="item-<?= e($pid) ?>">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="inline-flex items-center gap-2 text-label-md text-text"><?= icon(tecnicoIconeTipo((string) $it->tipo), ['class' => 'size-5']) ?><?= e((string) $it->identificacao) ?></span>
             <?= component('pill-status', ['label' => $rotulo, 'variant' => 'info']) ?>

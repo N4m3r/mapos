@@ -40,9 +40,6 @@ class Obras extends MY_Controller
         $this->load->model('projeto_acompanhamento_model');
         $this->data['acomp'] = $this->projeto_acompanhamento_model->painel(date('Y-m-d'));
         $this->data['obra_menu'] = 'painel';
-        if ($this->permite('cObras')) {
-            $this->data['topbar_acao'] = ['label' => 'Novo projeto', 'icon' => 'plus', 'href' => site_url('obras/adicionar')];
-        }
         $this->data['view'] = 'obras/painel';
         return $this->layout();
     }
@@ -55,6 +52,10 @@ class Obras extends MY_Controller
         $filtros = $this->filtrosLista();
         $offset = (int) $this->uri->segment(3);
         $total = $this->obras_model->countObras($filtros);
+        $porPagina = (int) $this->input->get('por_pagina');
+        $porPagina = in_array($porPagina, [10, 25, 50, 100], true) ? $porPagina : (int) $this->data['configuration']['per_page'];
+        $this->data['por_pagina'] = $porPagina;
+        $this->data['configuration']['per_page'] = $porPagina;
 
         $this->data['total'] = $total;
         $this->data['paginacao'] = $this->paginacao(
@@ -62,19 +63,16 @@ class Obras extends MY_Controller
             $total,
             $offset,
             null,
-            array_filter($filtros, static fn ($valor) => $valor !== '' && $valor !== 0 && $valor !== null)
+            array_filter($filtros + ['por_pagina' => $this->input->get('por_pagina') ? $porPagina : ''], static fn ($valor) => $valor !== '' && $valor !== 0 && $valor !== null)
         );
         $this->data['pode'] = [
             'adicionar' => $this->permite('cObras'),
             'editar' => $this->permite('eObras'),
             'excluir' => $this->permite('dObras'),
         ];
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo projeto', 'icon' => 'plus', 'href' => site_url('obras/adicionar')];
-        }
 
         $this->data['results'] = $this->obras_model->getObras(
-            (int) $this->data['configuration']['per_page'],
+            $porPagina,
             $offset,
             $filtros
         );

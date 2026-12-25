@@ -26,7 +26,7 @@ $config = [
     'faceObrigatorio' => (int) $cfg['face_obrigatorio'],
     'faceScoreMinimo' => (float) $cfg['face_score_minimo'],
     'modelsUrl' => base_url('assets/models/face'),
-    'modelsCdn' => 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model',
+    'modelsCdn' => base_url('assets/vendor/face-api/model'),
     'registrarUrl' => site_url('ponto/registrar'),
     'descriptorUrl' => site_url('ponto/descriptor'),
     'baseUrl' => base_url(),
@@ -48,7 +48,7 @@ $rotuloProximo = $labelsTipo[$proximo_tipo] ?? 'Entrada';
 $campoSelect = 'h-11 w-full rounded-md border border-input bg-field px-3 text-body-md text-text';
 ?>
 <div class="mx-auto flex max-w-md flex-col gap-4" <?= js_module('ponto/registrar') ?> data-config="<?= e(json_encode($config, JSON_UNESCAPED_UNICODE)) ?>">
-    <div class="rounded-xl border border-border bg-surface p-4 text-center">
+    <div class="rounded-xl border border-border bg-surface p-4 text-center shadow-elev-1">
         <div id="relogio" class="font-display text-heading-xl text-text" aria-live="off">--:--</div>
         <div id="data-hoje" class="text-body-md text-muted"></div>
     </div>
@@ -76,19 +76,19 @@ $campoSelect = 'h-11 w-full rounded-md border border-input bg-field px-3 text-bo
         <?= component('select', ['name' => 'obra-vinculo', 'id' => 'obra-vinculo', 'label' => 'Vincular a um projeto (canteiro)', 'options' => $opcoesObras, 'help' => 'Registra a presença no canteiro. Alimenta o efetivo/mão de obra do projeto.']) ?>
     <?php } ?>
 
-    <div class="rounded-xl border border-border bg-surface p-4 text-center">
+    <div class="rounded-xl border border-border bg-surface p-4 text-center shadow-elev-1">
         <p class="text-caption text-muted">Próxima batida</p>
         <p id="proximo-tipo-label" class="text-heading-sm text-text"><?= e($rotuloProximo) ?></p>
     </div>
 
-    <?= component('button', ['label' => 'Registrar ' . $rotuloProximo, 'icon' => 'circle-check', 'type' => 'button', 'class' => 'min-h-14 w-full', 'attrs' => ['id' => 'btn-bater', 'data-tipo' => (string) $proximo_tipo]]) ?>
+    <?= component('button', ['label' => 'Registrar ' . $rotuloProximo, 'icon' => 'circle-check', 'variant' => 'success', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-bater', 'data-tipo' => (string) $proximo_tipo]]) ?>
     <div class="flex flex-col gap-1">
-        <?= component('button', ['label' => 'Encerrar turno (Saída)', 'icon' => 'log-out', 'variant' => 'outline', 'type' => 'button', 'class' => 'min-h-12 w-full', 'attrs' => ['id' => 'btn-saida']]) ?>
+        <?= component('button', ['label' => 'Encerrar turno (Saída)', 'icon' => 'log-out', 'variant' => 'outline', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-saida']]) ?>
         <small class="text-center text-caption text-muted">Use ao terminar o dia, na última OS atendida.</small>
     </div>
 
     <section aria-labelledby="batidas-titulo" class="flex flex-col gap-2">
-        <h2 id="batidas-titulo" class="inline-flex items-center gap-2 text-heading-sm text-text"><?= icon('clock', ['class' => 'size-5']) ?>Batidas de hoje</h2>
+        <h2 id="batidas-titulo" class="inline-flex items-center gap-2 text-lg font-extrabold text-text"><?= icon('clock', ['class' => 'size-5 text-azulescuro-ink']) ?>Batidas de hoje</h2>
         <div id="lista-batidas" class="flex flex-col gap-2">
             <?php if (empty($batidas_hoje)) { ?>
                 <p class="text-body-md text-muted" id="sem-batidas">Nenhuma batida hoje.</p>

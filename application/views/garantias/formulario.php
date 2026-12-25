@@ -13,11 +13,9 @@ $editando = $garantia !== null;
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 ?>
-<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar termo de garantia' : 'Novo termo de garantia') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? 'Termo #' . (int) $garantia->idGarantias . ' · ' . dataBr($garantia->dataGarantia) . ' · ' . $garantia->nome : 'O texto sai na impressão da OS e da venda que usarem este termo.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+  <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'shield-check', 'title' => $editando ? 'Editar termo de garantia' : 'Novo termo de garantia', 'subtitle' => $editando ? 'Termo #' . (int) $garantia->idGarantias . ' · ' . dataBr($garantia->dataGarantia) . ' · ' . $garantia->nome : 'O texto sai na impressão da OS e da venda que usarem este termo.']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -28,7 +26,7 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
     <form method="post" action="<?= e($editando ? site_url('garantias/editar/' . (int) $garantia->idGarantias) : site_url('garantias/adicionar')) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" aria-label="Dados do termo">
+        <section class="flex flex-col gap-4 min-w-0 border-t border-border pt-4" aria-label="Dados do termo">
             <div class="grid gap-4 sm:grid-cols-2">
                 <?= component('input', ['name' => 'data_termo', 'label' => 'Data', 'value' => $data_termo ?? date('d/m/Y'), 'disabled' => true]) ?>
                 <?= component('input', ['name' => 'responsavel', 'label' => 'Responsável', 'value' => $responsavel ?? '', 'disabled' => true]) ?>
@@ -55,9 +53,10 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
             ]) ?>
         </section>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('garantias')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Cadastrar termo', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Adicionar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('garantias')]) ?>
         </div>
     </form>
+  </section>
 </div>

@@ -162,7 +162,7 @@ final class FinanceiroTelasTest extends MaposTestCase
 
         preg_match('/public function lancamentos\(\).*?\n    }\n/s', $controller, $lancamentos);
         $this->assertNotEmpty($lancamentos);
-        $this->assertStringContainsString("'Novo lançamento'", $lancamentos[0]);
+        $this->assertStringContainsString("'Receita'", (string) file_get_contents(APPPATH . 'views/financeiro/lancamentos.php'), 'Receita/Despesa ficam no cabeçalho da página.');
         $this->assertStringContainsString("'vLancamento'", $lancamentos[0]);
 
         preg_match('/public function editar\(\).*?\n    }\n/s', $controller, $editar);

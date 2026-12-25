@@ -38,6 +38,11 @@
  * @var string|null            $caption  Legenda para leitores de tela
  * @var bool                   $striped
  * @var bool                   $dense
+ * @var array|null              $toolbar  Barra superior da versão anterior (só visual + GET, sem DataTables):
+ *                                       ['action' => url, 'per_page' => 10, 'per_page_options' => [10, 25, 50, 100],
+ *                                        'per_page_name' => 'por_pagina', 'search_name' => 'q', 'search' => '',
+ *                                        'search_label' => 'Pesquisa rápida na tabela abaixo:', 'hidden' => ['status' => 'x']]
+ *                                       O servidor aplica o filtro; sem 'search_name' a busca não aparece.
  * @var string|null            $id
  * @var string                 $class
  * @var array                  $attrs
@@ -66,6 +71,7 @@ foreach ($columns as $chave => $coluna) {
     if (isset($coluna['render']) && ! is_callable($coluna['render'])) {
         throw new InvalidArgumentException('O render de uma coluna de data-table deve ser chamável.');
     }
+    $coluna['align_explicito'] = isset($coluna['align']);
     $coluna['align'] ??= 'left';
     if (isset($coluna['hide_until']) && ! isset(DATA_TABLE_ESCONDER[$coluna['hide_until']])) {
         throw new InvalidArgumentException('hide_until de coluna aceita md, lg, xl ou 2xl.');
@@ -77,12 +83,13 @@ foreach ($columns as $chave => $coluna) {
 }
 
 foreach ($colunas as $indice => &$colunaItem) {
-    $colunaItem['align'] = $indice === array_key_last($colunas) ? 'right' : 'left';
+    // Como na versão anterior, a coluna de ações fica à esquerda; right só se pedido.
+    $colunaItem['align'] = $colunaItem['align_explicito'] ? $colunaItem['align'] : 'left';
 }
 unset($colunaItem);
 
 $alinhamentos = ['left' => 'text-left', 'center' => 'text-center', 'right' => 'text-right tabular-nums'];
-$celula = $dense ? 'px-3 py-2' : 'px-4 py-3.5';
+$celula = $dense ? 'px-3 py-1.5' : 'px-3 py-2.5';
 // Abaixo de 640px: linha em bloco e o título da coluna antes do valor.
 // No cartão, texto longo sem espaço (e-mail, URL) quebra em qualquer ponto.
 $celulaCelular = 'max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:py-1 max-sm:text-right max-sm:[overflow-wrap:anywhere] max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-caption max-sm:before:text-muted max-sm:before:content-[attr(data-label)]';
@@ -106,16 +113,42 @@ $atributos = [
     'id' => $id,
     // relative: os sr-only (absolute) dos botões ficam presos à tabela, sem
     // gerar rolagem horizontal na página.
-    'class' => componenteClasses('relative overflow-x-auto rounded-xl border border-border bg-surface', $class),
+    'class' => componenteClasses('relative overflow-hidden rounded-lg border border-border bg-surface shadow-card', $class),
 ];
 ?>
+<?php
+$barra = is_array($toolbar) ? $toolbar : null;
+if ($barra !== null) {
+    $barra += ['action' => '', 'per_page' => 10, 'per_page_options' => [10, 25, 50, 100], 'per_page_name' => 'por_pagina', 'search_name' => null, 'search' => '', 'search_label' => 'Pesquisa rápida na tabela abaixo:', 'hidden' => []];
+}
+?>
 <div<?= componenteAtributos(componenteMesclarAtributos($atributos, $attrs)) ?>>
-    <table class="w-full border-collapse text-body-md text-text max-sm:block">
+    <?php if ($barra !== null) { ?>
+        <form action="<?= e($barra['action']) ?>" method="get" <?= js_module('componentes/enviar-ao-mudar') ?> class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-3 py-2.5 text-caption text-text">
+            <?php foreach ($barra['hidden'] as $nomeOculto => $valorOculto) { ?><input type="hidden" name="<?= e($nomeOculto) ?>" value="<?= e($valorOculto) ?>"><?php } ?>
+            <label class="inline-flex items-center gap-2">
+                <span>Mostrar</span>
+                <select name="<?= e($barra['per_page_name']) ?>" data-enviar-ao-mudar class="h-7 rounded-sm border border-input bg-field px-2 text-caption text-text focus-visible:outline-3 focus-visible:outline-ring">
+                    <?php foreach ($barra['per_page_options'] as $opcaoPagina) { ?><option value="<?= e($opcaoPagina) ?>"<?= (int) $opcaoPagina === (int) $barra['per_page'] ? ' selected' : '' ?>><?= e($opcaoPagina) ?></option><?php } ?>
+                </select>
+                <span>registros</span>
+            </label>
+            <?php if ($barra['search_name'] !== null) { ?>
+                <label class="inline-flex items-center gap-2">
+                    <span><?= e($barra['search_label']) ?></span>
+                    <input type="search" name="<?= e($barra['search_name']) ?>" value="<?= e($barra['search']) ?>" class="h-7 w-44 rounded-sm border border-input bg-field px-2 text-caption text-text focus-visible:outline-3 focus-visible:outline-ring" autocomplete="off">
+                </label>
+            <?php } ?>
+            <button type="submit" data-enviar-botao class="sr-only focus:not-sr-only">Aplicar</button>
+        </form>
+    <?php } ?>
+    <div class="relative overflow-x-auto">
+    <table class="w-full border-collapse text-xs text-text max-sm:block">
         <?php if ($caption !== null) { ?><caption class="sr-only"><?= e($caption) ?></caption><?php } ?>
-        <thead class="bg-surface-subtle text-xs font-semibold tracking-[0.35px] text-muted uppercase max-sm:sr-only">
+        <thead class="bg-surface-subtle text-xs font-semibold tracking-[0.2px] text-text uppercase max-sm:sr-only">
             <tr>
                 <?php foreach ($colunas as $coluna) { ?>
-                    <th scope="col" class="<?= e(componenteClasses($dense ? 'px-3 py-2' : 'px-4 py-3', $alinhamentos[$coluna['align']], 'border-b border-border whitespace-nowrap', ['sm:sticky sm:right-0 sm:z-10 sm:border-l sm:border-l-border sm:bg-surface-subtle' => ! empty($coluna['fixa'])], DATA_TABLE_ESCONDER[$coluna['hide_until'] ?? ''] ?? null)) ?>"><?= e($coluna['label']) ?></th>
+                    <th scope="col" class="<?= e(componenteClasses($dense ? 'px-3 py-2' : 'px-3 py-2.5', $alinhamentos[$coluna['align']], 'border-b border-border whitespace-nowrap', ['sm:sticky sm:right-0 sm:z-10 sm:border-l sm:border-l-border sm:bg-surface-subtle' => ! empty($coluna['fixa'])], DATA_TABLE_ESCONDER[$coluna['hide_until'] ?? ''] ?? null)) ?>"><?= e($coluna['label']) ?></th>
                 <?php } ?>
             </tr>
         </thead>
@@ -136,4 +169,5 @@ $atributos = [
             <?php } ?>
         </tbody>
     </table>
+    </div>
 </div>

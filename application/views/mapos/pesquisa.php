@@ -80,12 +80,7 @@ $visiveis = array_filter($grupos, static fn (string $chave) => $pode[$chave], AR
 $total = array_sum(array_map(static fn (array $g) => count($g['linhas']), $visiveis));
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Busca</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e($termo === '' ? 'Procure clientes, OS, produtos e serviços.' : ($total === 0 ? 'Nada encontrado para “' . $termo . '”.' : ($total === 1 ? '1 resultado' : $total . ' resultados') . ' para “' . $termo . '”.')) ?>
-        </p>
-    </header>
+    <?= component('page-header', ['icon' => 'search', 'title' => 'Busca', 'subtitle' => ($termo === '' ? 'Procure clientes, OS, produtos e serviços.' : ($total === 0 ? 'Nada encontrado para “' . $termo . '”.' : ($total === 1 ? '1 resultado' : $total . ' resultados') . ' para “' . $termo . '”.'))]) ?>
 
     <form method="get" action="<?= e(site_url('mapos/pesquisar')) ?>" role="search" aria-label="Buscar no sistema" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <?= component('input', [

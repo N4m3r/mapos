@@ -20,13 +20,11 @@ $editando = $grupo !== null;
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 $marcada = static fn (string $codigo) => in_array($codigo, $valores['marcadas'], true);
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'min-w-0 border-t border-border pt-4';
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('permissoes/formulario') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar grupo' : 'Novo grupo de permissão') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? $grupo->nome : 'Marque o que os usuários deste grupo podem ver e fazer.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('permissoes/formulario') ?>>
+  <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'key-round', 'title' => $editando ? 'Editar grupo' : 'Novo grupo de permissão', 'subtitle' => $editando ? $grupo->nome : 'Marque o que os usuários deste grupo podem ver e fazer.']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -42,7 +40,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-grupo">
-            <h2 id="secao-grupo" class="text-heading-sm text-text">Grupo</h2>
+            <h2 id="secao-grupo" class="border-b border-border pb-1 text-label-md font-semibold text-text">Grupo</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 sm:items-end">
                 <?= component('input', ['name' => 'nome', 'label' => 'Nome do grupo', 'required' => true, 'value' => $valores['nome'] !== '' ? $valores['nome'] : null, 'error' => $errosDeCampo['nome'] ?? null, 'attrs' => ['maxlength' => 80, 'autofocus' => ! $editando, 'data-msg-vazio' => 'Informe o nome do grupo.']]) ?>
                 <?php if ($editando) { ?>
@@ -61,7 +59,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-modulos">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 id="secao-modulos" class="text-heading-sm text-text">Módulos</h2>
+                    <h2 id="secao-modulos" class="border-b border-border pb-1 text-label-md font-semibold text-text">Módulos</h2>
                     <p class="text-caption text-muted">Marcar adicionar, editar ou excluir marca também ver.</p>
                 </div>
                 <div class="flex gap-2">
@@ -70,23 +68,23 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
                 </div>
             </div>
             <div class="mt-4 overflow-x-auto">
-                <table class="w-full min-w-120 text-body-md">
+                <table class="w-full text-body-md sm:min-w-120">
                     <caption class="sr-only">Permissões por módulo</caption>
                     <thead>
                         <tr class="border-b border-border text-left text-caption text-muted">
-                            <th scope="col" class="py-2 pr-4 font-medium">Módulo</th>
+                            <th scope="col" class="py-2 pr-1 font-medium sm:pr-4">Módulo</th>
                             <?php foreach (PERMISSOES_ACOES as $acao => $rotulo) { ?>
-                                <th scope="col" class="px-2 py-2 text-center font-medium"><?= e($rotulo) ?></th>
+                                <th scope="col" class="px-0.5 py-2 text-center font-medium sm:px-2"><?= e($rotulo) ?></th>
                             <?php } ?>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach (PERMISSOES_MODULOS as $modulo => $nomeModulo) { ?>
                             <tr class="border-b border-border last:border-0" data-permissoes-modulo>
-                                <th scope="row" class="relative py-2.5 pr-4 text-left font-medium text-text"><?= e($nomeModulo) ?></th>
+                                <th scope="row" class="relative py-2.5 pr-1 text-left font-medium text-text sm:pr-4"><?= e($nomeModulo) ?></th>
                                 <?php foreach (PERMISSOES_ACOES as $acao => $rotulo) { ?>
                                     <?php $codigo = $acao . $modulo; ?>
-                                    <td class="relative px-2 py-2.5">
+                                    <td class="relative px-0.5 py-2.5 sm:px-2">
                                         <div class="flex justify-center">
                                             <?= component('checkbox', [
                                                 'name' => 'permissoes[]',
@@ -108,7 +106,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-relatorios">
-            <h2 id="secao-relatorios" class="text-heading-sm text-text">Relatórios</h2>
+            <h2 id="secao-relatorios" class="border-b border-border pb-1 text-label-md font-semibold text-text">Relatórios</h2>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 <?php foreach (PERMISSOES_RELATORIOS as $codigo => $rotulo) { ?>
                     <?= component('checkbox', ['name' => 'permissoes[]', 'id' => 'permissao-' . $codigo, 'value' => $codigo, 'label' => $rotulo, 'checked' => $marcada($codigo)]) ?>
@@ -117,7 +115,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-sistema">
-            <h2 id="secao-sistema" class="text-heading-sm text-text">Sistema</h2>
+            <h2 id="secao-sistema" class="border-b border-border pb-1 text-label-md font-semibold text-text">Sistema</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <?php foreach (PERMISSOES_SISTEMA as $codigo => [$rotulo, $ajuda]) { ?>
                     <?= component('checkbox', ['name' => 'permissoes[]', 'id' => 'permissao-' . $codigo, 'value' => $codigo, 'label' => $rotulo, 'help' => $ajuda, 'checked' => $marcada($codigo)]) ?>
@@ -127,7 +125,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 
         <?php foreach (permissoesExtras() as $indice => $secao) { ?>
             <section class="<?= e($caixa) ?>" aria-labelledby="secao-extra-<?= (int) $indice ?>">
-                <h2 id="secao-extra-<?= (int) $indice ?>" class="text-heading-sm text-text"><?= e($secao['titulo']) ?></h2>
+                <h2 id="secao-extra-<?= (int) $indice ?>" class="border-b border-border pb-1 text-label-md font-semibold text-text"><?= e($secao['titulo']) ?></h2>
                 <?php if ($secao['descricao'] !== '') { ?>
                     <p class="mt-0.5 text-caption text-muted"><?= e($secao['descricao']) ?></p>
                 <?php } ?>
@@ -139,9 +137,10 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
             </section>
         <?php } ?>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('permissoes')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Criar grupo', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Adicionar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('permissoes')]) ?>
         </div>
     </form>
+  </section>
 </div>

@@ -30,9 +30,28 @@ class Sla extends MY_Controller
 
         $todas = $this->sla_model->abertas(array_merge($filtros, ['situacao' => null]));
         $this->data['kpis'] = $this->sla_model->indicadores($todas);
-        $this->data['lista'] = $filtros['situacao']
+        $lista = $filtros['situacao']
             ? array_values(array_filter($todas, static fn ($os) => $os->situacao === $filtros['situacao']))
             : $todas;
+
+        // Barra do data-table (Mostrar N registros / Pesquisa rápida): aplicada aqui, sem DataTables.
+        $q = trim((string) $this->input->get('q'));
+        if ($q !== '') {
+            $lista = array_values(array_filter($lista, static function ($os) use ($q) {
+                $texto = '#' . (int) $os->idOs . ' ' . $os->nomeCliente . ' ' . $os->tecnico . ' ' . $os->contrato . ' ' . $os->contrato_codigo . ' ' . $os->prioridade . ' ' . $os->status;
+
+                return mb_stripos($texto, $q) !== false;
+            }));
+        }
+        $porPagina = (int) $this->input->get('por_pagina');
+        $porPagina = in_array($porPagina, [10, 25, 50, 100], true) ? $porPagina : 25;
+        $offset = max(0, (int) $this->input->get('pagina'));
+        $total = count($lista);
+        $this->data['lista'] = array_slice($lista, $offset, $porPagina);
+        $this->data['paginacao'] = $total > $porPagina
+            ? paginacaoProps(['base_url' => site_url('sla'), 'total_rows' => $total, 'per_page' => $porPagina, 'offset' => $offset, 'query_string' => 'pagina', 'params' => array_merge($filtros, ['q' => $q, 'por_pagina' => $porPagina])])
+            : null;
+        $this->data['busca'] = ['q' => $q, 'por_pagina' => $porPagina];
         $this->data['filtros'] = $filtros;
         $this->data['disponivel'] = $this->sla_model->disponivel();
 

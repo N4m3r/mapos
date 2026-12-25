@@ -20,19 +20,29 @@ $entrada = [
 include APPPATH . 'views/entrada/inicio.php';
 ?>
     <main class="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 py-6 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:px-8 lg:py-12">
-        <section class="relative flex flex-col items-start gap-4 sm:max-lg:pr-28">
-            <img src="<?= e(base_url('assets/img/stickers/celular.svg')) ?>" alt="" aria-hidden="true" class="pointer-events-none absolute top-4 right-0 w-24 select-none max-sm:hidden lg:-top-24 lg:right-4 lg:w-32">
-            <img src="<?= e(base_url('assets/img/stickers/caixa.svg')) ?>" alt="" aria-hidden="true" class="pointer-events-none absolute -bottom-40 right-16 w-36 select-none max-lg:hidden">
-            <span class="rounded-xs bg-night px-2 py-1 text-caption text-on-dark max-sm:hidden">Área do cliente</span>
+        <section class="relative flex flex-col items-start gap-4">
+            <span class="inline-flex items-center gap-2 rounded-xs border border-danger bg-night px-2 py-1 font-mono text-caption tracking-wide text-on-dark uppercase"><span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>Portal online</span>
             <h1 class="font-display text-display-hero-sm font-bold text-on-dark sm:text-display-large xl:text-display-hero">
-                Acompanhe suas <span class="rounded-xs bg-accent-lime px-3 text-ink">ordens</span>.
+                Área do<br><span class="text-accent-lime">Cliente</span>
             </h1>
-            <p class="max-w-xl text-body-lg text-on-dark-muted max-sm:hidden">Consulte o andamento das ordens de serviço, suas compras e cobranças, e abra novos pedidos.</p>
+            <p class="max-w-xl text-body-lg text-on-dark-muted">Acompanhe suas ordens de serviço, orçamentos e cobranças em um só lugar, a qualquer hora.</p>
+            <ul class="flex flex-wrap gap-2 max-sm:hidden">
+                <?php foreach ([['wrench', 'Status das OS em tempo real'], ['receipt', 'Orçamentos e cobranças'], ['shield-check', 'Documentos protegidos']] as [$icone, $texto]) { ?>
+                    <li class="inline-flex items-center gap-2 rounded-md border border-hairline-violet bg-night px-3 py-1.5 text-caption text-on-dark"><?= icon($icone, ['class' => 'size-4 text-accent-lime']) ?><?= e($texto) ?></li>
+                <?php } ?>
+            </ul>
         </section>
 
-        <section class="superficie-entrada w-full rounded-xxl border border-hairline-violet bg-night p-6 text-text sm:p-8" aria-labelledby="titulo-login">
-            <h2 id="titulo-login" class="mb-6 font-display text-heading-md text-text">Entre na sua conta</h2>
-
+        <section class="superficie-entrada relative w-full rounded-xxl border border-hairline-violet bg-night p-6 text-text sm:p-8" aria-labelledby="titulo-login">
+            <?php /* Cantos de "visor" da câmera, como o cartão do login da versão anterior. */ ?>
+            <span class="pointer-events-none absolute top-2 left-2 size-4 rounded-tl-md border-t-2 border-l-2 border-info" aria-hidden="true"></span>
+            <span class="pointer-events-none absolute top-2 right-2 size-4 rounded-tr-md border-t-2 border-r-2 border-info" aria-hidden="true"></span>
+            <span class="pointer-events-none absolute bottom-2 left-2 size-4 rounded-bl-md border-b-2 border-l-2 border-info" aria-hidden="true"></span>
+            <span class="pointer-events-none absolute right-2 bottom-2 size-4 rounded-br-md border-r-2 border-b-2 border-info" aria-hidden="true"></span>
+            <div class="mb-6 text-center">
+                <h2 id="titulo-login" class="font-display text-heading-md text-text">Bem-vindo de volta</h2>
+                <p class="text-caption text-muted">Entre com seus dados de acesso</p>
+            </div>
             <?php if (! empty($sucesso)) { ?>
                 <div class="mb-4"><?= component('alert', ['message' => (string) $sucesso, 'variant' => 'success']) ?></div>
             <?php } ?>
@@ -67,10 +77,11 @@ include APPPATH . 'views/entrada/inicio.php';
                 ]) ?>
 
                 <?= component('button', [
-                    'label' => 'Entrar',
+                    'label' => 'Acessar',
                     'type' => 'submit',
                     'size' => 'lg',
-                    'icon' => 'log-in',
+                    'icon' => 'chevron-right',
+                    'variant' => 'blue',
                     'id' => 'btn-acessar',
                     // DESIGN.md: na superfície de entrada o button-primary leva o halo nível 3.
                     'class' => 'mt-2 w-full shadow-elev-3',
@@ -79,7 +90,7 @@ include APPPATH . 'views/entrada/inicio.php';
             </form>
 
             <div class="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-body-md">
-                <a href="<?= e(site_url('mine/resetarSenha')) ?>" class="rounded-xs text-on-dark underline underline-offset-4 hover:decoration-2 focus-visible:outline-3 focus-visible:outline-ring max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Esqueci minha senha</a>
+                <a href="<?= e(site_url('mine/resetarSenha')) ?>" class="rounded-xs text-on-dark underline underline-offset-4 hover:decoration-2 focus-visible:outline-3 focus-visible:outline-ring max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Esqueceu a senha?</a>
                 <a href="<?= e(site_url('mine/cadastrar')) ?>" class="rounded-xs text-on-dark underline underline-offset-4 hover:decoration-2 focus-visible:outline-3 focus-visible:outline-ring max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Criar conta</a>
             </div>
         </section>

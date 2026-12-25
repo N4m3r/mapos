@@ -43,7 +43,7 @@ $totalProdutos = 0;
                                 <tr>
                                     <td class="text-center"><?= e($result->status) ?></td>
                                     <td class="text-center"><?= date('d/m/Y', strtotime($result->dataInicial)) ?></td>
-                                    <td class="text-center"><?= $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : '' ?></td>
+                                    <td class="text-center"><?= e(dataBr($result->dataFinal)) ?></td>
                                     <?php if ($result->garantia) : ?>
                                         <td class="text-center"><?= e($result->garantia . ' dia(s)') ?></td>
                                     <?php endif; ?>
@@ -233,7 +233,7 @@ $totalProdutos = 0;
                 <div class="flex justify-between">
                     <span>Data inicial: <b><?= date('d/m/Y', strtotime($result->dataInicial)) ?></b></span>
                     <span>ORDEM DE SERVIÇO <b>#<?= e(str_pad($result->idOs, 4, 0, STR_PAD_LEFT)) ?></b></span>
-                    <span>Data final: <b><?= $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : '' ?></b></span>
+                    <span>Data final: <b><?= e(dataBr($result->dataFinal)) ?></b></span>
                 </div>
                 <div class="flex justify-around">
                     <span class="doc-assinatura">Assinatura do cliente</span>

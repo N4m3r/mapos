@@ -541,7 +541,7 @@ final class OsTelaTest extends MaposTestCase
         $resumo = $this->renderizar('os/visualizar', ['aba' => 'resumo'] + $this->dadosDaTela(true));
         $this->assertStringContainsString('Ana &lt;script&gt;', $resumo);
         $this->assertStringContainsString('000201PIX6304ABCD', $resumo);
-        $this->assertStringContainsString('Calculado pelos produtos e serviços', $resumo);
+        $this->assertStringContainsString('TOTAL:', $resumo);
         $this->assertStringContainsString('https://wa.me/5511999998888?text=Ol%C3%A1%20Ana%0AOS%209', $resumo);
         $this->assertStringContainsString('data-modal-abrir="faturar-os"', $resumo);
         $this->assertStringContainsString('id="form-faturar"', $resumo);
@@ -556,7 +556,7 @@ final class OsTelaTest extends MaposTestCase
 
         $faturada = $this->renderizar('os/visualizar', ['aba' => 'resumo'] + $this->dadosDaTela(false));
         $this->assertStringContainsString('não podem mais ser alterados', $faturada);
-        $this->assertStringContainsString('Equipamento e serviço', $faturada);
+        $this->assertStringContainsString('Ordem de Serviço #', $faturada);
         $this->assertStringNotContainsString('os/editar/', $faturada);
         $this->assertStringNotContainsString('data-modal-abrir="excluir-', $faturada);
     }
@@ -720,7 +720,7 @@ final class OsTelaTest extends MaposTestCase
      * Controller com as dependências do CodeIgniter trocadas por fakes. As
      * partes da tela não são renderizadas: o teste confere quais foram pedidas.
      */
-    private function controller(Os_model $model, array $post, bool $permitido = true, array $configuracao = ['control_estoque' => '1']): object
+    private function controller(Os_model $model, array $post, bool|array $permitido = true, array $configuracao = ['control_estoque' => '1']): object
     {
         $controller = new class() extends Os {
             public $os_model;
@@ -833,13 +833,13 @@ final class OsTelaTest extends MaposTestCase
             }
         };
         $controller->permission = new class($permitido) {
-            public function __construct(private bool $permitido)
+            public function __construct(private bool|array $permitido)
             {
             }
 
             public function checkPermission($grupo, $permissao)
             {
-                return $this->permitido;
+                return is_array($this->permitido) ? in_array($permissao, $this->permitido, true) : $this->permitido;
             }
         };
         $controller->session = new class() {
@@ -857,6 +857,61 @@ final class OsTelaTest extends MaposTestCase
         };
 
         return $controller;
+    }
+
+    /**
+     * @return array<string, array{list<string>, bool}>
+     */
+    public static function quemVeValores(): array
+    {
+        return [
+            'técnico de campo com eOs' => [['eOs', 'vTecnicoDashboard'], false],
+            'administrador' => [['eOs', 'vOs', 'vTecnicoDashboard'], true],
+        ];
+    }
+
+    /**
+     * Técnico de campo (vTecnicoDashboard sem vOs) não recebe valores na
+     * resposta JSON, mesmo com eOs.
+     *
+     * @param list<string> $permissoes
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quemVeValores')]
+    public function testRespostaJsonSoLevaTotaisParaQuemVeValores(array $permissoes, bool $ve): void
+    {
+        $this->criarBanco();
+        $controller = $this->controller($this->model(), ['idOs' => '1', 'idItem' => '1'], $permissoes);
+
+        $controller->excluirProduto();
+
+        [$status, $corpo] = $this->resposta($controller);
+        $this->assertSame(200, $status);
+        $this->assertSame($ve, array_key_exists('totais', $corpo));
+    }
+
+    public function testJsonDaAreaDoTecnicoNaoLevaValoresNemSenha(): void
+    {
+        $linha = (object) ['idOs' => 1, 'valorTotal' => '10.00', 'valor_desconto' => '9.00', 'desconto' => '1.00', 'custo_equipe' => '5.00', 'senha' => 'hash'];
+
+        $this->assertSame(['idOs' => 1], (array) osSemValores($linha));
+        $this->assertSame('10.00', $linha->valorTotal, 'A linha original não muda.');
+        $this->assertNull(osSemValores(null));
+    }
+
+    public function testTelaSemValoresNaoMostraPrecosNemTotais(): void
+    {
+        $dados = $this->dadosDaTela(true);
+        $dados['pode']['valores'] = false;
+        $dados['pode']['cobrar'] = false;
+        $dados['pix'] = null;
+        $dados['whatsapp'] = null;
+
+        foreach (['resumo', 'produtos', 'servicos'] as $aba) {
+            $html = $this->renderizar('os/visualizar', ['aba' => $aba] + $dados);
+
+            $this->assertStringNotContainsString('R$ ', str_replace(['Preço (R$)', 'Em reais (R$)'], '', $html), $aba);
+            $this->assertDoesNotMatchRegularExpression('/data-valor-preco="[0-9]/', $html, $aba);
+        }
     }
 
     private function resposta(object $controller): array
@@ -877,7 +932,7 @@ final class OsTelaTest extends MaposTestCase
         $this->assertSame(200, $status);
         $this->assertTrue($corpo['result']);
         $this->assertStringContainsString('desconto foi removido', $corpo['message']);
-        $this->assertSame(['abas', 'produtos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['abas', 'produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'], array_keys($corpo['html']));
         $this->assertSame(50.0, (float) $corpo['totais']['total']);
         $this->assertSame([[1, 3, '+']], $controller->produtos_model->chamadas);
         $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) AS n FROM produtos_os WHERE os_id = 1')->row()->n);
@@ -1002,7 +1057,7 @@ final class OsTelaTest extends MaposTestCase
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status, (string) json_encode($corpo));
         $this->assertSame('Desconto do item aplicado. O desconto geral da OS foi removido porque o total mudou.', $corpo['message']);
-        $this->assertSame(['abas', 'produtos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['abas', 'produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'], array_keys($corpo['html']));
         $linha = $this->db->query('SELECT * FROM produtos_os WHERE idProdutos_os = 1')->row();
         $this->assertSame(270.0, (float) $linha->subTotal);
         $this->assertSame(30.0, (float) $linha->desconto);
@@ -1034,7 +1089,7 @@ final class OsTelaTest extends MaposTestCase
         $this->assertSame(200, $status, (string) json_encode($corpo));
         $linha = $this->db->query('SELECT * FROM servicos_os WHERE idServicos_os = 1')->row();
         $this->assertSame(40.0, (float) $linha->subTotal);
-        $this->assertSame(['abas', 'servicos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['abas', 'servicos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'], array_keys($corpo['html']));
         // 300 de produtos e 40 de serviço.
         $this->assertSame(340.0, (float) $corpo['totais']['total']);
         $this->assertSame(10.0, (float) $corpo['totais']['descontoItens']);
@@ -1097,7 +1152,7 @@ final class OsTelaTest extends MaposTestCase
 
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status);
-        $this->assertSame(['totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao'], array_keys($corpo['html']));
         $os = $this->db->query('SELECT * FROM os WHERE idOs = 1')->row();
         $this->assertSame(315.0, (float) $os->valor_desconto);
         $this->assertSame('porcento', $os->tipo_desconto);

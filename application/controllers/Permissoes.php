@@ -22,7 +22,7 @@ class Permissoes extends MY_Controller
             redirect(base_url());
         }
 
-        $this->load->helper(['form', 'usuarios']);
+        $this->load->helper(['form', 'permissoes', 'usuarios']);
         $this->load->model('permissoes_model');
         $this->data['menuConfiguracoes'] = 'Permissões';
     }
@@ -38,7 +38,23 @@ class Permissoes extends MY_Controller
      */
     public function gerenciar()
     {
-        $this->data['results'] = $this->permissoes_model->listarComUsuarios();
+        $this->load->helper('cadastros_tabela');
+        $busca = mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', (string) $this->input->get('pesquisa'))), 0, 100);
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $todos = $this->permissoes_model->listarComUsuarios();
+        if ($busca !== '') {
+            $todos = array_values(array_filter($todos, static fn ($g) => mb_stripos((string) $g->nome, $busca) !== false));
+        }
+        $total = count($todos);
+        // Poucos grupos: o corte da página é feito aqui; o início vai na query (?inicio=).
+        $offset = max(0, (int) $this->input->get('inicio'));
+        $this->data['results'] = array_slice($todos, $offset, $porPagina);
+        $filtros = $busca !== '' ? ['pesquisa' => $busca] : [];
+        $this->data['filtros'] = $filtros;
+        $this->data['por_pagina'] = $porPagina;
+        $this->data['total'] = $total;
+        $this->data['paginacao'] = $this->paginacao(site_url('permissoes'), $total, $offset, 'inicio', $filtros + listagemPorPaginaNaUrl($this->input->get()));
         // Alcance de cada grupo (liberadas de total_chaves), como a lista do fork mostrava.
         $totalChaves = count(permissoesCodigos());
         foreach ($this->data['results'] as $grupo) {
@@ -46,7 +62,6 @@ class Permissoes extends MY_Controller
             $grupo->total_chaves = $totalChaves;
         }
         $this->data['grupo_logado'] = (int) $this->session->userdata('permissao');
-        $this->data['topbar_acao'] = ['label' => 'Novo grupo', 'icon' => 'plus', 'href' => site_url('permissoes/adicionar')];
         $this->data['view'] = 'permissoes/permissoes';
 
         return $this->layout();

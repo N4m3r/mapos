@@ -54,7 +54,7 @@ $th = 'px-2 py-2';
 $td = 'px-2 py-2 align-top';
 $sub = 'mt-4 mb-1.5 text-label-md text-text';
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorioprojetos/imprimir') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('relatorioprojetos/imprimir') ?>>
     <div class="print:hidden"><?php $this->load->view('obras/_nav'); ?></div>
 
     <div class="hidden print:block">
@@ -62,22 +62,18 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
         <p class="text-caption text-text">Projeto: <?= e($obraNome) ?> | Técnico: <?= e($usuarioNome) ?> | Período: <?= e($tiposRotulo[$periodo['tipo']] ?? '') ?></p>
     </div>
 
-    <header class="flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Relatório de acompanhamento</h1>
-            <p class="text-caption text-muted"><?= e($periodo['rotulo']) ?></p>
-        </div>
-        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'type' => 'button', 'attrs' => ['data-acao' => 'imprimir']]) ?>
-    </header>
+    <div class="print:hidden">
+    <?= component('page-header', ['title' => 'Relatório de acompanhamento', 'subtitle' => ($periodo['rotulo']), 'icon' => 'file-text', 'actions' => [component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'attrs' => ['data-acao' => 'imprimir']])]]) ?>
+    </div>
 
-    <form action="<?= e(site_url('relatorioprojetos')) ?>" method="get" role="search" aria-label="Filtrar relatório" class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 print:hidden">
+    <form action="<?= e(site_url('relatorioprojetos')) ?>" method="get" role="search" aria-label="Filtrar relatório" class="flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle p-3 print:hidden">
         <input type="hidden" name="tipo" value="<?= e($filtro['tipo']) ?>">
         <div class="flex flex-wrap items-center gap-2">
             <?php foreach ($tiposRotulo as $chave => $rotulo) { ?>
                 <a href="<?= e($link(['tipo' => $chave])) ?>" class="inline-flex min-h-11 items-center rounded-full border px-4 text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring <?= $filtro['tipo'] === $chave ? 'border-primary bg-primary-tint font-semibold text-text' : 'border-border text-muted hover:text-text' ?>"<?= $filtro['tipo'] === $chave ? ' aria-current="true"' : '' ?>><?= e($rotulo) ?></a>
             <?php } ?>
-            <?= component('button', ['label' => 'Período anterior', 'icon' => 'chevron-left', 'icon_only' => true, 'variant' => 'ghost', 'href' => $link(['data' => $periodo['anterior']]), 'class' => 'min-h-11 min-w-11']) ?>
-            <?= component('button', ['label' => 'Próximo período', 'icon' => 'chevron-right', 'icon_only' => true, 'variant' => 'ghost', 'href' => $link(['data' => $periodo['proximo']]), 'class' => 'min-h-11 min-w-11']) ?>
+            <?= component('button', ['label' => 'Período anterior', 'icon' => 'chevron-left', 'icon_only' => true, 'tone' => 'more', 'href' => $link(['data' => $periodo['anterior']]), 'class' => 'min-h-11 min-w-11']) ?>
+            <?= component('button', ['label' => 'Próximo período', 'icon' => 'chevron-right', 'icon_only' => true, 'tone' => 'more', 'href' => $link(['data' => $periodo['proximo']]), 'class' => 'min-h-11 min-w-11']) ?>
         </div>
         <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
             <?= component('input', ['name' => 'data', 'id' => 'data', 'label' => 'Data de referência', 'type' => 'date', 'value' => $filtro['data']]) ?>
@@ -85,7 +81,7 @@ $sub = 'mt-4 mb-1.5 text-label-md text-text';
             <?= component('select', ['name' => 'usuario_id', 'id' => 'usuario_id', 'label' => 'Técnico', 'placeholder' => 'Todos', 'options' => $opcoesUsuarios, 'selected' => $filtro['usuario_id'] ?: null]) ?>
             <?= component('select', ['name' => 'fotos', 'id' => 'fotos', 'label' => 'Fotos', 'options' => ['12' => 'até 12 por projeto', 'todas' => 'todas', '0' => 'não mostrar'], 'selected' => $fotosModo]) ?>
             <div class="flex gap-2">
-                <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+                <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('relatorioprojetos')]) ?>
             </div>
         </div>

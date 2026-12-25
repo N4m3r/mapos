@@ -15,13 +15,15 @@
  * (o link é o segredo) e não carregam o tema do painel: ficam nas cores da
  * marca, como as telas de entrada.
  *
- * @var array{titulo: string, emitente?: object|null, largura?: string} $publico
+ * @var array{titulo: string, emitente?: object|null, largura?: string, cor?: string, cabecalho?: string} $publico  cor: success | azul | info (faixa do topo)
  */
 $nomeSistema = (string) ($this->config->item('app_name') ?: 'Map-OS');
 $emitente = $publico['emitente'] ?? null;
 $nomeEmpresa = trim((string) ($emitente->nome ?? '')) !== '' ? (string) $emitente->nome : $nomeSistema;
 $logoEmpresa = trim((string) ($emitente->url_logo ?? ''));
-$largura = (string) ($publico['largura'] ?? 'max-w-3xl');
+$largura = (string) ($publico['largura'] ?? 'max-w-2xl');
+$faixas = ['success' => 'bg-success text-on-dark', 'azul' => 'bg-azulescuro text-on-dark', 'info' => 'bg-info text-on-dark'];
+$faixa = $faixas[$publico['cor'] ?? ''] ?? 'bg-canvas-dark text-on-dark';
 ?><!doctype html>
 <html lang="pt-br">
 <head>
@@ -35,21 +37,16 @@ $largura = (string) ($publico['largura'] ?? 'max-w-3xl');
     <link rel="stylesheet" href="<?= e(assetUrl('assets/dist/app.css')) ?>">
     <script type="module" src="<?= e(assetUrl('assets/js/app.js')) ?>"></script>
 </head>
-<body class="flex min-h-screen flex-col bg-bg font-sans text-text antialiased">
-    <header class="bg-canvas-dark text-on-dark">
-        <div class="mx-auto flex min-h-16 w-full <?= e($largura) ?> items-center justify-between gap-3 px-4 py-2 lg:px-8">
-            <div class="flex min-w-0 items-center gap-2.5">
-                <?php if ($logoEmpresa !== '') { ?>
-                    <img src="<?= e($logoEmpresa) ?>" alt="" class="h-10 w-auto max-w-32 shrink-0 rounded-md bg-surface p-1">
-                <?php } else { ?>
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary"><?= icon('wrench', ['class' => 'size-5']) ?></span>
-                <?php } ?>
-                <span class="min-w-0 leading-tight">
-                    <span class="block truncate font-display text-[1.125rem] leading-none font-bold tracking-[-0.2px]"><?= e($nomeEmpresa) ?></span>
-                    <span class="block truncate text-caption text-on-dark-muted"><?= e($publico['titulo']) ?></span>
-                </span>
+<body class="min-h-screen bg-bg font-sans text-text antialiased">
+    <?php /* Um cartão estreito e centralizado, com faixa colorida no topo (título + empresa), como as páginas públicas da versão anterior. */ ?>
+    <div class="mx-auto flex w-full <?= e($largura) ?> flex-col px-3 py-6 sm:py-10">
+        <header class="flex items-center gap-3 rounded-t-lg <?= e($faixa) ?> px-5 py-4">
+            <?php if ($logoEmpresa !== '') { ?>
+                <img src="<?= e($logoEmpresa) ?>" alt="" class="h-10 w-auto max-w-24 shrink-0 rounded-md bg-surface p-1">
+            <?php } ?>
+            <div class="min-w-0 leading-tight">
+                <p class="font-display text-heading-sm font-semibold"><?= e($publico['cabecalho'] ?? $publico['titulo']) ?></p>
+                <p class="truncate text-caption opacity-90"><?= e($nomeEmpresa) ?></p>
             </div>
-        </div>
-    </header>
-
-    <main id="conteudo-principal" class="mx-auto flex w-full <?= e($largura) ?> flex-1 flex-col gap-4 px-4 pt-6 pb-10 lg:px-8">
+        </header>
+        <main id="conteudo-principal" class="flex flex-1 flex-col gap-5 rounded-b-lg border border-t-0 border-border bg-surface p-5 shadow-card sm:p-6">

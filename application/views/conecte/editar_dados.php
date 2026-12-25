@@ -11,15 +11,6 @@ $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 ?>
 <div class="flex max-w-4xl flex-col gap-4" <?= js_module('clientes/formulario') ?>>
-    <div>
-        <?= component('button', ['label' => 'Minha conta', 'icon' => 'chevron-left', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/conta'), 'class' => '-ml-3']) ?>
-    </div>
-
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Meus dados</h1>
-        <p class="text-caption text-muted">Mantenha o contato em dia para a assistência falar com você.</p>
-    </header>
-
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
     <?php } elseif ($errosDeCampo !== []) { ?>
@@ -27,21 +18,28 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
     <?php } ?>
 
     <form method="post" action="<?= e(site_url('mine/editarDados')) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
+        <section class="overflow-hidden rounded-lg border border-border bg-surface text-text shadow-card" aria-labelledby="editar-titulo">
+        <header class="flex items-center gap-2 border-b border-border bg-surface-subtle px-4 py-3">
+            <?= icon('circle-user', ['class' => 'size-4.5 shrink-0 text-muted']) ?>
+            <h1 id="editar-titulo" class="text-heading-sm text-text">Editar Meus Dados</h1>
+            <p class="text-caption text-muted">Mantenha o contato em dia para a assistência falar com você.</p>
+        </header>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <?php $this->load->view('conecte/partes/campos_cliente', ['erros' => $errosDeCampo, 'novo' => false, 'caixa' => 'rounded-xl border border-border bg-surface p-4 sm:p-6']); ?>
+        <?php $this->load->view('conecte/partes/campos_cliente', ['erros' => $errosDeCampo, 'novo' => false, 'empilhado' => true, 'caixa' => 'border-b border-border p-4 sm:p-6', 'caixa_primeira' => 'border-b border-border p-4 sm:p-6']); ?>
 
-        <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-senha-atual">
+        <section class="p-4 sm:p-6" aria-labelledby="secao-senha-atual">
             <h2 id="secao-senha-atual" class="text-heading-sm text-text">Confirmar com a senha atual</h2>
             <p class="mt-0.5 text-caption text-muted">Só é preciso se você for trocar o e-mail ou a senha.</p>
             <div class="mt-4 sm:max-w-sm">
                 <?= component('input', ['name' => 'senha_atual', 'label' => 'Senha atual', 'type' => 'password', 'autocomplete' => 'current-password', 'error' => $errosDeCampo['senha_atual'] ?? null, 'attrs' => ['maxlength' => 72]]) ?>
             </div>
         </section>
+        </section>
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('mine/conta')]) ?>
-            <?= component('button', ['label' => 'Salvar alterações', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Salvar alterações', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
         </div>
     </form>
 </div>

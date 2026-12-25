@@ -158,15 +158,12 @@ $resumo = ($total === 1 ? $unidade[0] : number_format($total, 0, ',', '.') . $un
     . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Cobranças</h1>
-            <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
-        </div>
-        <?php if ($pode['config_cora']) { ?>
-            <?= component('button', ['label' => 'Configurar Cobrança Cora', 'icon' => 'settings', 'variant' => 'outline', 'href' => site_url('cobrancas/configCora')]) ?>
-        <?php } ?>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'banknote',
+        'title' => 'Cobranças',
+        'subtitle' => $resumo,
+        'actions' => $pode['config_cora'] ? [component('button', ['label' => 'Configurar Cobrança Cora', 'icon' => 'settings', 'variant' => 'orange', 'href' => site_url('cobrancas/configCora')])] : [],
+    ]) ?>
 
     <div class="grid gap-3 sm:grid-cols-3">
         <?= component('kpi-card', [
@@ -242,7 +239,7 @@ $resumo = ($total === 1 ? $unidade[0] : number_format($total, 0, ',', '.') . $un
         ]) ?>
         <?php } ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => $urlSemFiltros]) ?>
             <?php } ?>

@@ -1,6 +1,6 @@
 // Modal de unidade: latitude, longitude e raio do geofence do ponto.
 // - "Usar minha localização" preenche os campos pelo GPS;
-// - com a biblioteca Leaflet (assets/vendor/leaflet/ ou CDN, se a CSP deixar),
+// - com a biblioteca Leaflet (assets/vendor/leaflet/, sem CDN),
 //   o mapa deixa marcar o ponto com toque e arrastar o pino; sem ela, os
 //   campos continuam valendo;
 // - a busca de endereço usa o Nominatim, quando a CSP permite a conexão.
@@ -26,21 +26,18 @@ function css(href) {
     document.head.appendChild(l);
 }
 
-async function carregarLeaflet(base) {
+async function carregarLeaflet() {
     if (globalThis.L) return globalThis.L;
-    const origens = [
-        [`${base}assets/vendor/leaflet/leaflet.css`, `${base}assets/vendor/leaflet/leaflet.js`],
-        ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'],
-    ];
-    for (const [estilo, codigo] of origens) {
-        try {
-            css(estilo);
-            await script(codigo);
-            if (globalThis.L) return globalThis.L;
-        } catch { /* tenta a próxima origem */ }
+    try {
+        // Relativo a este módulo: a URL da página tem index.php/rh no caminho.
+        const pasta = new URL('../../../vendor/leaflet/', import.meta.url).href;
+        css(`${pasta}leaflet.css`);
+        await script(`${pasta}leaflet.js`);
+    } catch {
+        return null;
     }
 
-    return null;
+    return globalThis.L ?? null;
 }
 
 export default function iniciar(raiz) {
@@ -52,7 +49,6 @@ export default function iniciar(raiz) {
     const raio = campo('u-raio');
     const alvo = dialogo.querySelector('[data-unidade-mapa]');
     const aviso = dialogo.querySelector('[data-unidade-mapa-aviso]');
-    const base = new URL('.', document.baseURI).href;
     let mapa = null;
     let pino = null;
     let circulo = null;
@@ -81,7 +77,7 @@ export default function iniciar(raiz) {
 
     async function abrirMapa() {
         if (!alvo) return;
-        L ??= await carregarLeaflet(base);
+        L ??= await carregarLeaflet();
         if (!L) {
             if (aviso) aviso.hidden = false;
             return;

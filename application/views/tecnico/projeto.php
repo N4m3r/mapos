@@ -51,7 +51,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
 <div class="flex flex-col gap-4" <?= js_module('tecnico/registro-projeto') ?>>
     <?= component('button', ['label' => 'Meu relatório da semana', 'icon' => 'chart-column', 'variant' => 'outline', 'href' => site_url('tecnico/meu_relatorio?tipo=semanal'), 'class' => 'min-h-12']) ?>
 
-    <section class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4" aria-label="Andamento do projeto">
+    <section class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4" aria-label="Andamento do projeto">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <?= component('pill-status', ['label' => $statusLabels[$obra->status] ?? (string) $obra->status, 'variant' => $statusVariantes[$obra->status] ?? 'neutral']) ?>
             <strong class="text-label-md text-text"><?= e(number_format((float) $obra->percentual_concluido, 1, ',', '.')) ?>% concluído</strong>
@@ -80,7 +80,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
         }
         ?>
         <?= componenteConteudo($titulo('Pontos do projeto')) ?>
-        <section class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4" id="pontos" aria-label="Resumo dos pontos">
+        <section class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4" id="pontos" aria-label="Resumo dos pontos">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <strong class="text-label-md text-text"><?= $prog === null ? '—' : e(number_format((float) $prog, 1, ',', '.')) ?>% concluído</strong>
                 <small class="text-caption text-muted"><?= e($testadosPontos) ?> de <?= e($totalPontos) ?> pontos testados</small>
@@ -102,7 +102,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
         <?php $this->load->view('tecnico/_provisionar_camera', ['obra' => $obra, 'pontos' => $pontos, 'cftv_pronto' => $cftv_pronto ?? false, 'cftv_nvrs' => $cftv_nvrs ?? [], 'cftv_rede' => $cftv_rede ?? null]); ?>
 
         <?php foreach ($pontos_resumo['por_tipo'] as $tk => $tinfo) { ?>
-            <details class="rounded-xl border border-border bg-surface"<?= $tk === $abrirTipo ? ' open' : '' ?>>
+            <details class="rounded-xl border border-border bg-surface shadow-elev-1"<?= $tk === $abrirTipo ? ' open' : '' ?>>
                 <summary class="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 py-3 text-label-md text-text">
                     <span class="inline-flex items-center gap-2"><?= icon(tecnicoIconeTipo((string) $tk), ['class' => 'size-5']) ?><?= e($tinfo['rotulo']) ?></span>
                     <span class="text-caption font-normal text-muted"><?= (int) $tinfo['testados'] ?> de <?= (int) $tinfo['total'] ?> testados</span>
@@ -243,7 +243,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
     <?php } ?>
 
     <?= componenteConteudo($titulo('Registrar o que foi feito')) ?>
-    <form action="<?= e(site_url('tecnico/salvar_registro_projeto')) ?>" method="post" id="formRegistro" class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+    <form action="<?= e(site_url('tecnico/salvar_registro_projeto')) ?>" method="post" id="formRegistro" class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
         <?= tecnicoCamposOcultos(['obra_id' => (int) $obra->idObra]) ?>
         <?= component('textarea', ['name' => 'atividades', 'label' => 'O que você fez hoje? (' . date('d/m/Y') . ')', 'rows' => 4, 'placeholder' => 'Descreva a atividade realizada... (opcional)']) ?>
 
@@ -288,7 +288,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
 
     <?= componenteConteudo($titulo('O que executar')) ?>
     <?php if (! empty($os_servicos)) { ?>
-        <ul class="rounded-xl border border-border bg-surface">
+        <ul class="rounded-xl border border-border bg-surface shadow-elev-1">
             <?php foreach ($os_servicos as $s) { ?>
                 <li class="<?= e($linhaLista) ?>"><span class="inline-flex items-center gap-2 text-text"><?= icon('wrench', ['class' => 'size-4']) ?><?= e($s->nome ?: '—') ?></span><span class="text-caption text-muted">OS #<?= (int) $s->os_id ?> · <?= e(number_format((float) $s->quantidade, 0, ',', '.')) ?>x</span></li>
             <?php } ?>
@@ -299,7 +299,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
 
     <?= componenteConteudo($titulo('Material a utilizar')) ?>
     <?php if (! empty($os_produtos)) { ?>
-        <ul class="rounded-xl border border-border bg-surface">
+        <ul class="rounded-xl border border-border bg-surface shadow-elev-1">
             <?php foreach ($os_produtos as $p) { ?>
                 <li class="<?= e($linhaLista) ?>"><span class="inline-flex items-center gap-2 text-text"><?= icon('package', ['class' => 'size-4']) ?><?= e($p->nome ?: '—') ?></span><span class="text-caption text-muted">OS #<?= (int) $p->os_id ?> · <?= e(number_format((float) $p->quantidade, 0, ',', '.')) ?>x</span></li>
             <?php } ?>
@@ -313,7 +313,7 @@ $linhaLista = 'flex items-center justify-between gap-3 border-b border-border px
         <ul class="flex flex-col gap-3">
             <?php foreach ($os_vinculadas as $o) { ?>
                 <li>
-                    <a href="<?= e(site_url('tecnico/visualizar/' . (int) $o->idOs)) ?>" class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <a href="<?= e(site_url('tecnico/visualizar/' . (int) $o->idOs)) ?>" class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         <span class="flex items-center justify-between gap-2"><span class="text-label-md text-text">OS <?= e(sprintf('%04d', (int) $o->idOs)) ?></span><?= component('pill-status', osStatusPillOs((string) $o->status)) ?></span>
                         <span class="inline-flex items-center gap-2 text-body-md text-muted"><?= icon('user', ['class' => 'size-4']) ?><?= e($o->nomeCliente ?: '—') ?></span>
                         <span class="flex items-center justify-between gap-2 text-caption text-muted"><span class="inline-flex items-center gap-1"><?= icon('wrench', ['class' => 'size-4']) ?><?= e($o->tecnico ?: 'Sem técnico') ?></span><span class="inline-flex items-center gap-1 font-medium text-text">Abrir <?= icon('chevron-right', ['class' => 'size-4']) ?></span></span>
@@ -333,7 +333,7 @@ $consServ = array_filter($consumo, fn ($c) => $c->tipo === 'servico');
         <?= componenteConteudo($titulo('Já registrado')) ?>
         <?php foreach ([['Material utilizado', 'package', $consMat], ['Serviços realizados', 'circle-check', $consServ]] as [$tituloCons, $iconeCons, $listaCons]) { ?>
             <?php if (! empty($listaCons)) { ?>
-                <section class="overflow-hidden rounded-xl border border-border bg-surface" aria-label="<?= e($tituloCons) ?>">
+                <section class="overflow-hidden rounded-xl border border-border bg-surface shadow-elev-1" aria-label="<?= e($tituloCons) ?>">
                     <h3 class="inline-flex w-full items-center gap-2 bg-surface-subtle px-3 py-2 text-label-md text-text"><?= icon($iconeCons, ['class' => 'size-4']) ?><?= e($tituloCons) ?></h3>
                     <ul>
                         <?php foreach ($listaCons as $c) { ?>
@@ -349,7 +349,7 @@ $consServ = array_filter($consumo, fn ($c) => $c->tipo === 'servico');
     <?php if (! empty($rdos)) { ?>
         <ul class="flex flex-col gap-3">
             <?php foreach ($rdos as $r) { ?>
-                <li class="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+                <li class="flex flex-col gap-1 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
                     <div class="flex items-center justify-between gap-2">
                         <strong class="text-label-md text-text">#<?= (int) $r->numero ?> · <?= e($dataBr($r->data)) ?></strong>
                         <?= component('button', ['label' => 'Imprimir registro ' . (int) $r->numero, 'icon' => 'printer', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/imprimirRdo/' . $r->idRdo), 'class' => 'min-h-11 min-w-11', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>

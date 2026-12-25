@@ -8,21 +8,23 @@
  */
 $colunas = [
     ['label' => 'OS', 'nowrap' => true, 'render' => fn ($o) => component('link', ['label' => 'OS #' . (int) $o->idOs, 'href' => site_url('mine/visualizarOs/' . (int) $o->idOs), 'class' => 'font-medium'])],
-    ['label' => 'Equipamento', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto) ?: '—'],
+    ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($o) => osTextoCurto($o->descricaoProduto) ?: '—'],
     ['label' => 'Abertura', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dataBr($o->dataInicial)],
     ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))],
-    ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => component('button', ['label' => 'Ver relatório', 'icon' => 'printer', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('mine/relatorioAtendimento/' . (int) $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'aria-label' => 'Ver o relatório de atendimento da OS #' . (int) $o->idOs]])],
+    ['label' => 'Relatório', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => component('button', ['label' => 'Ver relatório', 'icon' => 'printer', 'variant' => 'teal', 'size' => 'sm', 'href' => site_url('mine/relatorioAtendimento/' . (int) $o->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener', 'aria-label' => 'Ver o relatório de atendimento da OS #' . (int) $o->idOs]])],
 ];
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Relatório de atendimento</h1>
-        <p class="text-caption text-muted">Ordens de serviço com atendimento registrado: histórico, fotos, assinaturas e formulários preenchidos.</p>
-    </header>
-
-    <?= component('data-table', [
+    <h1 class="sr-only">Relatório de Atendimento</h1>
+    <?= component('card', [
+        'title' => 'Relatório de Atendimento',
+        'icon' => 'clipboard-list',
+        'subtitle' => 'Ordens de serviço com atendimento registrado: histórico, fotos, assinaturas e formulários preenchidos.',
+        'padded' => false,
+        'body' => component('data-table', [
         'columns' => $colunas,
         'rows' => $results,
+            'class' => 'rounded-none border-0 shadow-none',
         'caption' => 'Relatório de atendimento',
         'empty' => component('empty-state', [
             'title' => 'Nenhum atendimento registrado',
@@ -30,5 +32,5 @@ $colunas = [
             'icon' => 'wrench',
             'class' => 'border-0',
         ]),
-    ]) ?>
+    ])]) ?>
 </div>

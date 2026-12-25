@@ -18,7 +18,7 @@ $contato = array_filter([
     ! empty($emitente->telefone) ? $emitente->telefone : null,
 ]);
 ?>
-<section class="flex items-center gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-emitente">
+<section class="flex items-center gap-4" aria-labelledby="secao-emitente">
     <?php if (! empty($emitente->url_logo)) { ?>
         <img src="<?= e(componenteUrl((string) $emitente->url_logo)) ?>" alt="" class="max-h-16 w-auto max-w-32 shrink-0 object-contain">
     <?php } ?>

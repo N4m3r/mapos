@@ -3,8 +3,10 @@
  * OS em PDF para o app (mPDF). Layout enxuto, sem framework de CSS: o mPDF so entende
  * CSS simples, e a impressao da web (os/imprimirOs) depende do navegador.
  *
- * Variaveis: $result (Os_model::getById), $produtos, $servicos, $emitente.
+ * Variaveis: $result (Os_model::getById), $produtos, $servicos, $emitente e
+ * $semValores (tecnico de campo: sem precos nem totais).
  */
+$verValores = empty($semValores);
 $e = static function ($v) {
     return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
 };
@@ -99,15 +101,17 @@ $textos = [
 <?php if ($servicos) { ?>
     <h2>Serviços</h2>
     <table class="grade">
-        <tr><th>Serviço</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Subtotal</th></tr>
+        <tr><th>Serviço</th><th class="num">Qtd</th><?php if ($verValores) { ?><th class="num">Preço</th><th class="num">Subtotal</th><?php } ?></tr>
         <?php foreach ($servicos as $s) {
             $qtd = (float) ($s->quantidade ?? 1);
             $preco = (float) ($s->preco ?? ($s->precoVenda ?? 0)); ?>
             <tr>
                 <td><?= e($e($s->nome ?? '')) ?></td>
                 <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
-                <td class="num"><?= e($dinheiro($preco)) ?></td>
-                <td class="num"><?= e($dinheiro($s->subTotal ?? $preco * $qtd)) ?></td>
+                <?php if ($verValores) { ?>
+                    <td class="num"><?= e($dinheiro($preco)) ?></td>
+                    <td class="num"><?= e($dinheiro($s->subTotal ?? $preco * $qtd)) ?></td>
+                <?php } ?>
             </tr>
         <?php } ?>
     </table>
@@ -116,21 +120,23 @@ $textos = [
 <?php if ($produtos) { ?>
     <h2>Produtos</h2>
     <table class="grade">
-        <tr><th>Produto</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Subtotal</th></tr>
+        <tr><th>Produto</th><th class="num">Qtd</th><?php if ($verValores) { ?><th class="num">Preço</th><th class="num">Subtotal</th><?php } ?></tr>
         <?php foreach ($produtos as $p) {
             $qtd = (float) ($p->quantidade ?? 0);
             $preco = (float) ($p->preco ?? ($p->precoVenda ?? 0)); ?>
             <tr>
                 <td><?= e($e($p->descricao ?? '')) ?></td>
                 <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
-                <td class="num"><?= e($dinheiro($preco)) ?></td>
-                <td class="num"><?= e($dinheiro($p->subTotal ?? $preco * $qtd)) ?></td>
+                <?php if ($verValores) { ?>
+                    <td class="num"><?= e($dinheiro($preco)) ?></td>
+                    <td class="num"><?= e($dinheiro($p->subTotal ?? $preco * $qtd)) ?></td>
+                <?php } ?>
             </tr>
         <?php } ?>
     </table>
 <?php } ?>
 
-<?php if ($servicos || $produtos) { ?>
+<?php if ($verValores && ($servicos || $produtos)) { ?>
     <div class="total">
         <?php if ($comDesconto > 0 && $comDesconto < $total) { ?>
             Subtotal <?= e($dinheiro($total)) ?><br>

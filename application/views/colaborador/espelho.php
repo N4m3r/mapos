@@ -42,46 +42,44 @@ $resumo = [
         <?php } ?>
     </dl>
 
-    <div class="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table class="w-full text-left text-body-md">
-            <caption class="sr-only">Batidas por dia da competência</caption>
-            <thead class="bg-surface-subtle text-caption text-muted">
-                <tr><th scope="col" class="px-3 py-2">Dia</th><th scope="col" class="px-3 py-2">Batidas</th><th scope="col" class="px-3 py-2">Trab.</th><th scope="col" class="px-3 py-2">Saldo</th></tr>
-            </thead>
-            <tbody>
-                <?php foreach ($linhas as $l) {
-                    $folga = ! empty($l['abonado']) || ! $l['eh_util'];
-                    $falta = ! $folga && $l['calc']['falta'] > 0;
-                    $d = (int) substr($l['data'], 8, 2);
-                    ?>
-                    <tr class="border-t border-border align-top <?= $folga ? 'bg-surface-subtle' : '' ?>">
-                        <td class="px-3 py-2 whitespace-nowrap text-text"><?= e(sprintf('%02d', $d)) ?><br><small class="text-muted"><?= e($diasSemana[$l['dia_semana']]) ?></small><?php if ($falta) { ?><br><?= component('pill-status', ['label' => 'Falta', 'variant' => 'danger', 'dot' => false]) ?><?php } ?></td>
-                        <td class="px-3 py-2 text-caption">
-                            <?php if (! empty($l['abonado'])) { ?>
-                                <?= component('pill-status', ['label' => 'Abono', 'variant' => 'info', 'dot' => false]) ?>
-                            <?php } elseif (empty($l['batidas'])) { ?>
-                                <span class="text-muted">—</span>
-                            <?php } else { ?>
-                                <?php foreach ($l['batidas'] as $b) { ?>
-                                    <div class="my-0.5 flex items-center gap-1.5">
-                                        <strong class="font-medium text-text"><?= e($lblBat[$b->tipo] ?? $b->tipo) ?></strong>
-                                        <span class="text-text"><?= e(date('H:i', strtotime($b->data_hora))) ?></span>
-                                        <?php if (! empty($b->latitude) && ! empty($b->longitude)) { ?>
-                                            <a href="<?= e('https://www.google.com/maps?q=' . rawurlencode($b->latitude . ',' . $b->longitude)) ?>" target="_blank" rel="noopener" class="inline-flex min-h-8 items-center text-muted hover:text-text" title="Ver local" aria-label="Ver local da batida"><?= icon('map-pin', ['class' => 'size-4']) ?></a>
-                                        <?php } ?>
-                                    </div>
-                                <?php } ?>
-                            <?php } ?>
-                            <?php if (strtotime($l['data']) <= strtotime(date('Y-m-d'))) { ?>
-                                <a href="<?= e(site_url('colaborador/ocorrencias') . '?ref=' . $l['data']) ?>" class="inline-flex min-h-8 items-center gap-1 text-muted hover:text-text"><?= icon('pencil', ['class' => 'size-3.5']) ?>justificar</a>
-                            <?php } ?>
-                        </td>
-                        <td class="px-3 py-2 whitespace-nowrap text-text"><?= e($min($l['calc']['trabalhado'])) ?></td>
-                        <td class="px-3 py-2 whitespace-nowrap <?= $l['calc']['saldo'] < 0 ? 'text-danger-ink' : 'text-text' ?>"><?= e($min($l['calc']['saldo'])) ?></td>
-                    </tr>
-                <?php } ?>
-            </tbody>
-        </table>
-    </div>
+    <?= component('data-table', [
+        'caption' => 'Batidas por dia da competência',
+        'rows' => $linhas,
+        'dense' => true,
+        'columns' => [
+            ['label' => 'Dia', 'nowrap' => true, 'render' => static function ($l) use ($diasSemana) {
+                $folga = ! empty($l['abonado']) || ! $l['eh_util'];
+                $falta = ! $folga && $l['calc']['falta'] > 0;
+                $partes = [sprintf('%02d', (int) substr($l['data'], 8, 2)) . ' ' . $diasSemana[$l['dia_semana']]];
+                if ($falta) {
+                    $partes[] = component('pill-status', ['label' => 'Falta', 'variant' => 'danger', 'dot' => false]);
+                }
+
+                return $partes;
+            }],
+            ['label' => 'Batidas', 'class' => 'min-w-40', 'render' => static function ($l) use ($lblBat) {
+                if (! empty($l['abonado'])) {
+                    return component('pill-status', ['label' => 'Abono', 'variant' => 'info', 'dot' => false]);
+                }
+                $partes = [];
+                foreach ($l['batidas'] ?? [] as $b) {
+                    $partes[] = ($lblBat[$b->tipo] ?? $b->tipo) . ' ' . date('H:i', strtotime($b->data_hora));
+                    if (! empty($b->latitude) && ! empty($b->longitude)) {
+                        $partes[] = component('button', ['label' => 'Ver local da batida', 'icon' => 'map-pin', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => 'https://www.google.com/maps?q=' . rawurlencode($b->latitude . ',' . $b->longitude), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+                    }
+                }
+                if ($partes === []) {
+                    $partes[] = '—';
+                }
+                if (strtotime($l['data']) <= strtotime(date('Y-m-d'))) {
+                    $partes[] = component('link', ['label' => 'justificar', 'href' => site_url('colaborador/ocorrencias') . '?ref=' . $l['data'], 'class' => 'text-caption']);
+                }
+
+                return $partes;
+            }],
+            ['label' => 'Trab.', 'nowrap' => true, 'render' => static fn ($l) => $min($l['calc']['trabalhado'])],
+            ['label' => 'Saldo', 'nowrap' => true, 'render' => static fn ($l) => $min($l['calc']['saldo'])],
+        ],
+    ]) ?>
 </div>
 <?php $this->load->view('colaborador/_nav', ['nav_ativo' => 'espelho', 'pode_bater_ponto' => $pode_bater_ponto]); ?>

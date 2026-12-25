@@ -37,7 +37,7 @@ $colunas = [
             }
         }
         if ($pdf !== null) {
-            $acoes[] = component('button', ['label' => 'Baixar o boleto em PDF', 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => $pdf, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
+            $acoes[] = component('button', ['label' => 'Baixar o boleto em PDF', 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => $pdf, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]);
         }
 
         return $acoes === [] ? '—' : $acoes;
@@ -45,16 +45,19 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Cobranças</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e($total === 1 ? '1 cobrança' : number_format($total, 0, ',', '.') . ' cobranças') ?></p>
-    </header>
-
+    <h1 class="sr-only">Cobranças</h1>
     <?php $this->load->view('conecte/partes/filtros', ['acaoFiltro' => 'mine/cobrancas']); ?>
 
-    <?= component('data-table', [
+    <?= component('card', [
+        'title' => 'Cobranças',
+        'icon' => 'receipt',
+        'subtitle' => $total === 1 ? '1 cobrança' : number_format($total, 0, ',', '.') . ' cobranças',
+        'padded' => false,
+        'body' => component('data-table', [
         'columns' => $colunas,
         'rows' => $results,
+            'class' => 'rounded-none border-0 shadow-none',
+            'toolbar' => ['action' => site_url('mine/cobrancas'), 'per_page' => $por_pagina ?? 10, 'hidden' => array_filter($filtros ?? [], static fn ($v) => $v !== null && $v !== '')],
         'caption' => 'Cobranças',
         'empty' => $temFiltro
             ? component('empty-state', [
@@ -70,7 +73,7 @@ $colunas = [
                 'icon' => 'receipt',
                 'class' => 'border-0',
             ]),
-    ]) ?>
+    ])]) ?>
 
     <?= component('pagination', $paginacao) ?>
 </div>

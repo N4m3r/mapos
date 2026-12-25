@@ -13,8 +13,8 @@ $colunas = [
     ['label' => 'Horário', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($j) => $j->hora_entrada ? substr($j->hora_entrada, 0, 5) . ' - ' . substr((string) $j->hora_saida, 0, 5) : '-'],
     ['label' => 'Tolerância', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($j) => (int) $j->tolerancia_min . ' min'],
     ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($j) => component('pill-status', $j->situacao ? ['label' => 'Ativa', 'variant' => 'success'] : ['label' => 'Inativa', 'variant' => 'neutral'])],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => fn ($j) => [
-        component('button', ['label' => 'Editar ' . $j->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+    ['label' => 'Ações', 'nowrap' => true, 'render' => fn ($j) => [
+        component('button', ['label' => 'Editar ' . $j->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'modal-jornada',
             'data-rh-dados' => rhJson([
                 'id' => $j->id, 'nome' => $j->nome, 'carga_diaria_min' => Rh_admin::minutosParaHoras($j->carga_diaria_min),
@@ -23,7 +23,7 @@ $colunas = [
                 'dias_semana' => array_map('trim', explode(',', (string) $j->dias_semana)), 'situacao' => (string) $j->situacao, '_titulo' => 'Editar jornada',
             ]),
         ]]),
-        component('button', ['label' => 'Excluir ' . $j->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+        component('button', ['label' => 'Excluir ' . $j->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
             'data-modal-abrir' => 'excluir-jornada', 'data-valor-id' => (string) $j->id, 'data-valor-nome' => (string) $j->nome,
         ]]),
     ]],
@@ -33,12 +33,9 @@ foreach ($dsem as $n => $rot) {
     $checks[] = component('checkbox', ['name' => 'dias_semana[]', 'id' => 'jornada-dia-' . $n, 'value' => (string) $n, 'label' => $rot, 'checked' => in_array($n, [1, 2, 3, 4, 5], true), 'attrs' => $f()]);
 }
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('rh/modal-dados') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('rh/modal-dados') ?>>
     <?php $this->load->view('rh/_subnav', ['ativo' => 'jornadas']); ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Jornadas e escalas</h1>
-        <p class="text-caption text-muted">Modelos de jornada aplicados aos colaboradores.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Jornadas e escalas', 'subtitle' => 'Modelos de jornada aplicados aos colaboradores.', 'icon' => 'history']) ?>
     <?= component('data-table', [
         'columns' => $colunas,
         'rows' => $jornadas,

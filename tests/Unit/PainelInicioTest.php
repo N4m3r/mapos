@@ -44,6 +44,8 @@ class PainelInicioTest extends TestCase
         $hoje = '2026-11-05';
         $this->assertSame(['Sem data', ''], Painel_inicio::prazo(null, $hoje));
         $this->assertSame(['Sem data', ''], Painel_inicio::prazo('0000-00-00', $hoje));
+        $this->assertSame(['Sem data', ''], Painel_inicio::prazo('1969-12-31', $hoje), 'Campo vazio gravado por versão antiga não é atraso.');
+        $this->assertSame(['Sem data', ''], Painel_inicio::prazo('1970-01-01 00:00:00', $hoje));
         $this->assertSame(['Hoje', 'alerta'], Painel_inicio::prazo('2026-11-05', $hoje));
         $this->assertSame(['Hoje 14:30', 'alerta'], Painel_inicio::prazo('2026-11-05 14:30:00', $hoje));
         $this->assertSame(['Amanhã', 'alerta'], Painel_inicio::prazo('2026-11-06', $hoje));

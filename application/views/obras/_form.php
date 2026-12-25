@@ -30,11 +30,8 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 $campoTexto = fn (string $nome, string $rotulo, array $extra = []) => component('input', ['name' => $nome, 'label' => $rotulo, 'value' => $valor($nome) !== '' ? $valor($nome) : null] + $extra);
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Editar projeto</h1>
-        <p class="text-caption text-muted"><?= e($o ? $o->nome : '') ?>. Ajuste o que mudou; os dados menos usados ficam em "Mais detalhes".</p>
-    </header>
+<div class="max-w-4xl mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none">
+    <?= component('page-header', ['title' => 'Editar projeto', 'subtitle' => ($o ? $o->nome : '') . '. Ajuste o que mudou; os dados menos usados ficam em "Mais detalhes".', 'icon' => 'pencil']) ?>
 
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <?= componenteConteudo(obraCampoCsrf()) ?>

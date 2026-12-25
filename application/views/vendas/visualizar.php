@@ -26,7 +26,7 @@
 $idVenda = (int) $venda->idVendas;
 $cancelada = $venda->status === 'Cancelado';
 $fechada = (int) $venda->faturado === 1 || $venda->status === 'Faturado' || $cancelada;
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 $campos = static fn (array $itens) => array_filter($itens, static fn ($valor) => $valor !== null && $valor !== '');
 
 $enderecoCliente = trim(implode(' - ', array_filter([
@@ -53,36 +53,29 @@ $textos = $campos([
     'Observações internas' => trim(strip_tags((string) $venda->observacoes)) !== '' ? osTextoExibicao($venda->observacoes) : null,
     'Observações ao cliente' => trim(strip_tags((string) $venda->observacoes_cliente)) !== '' ? osTextoExibicao($venda->observacoes_cliente) : null,
 ]);
+// Enquanto não há cobrança o modal fica na tela: o botão aparece quando os produtos dão total.
+$mostraCobrar = ($pode['pode_cobrar'] ?? $pode['cobrar']) && $gateways !== [];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('vendas/tela') ?>>
-    <header class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-3">
-                <h1 class="font-display text-heading-xl text-text"><?= e('Venda #' . $idVenda) ?></h1>
-                <?= component('pill-status', osStatusPill($venda->status)) ?>
-            </div>
-            <p class="text-caption [overflow-wrap:anywhere] text-muted"><?= e($venda->nomeCliente . ' · Vendedor: ' . $venda->nome) ?></p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?php if ($pode['faturar']) { ?>
-                <?= component('button', ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'variant' => 'outline', 'attrs' => ['data-modal-abrir' => 'faturar-venda']]) ?>
-            <?php } ?>
-            <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'ghost', 'href' => site_url('vendas/imprimir/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?= component('button', ['label' => 'Orçamento', 'icon' => 'file-text', 'variant' => 'ghost', 'href' => site_url('vendas/imprimirVendaOrcamento/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?= component('button', ['label' => 'Cupom 80mm', 'icon' => 'receipt', 'variant' => 'ghost', 'href' => site_url('vendas/imprimirTermica/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?php if ($pode['cobrar'] && $gateways !== []) { ?>
-                <?= component('button', ['label' => 'Gerar cobrança', 'icon' => 'banknote', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'gerar-cobranca']]) ?>
-            <?php } elseif ($cobranca !== null && $pode['ver_cobranca']) { ?>
-                <?= component('button', ['label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'ghost', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)]) ?>
-            <?php } ?>
-            <?php if (! empty($pode['emitir_nfe'])) { ?>
-                <?= component('button', ['label' => 'Transmitir NF-e', 'icon' => 'receipt', 'variant' => 'ghost', 'attrs' => ['data-modal-abrir' => 'transmitir-nfe-venda', 'data-valor-id' => (string) $idVenda]]) ?>
-            <?php } ?>
-            <?php if ($pode['excluir']) { ?>
-                <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-venda']]) ?>
-            <?php } ?>
-        </div>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'shopping-cart',
+        'title' => 'Dados da venda Nº ' . $idVenda,
+        'subtitle' => $venda->nomeCliente . ' · Vendedor: ' . $venda->nome,
+        'badge' => component('pill-status', osStatusPill($venda->status)),
+        'actions' => array_filter([
+            $pode['editar'] ? component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'success', 'href' => site_url('vendas/editar/' . $idVenda)]) : null,
+            component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('vendas/imprimir/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+            component('button', ['label' => 'Orçamento', 'icon' => 'file-text', 'variant' => 'dark', 'href' => site_url('vendas/imprimirVendaOrcamento/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+            component('button', ['label' => 'Cupom 80mm', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('vendas/imprimirTermica/' . $idVenda), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+            $pode['faturar'] ? component('button', ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'faturar-venda']]) : null,
+            $mostraCobrar ? new HtmlSeguro('<span class="contents" data-os-parte="cobrarbotao">') : null,
+            $mostraCobrar ? new HtmlSeguro($this->load->view('vendas/partes/cobrarbotao', [], true)) : null,
+            $mostraCobrar ? new HtmlSeguro('</span>') : null,
+            ! $mostraCobrar && $cobranca !== null && $pode['ver_cobranca'] ? component('button', ['label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'teal', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)]) : null,
+            ! empty($pode['emitir_nfe']) ? component('button', ['label' => 'Transmitir NF-e', 'icon' => 'receipt', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'transmitir-nfe-venda', 'data-valor-id' => (string) $idVenda]]) : null,
+            $pode['excluir'] ? component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-venda']]) : null,
+        ]),
+    ]) ?>
 
     <?php if (empty($emitente)) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'Configure os dados do emitente para a venda sair completa nas impressões e no PIX (Configurações > Emitente).']) ?>
@@ -98,7 +91,7 @@ $textos = $campos([
 
     <div class="grid gap-4 lg:grid-cols-3">
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-dados">
-            <h2 id="secao-dados" class="text-heading-sm text-text">Dados da venda</h2>
+            <h2 id="secao-dados" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Dados da venda</h2>
             <dl class="mt-3 flex flex-col gap-3">
                 <?php foreach ($dados as $rotulo => $valor) { ?>
                     <div>
@@ -109,7 +102,7 @@ $textos = $campos([
             </dl>
         </section>
         <section class="<?= e($caixa) ?> lg:col-span-2" aria-labelledby="secao-observacoes">
-            <h2 id="secao-observacoes" class="text-heading-sm text-text">Observações</h2>
+            <h2 id="secao-observacoes" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Observações</h2>
             <?php if ($textos === []) { ?>
                 <p class="mt-3 text-caption text-muted">Nada informado. As observações da venda são preenchidas em Editar venda.</p>
             <?php } else { ?>
@@ -127,7 +120,7 @@ $textos = $campos([
 
     <?php if ($pode['itens']) { ?>
         <section id="secao-adicionar-produto" class="<?= e($caixa) ?>" aria-labelledby="titulo-adicionar-produto">
-            <h2 id="titulo-adicionar-produto" class="text-heading-sm text-text">Adicionar produto</h2>
+            <h2 id="titulo-adicionar-produto" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Adicionar produto</h2>
             <form method="post" action="<?= e(site_url('vendas/adicionarProduto')) ?>" novalidate
                   class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_7rem_9rem_auto] lg:items-start"
                   data-os-acao="produto" data-os-limpar>
@@ -197,6 +190,71 @@ $textos = $campos([
 
     <div data-os-parte="desconto"><?php $this->load->view('vendas/partes/desconto'); ?></div>
     <div data-os-parte="pix"><?php $this->load->view('vendas/partes/pix'); ?></div>
+
+    <?php // Dentro da raiz do módulo: os trechos do modal (faturaraviso, faturarbotao) mudam com os produtos.?>
+<?php if ($pode['faturar']) { ?>
+    <form id="form-faturar" method="post" action="<?= e(site_url('vendas/faturar')) ?>" novalidate hidden data-os-acao="faturar">
+        <input type="hidden" name="idVendas" value="<?= e($idVenda) ?>">
+    </form>
+    <?= component('modal', [
+        'id' => 'faturar-venda',
+        'title' => 'Faturar venda #' . $idVenda,
+        'body' => [
+            new HtmlSeguro('<div data-os-parte="faturaraviso">'),
+            new HtmlSeguro($this->load->view('vendas/partes/faturaraviso', [], true)),
+            new HtmlSeguro('</div>'),
+            new HtmlSeguro('<div class="mt-4 grid gap-4 sm:grid-cols-2">'),
+            new HtmlSeguro('<div class="sm:col-span-2">'),
+            component('input', ['name' => 'descricao', 'id' => 'fatura-descricao', 'label' => 'Descrição', 'value' => 'Fatura de Venda Nº: ' . $idVenda, 'required' => true, 'attrs' => ['form' => 'form-faturar', 'maxlength' => '255', 'data-msg-vazio' => 'Informe a descrição do lançamento.']]),
+            new HtmlSeguro('</div>'),
+            component('input', ['name' => 'vencimento', 'id' => 'fatura-vencimento', 'label' => 'Vencimento', 'type' => 'date', 'value' => date('Y-m-d'), 'required' => true, 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Informe o vencimento.']]),
+            component('select', ['name' => 'formaPgto', 'id' => 'fatura-forma', 'label' => 'Forma de pagamento', 'options' => array_combine(OS_FORMAS_PAGAMENTO, OS_FORMAS_PAGAMENTO), 'placeholder' => 'Escolha', 'required' => true, 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Escolha a forma de pagamento.']]),
+            component('checkbox', ['name' => 'recebido', 'id' => 'fatura-recebido', 'label' => 'Já foi recebido', 'help' => 'Marca o lançamento como pago.', 'attrs' => ['form' => 'form-faturar', 'data-os-recebido' => 'fatura-recebimento']]),
+            component('input', ['name' => 'recebimento', 'id' => 'fatura-recebimento', 'label' => 'Data do recebimento', 'type' => 'date', 'value' => date('Y-m-d'), 'disabled' => true, 'help' => 'Habilitada ao marcar "Já foi recebido".', 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Informe a data do recebimento.']]),
+            new HtmlSeguro('<div class="sm:col-span-2">'),
+            component('textarea', ['name' => 'observacoes', 'id' => 'fatura-observacoes', 'label' => 'Observações', 'rows' => 2, 'attrs' => ['form' => 'form-faturar']]),
+            new HtmlSeguro('</div></div>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            new HtmlSeguro('<span class="contents" data-os-parte="faturarbotao">'),
+            new HtmlSeguro($this->load->view('vendas/partes/faturarbotao', [], true)),
+            new HtmlSeguro('</span>'),
+        ],
+    ]) ?>
+<?php } ?>
+
+<?php if ($mostraCobrar) { ?>
+    <form id="form-cobranca" method="post" action="<?= e(site_url('cobrancas/adicionar')) ?>" novalidate hidden data-os-acao="cobranca">
+        <input type="hidden" name="id" value="<?= e($idVenda) ?>">
+        <input type="hidden" name="tipo" value="venda">
+        <input type="hidden" name="gateway_de_pagamento" value="">
+        <input type="hidden" name="forma_pagamento" value="">
+    </form>
+    <?= component('modal', [
+        'id' => 'gerar-cobranca',
+        'title' => 'Gerar cobrança da venda #' . $idVenda,
+        'size' => 'sm',
+        'body' => [
+            component('select', [
+                'name' => 'cobranca',
+                'id' => 'cobranca-forma',
+                'label' => 'Gateway e forma de pagamento',
+                'options' => $gateways,
+                'placeholder' => 'Escolha',
+                'required' => true,
+                'attrs' => ['form' => 'form-cobranca', 'data-msg-vazio' => 'Escolha o gateway e a forma de pagamento.'],
+            ]),
+            new HtmlSeguro('<div data-os-parte="cobraraviso">'),
+            new HtmlSeguro($this->load->view('vendas/partes/cobraraviso', [], true)),
+            new HtmlSeguro('</div>'),
+        ],
+        'footer' => [
+            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
+            component('button', ['label' => 'Gerar cobrança', 'icon' => 'banknote', 'type' => 'submit', 'attrs' => ['form' => 'form-cobranca', 'data-rotulo-carregando' => 'Gerando…']]),
+        ],
+    ]) ?>
+<?php } ?>
 </div>
 
 <?php
@@ -236,69 +294,6 @@ if ($pode['itens']) { ?>
         'message' => 'A venda e os produtos dela serão removidos' . ($controle_estoque && ! $cancelada ? ', e as quantidades voltam ao estoque' : '') . '.' . ((int) $venda->faturado === 1 ? ' O lançamento da fatura também sai do financeiro.' : '') . ' Essa ação não pode ser desfeita.',
         'confirm_label' => 'Excluir venda',
         'confirm_attrs' => ['form' => 'form-excluir-venda'],
-    ]) ?>
-<?php } ?>
-
-<?php if ($pode['faturar']) { ?>
-    <form id="form-faturar" method="post" action="<?= e(site_url('vendas/faturar')) ?>" novalidate hidden data-os-acao="faturar">
-        <input type="hidden" name="idVendas" value="<?= e($idVenda) ?>">
-    </form>
-    <?= component('modal', [
-        'id' => 'faturar-venda',
-        'title' => 'Faturar venda #' . $idVenda,
-        'body' => [
-            component('alert', [
-                'variant' => $totais['total'] > 0 ? 'info' : 'warning',
-                'message' => $totais['total'] > 0
-                    ? 'Será lançada uma receita de ' . dinheiro($totais['total']) . ($totais['desconto'] > 0 ? ' (' . dinheiro($totais['bruto']) . ' menos ' . dinheiro($totais['desconto']) . ' de desconto)' : '') . ' para ' . $venda->nomeCliente . '. A venda passa a Faturado e não pode mais ser alterada.'
-                    : 'Adicione produtos antes de faturar.',
-            ]),
-            new HtmlSeguro('<div class="mt-4 grid gap-4 sm:grid-cols-2">'),
-            new HtmlSeguro('<div class="sm:col-span-2">'),
-            component('input', ['name' => 'descricao', 'id' => 'fatura-descricao', 'label' => 'Descrição', 'value' => 'Fatura de Venda Nº: ' . $idVenda, 'required' => true, 'attrs' => ['form' => 'form-faturar', 'maxlength' => '255', 'data-msg-vazio' => 'Informe a descrição do lançamento.']]),
-            new HtmlSeguro('</div>'),
-            component('input', ['name' => 'vencimento', 'id' => 'fatura-vencimento', 'label' => 'Vencimento', 'type' => 'date', 'value' => date('Y-m-d'), 'required' => true, 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Informe o vencimento.']]),
-            component('select', ['name' => 'formaPgto', 'id' => 'fatura-forma', 'label' => 'Forma de pagamento', 'options' => array_combine(OS_FORMAS_PAGAMENTO, OS_FORMAS_PAGAMENTO), 'placeholder' => 'Escolha', 'required' => true, 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Escolha a forma de pagamento.']]),
-            component('checkbox', ['name' => 'recebido', 'id' => 'fatura-recebido', 'label' => 'Já foi recebido', 'help' => 'Marca o lançamento como pago.', 'attrs' => ['form' => 'form-faturar', 'data-os-recebido' => 'fatura-recebimento']]),
-            component('input', ['name' => 'recebimento', 'id' => 'fatura-recebimento', 'label' => 'Data do recebimento', 'type' => 'date', 'value' => date('Y-m-d'), 'disabled' => true, 'help' => 'Habilitada ao marcar "Já foi recebido".', 'attrs' => ['form' => 'form-faturar', 'data-msg-vazio' => 'Informe a data do recebimento.']]),
-            new HtmlSeguro('<div class="sm:col-span-2">'),
-            component('textarea', ['name' => 'observacoes', 'id' => 'fatura-observacoes', 'label' => 'Observações', 'rows' => 2, 'attrs' => ['form' => 'form-faturar']]),
-            new HtmlSeguro('</div></div>'),
-        ],
-        'footer' => [
-            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
-            component('button', ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'type' => 'submit', 'disabled' => $totais['total'] <= 0, 'attrs' => ['form' => 'form-faturar', 'data-rotulo-carregando' => 'Faturando…']]),
-        ],
-    ]) ?>
-<?php } ?>
-
-<?php if ($pode['cobrar'] && $gateways !== []) { ?>
-    <form id="form-cobranca" method="post" action="<?= e(site_url('cobrancas/adicionar')) ?>" novalidate hidden data-os-acao="cobranca">
-        <input type="hidden" name="id" value="<?= e($idVenda) ?>">
-        <input type="hidden" name="tipo" value="venda">
-        <input type="hidden" name="gateway_de_pagamento" value="">
-        <input type="hidden" name="forma_pagamento" value="">
-    </form>
-    <?= component('modal', [
-        'id' => 'gerar-cobranca',
-        'title' => 'Gerar cobrança da venda #' . $idVenda,
-        'size' => 'sm',
-        'body' => [
-            component('select', [
-                'name' => 'cobranca',
-                'id' => 'cobranca-forma',
-                'label' => 'Gateway e forma de pagamento',
-                'options' => $gateways,
-                'placeholder' => 'Escolha',
-                'required' => true,
-                'help' => 'A cobrança de ' . dinheiro($totais['total']) . ' é criada no gateway escolhido.',
-                'attrs' => ['form' => 'form-cobranca', 'data-msg-vazio' => 'Escolha o gateway e a forma de pagamento.'],
-            ]),
-        ],
-        'footer' => [
-            component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'attrs' => ['data-modal-fechar' => true]]),
-            component('button', ['label' => 'Gerar cobrança', 'icon' => 'banknote', 'type' => 'submit', 'attrs' => ['form' => 'form-cobranca', 'data-rotulo-carregando' => 'Gerando…']]),
-        ],
     ]) ?>
 <?php } ?>
 

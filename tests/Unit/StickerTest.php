@@ -49,7 +49,10 @@ final class StickerTest extends MaposTestCase
     public function testUsoNasViewsEhDecorativo(): void
     {
         $usos = 0;
-        foreach (['application/views/mapos/login.php', 'application/views/conecte/login.php'] as $view) {
+        // O login do portal imita o da versão anterior (cantos de visor de câmera, sem adesivos);
+        // os adesivos ficam no login do painel.
+        $this->assertStringNotContainsString('assets/img/stickers/', (string) file_get_contents(MAPOS_ROOT . '/application/views/conecte/login.php'));
+        foreach (['application/views/mapos/login.php'] as $view) {
             $codigo = (string) file_get_contents(MAPOS_ROOT . '/' . $view);
             // Uma <img> por linha: o PHP dentro do src fecha a tag antes do fim, então a busca é pela linha.
             preg_match_all('#^.*<img .*assets/img/stickers/.*$#m', $codigo, $imgs);
@@ -63,6 +66,6 @@ final class StickerTest extends MaposTestCase
             }
         }
 
-        $this->assertSame(4, $usos);
+        $this->assertSame(2, $usos);
     }
 }

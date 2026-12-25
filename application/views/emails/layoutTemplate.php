@@ -5,7 +5,7 @@
  * pré-visualização num iframe (módulo emails/editor). A ação principal é
  * "Salvar layout" (único button-primary).
  *
- * @var string $layout HTML do layout ({{conteudo}} e {{css}})
+ * @var string $email_layout HTML do layout ({{conteudo}} e {{css}})
  * @var string $css    CSS global
  */
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
@@ -28,7 +28,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
             <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
             <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-                <?= component('textarea', ['name' => 'email_layout', 'label' => 'HTML do layout', 'value' => $layout, 'rows' => 20, 'class' => 'font-mono text-sm']) ?>
+                <?= component('textarea', ['name' => 'email_layout', 'label' => 'HTML do layout', 'value' => $email_layout, 'rows' => 20, 'class' => 'font-mono text-sm']) ?>
                 <?= component('textarea', ['name' => 'email_css', 'label' => 'CSS', 'value' => $css, 'rows' => 20, 'class' => 'font-mono text-sm']) ?>
             </div>
 

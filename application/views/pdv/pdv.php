@@ -12,13 +12,12 @@
 $resultados = 'absolute inset-x-0 top-full z-30 mt-1 max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface shadow-overlay';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('pdv/pdv') ?> data-url-base="<?= e(site_url()) ?>" data-formas="<?= e(json_encode($formas, JSON_UNESCAPED_UNICODE)) ?>">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">PDV: caixa #<?= (int) $caixa->id ?></h1>
-            <p class="text-caption text-muted">Leia o código de barras ou busque o produto, escolha a forma de pagamento e finalize a venda.</p>
-        </div>
-        <?= component('button', ['label' => 'Caixa (sangria, suprimento, fechar)', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('caixa/ver/' . (int) $caixa->id)]) ?>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'shopping-cart',
+        'title' => 'PDV: caixa #' . (int) $caixa->id,
+        'subtitle' => 'Leia o código de barras ou busque o produto, escolha a forma de pagamento e finalize a venda.',
+        'actions' => [component('button', ['label' => 'Caixa (sangria, suprimento, fechar)', 'icon' => 'banknote', 'variant' => 'orange', 'href' => site_url('caixa/ver/' . (int) $caixa->id)])],
+    ]) ?>
 
     <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md text-muted">
         <span>Aberto em <?= e(date('d/m/Y H:i', strtotime($caixa->aberto_em))) ?></span>
@@ -45,7 +44,7 @@ $resultados = 'absolute inset-x-0 top-full z-30 mt-1 max-h-80 divide-y divide-bo
             <p class="flex items-center justify-between text-body-md"><span class="text-muted">Itens</span><strong id="pdvQtdItens" class="text-text">0</strong></p>
             <p class="flex items-center justify-between text-body-md"><span class="text-muted">Subtotal</span><strong id="pdvSubtotal" class="text-text">R$ 0,00</strong></p>
             <?= component('input', ['name' => 'pdvDesconto', 'id' => 'pdvDesconto', 'label' => 'Desconto (R$)', 'value' => '0,00', 'attrs' => ['inputmode' => 'decimal', 'class' => 'text-right']]) ?>
-            <p id="pdvTotal" class="text-right font-display text-heading-xl text-text" aria-live="polite">R$ 0,00</p>
+            <p id="pdvTotal" class="text-right font-display text-heading-xl font-semibold text-text" aria-live="polite">R$ 0,00</p>
 
             <hr class="border-border">
             <div class="relative">

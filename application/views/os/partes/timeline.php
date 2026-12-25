@@ -22,7 +22,6 @@ $iconesDasEtapas = [
     'faturada' => 'receipt',
     'paga' => 'circle-dollar-sign',
 ];
-$estadosRotulo = ['concluida' => 'concluída', 'atual' => 'etapa atual', 'pendente' => 'pendente'];
 $formatarData = static function ($data): string {
     $momento = empty($data) ? false : strtotime((string) $data);
     if (! $momento) {
@@ -32,34 +31,32 @@ $formatarData = static function ($data): string {
     return date('H:i', $momento) === '00:00' ? date('d/m/Y', $momento) : date('d/m/Y \à\s H:i', $momento);
 };
 ?>
-<section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-andamento">
-    <h2 id="secao-andamento" class="text-heading-sm text-text">Andamento da ordem de serviço</h2>
+<section class="rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="secao-andamento">
+    <h2 id="secao-andamento" class="flex items-center gap-2 text-label-md font-semibold text-text"><?= icon('history', ['class' => 'size-4 text-muted']) ?>Andamento da ordem de serviço</h2>
     <?php if (! empty($timeline['cancelado'])) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => 'Esta OS foi cancelada.', 'class' => 'mt-3']) ?>
     <?php } elseif (! empty($timeline['nao_realizado'])) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'Atendimento não realizado: aguardando reagendamento.', 'class' => 'mt-3']) ?>
     <?php } ?>
-    <ol class="mt-4 grid gap-4 sm:grid-cols-4 lg:grid-cols-7" aria-label="Etapas da OS">
-        <?php foreach ($timeline['stages'] as $etapa) {
-            $estado = (string) ($etapa['estado'] ?? 'pendente');
-            $data = $formatarData($etapa['data'] ?? null);
-            $iconeEtapa = $iconesDasEtapas[$etapa['chave'] ?? ''] ?? 'circle-check';
-            $classeCirculo = match ($estado) {
-                'concluida' => 'bg-success-soft text-success-ink',
-                'atual' => 'bg-primary-tint text-primary-strong ring-2 ring-primary',
-                default => 'bg-surface-subtle text-muted',
-            };
-            ?>
-            <li class="flex items-center gap-3 sm:flex-col sm:text-center"<?= componenteAtributos(['aria-current' => $estado === 'atual' ? 'step' : null]) ?>>
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-full <?= e($classeCirculo) ?>" aria-hidden="true">
-                    <?= icon($estado === 'concluida' ? 'check' : $iconeEtapa, ['class' => 'size-5']) ?>
-                </span>
-                <span class="min-w-0">
-                    <span class="block text-label-md <?= e($estado === 'pendente' ? 'text-muted' : 'text-text') ?><?= e($estado === 'atual' ? ' font-semibold' : '') ?>"><?= e((string) ($etapa['label'] ?? '')) ?></span>
-                    <span class="block text-caption text-muted"><?= e($data !== '' ? $data : ($estado === 'atual' ? 'em andamento' : '—')) ?></span>
-                    <span class="sr-only"><?= e($estadosRotulo[$estado] ?? '') ?></span>
-                </span>
-            </li>
-        <?php } ?>
-    </ol>
+    <div class="mt-4">
+        <?php
+        $passos = [];
+foreach ($timeline['stages'] as $etapa) {
+    $estado = (string) ($etapa['estado'] ?? 'pendente');
+    $data = $formatarData($etapa['data'] ?? null);
+    $passos[] = [
+        'label' => (string) ($etapa['label'] ?? ''),
+        'date' => $data !== '' ? $data : ($estado === 'atual' ? 'em andamento' : '—'),
+        'state' => match ($estado) {
+            'concluida' => 'done',
+            'atual' => 'current',
+            default => 'pending',
+        },
+        'icon' => $iconesDasEtapas[$etapa['chave'] ?? ''] ?? 'circle-check',
+    ];
+}
+?>
+        <?php /* relative: os sr-only dos passos ficam presos à rolagem do stepper (no celular alargavam a página). */ ?>
+        <?= component('stepper', ['steps' => $passos, 'class' => 'relative']) ?>
+    </div>
 </section>

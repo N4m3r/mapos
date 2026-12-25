@@ -34,6 +34,79 @@ if (! function_exists('apiSemSenha')) {
     }
 }
 
+if (! function_exists('apiCamposOcultos')) {
+    /**
+     * Colunas que nenhuma resposta da API pode levar, conforme quem pergunta:
+     * sempre o hash da senha e os tokens dos links públicos da OS (quem os tem
+     * aprova, assina e acompanha sem login); para o técnico de campo
+     * (vTecnicoDashboard sem vOs, como MY_Controller::isTecnico()), também
+     * preços, totais e descontos; para o cliente do portal, o preço de custo.
+     *
+     * @return list<string>
+     */
+    function apiCamposOcultos(bool $tecnico, bool $cliente): array
+    {
+        $campos = ['senha', 'aceite_token', 'aprovacao_token', 'acompanhar_token'];
+        if ($tecnico) {
+            array_push(
+                $campos,
+                'preco',
+                'precoCompra',
+                'precoVenda',
+                'subTotal',
+                'valorTotal',
+                'desconto',
+                'valor_desconto',
+                'tipo_desconto',
+                'custo_equipe',
+                'totalProdutos',
+                'totalServicos',
+                'calcTotal',
+                'textoWhatsApp'
+            );
+        }
+        if ($cliente) {
+            array_push($campos, 'precoCompra', 'estoqueMinimo');
+        }
+
+        return $campos;
+    }
+}
+
+if (! function_exists('apiFiltrarResposta')) {
+    /**
+     * Retira os campos ocultos de um registro, lista ou objeto, em qualquer nível.
+     *
+     * @param  mixed  $valor
+     * @param  list<string>  $ocultos
+     * @return mixed
+     */
+    function apiFiltrarResposta($valor, array $ocultos)
+    {
+        if (is_array($valor)) {
+            foreach ($ocultos as $campo) {
+                unset($valor[$campo]);
+            }
+            foreach ($valor as $chave => $item) {
+                if (is_array($item) || is_object($item)) {
+                    $valor[$chave] = apiFiltrarResposta($item, $ocultos);
+                }
+            }
+        } elseif (is_object($valor)) {
+            foreach ($ocultos as $campo) {
+                unset($valor->$campo);
+            }
+            foreach (get_object_vars($valor) as $chave => $item) {
+                if (is_array($item) || is_object($item)) {
+                    $valor->$chave = apiFiltrarResposta($item, $ocultos);
+                }
+            }
+        }
+
+        return $valor;
+    }
+}
+
 if (! function_exists('usuarioApiPlanoEdicao')) {
     /**
      * Decide o que `PUT /api/v1/usuarios/{id}` pode gravar.

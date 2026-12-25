@@ -29,7 +29,7 @@ $areaFoto = static function (string $etapa) use ($titulo) {
     <div class="flex flex-col gap-3">
         <input type="file" id="fotos-<?= e($etapa) ?>-input" class="checkin-foto-input hidden" data-etapa="<?= e($etapa) ?>" accept="image/*">
         <div class="flex flex-wrap gap-2 rounded-md border-2 border-dashed border-input bg-surface-subtle p-3">
-            <?= component('button', ['label' => 'Tirar foto', 'icon' => 'camera', 'attrs' => ['data-foto-camera' => $etapa]]) ?>
+            <?= component('button', ['label' => 'Tirar foto', 'icon' => 'camera', 'variant' => 'blue', 'attrs' => ['data-foto-camera' => $etapa]]) ?>
             <?= component('button', ['label' => 'Escolher da galeria', 'icon' => 'image', 'variant' => 'outline', 'attrs' => ['data-foto-galeria' => $etapa]]) ?>
             <p class="w-full text-caption text-muted">Máximo 10MB por foto (JPG, PNG, HEIC).</p>
         </div>
@@ -65,7 +65,7 @@ $abrir('modal-checkin', 'Cheguei no local');
         </form>
     </div>
 <?php
-$rodape(component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Cheguei', 'icon' => 'check', 'id' => 'btn-confirmar-checkin', 'attrs' => ['data-rotulo-carregando' => 'Iniciando...']]));
+$rodape(component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Cheguei', 'variant' => 'success', 'icon' => 'check', 'id' => 'btn-confirmar-checkin', 'attrs' => ['data-rotulo-carregando' => 'Iniciando...']]));
 $fechar();
 
 // ---- Conclusão
@@ -91,7 +91,7 @@ $abrir('modal-checkout', 'Concluir atendimento', $nao_programada ? '1' : '0');
         </form>
     </div>
 <?php
-$rodape(component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Concluir atendimento', 'icon' => 'check', 'id' => 'btn-confirmar-checkout', 'attrs' => ['data-rotulo-carregando' => 'Finalizando...']]));
+$rodape(component('button', ['label' => 'Cancelar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Concluir atendimento', 'variant' => 'success', 'icon' => 'check', 'id' => 'btn-confirmar-checkout', 'attrs' => ['data-rotulo-carregando' => 'Finalizando...']]));
 $fechar();
 
 // ---- Checklist
@@ -102,7 +102,7 @@ $abrir('modal-checklist', 'Checklist do serviço');
         <p id="checklist-erro" class="rounded-md bg-danger-soft p-3 text-caption text-danger-ink" role="alert" hidden></p>
     </div>
 <?php
-$rodape(component('button', ['label' => 'Fechar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Salvar checklist', 'icon' => 'check', 'id' => 'btn-salvar-checklist', 'attrs' => ['data-rotulo-carregando' => 'Salvando...']]));
+$rodape(component('button', ['label' => 'Fechar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Salvar checklist', 'variant' => 'success', 'icon' => 'check', 'id' => 'btn-salvar-checklist', 'attrs' => ['data-rotulo-carregando' => 'Salvando...']]));
 $fechar();
 
 // ---- Foto do serviço (etapa "durante"): várias fotos, envio uma a uma
@@ -111,7 +111,7 @@ $abrir('modal-foto-servico', 'Foto do serviço');
     <div class="flex flex-col gap-4 p-4" data-module="checkin/foto-servico">
         <input type="file" id="fs-input" class="hidden" accept="image/*" multiple>
         <div class="flex flex-col gap-2 rounded-md border-2 border-dashed border-input bg-surface-subtle p-3">
-            <?= component('button', ['label' => 'Tirar ou escolher fotos', 'icon' => 'camera', 'attrs' => ['data-fs-escolher' => true]]) ?>
+            <?= component('button', ['label' => 'Tirar ou escolher fotos', 'icon' => 'camera', 'variant' => 'blue', 'attrs' => ['data-fs-escolher' => true]]) ?>
             <p class="text-caption text-muted">Pode escolher várias. As fotos são reduzidas antes do envio.</p>
         </div>
         <div id="fs-lista" class="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2"></div>
@@ -123,5 +123,5 @@ $abrir('modal-foto-servico', 'Foto do serviço');
         </div>
     </div>
 <?php
-$rodape(component('button', ['label' => 'Fechar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Enviar fotos', 'icon' => 'upload', 'id' => 'btn-fs-enviar', 'disabled' => true]));
+$rodape(component('button', ['label' => 'Fechar', 'variant' => 'outline', 'attrs' => ['data-modal-fechar' => true]]) . component('button', ['label' => 'Enviar fotos', 'variant' => 'success', 'icon' => 'upload', 'id' => 'btn-fs-enviar', 'disabled' => true]));
 $fechar();

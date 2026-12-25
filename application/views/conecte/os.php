@@ -13,16 +13,19 @@
 $temFiltro = ! empty($filtros['cliente_id']) || ! empty($filtros['data_inicio']) || ! empty($filtros['data_fim']);
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Ordens de serviço</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e($total === 1 ? '1 ordem de serviço' : number_format($total, 0, ',', '.') . ' ordens de serviço') ?></p>
-    </header>
-
+    <h1 class="sr-only">Ordens de Serviço</h1>
     <?php $this->load->view('conecte/partes/filtros', ['acaoFiltro' => 'mine/os']); ?>
 
-    <?= component('data-table', [
+    <?= component('card', [
+        'title' => 'Ordens de Serviço',
+        'icon' => 'wrench',
+        'subtitle' => $total === 1 ? '1 ordem de serviço' : number_format($total, 0, ',', '.') . ' ordens de serviço',
+        'padded' => false,
+        'body' => component('data-table', [
         'columns' => conecteColunasOs(true),
         'rows' => $results,
+            'class' => 'rounded-none border-0 shadow-none',
+            'toolbar' => ['action' => site_url('mine/os'), 'per_page' => $por_pagina ?? 10, 'hidden' => array_filter($filtros ?? [], static fn ($v) => $v !== null && $v !== '')],
         'caption' => 'Ordens de serviço',
         'empty' => $temFiltro
             ? component('empty-state', [
@@ -39,7 +42,7 @@ $temFiltro = ! empty($filtros['cliente_id']) || ! empty($filtros['data_inicio'])
                 'action' => component('button', ['label' => 'Abrir OS', 'icon' => 'plus', 'variant' => 'outline', 'href' => site_url('mine/adicionarOs')]),
                 'class' => 'border-0',
             ]),
-    ]) ?>
+    ])]) ?>
 
     <?= component('pagination', $paginacao) ?>
 </div>

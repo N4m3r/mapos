@@ -22,17 +22,7 @@ foreach ($itens as $i) {
 $data = static fn ($valor, string $formato = 'd/m/Y') => $valor ? date($formato, strtotime((string) $valor)) : '-';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Central da Reforma Tributária</h1>
-            <p class="text-caption text-muted">Veja se o sistema está com as tabelas e bibliotecas fiscais atualizadas e quais prazos estão chegando.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?= component('button', ['label' => 'Tabelas da Reforma', 'icon' => 'file-text', 'variant' => 'outline', 'href' => site_url('tributacao/tabelas')]) ?>
-            <?= component('button', ['label' => 'Simulador DAS x regular', 'icon' => 'percent', 'variant' => 'outline', 'href' => site_url('tributacao/simulador')]) ?>
-            <?= component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'ghost', 'href' => site_url('nfe/configuracoes')]) ?>
-        </div>
-    </header>
+    <?= component('page-header', ['icon' => 'percent', 'title' => 'Central da Reforma Tributária', 'subtitle' => 'Veja se o sistema está com as tabelas e bibliotecas fiscais atualizadas e quais prazos estão chegando.', 'actions' => [component('button', ['label' => 'Tabelas da Reforma', 'icon' => 'file-text', 'variant' => 'teal', 'href' => site_url('tributacao/tabelas')]), component('button', ['label' => 'Simulador DAS x regular', 'icon' => 'percent', 'variant' => 'blue', 'href' => site_url('tributacao/simulador')]), component('button', ['label' => 'Configurações fiscais', 'icon' => 'settings', 'variant' => 'dark', 'href' => site_url('nfe/configuracoes')])]]) ?>
 
     <?= component('alert', ['variant' => 'info', 'message' => 'Esta tela só mostra a situação. Ela não altera nenhuma nota nem configuração. Quando houver pendência, leia a mensagem e confirme com o seu contador antes de mexer.']) ?>
 

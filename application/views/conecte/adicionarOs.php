@@ -18,15 +18,6 @@ $texto = static fn (string $nome, array $props) => [
 ] + $props;
 ?>
 <div class="flex max-w-3xl flex-col gap-4">
-    <div>
-        <?= component('button', ['label' => 'Ordens de serviço', 'icon' => 'chevron-left', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/os'), 'class' => '-ml-3']) ?>
-    </div>
-
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Abrir ordem de serviço</h1>
-        <p class="text-caption text-muted">Conte o que precisa. A assistência recebe o pedido e entra em contato.</p>
-    </header>
-
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
     <?php } elseif ($errosDeCampo !== []) { ?>
@@ -36,9 +27,15 @@ $texto = static fn (string $nome, array $props) => [
     <form method="post" action="<?= e(site_url('mine/adicionarOs')) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" aria-label="Pedido">
+        <section class="overflow-hidden rounded-xl border border-border bg-surface shadow-card" aria-labelledby="pedido-titulo">
+            <header class="border-b border-border bg-surface-subtle px-4 py-3">
+                <h1 id="pedido-titulo" class="flex items-center gap-2 text-heading-sm text-text"><?= icon('plus', ['class' => 'size-4.5 text-muted']) ?>Cadastro de OS</h1>
+            </header>
+            <p class="border-b border-border bg-surface-subtle px-4 pt-2"><span class="inline-block rounded-t-md border border-b-0 border-border bg-surface px-3 py-1.5 text-label-md text-text">Detalhes da OS</span></p>
+            <div class="flex flex-col gap-4 p-4 sm:p-6">
+                <?= component('alert', ['variant' => 'info', 'message' => 'Preencha os campos abaixo detalhando o que você precisa. Campos com asterisco são obrigatórios.']) ?>
             <?= component('textarea', $texto('descricaoProduto', [
-                'label' => 'Equipamento ou serviço',
+                'label' => 'Descrição Produto/Serviço',
                 'rows' => 3,
                 'required' => true,
                 'placeholder' => 'Ex.: notebook Dell Inspiron 15, cinza',
@@ -46,7 +43,7 @@ $texto = static fn (string $nome, array $props) => [
                 'attrs' => ['autofocus' => true, 'data-msg-vazio' => 'Descreva o equipamento ou o serviço.'],
             ])) ?>
             <?= component('textarea', $texto('defeito', [
-                'label' => 'Defeito ou problema',
+                'label' => 'Defeito',
                 'rows' => 4,
                 'placeholder' => 'Ex.: não liga depois que caiu café no teclado',
             ])) ?>
@@ -55,11 +52,12 @@ $texto = static fn (string $nome, array $props) => [
                 'rows' => 3,
                 'help' => 'Acessórios que vão junto, melhor horário para contato…',
             ])) ?>
+            </div>
         </section>
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('mine/os')]) ?>
-            <?= component('button', ['label' => 'Abrir OS', 'icon' => 'plus', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Enviando…']]) ?>
+            <?= component('button', ['label' => 'Abrir OS', 'icon' => 'plus', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Enviando…']]) ?>
         </div>
     </form>
 </div>

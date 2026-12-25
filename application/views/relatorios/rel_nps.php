@@ -19,10 +19,7 @@ $varianteNps = static fn ($nps): string => $nps >= 50 ? 'success' : ($nps >= 0 ?
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Satisfação dos clientes (NPS)</h1>
-        <p class="text-caption text-muted">Notas dadas pelos clientes após o atendimento: quanto mais promotores, melhor.</p>
-    </header>
+    <?= component('page-header', ['icon' => 'chart-column', 'title' => 'Satisfação dos clientes (NPS)', 'subtitle' => 'Notas dadas pelos clientes após o atendimento: quanto mais promotores, melhor.']) ?>
 
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-filtro">
         <h2 id="secao-filtro" class="sr-only">Período</h2>

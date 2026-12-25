@@ -16,6 +16,7 @@ class Relatorios extends MY_Controller
 
         $this->load->helper('relatorios');
         $this->load->helper('financeiro');
+        $this->load->helper('vendas');
         $this->load->model('Relatorios_model');
         $this->load->model('Usuarios_model');
         $this->load->model('Mapos_model');
@@ -919,21 +920,11 @@ class Relatorios extends MY_Controller
         $isXls = $format === 'xls';
         $vendas = $this->Relatorios_model->vendasRapid($isXls);
         $totalVendas = 0;
-        $totalDesconto = 0;
         $totalValorDesconto = 0;
         foreach ($vendas as $venda) {
-            $totalVendas += $isXls
-                ? floatval($venda['valorTotal'])
-                : floatval($venda->valorTotal);
-            $totalDesconto += $isXls
-                ? floatval($venda['desconto'])
-                : floatval($venda->desconto);
-
-            $isXls
-                ?
-                $totalValorDesconto += $venda['valor_desconto'] != 0 ? floatval($venda['valor_desconto']) : floatval($venda['valorTotal'])
-                :
-                $totalValorDesconto += $venda->valor_desconto != 0 ? floatval($venda->valor_desconto) : floatval($venda->valorTotal);
+            $valores = vendaValoresDoRelatorio($venda);
+            $totalVendas += $valores['total'];
+            $totalValorDesconto += $valores['liquido'];
         }
 
         if ($format == 'xls') {
@@ -943,8 +934,8 @@ class Relatorios extends MY_Controller
                     'cliente' => $item['nomeCliente'],
                     'vendedor' => $item['nome'],
                     'data' => $item['dataVenda'],
-                    'total' => $item['valorTotal'] ?: 0,
-                    'totalDesconto' => $item['valor_desconto'] ?: 0,
+                    'total' => vendaValoresDoRelatorio($item)['total'],
+                    'totalDesconto' => vendaValoresDoRelatorio($item)['liquido'],
                     'desconto' => $item['desconto'] ?: 0,
                     'tipo_desconto' => $item['tipo_desconto'] ?: '-',
                 ];
@@ -989,7 +980,6 @@ class Relatorios extends MY_Controller
 
         $data['vendas'] = $vendas;
         $data['total_vendas'] = $totalVendas;
-        $data['total_geral_desconto'] = $totalDesconto;
         $data['total_geral'] = $totalValorDesconto;
         $data['emitente'] = $this->Mapos_model->getEmitente();
         $data['title'] = 'Relatório de Vendas Rápido';
@@ -1014,21 +1004,11 @@ class Relatorios extends MY_Controller
         $isXls = $format === 'xls';
         $vendas = $this->Relatorios_model->vendasCustom($dataInicial, $dataFinal, $cliente, $responsavel, $isXls);
         $totalVendas = 0;
-        $totalDesconto = 0;
         $totalValorDesconto = 0;
         foreach ($vendas as $venda) {
-            $totalVendas += $isXls
-                ? floatval($venda['valorTotal'])
-                : floatval($venda->valorTotal);
-            $totalDesconto += $isXls
-                ? floatval($venda['desconto'])
-                : floatval($venda->desconto);
-
-            $isXls
-                ?
-                $totalValorDesconto += $venda['valor_desconto'] != 0 ? floatval($venda['valor_desconto']) : floatval($venda['valorTotal'])
-                :
-                $totalValorDesconto += $venda->valor_desconto != 0 ? floatval($venda->valor_desconto) : floatval($venda->valorTotal);
+            $valores = vendaValoresDoRelatorio($venda);
+            $totalVendas += $valores['total'];
+            $totalValorDesconto += $valores['liquido'];
         }
 
         if ($format == 'xls') {
@@ -1038,8 +1018,8 @@ class Relatorios extends MY_Controller
                     'cliente' => $item['nomeCliente'],
                     'vendedor' => $item['nome'],
                     'data' => $item['dataVenda'],
-                    'total' => $item['valorTotal'] ?: 0,
-                    'totalDesconto' => $item['valor_desconto'] ?: 0,
+                    'total' => vendaValoresDoRelatorio($item)['total'],
+                    'totalDesconto' => vendaValoresDoRelatorio($item)['liquido'],
                     'desconto' => $item['desconto'] ?: 0,
                     'tipo_desconto' => $item['tipo_desconto'] ?: '-',
                 ];

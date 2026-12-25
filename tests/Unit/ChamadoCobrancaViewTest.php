@@ -240,6 +240,7 @@ class ChamadoCobrancaViewTest extends TestCase
         $this->assertSemErroPhp($html);
         // LerSelecao so aceita 'os:' e 'cob:'; venda com checkbox seria descartada em silencio.
         $this->assertStringNotContainsString('value="vend:7"', $html, 'linha de venda nao tem acao em lote');
+        $this->assertStringContainsString('Venda #7', $html, 'venda nao pode aparecer como OS');
         $this->assertStringContainsString('value="os:12"', $html, 'a OS continua selecionavel');
         $this->assertStringContainsString('vendas/visualizar/7', $html, 'a venda continua acessivel pela coluna de acoes');
     }

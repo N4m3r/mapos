@@ -27,7 +27,7 @@ class Csp extends CI_Controller
     }
 
     /**
-     * Rota legada do fork (hooks/csp.php antigo): grava uma linha JSON por violacao
+     * Rota legada do fork (antigo hooks/csp.php, removido): grava uma linha JSON por violacao
      * em application/logs/csp-violacoes.log. Mantida por compatibilidade.
      */
     public function relatorio()

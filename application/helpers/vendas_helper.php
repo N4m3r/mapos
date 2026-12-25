@@ -195,3 +195,23 @@ if (! function_exists('vendaFaturaDoFormulario')) {
         return [$lancamento + ['vendas_id' => (int) $venda->idVendas], []];
     }
 }
+
+if (! function_exists('vendaValoresDoRelatorio')) {
+    /**
+     * Total e líquido de uma venda nos relatórios, pela mesma regra da listagem
+     * (Vendas_model::listar()): valorTotal só é gravado ao faturar, então uma
+     * venda em aberto soma os itens (totalItens).
+     *
+     * @param  object|array<string, mixed>  $venda
+     * @return array{total: float, liquido: float}
+     */
+    function vendaValoresDoRelatorio($venda): array
+    {
+        $venda = (object) $venda;
+        $itens = (float) ($venda->totalItens ?? 0);
+        $total = $itens > 0 ? $itens : (float) ($venda->valorTotal ?? 0);
+        $comDesconto = (float) ($venda->valor_desconto ?? 0);
+
+        return ['total' => $total, 'liquido' => $comDesconto > 0 ? $comDesconto : $total];
+    }
+}

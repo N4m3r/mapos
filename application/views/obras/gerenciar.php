@@ -105,13 +105,13 @@ $colunas = [
         return $variante === 'neutral' ? $texto : component('pill-status', ['label' => $texto, 'variant' => $variante]);
     }],
     ['label' => 'Avisos', 'hide_until' => 'xl', 'class' => 'min-w-40', 'render' => fn ($r) => implode(', ', $avisosDe($r)) ?: '—'],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($r) use ($pode) {
-        $acoes = [component('button', ['label' => 'Abrir ' . $r->nome, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $r->idObra)])];
+    ['label' => 'Ações', 'nowrap' => true, 'render' => function ($r) use ($pode) {
+        $acoes = [component('button', ['label' => 'Abrir ' . $r->nome, 'icon' => 'eye', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('obras/visualizar/' . $r->idObra)])];
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $r->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obras/editar/' . $r->idObra)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $r->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('obras/editar/' . $r->idObra)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $r->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $r->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-projeto',
                 'data-valor-id' => (string) $r->idObra,
                 'data-valor-nome' => $r->nome,
@@ -148,13 +148,8 @@ foreach (($responsaveis_projeto ?? []) as $u) {
 }
 $chip = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-caption';
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Projetos</h1>
-        <p class="text-caption text-muted" aria-live="polite">
-            <?= e(($total === 1 ? '1 projeto' : number_format($total, 0, ',', '.') . ' projetos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '') . '. Abra um projeto para ver etapas, pontos e registros do dia.') ?>
-        </p>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none">
+    <?= component('page-header', ['title' => 'Projetos', 'subtitle' => (($total === 1 ? '1 projeto' : number_format($total, 0, ',', '.') . ' projetos') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '') . '. Abra um projeto para ver etapas, pontos e registros do dia.'), 'icon' => 'folder-open', 'actions' => $pode['adicionar'] ? [component('button', ['label' => 'Novo projeto', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('obras/adicionar')])] : []]) ?>
 
     <?php $this->load->view('obras/_nav'); ?>
 
@@ -169,7 +164,7 @@ $chip = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-cap
         <?php } ?>
     </nav>
 
-    <form method="get" action="<?= e(site_url('obras/gerenciar')) ?>" role="search" aria-label="Filtrar projetos" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="get" action="<?= e(site_url('obras/gerenciar')) ?>" role="search" aria-label="Filtrar projetos" class="grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-2 lg:grid-cols-4">
         <?php if ($statusAtual !== '') { ?><input type="hidden" name="status" value="<?= e($statusAtual) ?>"><?php } ?>
         <div class="sm:col-span-2">
             <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $pesquisa !== '' ? $pesquisa : null, 'placeholder' => 'Nome, código ou cliente', 'attrs' => ['maxlength' => 100]]) ?>
@@ -180,13 +175,19 @@ $chip = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-cap
         <?= component('select', ['name' => 'dir', 'label' => 'Sentido', 'options' => ['asc' => 'Crescente', 'desc' => 'Decrescente'], 'selected' => $dirAtual]) ?>
         <?= component('checkbox', ['name' => 'atrasados', 'value' => '1', 'label' => 'Só atrasados', 'checked' => $atrasados]) ?>
         <div class="flex flex-wrap gap-2 lg:col-span-2 lg:justify-end">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?><?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('obras/gerenciar')]) ?><?php } ?>
             <?= component('button', ['label' => 'Exportar CSV', 'icon' => 'download', 'variant' => 'ghost', 'href' => $urlCsv]) ?>
         </div>
     </form>
 
-    <?= component('data-table', ['columns' => $colunas, 'rows' => $results, 'empty' => $vazio, 'caption' => 'Projetos']) ?>
+    <?= component('data-table', ['columns' => $colunas, 'rows' => $results, 'empty' => $vazio, 'caption' => 'Projetos', 'toolbar' => [
+        'action' => site_url('obras/gerenciar'),
+        'per_page' => (int) $por_pagina,
+        'search_name' => 'pesquisa',
+        'search' => $pesquisa,
+        'hidden' => array_filter(['status' => $statusAtual] + $extras, static fn ($v) => $v !== '' && $v !== null),
+    ]]) ?>
 
     <?= component('pagination', $paginacao) ?>
 </div>

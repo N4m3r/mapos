@@ -40,9 +40,19 @@ final class ParidadeRhObrasEspelhoTest extends MaposTestCase
                         return null;
                     }
                 };
-                $this->load = new class() {
+                $this->load = new class($this) {
+                    public function __construct(private object $ctx)
+                    {
+                    }
+
                     public function view($v, $d = [])
                     {
+                        if (str_starts_with($v, 'rh/partes/')) {
+                            (function () use ($v, $d) {
+                                extract($d);
+                                include APPPATH . 'views/' . $v . '.php';
+                            })->call($this->ctx);
+                        }
                     }
                 };
             }

@@ -17,13 +17,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $novaAba = ['target' => '_blank', 'rel' => 'noopener'];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('relatorios/filtros') ?>>
-    <header class="flex items-start gap-3">
-        <span class="mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-text"><?= icon($relatorio['icone'], ['class' => 'size-5']) ?></span>
-        <div class="min-w-0">
-            <h1 class="font-display text-heading-xl text-text"><?= e($relatorio['titulo']) ?></h1>
-            <p class="text-caption text-muted"><?= e($relatorio['descricao']) ?> Os relatórios abrem em outra aba.</p>
-        </div>
-    </header>
+    <?= component('page-header', ['icon' => 'chart-column', 'title' => $relatorio['titulo'], 'subtitle' => $relatorio['descricao'] . ' Os relatórios abrem em outra aba.']) ?>
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
         <section class="<?= e($caixa) ?> lg:col-span-1" aria-labelledby="secao-rapidos">

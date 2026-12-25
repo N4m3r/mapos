@@ -46,11 +46,15 @@ class Financeiro extends MY_Controller
         $filtros = $this->filtrosDaListagem();
         $offset = (int) $this->uri->segment(3);
         $total = $this->financeiro_model->contar($filtros, $hoje);
+        $porPagina = $this->porPaginaDaListagem();
+        // A paginação lê o tamanho da página da configuração: usa o escolhido na barra da tabela.
+        $this->data['configuration']['per_page'] = $porPagina;
 
         $this->data['hoje'] = $hoje;
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->financeiro_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset, $hoje);
+        $this->data['por_pagina'] = $porPagina;
+        $this->data['results'] = $this->financeiro_model->listar($filtros, $porPagina, $offset, $hoje);
         $this->data['totais'] = $this->financeiro_model->totais($filtros, $hoje);
         $this->data['visao_geral'] = $this->financeiro_model->visaoGeral();
 
@@ -73,7 +77,7 @@ class Financeiro extends MY_Controller
         }
         $this->data['tendencias'] = $tendencias;
         $this->data['series'] = $this->financeiro_model->serieMensal(6, $hoje);
-        $this->data['paginacao'] = $this->paginacao(site_url('financeiro/lancamentos'), $total, $offset, null, $filtros);
+        $this->data['paginacao'] = $this->paginacao(site_url('financeiro/lancamentos'), $total, $offset, null, $filtros + $this->porPaginaNaUrl($porPagina));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aLancamento'),
             'editar' => $this->permite('eLancamento'),
@@ -81,9 +85,6 @@ class Financeiro extends MY_Controller
             'ver_cliente' => $this->permite('vCliente'),
         ];
 
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo lançamento', 'icon' => 'plus', 'href' => site_url('financeiro/adicionar') . listagemQuery($filtros)];
-        }
 
         $this->data['view'] = 'financeiro/lancamentos';
 
@@ -100,6 +101,20 @@ class Financeiro extends MY_Controller
      * @param  array<string, string>|null  $entrada  Filtros a normalizar; sem eles, a query string
      * @return array<string, string>
      */
+    /** Registros por página escolhidos na barra da tabela (10, 25, 50 ou 100); sem escolha vale a configuração. */
+    private function porPaginaDaListagem(): int
+    {
+        $escolhido = (int) $this->input->get('por_pagina');
+
+        return in_array($escolhido, [10, 25, 50, 100], true) ? $escolhido : max(1, (int) $this->data['configuration']['per_page']);
+    }
+
+    /**  array<string, string> */
+    private function porPaginaNaUrl(int $porPagina): array
+    {
+        return in_array((int) $this->input->get('por_pagina'), [10, 25, 50, 100], true) ? ['por_pagina' => (string) $porPagina] : [];
+    }
+
     private function filtrosDaListagem(?array $entrada = null): array
     {
         $filtros = listagemFiltros(self::FILTROS, $entrada ?? $this->input->get());

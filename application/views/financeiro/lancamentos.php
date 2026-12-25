@@ -10,7 +10,7 @@
  *   o período;
  * - data-table, que vira cartões abaixo de 640px, com empty-state diferente
  *   para "nada neste período" e "nada com estes filtros";
- * - paginação que mantém os filtros e "Novo lançamento" na topbar;
+ * - paginação que mantém os filtros e "Receita"/"Despesa" no cabeçalho da página;
  * - exclusão com um modal-confirm só, preenchido pelo gatilho da linha
  *   (data-valor-*).
  *
@@ -26,14 +26,14 @@
 $temFiltro = isset($filtros['pesquisa']) || isset($filtros['tipo']) || isset($filtros['status']);
 $queryDoPeriodo = listagemQuery(array_intersect_key($filtros, ['periodo' => true, 'de' => true, 'ate' => true]));
 $saldo = round($totais['receitas'] - $totais['despesas'], 2);
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 
 $colunas = [
     ['key' => 'idLancamentos', 'label' => 'Nº', 'align' => 'right', 'nowrap' => true],
     ['label' => 'Vencimento', 'align' => 'right', 'nowrap' => true, 'render' => fn ($l) => dataBr($l->data_vencimento)],
     ['label' => 'Tipo', 'nowrap' => true, 'render' => fn ($l) => component('pill-status', $l->tipo === 'receita' ? ['label' => 'Receita', 'variant' => 'info'] : ['label' => 'Despesa', 'variant' => 'neutral'])],
     ['label' => 'Descrição', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($l) => (string) $l->descricao],
-    ['label' => 'Cliente / fornecedor', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'hide_until' => '2xl', 'render' => fn ($l) => $l->clientes_id && $pode['ver_cliente']
+    ['label' => 'Cliente / fornecedor', 'class' => 'min-w-36 [overflow-wrap:anywhere]', 'hide_until' => 'lg', 'render' => fn ($l) => $l->clientes_id && $pode['ver_cliente']
         ? component('link', ['label' => (string) $l->cliente_fornecedor, 'href' => site_url('clientes/visualizar/' . (int) $l->clientes_id)])
         : (string) $l->cliente_fornecedor],
     ['key' => 'forma_pgto', 'label' => 'Forma', 'nowrap' => true, 'hide_until' => '2xl'],
@@ -44,10 +44,10 @@ $colunas = [
         $acoes = [];
         $nome = 'lançamento ' . $l->idLancamentos;
         if ($pode['editar']) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('financeiro/editar/' . $l->idLancamentos) . listagemQuery($filtros)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('financeiro/editar/' . $l->idLancamentos) . listagemQuery($filtros)]);
         }
         if ($pode['excluir']) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-lancamento',
                 'data-valor-id' => (string) $l->idLancamentos,
                 'data-valor-descricao' => (string) $l->descricao,
@@ -80,10 +80,15 @@ $resumo = ($total === 1 ? '1 lançamento' : number_format($total, 0, ',', '.') .
     . ($temFiltro ? ', filtrados' : '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Lançamentos</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
-    </header>
+    <?= component('page-header', [
+        'icon' => 'banknote',
+        'title' => 'Lançamentos financeiros',
+        'subtitle' => 'Receitas e despesas por vencimento: filtre o período, veja o saldo e acompanhe o que está pago ou pendente. ' . $resumo,
+        'actions' => $pode['adicionar'] ? [
+            component('button', ['label' => 'Receita', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('financeiro/adicionar') . listagemQuery(['tipo' => 'receita'] + array_diff_key($filtros, ['tipo' => 1]))]),
+            component('button', ['label' => 'Despesa', 'icon' => 'plus', 'variant' => 'orange', 'href' => site_url('financeiro/adicionar') . listagemQuery(['tipo' => 'despesa'] + array_diff_key($filtros, ['tipo' => 1]))]),
+        ] : [],
+    ]) ?>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <?= component('kpi-card', [
@@ -123,7 +128,7 @@ $resumo = ($total === 1 ? '1 lançamento' : number_format($total, 0, ',', '.') .
     </div>
 
     <form method="get" action="<?= e(site_url('financeiro/lancamentos')) ?>" role="search" aria-label="Filtrar lançamentos" <?= js_module('financeiro/filtros') ?>
-          class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))]">
+          class="grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))]">
         <?= component('select', [
             'name' => 'periodo',
             'id' => 'filtro-periodo',
@@ -159,18 +164,11 @@ $resumo = ($total === 1 ? '1 lançamento' : number_format($total, 0, ',', '.') .
             'options' => FINANCEIRO_STATUS,
             'selected' => $filtros['status'] ?? null,
         ]) ?>
-        <div class="sm:col-span-2 lg:col-span-3">
-            <?= component('input', [
-                'name' => 'pesquisa',
-                'label' => 'Buscar',
-                'type' => 'search',
-                'value' => $filtros['pesquisa'] ?? null,
-                'placeholder' => 'Nº, cliente ou fornecedor, descrição ou observações',
-                'attrs' => ['maxlength' => 100],
-            ]) ?>
-        </div>
+        <?php foreach (['pesquisa' => $filtros['pesquisa'] ?? '', 'por_pagina' => isset($por_pagina) ? (string) $por_pagina : ''] as $oculto => $valorOculto) { ?>
+            <?php if (is_string($valorOculto) && $valorOculto !== '') { ?><input type="hidden" name="<?= e($oculto) ?>" value="<?= e($valorOculto) ?>"><?php } ?>
+        <?php } ?>
         <div class="flex flex-wrap gap-2 lg:col-span-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('financeiro/lancamentos') . $queryDoPeriodo]) ?>
             <?php } ?>
@@ -182,12 +180,19 @@ $resumo = ($total === 1 ? '1 lançamento' : number_format($total, 0, ',', '.') .
         'rows' => $results,
         'empty' => $vazio,
         'caption' => 'Lançamentos financeiros',
+        'toolbar' => [
+            'action' => site_url('financeiro/lancamentos'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
 
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-visao-geral">
-        <h2 id="secao-visao-geral" class="text-heading-sm text-text">Visão geral</h2>
+        <h2 id="secao-visao-geral" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">Visão geral</h2>
         <p class="mt-1 text-caption text-muted">Todos os lançamentos, de qualquer período.</p>
         <dl class="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div>

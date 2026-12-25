@@ -18,7 +18,7 @@ $fotos = (array) ($fotosAtendimento ?? []);
 $assinaturas = (array) ($assinaturas ?? []);
 $observacoes = (array) ($observacoes_tecnico ?? []);
 $batidas = (array) ($batidasPonto ?? []);
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5';
 $quando = static fn ($d): string => empty($d) ? '—' : date('d/m/Y H:i', strtotime((string) $d));
 $etapas = ['entrada' => 'Entrada', 'durante' => 'Durante o atendimento', 'saida' => 'Saída', 'outros' => 'Outros'];
 $etapasFormulario = ['iniciar' => 'Ao iniciar o atendimento', 'durante' => 'Durante o atendimento', 'finalizar' => 'Ao finalizar o atendimento', 'outros' => 'Outros'];
@@ -68,13 +68,20 @@ foreach ($assinaturas as $a) {
 }
 $rotuloAssinatura = ['tecnico_entrada' => 'Técnico (entrada)', 'tecnico_saida' => 'Técnico (saída)', 'cliente_saida' => 'Cliente', 'solicitante' => 'Solicitante', 'cliente_aceite' => 'Solicitante'];
 
-if ($checkins === [] && $respostas === [] && $fotos === [] && $assinaturasExibidas === [] && $observacoes === [] && $batidas === []) {
-    echo component('empty-state', ['title' => 'Nenhum registro de atendimento', 'message' => 'Check-in, fotos, assinaturas e formulários do atendimento aparecem aqui.', 'icon' => 'wrench']);
-
-    return;
-}
+$vazio = $checkins === [] && $respostas === [] && $fotos === [] && $assinaturasExibidas === [] && $observacoes === [] && $batidas === [];
+$aberto = array_filter($checkins, static fn ($c) => empty($c->data_saida)) !== [];
+$estadoAtendimento = $checkins === []
+    ? ['label' => 'Aguardando início', 'variant' => 'neutral']
+    : ($aberto ? ['label' => 'Em andamento', 'variant' => 'progress'] : ['label' => 'Finalizado', 'variant' => 'success']);
 ?>
 <div class="flex flex-col gap-4" <?= js_module('os/atendimento') ?>>
+    <section class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle p-4" aria-labelledby="atend-status">
+        <h2 id="atend-status" class="flex items-center gap-2 text-heading-sm text-text"><?= icon('clock', ['class' => 'size-5 text-muted']) ?>Status do Atendimento</h2>
+        <?= component('pill-status', $estadoAtendimento) ?>
+    </section>
+    <?php if ($vazio) { ?>
+        <?= component('empty-state', ['title' => 'Nenhum registro de atendimento', 'message' => 'Check-in, fotos, assinaturas e formulários do atendimento aparecem aqui. O técnico inicia e finaliza o atendimento pela área do técnico.', 'icon' => 'wrench']) ?>
+    <?php } ?>
     <?php if ($checkins !== []) { ?>
         <section class="<?= e($caixa) ?>" aria-labelledby="atend-checkins">
             <h2 id="atend-checkins" class="text-heading-sm text-text">Histórico do atendimento</h2>
@@ -127,7 +134,7 @@ if ($checkins === [] && $respostas === [] && $fotos === [] && $assinaturasExibid
                 <?php } ?>
             </ol>
             <div class="mt-3">
-                <?= component('button', ['label' => 'Relatório de atendimento', 'icon' => 'printer', 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('checkin/imprimir/' . (int) $os->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Relatório de atendimento', 'icon' => 'printer', 'variant' => 'dark', 'size' => 'sm', 'href' => site_url('checkin/imprimir/' . (int) $os->idOs), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
             </div>
         </section>
     <?php } ?>
@@ -183,9 +190,9 @@ if ($checkins === [] && $respostas === [] && $fotos === [] && $assinaturasExibid
                             <div class="flex items-center justify-between gap-1 p-2 pl-3">
                                 <span class="min-w-0 truncate text-caption text-muted"><?= e(! empty($foto->descricao) ? (string) $foto->descricao : $tituloEtapa) ?></span>
                                 <span class="flex shrink-0">
-                                    <?= component('button', ['label' => 'Baixar foto', 'icon' => 'download', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('checkin/downloadFoto/' . (int) $foto->idFoto)]) ?>
+                                    <?= component('button', ['label' => 'Baixar foto', 'icon' => 'download', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('checkin/downloadFoto/' . (int) $foto->idFoto)]) ?>
                                     <?php if ($podeEditar) { ?>
-                                        <?= component('button', ['label' => 'Remover foto', 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'remover-foto-atendimento', 'data-valor-id' => (string) (int) $foto->idFoto]]) ?>
+                                        <?= component('button', ['label' => 'Remover foto', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'remover-foto-atendimento', 'data-valor-id' => (string) (int) $foto->idFoto]]) ?>
                                     <?php } ?>
                                 </span>
                             </div>
@@ -211,7 +218,7 @@ if ($checkins === [] && $respostas === [] && $fotos === [] && $assinaturasExibid
                         <p class="text-caption text-muted"><?= e($quando($a->data_assinatura ?? null)) ?></p>
                         <?php if ($podeEditar) { ?>
                             <div class="mt-2">
-                                <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'remover-assinatura-atendimento', 'data-valor-id' => (string) (int) $a->idAssinatura]]) ?>
+                                <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'remover-assinatura-atendimento', 'data-valor-id' => (string) (int) $a->idAssinatura]]) ?>
                             </div>
                         <?php } ?>
                     </li>

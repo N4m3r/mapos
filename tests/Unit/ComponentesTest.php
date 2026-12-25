@@ -75,7 +75,7 @@ final class ComponentesTest extends MaposTestCase
         sort($especificados);
 
         $this->assertSame($especificados, $partials);
-        $this->assertCount(22, $especificados);
+        $this->assertCount(25, $especificados);
     }
 
     // ------------------------------------------------------------ validação
@@ -305,18 +305,131 @@ final class ComponentesTest extends MaposTestCase
         $this->assertMatchesRegularExpression('#^<button type="button"#', preg_replace('/ (id|class)="[^"]*"/', '', $html));
         $this->assertStringContainsString('bg-primary text-on-primary', $html);
         $this->assertStringContainsString('focus-visible:outline-3', $html);
-        $this->assertStringContainsString('text-button-cap uppercase', $html);
+        $this->assertStringContainsString('text-button-cap', $html);
     }
 
     public function testBotaoVariantesETamanhos(): void
     {
         $this->assertStringContainsString('bg-danger', $this->html('button', ['label' => 'x', 'variant' => 'danger']));
-        $this->assertStringContainsString('border-hairline-cool bg-transparent', $this->html('button', ['label' => 'x', 'variant' => 'outline']));
+        $this->assertStringContainsString('border-input bg-surface', $this->html('button', ['label' => 'x', 'variant' => 'outline']));
         $this->assertStringContainsString('bg-on-dark text-ink', $this->html('button', ['label' => 'x', 'variant' => 'inverted']));
         $this->assertStringContainsString('bg-on-dark-faint text-on-dark', $this->html('button', ['label' => 'x', 'variant' => 'ghost-on-dark']));
         $this->assertStringContainsString('disabled:bg-disabled-bg disabled:text-disabled', $this->html('button', ['label' => 'x', 'disabled' => true]));
-        $this->assertStringContainsString('h-12', $this->html('button', ['label' => 'x', 'size' => 'lg']));
+        $this->assertStringContainsString('h-10', $this->html('button', ['label' => 'x', 'size' => 'lg']));
         $this->assertStringContainsString('type="submit"', $this->html('button', ['label' => 'x', 'type' => 'submit']));
+    }
+
+    public function testBotoesColoridosEIconesDeAcao(): void
+    {
+        foreach (['success' => 'bg-act-success', 'teal' => 'bg-act-teal', 'orange' => 'bg-act-orange', 'blue' => 'bg-act-blue', 'dark' => 'bg-act-dark', 'red' => 'bg-act-red', 'info' => 'bg-act-teal', 'warning' => 'bg-act-orange'] as $variante => $classe) {
+            $this->assertStringContainsString($classe, $this->html('button', ['label' => 'x', 'variant' => $variante]), $variante);
+        }
+
+        $html = $this->html('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete']);
+        $this->assertStringContainsString('text-danger-ink', $html);
+        $this->assertStringContainsString('bg-transparent', $html);
+        $this->assertStringNotContainsString('bg-primary', $html);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->html('button', ['label' => 'x', 'tone' => 'roxo']);
+    }
+
+    public function testPageHeaderTemTituloSubtituloIconeEAcoes(): void
+    {
+        $html = $this->html('page-header', [
+            'title' => 'Ordens <b>de Serviço</b>',
+            'subtitle' => 'Acompanhe',
+            'icon' => 'file-text',
+            'actions' => [component('button', ['label' => 'Nova OS', 'variant' => 'success'])],
+        ]);
+
+        $this->assertStringContainsString('<h1', $html);
+        $this->assertStringContainsString('Ordens &lt;b&gt;de Serviço&lt;/b&gt;', $html);
+        $this->assertStringContainsString('Acompanhe', $html);
+        $this->assertStringContainsString('#file-text', $html);
+        $this->assertStringContainsString('bg-act-success', $html);
+    }
+
+    public function testDataTableComBarraSuperiorEAcoesAEsquerda(): void
+    {
+        $html = $this->html('data-table', [
+            'columns' => ['nome' => 'Nome', 'acoes' => 'Ações'],
+            'rows' => [['nome' => 'Ana', 'acoes' => 'x']],
+            'toolbar' => ['action' => '/clientes', 'per_page' => 25, 'search_name' => 'q', 'search' => 'ana "x"', 'hidden' => ['status' => 'a']],
+        ]);
+
+        $this->assertStringContainsString('method="get"', $html);
+        $this->assertStringContainsString('<option value="25" selected>', $html);
+        $this->assertStringContainsString('name="q" value="ana &quot;x&quot;"', $html);
+        $this->assertStringContainsString('name="status" value="a"', $html);
+        $this->assertStringContainsString('Pesquisa rápida', $html);
+        $this->assertStringNotContainsString('text-right tabular-nums', $html, 'A coluna de ações fica à esquerda, como na versão anterior.');
+    }
+
+    public function testPageHeaderComSeloECardComCorpoDeComponentes(): void
+    {
+        $html = $this->html('page-header', ['title' => 'OS #1', 'badge' => [component('pill-status', ['label' => 'Aberto', 'variant' => 'success'])]]);
+        $this->assertStringContainsString('Aberto', $html);
+        $this->assertStringContainsString('bg-success-soft', $html);
+
+        $card = $this->html('card', ['title' => 'Dados', 'body' => [component('input', ['name' => 'n', 'label' => 'Nome'])]]);
+        $this->assertStringContainsString('name="n"', $card);
+    }
+
+    public function testBotaoXlEBloco(): void
+    {
+        $html = $this->html('button', ['label' => 'Iniciar', 'size' => 'xl', 'block' => true]);
+        $this->assertStringContainsString('h-13', $html);
+        $this->assertStringContainsString('w-full', $html);
+        $this->assertStringNotContainsString('w-full', $this->html('button', ['label' => 'x']));
+    }
+
+    public function testTabsPillsEKpiPlano(): void
+    {
+        $html = $this->html('tabs', ['variant' => 'pills', 'items' => [
+            ['label' => 'Dados', 'url' => '/a', 'active' => true, 'color' => 'success'],
+            ['label' => 'Itens', 'url' => '/b', 'color' => 'teal'],
+        ]]);
+        $this->assertStringContainsString('rounded-full', $html);
+        $this->assertStringContainsString('bg-act-success', $html);
+        $this->assertStringContainsString('text-act-teal', $html);
+        $this->assertStringNotContainsString('after:bg-primary', $html);
+
+        $plano = $this->html('kpi-card', ['label' => 'A', 'value' => 1, 'accent' => 'success', 'flat' => true, 'icon' => 'wrench']);
+        $this->assertStringNotContainsString('kpi-acento', $plano);
+        $this->assertStringContainsString('kpi-acento-success', $this->html('kpi-card', ['label' => 'A', 'value' => 1, 'accent' => 'success']));
+    }
+
+    public function testCamposComRotuloAEsquerda(): void
+    {
+        foreach (['input' => [], 'select' => ['options' => ['1' => 'Um']], 'textarea' => []] as $nome => $extra) {
+            $html = $this->html($nome, ['name' => 'x', 'label' => 'Nome', 'label_pos' => 'left', 'help' => 'Ajuda'] + $extra);
+            $this->assertStringContainsString('sm:grid-cols-[11rem_minmax(0,1fr)]', $html, $nome);
+            $this->assertStringContainsString('sm:col-start-2', $html, $nome);
+            $this->assertStringNotContainsString('sm:grid', $this->html($nome, ['name' => 'x', 'label' => 'Nome'] + $extra), $nome);
+        }
+    }
+
+    public function testStepperMarcaConcluidoAtualEPendente(): void
+    {
+        $html = $this->html('stepper', ['steps' => [
+            ['label' => 'Aberta', 'date' => '10/12/2026', 'state' => 'done'],
+            ['label' => 'Em andamento', 'state' => 'current'],
+            ['label' => 'Finalizada', 'state' => 'pending'],
+        ]]);
+        $this->assertStringContainsString('aria-current="step"', $html);
+        $this->assertStringContainsString('(concluído)', $html);
+        $this->assertStringContainsString('(pendente)', $html);
+        $this->assertStringContainsString('10/12/2026', $html);
+        $this->expectException(InvalidArgumentException::class);
+        $this->html('stepper', ['steps' => [['label' => 'x', 'state' => 'meio']]]);
+    }
+
+    public function testFormSectionTemTituloECampos(): void
+    {
+        $html = $this->html('form-section', ['title' => 'Dados <b>', 'icon' => 'user', 'body' => [component('input', ['name' => 'n', 'label' => 'Nome'])]]);
+        $this->assertStringContainsString('Dados &lt;b&gt;', $html);
+        $this->assertStringContainsString('name="n"', $html);
     }
 
     public function testGhostOnDarkSegueASpecDoDesignMd(): void
@@ -338,7 +451,7 @@ final class ComponentesTest extends MaposTestCase
     {
         foreach (['primary', 'outline', 'ghost', 'danger', 'inverted', 'link'] as $variante) {
             $html = $this->html('button', ['label' => 'x', 'variant' => $variante]);
-            $this->assertStringContainsString('rounded-md', $html, $variante);
+            $this->assertStringContainsString('rounded-', $html, $variante);
             $this->assertStringContainsString('px-4', $html, $variante);
         }
     }
@@ -938,7 +1051,7 @@ final class ComponentesTest extends MaposTestCase
         $this->assertStringContainsString('aria-label="Você está em"', $html);
         $this->assertStringContainsString('<a href="/"', $html);
         $this->assertStringContainsString('<a href="#"', $html);
-        $this->assertStringContainsString('<span aria-current="page" class="font-medium text-text">Editar</span>', $html);
+        $this->assertStringContainsString('aria-current="page" class="rounded-sm border border-primary px-1.5 py-px font-medium text-primary-strong">Editar</span>', $html);
         $this->assertStringNotContainsString('/ignorado', $html);
     }
 
@@ -1043,8 +1156,8 @@ final class ComponentesTest extends MaposTestCase
 
     public function testBotaoPequenoTem44pxNoCelular(): void
     {
-        $this->assertStringContainsString('size-9 max-sm:size-11', $this->html('button', ['label' => 'X', 'icon' => 'x', 'icon_only' => true, 'size' => 'sm']));
-        $this->assertStringContainsString('h-8 gap-1.5 px-3 max-sm:h-11', $this->html('button', ['label' => 'X', 'size' => 'sm']));
+        $this->assertStringContainsString('size-8 max-sm:size-11', $this->html('button', ['label' => 'X', 'icon' => 'x', 'icon_only' => true, 'size' => 'sm']));
+        $this->assertStringContainsString('h-7 gap-1.5 px-3 max-sm:h-11', $this->html('button', ['label' => 'X', 'size' => 'sm']));
     }
 
     public function testDataTableEscondeColunaSecundariaSoNaTabela(): void

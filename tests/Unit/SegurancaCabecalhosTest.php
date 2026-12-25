@@ -33,8 +33,13 @@ final class SegurancaCabecalhosTest extends MaposTestCase
         $this->assertSame('SAMEORIGIN', $h['X-Frame-Options']);
         $this->assertSame('nosniff', $h['X-Content-Type-Options']);
         $this->assertSame('strict-origin-when-cross-origin', $h['Referrer-Policy']);
-        $this->assertStringContainsString('camera=()', $h['Permissions-Policy']);
-        $this->assertStringContainsString('geolocation=()', $h['Permissions-Policy']);
+        // Ponto, biometria, check-in e leitor usam câmera e localização: só a própria origem.
+        $this->assertStringContainsString('camera=(self)', $h['Permissions-Policy']);
+        $this->assertStringContainsString('geolocation=(self)', $h['Permissions-Policy']);
+        foreach (['microphone', 'payment', 'usb', 'accelerometer', 'gyroscope', 'magnetometer'] as $recurso) {
+            $this->assertStringContainsString($recurso . '=()', $h['Permissions-Policy'], $recurso . ' continua negado.');
+        }
+        $this->assertStringNotContainsString('*', $h['Permissions-Policy']);
         $this->assertArrayHasKey('Content-Security-Policy', $h, 'Padrão da v5: CSP em enforce (#2878).');
         $this->assertArrayNotHasKey('Content-Security-Policy-Report-Only', $h);
     }

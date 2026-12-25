@@ -292,7 +292,7 @@ final class VendasTelaTest extends MaposTestCase
     {
         $html = $this->renderizar('vendas/visualizar', $this->dadosDaTela('aberta'));
 
-        $this->assertStringContainsString('Venda #9', $html);
+        $this->assertStringContainsString('Dados da venda Nº 9', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringNotContainsString('<script', $html, 'Nenhum script inline.');
         $this->assertStringNotContainsString(' onclick', $html);
@@ -309,7 +309,7 @@ final class VendasTelaTest extends MaposTestCase
         $this->assertStringContainsString('data-valor-id="1"', $html);
         $this->assertStringContainsString('name="idVendas"', $html);
         $this->assertStringNotContainsString('name="idOs"', $html);
-        foreach (['data-os-parte="totais"', 'data-os-parte="produtos"', 'data-os-parte="desconto"', 'data-os-parte="pix"'] as $parte) {
+        foreach (['data-os-parte="totais"', 'data-os-parte="produtos"', 'data-os-parte="desconto"', 'data-os-parte="pix"', 'data-os-parte="faturaraviso"', 'data-os-parte="faturarbotao"'] as $parte) {
             $this->assertStringContainsString($parte, $html);
         }
 
@@ -331,7 +331,7 @@ final class VendasTelaTest extends MaposTestCase
     public function testTrechosDosEndpointsRenderizamSozinhos(): void
     {
         $dados = $this->dadosDaTela('aberta');
-        foreach (['totais', 'desconto', 'pix', 'produtos'] as $parte) {
+        foreach (['totais', 'desconto', 'pix', 'produtos', 'faturaraviso', 'faturarbotao'] as $parte) {
             $this->assertNotSame('', trim($this->renderizar('vendas/partes/' . $parte, $dados)), $parte);
         }
 
@@ -484,7 +484,7 @@ final class VendasTelaTest extends MaposTestCase
         $this->assertSame(200, $status);
         $this->assertTrue($corpo['result']);
         $this->assertStringContainsString('desconto foi removido', $corpo['message']);
-        $this->assertSame(['produtos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'], array_keys($corpo['html']));
         $this->assertSame(0.0, (float) $corpo['totais']['total']);
         $this->assertSame([[1, 3, '+']], $controller->produtos_model->chamadas);
         $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) AS n FROM itens_de_vendas WHERE vendas_id = 1')->row()->n);
@@ -577,7 +577,7 @@ final class VendasTelaTest extends MaposTestCase
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status, (string) json_encode($corpo));
         $this->assertSame('Tela adicionado à venda.', $corpo['message']);
-        $this->assertSame(['produtos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'], array_keys($corpo['html']));
         $this->assertSame([[1, 2, '-']], $controller->produtos_model->chamadas);
         $linha = $this->db->query('SELECT * FROM itens_de_vendas ORDER BY idItens DESC LIMIT 1')->row();
         $this->assertSame(1, (int) $linha->vendas_id, 'A venda vem do idVendas conferido, não de outro campo do POST.');
@@ -654,7 +654,7 @@ final class VendasTelaTest extends MaposTestCase
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status, (string) json_encode($corpo));
         $this->assertSame('Desconto do produto aplicado. O desconto geral da venda foi removido porque o total mudou.', $corpo['message']);
-        $this->assertSame(['produtos', 'totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'], array_keys($corpo['html']));
         $linha = $this->db->query('SELECT * FROM itens_de_vendas WHERE idItens = 1')->row();
         $this->assertSame(270.0, (float) $linha->subTotal);
         $this->assertSame('porcento', $linha->tipo_desconto);
@@ -758,7 +758,7 @@ final class VendasTelaTest extends MaposTestCase
 
         [$status, $corpo] = $this->resposta($controller);
         $this->assertSame(200, $status);
-        $this->assertSame(['totais', 'desconto', 'pix'], array_keys($corpo['html']));
+        $this->assertSame(['totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'], array_keys($corpo['html']));
         $venda = $this->db->query('SELECT * FROM vendas WHERE idVendas = 1')->row();
         $this->assertSame(270.0, (float) $venda->valor_desconto);
         $this->assertSame(10.0, (float) $venda->desconto);

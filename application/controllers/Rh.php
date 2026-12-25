@@ -1044,6 +1044,8 @@ class Rh extends MY_Controller
     /** Monta as linhas + totais da folha da competência em $this->data. */
     private function prepararFolha($competencia)
     {
+        // A view usa rh_calculo mesmo sem nenhum colaborador na folha.
+        $this->load->library('rh_calculo');
         $colaboradores = $this->rh_colaboradores_model->listarAtivosFolha();
         $linhas = [];
         $tot = ['salario' => 0, 'proventos' => 0, 'descontos' => 0, 'liquido' => 0, 'trab' => 0, 'extras' => 0, 'faltas' => 0];

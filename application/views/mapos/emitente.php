@@ -22,7 +22,7 @@
  */
 $erroGeral = $erros['_geral'] ?? null;
 $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5';
 $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 $campo = static fn (string $nome, array $props) => $props + [
     'name' => $nome,
@@ -34,11 +34,13 @@ $checklist = $checklist ?? [];
 $resumo = $resumoChecklist ?? ['prontos' => 0, 'total' => 0];
 $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/emitente') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Emitente</h1>
-        <p class="text-caption text-muted">Os dados da sua empresa nas impressões de OS e vendas, nos e-mails e no PIX.</p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('usuarios/emitente') ?>>
+    <?= component('page-header', [
+        'icon' => 'building',
+        'title' => 'Dados do emitente',
+        'subtitle' => 'Empresa que aparece no cabeçalho das OS, orçamentos, vendas, recibos e notas fiscais.',
+        'actions' => ! empty($configFiscalExiste) ? [component('button', ['label' => 'Configurações fiscais', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('nfe/configuracoes')])] : null,
+    ]) ?>
 
     <?php if ($emitente === null) { ?>
         <?= component('alert', ['variant' => 'info', 'message' => 'Nenhum emitente cadastrado ainda. Preencha os dados para as impressões e o PIX saírem completos.']) ?>
@@ -58,35 +60,31 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
     <form method="post" action="<?= e(site_url('mapos/emitente')) ?>" enctype="multipart/form-data" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-empresa">
-            <h2 id="secao-empresa" class="text-heading-sm text-text">Empresa</h2>
-            <div class="<?= e($grade) ?>">
-                <div class="sm:col-span-2">
-                    <?= component('input', $campo('nome', ['label' => 'Razão social', 'required' => true, 'autocomplete' => 'organization', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe a razão social.']])) ?>
-                </div>
-                <?= component('input', $campo('nome_fantasia', ['label' => 'Nome fantasia', 'help' => 'É o nome que o cliente reconhece. Vai como xFant na NF-e.', 'attrs' => ['maxlength' => 255]])) ?>
-                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <section class="<?= e($caixa) ?>" aria-labelledby="secao-empresa">
+                <h2 id="secao-empresa" class="text-heading-sm font-semibold text-text">Dados da empresa</h2>
+
+                <h3 class="mt-4 mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Identificação</h3>
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="sm:col-span-2"><?= component('input', $campo('nome', ['label' => 'Razão social', 'required' => true, 'autocomplete' => 'organization', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe a razão social.']])) ?></div>
+                    <div class="sm:col-span-2"><?= component('input', $campo('nome_fantasia', ['label' => 'Nome fantasia', 'help' => 'É o nome que o cliente reconhece. Vai como xFant na NF-e.', 'attrs' => ['maxlength' => 255]])) ?></div>
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:col-span-2">
                     <?= component('input', $campo('cnpj', ['label' => 'CNPJ ou CPF', 'required' => true, 'help' => 'Digite 00.000.000/0000-00 para ocultar o CNPJ nos documentos.', 'attrs' => ['data-mascara' => 'documento', 'maxlength' => 45, 'data-msg-vazio' => 'Informe o CNPJ ou CPF.']])) ?>
                     <?= component('button', ['label' => 'Buscar CNPJ', 'icon' => 'search', 'variant' => 'outline', 'class' => 'mt-7', 'attrs' => ['data-buscar-cnpj-emitente' => true, 'title' => 'Preenche os dados da empresa pela Receita']]) ?>
                 </div>
-                <?= component('input', $campo('ie', ['label' => 'Inscrição estadual', 'help' => 'Ou ISENTO, se não for contribuinte de ICMS.', 'attrs' => ['maxlength' => 50]])) ?>
-                <?= component('input', $campo('inscricao_municipal', ['label' => 'Inscrição municipal', 'help' => 'Exigida pela NFS-e na maioria dos municípios.', 'attrs' => ['maxlength' => 20]])) ?>
-                <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20, 'data-msg-vazio' => 'Informe o telefone.']])) ?>
-                <?= component('input', $campo('email', ['label' => 'E-mail', 'type' => 'email', 'required' => true, 'autocomplete' => 'email', 'help' => 'Remetente dos e-mails do sistema.', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe o e-mail.']])) ?>
-            </div>
-        </section>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-endereco">
-            <h2 id="secao-endereco" class="text-heading-sm text-text">Endereço</h2>
-            <p class="mt-0.5 text-caption text-muted">Digite o CEP para preencher o resto.</p>
-            <div class="<?= e($grade) ?>">
-                <?= component('input', $campo('cep', ['label' => 'CEP', 'required' => true, 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9, 'data-msg-vazio' => 'Informe o CEP.']])) ?>
-                <div class="hidden sm:block" aria-hidden="true"></div>
-                <?= component('input', $campo('rua', ['label' => 'Rua', 'required' => true, 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70, 'data-msg-vazio' => 'Informe a rua.']])) ?>
-                <?= component('input', $campo('numero', ['label' => 'Número', 'required' => true, 'attrs' => ['maxlength' => 15, 'data-msg-vazio' => 'Informe o número.']])) ?>
-                <?= component('input', $campo('complemento', ['label' => 'Complemento', 'attrs' => ['maxlength' => 45]])) ?>
-                <?= component('input', $campo('bairro', ['label' => 'Bairro', 'required' => true, 'attrs' => ['maxlength' => 45, 'data-msg-vazio' => 'Informe o bairro.']])) ?>
-                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+                    <?= component('input', $campo('ie', ['label' => 'Inscrição estadual', 'help' => 'Ou ISENTO, se não for contribuinte de ICMS.', 'attrs' => ['maxlength' => 50]])) ?>
+                    <?= component('input', $campo('inscricao_municipal', ['label' => 'Inscrição municipal', 'help' => 'Exigida pela NFS-e na maioria dos municípios.', 'attrs' => ['maxlength' => 20]])) ?>
+                </div>
+
+                <h3 class="mt-6 mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Endereço <span class="text-caption font-normal text-muted">Digite o CEP para preencher o resto.</span></h3>
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <?= component('input', $campo('cep', ['label' => 'CEP', 'required' => true, 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9, 'data-msg-vazio' => 'Informe o CEP.']])) ?>
+                    <div class="sm:col-span-2"><?= component('input', $campo('rua', ['label' => 'Rua', 'required' => true, 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70, 'data-msg-vazio' => 'Informe a rua.']])) ?></div>
+                    <?= component('input', $campo('numero', ['label' => 'Número', 'required' => true, 'attrs' => ['maxlength' => 15, 'data-msg-vazio' => 'Informe o número.']])) ?>
+                    <?= component('input', $campo('complemento', ['label' => 'Complemento', 'attrs' => ['maxlength' => 45]])) ?>
+                    <?= component('input', $campo('bairro', ['label' => 'Bairro', 'required' => true, 'attrs' => ['maxlength' => 45, 'data-msg-vazio' => 'Informe o bairro.']])) ?>
+                    <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4 sm:col-span-2">
                     <?= component('input', $campo('cidade', ['label' => 'Cidade', 'required' => true, 'autocomplete' => 'address-level2', 'attrs' => ['maxlength' => 45, 'data-msg-vazio' => 'Informe a cidade.']])) ?>
                     <?= component('select', [
                         'name' => 'estado',
@@ -99,12 +97,24 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
                         'attrs' => ['data-msg-vazio' => 'Escolha a UF.'],
                     ]) ?>
                 </div>
-            </div>
-        </section>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-logo">
-            <h2 id="secao-logo" class="text-heading-sm text-text">Logo</h2>
-            <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
+                </div>
+
+                <h3 class="mt-6 mb-3 border-b border-border pb-1 text-label-md font-semibold text-text">Contato</h3>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20, 'data-msg-vazio' => 'Informe o telefone.']])) ?>
+                    <?= component('input', $campo('email', ['label' => 'E-mail', 'type' => 'email', 'required' => true, 'autocomplete' => 'email', 'help' => 'Remetente dos e-mails do sistema.', 'attrs' => ['maxlength' => 255, 'data-msg-vazio' => 'Informe o e-mail.']])) ?>
+                </div>
+
+                <div class="mt-6 flex justify-end border-t border-border pt-4">
+                    <?= component('button', ['label' => $emitente === null ? 'Cadastrar emitente' : 'Salvar alterações', 'icon' => 'save', 'type' => 'submit', 'variant' => 'blue', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+                </div>
+            </section>
+
+            <div class="flex min-w-0 flex-col gap-4">
+                <section class="<?= e($caixa) ?>" aria-labelledby="secao-logo">
+                    <h2 id="secao-logo" class="text-heading-sm font-semibold text-text">Logo</h2>
+                    <div class="mt-4 flex flex-col gap-4">
                 <?php if ($logo !== '') { ?>
                     <img src="<?= e($logo) ?>" alt="Logo atual do emitente" class="h-24 w-auto max-w-56 shrink-0 rounded-md border border-border bg-field object-contain p-2">
                 <?php } ?>
@@ -119,8 +129,8 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
                     <?php } ?>
                 </div>
             </div>
-        </section>
 
+                </section>
         <?php if ($checklist !== []) { ?>
             <section class="<?= e($caixa) ?>" aria-labelledby="secao-fiscal">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -144,14 +154,10 @@ $tudoPronto = $resumo['total'] > 0 && $resumo['prontos'] === $resumo['total'];
                         </li>
                     <?php } ?>
                 </ul>
-                <?php if (! empty($configFiscalExiste)) { ?>
-                    <div class="mt-4"><?= component('button', ['label' => 'Configurações fiscais', 'variant' => 'outline', 'size' => 'sm', 'icon' => 'receipt', 'href' => site_url('nfe/configuracoes')]) ?></div>
-                <?php } ?>
             </section>
         <?php } ?>
 
-        <div class="flex justify-end">
-            <?= component('button', ['label' => $emitente === null ? 'Cadastrar emitente' : 'Salvar alterações', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            </div>
         </div>
     </form>
 

@@ -44,22 +44,24 @@ class Arquivos extends MY_Controller
         }
 
         $offset = (int) $this->uri->segment(3);
+        $this->load->helper('cadastros_tabela');
+        // Registros por página escolhidos na barra da tabela; a paginação lê o tamanho da configuração.
+        $porPagina = listagemPorPagina($this->input->get(), (int) $this->data['configuration']['per_page']);
+        $this->data['configuration']['per_page'] = $porPagina;
+        $this->data['por_pagina'] = $porPagina;
         $total = $this->arquivos_model->contar($filtros);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->arquivos_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('arquivos/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['results'] = $this->arquivos_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('arquivos/gerenciar'), $total, $offset, null, $filtros + listagemPorPaginaNaUrl($this->input->get()));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aArquivo'),
             'editar' => $this->permite('eArquivo'),
             'excluir' => $this->permite('dArquivo'),
         ];
 
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Novo arquivo', 'icon' => 'plus', 'href' => site_url('arquivos/adicionar')];
-        }
-
+        
         $this->data['view'] = 'arquivos/arquivos';
 
         return $this->layout();

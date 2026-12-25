@@ -89,8 +89,8 @@ if ($tipoServico !== '') {
         $tipoServico = tipo_servico_rotulo($tipoServico);
     }
 }
-$cartao = 'rounded-xl border border-border bg-surface p-4';
-$h3 = 'text-heading-sm text-text';
+$cartao = 'rounded-xl border border-border bg-surface p-4 shadow-elev-1';
+$h3 = 'border-b-2 border-border pb-2 text-base font-bold text-text';
 $h4 = 'mt-3 text-label-md text-text';
 $linha = 'flex items-baseline justify-between gap-3 border-b border-border py-2 text-body-md last:border-b-0';
 $podeAtender = empty($somente_leitura);
@@ -141,14 +141,14 @@ $dados = [
         <h2 class="inline-flex items-center gap-2 font-display text-heading-md text-text"><?= icon('user', ['class' => 'size-5']) ?><?= e($cliente->nomeCliente) ?></h2>
         <p class="flex items-start gap-2 text-body-md text-muted"><?= icon('map-pin', ['class' => 'mt-0.5 size-5']) ?><span><?= e($enderecoStr !== '' ? $enderecoStr : 'Endereço não informado') ?></span></p>
         <?php if ($fone) { ?><p class="flex items-center gap-2 text-body-md text-muted"><?= icon('phone', ['class' => 'size-5']) ?><?= e($fone) ?></p><?php } ?>
-        <div class="flex flex-wrap gap-2 pt-1">
+        <div class="grid grid-cols-2 gap-2 pt-1">
             <?php if ($mapUrl) { ?>
-                <?= component('button', ['label' => 'Ir até lá (Google Maps)', 'icon' => 'navigation', 'variant' => 'outline', 'href' => $mapUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-                <?= component('button', ['label' => 'Ir até lá (Waze)', 'icon' => 'navigation', 'variant' => 'outline', 'href' => $wazeUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Ir até lá (Google Maps)', 'icon' => 'navigation', 'variant' => 'blue', 'size' => 'xl', 'block' => true, 'href' => $mapUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
+                <?= component('button', ['label' => 'Ir até lá (Waze)', 'icon' => 'navigation', 'variant' => 'blue', 'size' => 'xl', 'block' => true, 'href' => $wazeUrl, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
             <?php } ?>
             <?php if ($foneTel) { ?>
-                <?= component('button', ['label' => 'Ligar', 'icon' => 'phone', 'variant' => 'outline', 'href' => 'tel:' . $foneTel]) ?>
-                <?php if ($wa) { ?><?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'https://wa.me/' . $wa, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?><?php } ?>
+                <?= component('button', ['label' => 'Ligar', 'icon' => 'phone', 'variant' => 'success', 'size' => 'xl', 'block' => true, 'href' => 'tel:' . $foneTel]) ?>
+                <?php if ($wa) { ?><?= component('button', ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'success', 'size' => 'xl', 'block' => true, 'href' => 'https://wa.me/' . $wa, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?><?php } ?>
             <?php } ?>
         </div>
     </section>
@@ -201,7 +201,7 @@ $dados = [
                 <?php foreach ($historico_cliente as $h) {
                     $dh = trim(strip_tags((string) $h->defeito)); ?>
                     <li class="border-b border-border py-2 text-body-md last:border-b-0">
-                        <b>OS #<?= e(sprintf('%04d', $h->idOs)) ?></b> &middot; <?= e(! empty($h->dataInicial) ? date('d/m/Y', strtotime($h->dataInicial)) : '--') ?> &middot; <?= e($statusSimples($h->status)) ?>
+                        <b>OS #<?= e(sprintf('%04d', $h->idOs)) ?></b> &middot; <?= e(dataBr($h->dataInicial) ?: '--') ?> &middot; <?= e($statusSimples($h->status)) ?>
                         <?php if ($dh !== '') { ?><span class="block text-caption text-muted"><?= e(mb_strlen($dh) > 90 ? mb_substr($dh, 0, 90) . '…' : $dh) ?></span><?php } ?>
                     </li>
                 <?php } ?>
@@ -214,7 +214,7 @@ $dados = [
         <dl class="mt-2">
             <div class="<?= e($linha) ?>"><dt class="text-muted">Número</dt><dd>#<?= e(sprintf('%04d', $os->idOs)) ?></dd></div>
             <?php if (! empty($os->chamado_id)) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Chamado</dt><dd><?= e($os->chamado_id) ?></dd></div><?php } ?>
-            <div class="<?= e($linha) ?>"><dt class="text-muted">Data</dt><dd><?= e(date('d/m/Y', strtotime($os->dataInicial))) ?></dd></div>
+            <div class="<?= e($linha) ?>"><dt class="text-muted">Data</dt><dd><?= e(dataBr($os->dataInicial) ?: '--') ?></dd></div>
             <div class="<?= e($linha) ?>"><dt class="text-muted">Garantia</dt><dd><?= e(formatar_garantia($os->garantia, 'N/A')) ?></dd></div>
             <?php if ($checkin_ativo) { ?><div class="<?= e($linha) ?>"><dt class="text-muted">Chegada</dt><dd><?= e(date('d/m/Y \à\s H:i', strtotime($checkin_ativo->data_entrada))) ?></dd></div><?php } ?>
         </dl>
@@ -306,19 +306,19 @@ foreach ($assinaturas as $a) {
 
     <?php if ($tem_acao_barra) { ?>
         <div class="h-16" aria-hidden="true"></div>
-        <div class="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-surface px-4 py-3 lg:bottom-0"<?= $assistente_ativo ? ' hidden' : '' ?>>
+        <div class="fixed inset-x-0 bottom-16 z-30 bg-surface px-4 py-3 shadow-elev-2"<?= $assistente_ativo ? ' hidden' : '' ?>>
             <div class="mx-auto flex max-w-3xl flex-col gap-2 sm:flex-row lg:max-w-5xl">
                 <?php if ($pode_iniciar) { ?>
-                    <?= component('button', ['label' => 'Cheguei no local', 'icon' => 'check', 'size' => 'lg', 'id' => 'btn-iniciar-atendimento', 'class' => 'flex-1' . ($checkin_ativo ? '' : '')]) ?>
+                    <?= component('button', ['label' => 'Cheguei no local', 'icon' => 'check', 'variant' => 'success', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-iniciar-atendimento']]) ?>
                 <?php } ?>
                 <?php if ($mostrar_nao_realizado) { ?>
-                    <?= component('button', ['label' => 'Não deu para fazer', 'icon' => 'x', 'size' => 'lg', 'variant' => 'outline', 'id' => 'btn-nao-realizado-bar', 'class' => 'flex-1']) ?>
+                    <?= component('button', ['label' => 'Não deu para fazer', 'icon' => 'x', 'variant' => 'orange', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-nao-realizado-bar']]) ?>
                 <?php } ?>
                 <?php if ($permissao_fotos) { ?>
-                    <?= component('button', ['label' => 'Foto do serviço', 'icon' => 'camera', 'size' => 'lg', 'variant' => 'outline', 'id' => 'btn-foto-servico', 'class' => 'flex-1']) ?>
+                    <?= component('button', ['label' => 'Foto do serviço', 'icon' => 'camera', 'variant' => 'outline', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-foto-servico']]) ?>
                 <?php } ?>
                 <?php if ($permissao_checkout) { ?>
-                    <?= component('button', ['label' => 'Concluir atendimento', 'icon' => 'circle-check', 'size' => 'lg', 'id' => 'btn-finalizar-atendimento', 'class' => 'flex-1']) ?>
+                    <?= component('button', ['label' => 'Concluir atendimento', 'icon' => 'circle-check', 'variant' => 'teal', 'size' => 'xl', 'block' => true, 'attrs' => ['id' => 'btn-finalizar-atendimento']]) ?>
                 <?php } ?>
             </div>
         </div>
@@ -332,7 +332,7 @@ foreach ($assinaturas as $a) {
     </dialog>
 
     <?php if ($mostrar_nao_realizado) { ?>
-        <dialog id="naoRealizadoModal" <?= js_module('componentes/modal') ?> aria-labelledby="nr-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-overlay backdrop:bg-backdrop">
+        <dialog id="naoRealizadoModal" <?= js_module('componentes/modal') ?> aria-labelledby="nr-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface shadow-elev-1 p-0 text-text shadow-overlay backdrop:bg-backdrop">
             <div class="flex flex-col gap-3 p-4">
                 <h2 id="nr-titulo" class="text-heading-sm">Não deu para fazer o serviço</h2>
                 <p class="text-caption text-muted">Conte o motivo. A OS fica em espera para ser reagendada depois.</p>
@@ -347,7 +347,7 @@ foreach ($assinaturas as $a) {
     <?php } ?>
 
     <?php if (! empty($nr_pendente)) { ?>
-        <dialog id="reagendarModal" <?= js_module('componentes/modal') ?> aria-labelledby="reag-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-overlay backdrop:bg-backdrop">
+        <dialog id="reagendarModal" <?= js_module('componentes/modal') ?> aria-labelledby="reag-titulo" class="m-auto w-[calc(100%-1rem)] max-w-lg rounded-xl border border-border bg-surface shadow-elev-1 p-0 text-text shadow-overlay backdrop:bg-backdrop">
             <div class="flex flex-col gap-3 p-4">
                 <h2 id="reag-titulo" class="text-heading-sm">Reagendar OS</h2>
                 <p class="text-caption text-muted">Escolha a nova data. A OS volta para a sua agenda como "Aberto".</p>

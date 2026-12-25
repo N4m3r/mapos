@@ -24,11 +24,8 @@ $slas = $slas ?? [];
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($o ? 'Editar contrato' : 'Novo contrato') ?></h1>
-        <p class="text-caption text-muted">Preencha a identificação, o valor, a vigência e o SLA por prioridade.</p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <?= component('page-header', ['icon' => 'file-text', 'title' => ($o ? 'Editar contrato' : 'Novo contrato'), 'subtitle' => 'Preencha a identificação, o valor, a vigência e o SLA por prioridade.']) ?>
 
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <?= componenteConteudo(obraCampoCsrf()) ?>

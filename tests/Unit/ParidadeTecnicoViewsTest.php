@@ -38,14 +38,24 @@ final class ParidadeTecnicoViewsTest extends TestCase
                 $this->load = $this;
             }
 
-            public function view(string $nome)
+            private int $nivel = 0;
+
+            public function view(string $nome, array $dados = [])
             {
                 $arquivo = APPPATH . 'views/' . $nome . '.php';
-                extract($this->variaveis);
+                extract(array_merge($this->variaveis, $dados));
                 ob_start();
+                ++$this->nivel;
                 include $arquivo;
+                --$this->nivel;
+                $saida = (string) ob_get_clean();
+                if ($this->nivel > 0) {
+                    echo $saida;
 
-                return (string) ob_get_clean();
+                    return null;
+                }
+
+                return $saida;
             }
         };
 

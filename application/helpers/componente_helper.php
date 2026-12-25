@@ -83,13 +83,16 @@ if (! function_exists('componenteEspecificacoes')) {
                     'href' => null,
                     'icon' => null,
                     'icon_only' => false,
+                    'tone' => null,
+                    'block' => false,
                     'disabled' => false,
                     'name' => null,
                     'value' => null,
                 ],
                 'opcoes' => [
-                    'variant' => ['primary', 'outline', 'ghost', 'danger', 'inverted', 'ghost-on-dark', 'link'],
-                    'size' => ['sm', 'md', 'lg'],
+                    'variant' => ['primary', 'outline', 'ghost', 'danger', 'inverted', 'ghost-on-dark', 'link', 'success', 'teal', 'orange', 'blue', 'dark', 'red', 'info', 'warning'],
+                    'tone' => ['view', 'edit', 'delete', 'print', 'whatsapp', 'more'],
+                    'size' => ['sm', 'md', 'lg', 'xl'],
                     'type' => ['button', 'submit', 'reset'],
                 ],
                 'formatos' => ['icon' => COMPONENTE_ICONE],
@@ -107,8 +110,10 @@ if (! function_exists('componenteEspecificacoes')) {
                     'readonly' => false,
                     'autocomplete' => null,
                     'hide_label' => false,
+                    'label_pos' => 'top',
                 ],
                 'opcoes' => [
+                    'label_pos' => ['top', 'left'],
                     'type' => ['text', 'email', 'password', 'number', 'date', 'datetime-local', 'time', 'tel', 'url', 'search', 'month', 'file'],
                 ],
             ],
@@ -124,7 +129,9 @@ if (! function_exists('componenteEspecificacoes')) {
                     'required' => false,
                     'disabled' => false,
                     'hide_label' => false,
+                    'label_pos' => 'top',
                 ],
+                'opcoes' => ['label_pos' => ['top', 'left']],
             ],
             'textarea' => [
                 'obrigatorias' => ['name', 'label'],
@@ -138,7 +145,9 @@ if (! function_exists('componenteEspecificacoes')) {
                     'disabled' => false,
                     'readonly' => false,
                     'hide_label' => false,
+                    'label_pos' => 'top',
                 ],
+                'opcoes' => ['label_pos' => ['top', 'left']],
             ],
             'card' => [
                 'obrigatorias' => [],
@@ -149,7 +158,35 @@ if (! function_exists('componenteEspecificacoes')) {
                     'footer' => null,
                     'actions' => null,
                     'padded' => true,
+                    'icon' => null,
                 ],
+                'formatos' => ['icon' => COMPONENTE_ICONE],
+            ],
+            'stepper' => [
+                'obrigatorias' => ['steps'],
+                'padrao' => [
+                    'label' => 'Andamento',
+                ],
+            ],
+            'form-section' => [
+                'obrigatorias' => ['title'],
+                'padrao' => [
+                    'icon' => null,
+                    'subtitle' => null,
+                    'body' => null,
+                    'actions' => null,
+                ],
+                'formatos' => ['icon' => COMPONENTE_ICONE],
+            ],
+            'page-header' => [
+                'obrigatorias' => ['title'],
+                'padrao' => [
+                    'subtitle' => null,
+                    'icon' => null,
+                    'actions' => null,
+                    'badge' => null,
+                ],
+                'formatos' => ['icon' => COMPONENTE_ICONE],
             ],
             'data-table' => [
                 'obrigatorias' => ['columns'],
@@ -159,6 +196,7 @@ if (! function_exists('componenteEspecificacoes')) {
                     'caption' => null,
                     'striped' => false,
                     'dense' => false,
+                    'toolbar' => null,
                 ],
             ],
             'modal' => [
@@ -234,6 +272,7 @@ if (! function_exists('componenteEspecificacoes')) {
                     'sensitive' => false,
                     'trend' => null,
                     'spark' => null,
+                    'flat' => false,
                 ],
                 'formatos' => ['icon' => COMPONENTE_ICONE],
             ],
@@ -245,7 +284,9 @@ if (! function_exists('componenteEspecificacoes')) {
                 'obrigatorias' => ['items'],
                 'padrao' => [
                     'label' => 'Seções da página',
+                    'variant' => 'underline',
                 ],
+                'opcoes' => ['variant' => ['underline', 'pills']],
             ],
             'checkbox' => [
                 'obrigatorias' => ['name', 'label'],
@@ -345,6 +386,10 @@ if (! function_exists('component')) {
         $props += $padrao;
 
         foreach ($spec['opcoes'] ?? [] as $prop => $opcoes) {
+            if ($props[$prop] === null && array_key_exists($prop, $padrao) && $padrao[$prop] === null) {
+                continue; // prop opcional sem valor
+            }
+
             if (! in_array($props[$prop], $opcoes, true)) {
                 $valor = is_scalar($props[$prop]) ? (string) $props[$prop] : gettype($props[$prop]);
 
@@ -498,6 +543,47 @@ if (! function_exists('componenteClasses')) {
         $lista = preg_split('/\s+/', implode(' ', $classes), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return implode(' ', array_values(array_unique($lista)));
+    }
+}
+
+if (! function_exists('componenteCapturaInicio')) {
+    /**
+     * Começa a capturar o markup de um trecho de view para passá-lo como slot de
+     * um componente (ex.: o `body` de um `form-section`). Fecha com
+     * componenteCapturaFim().
+     *
+     * É a única forma aceita de transformar markup de view em HtmlSeguro: o trecho
+     * é código da própria view, escrito com `e()` em todo valor dinâmico (o
+     * scripts/check-escape.php do CI reprova saída sem escape nas views). Nunca
+     * monte um HtmlSeguro com texto vindo do usuário ou do banco.
+     */
+    function componenteCapturaInicio(): void
+    {
+        ob_start();
+    }
+}
+
+if (! function_exists('componenteCapturaFim')) {
+    /** Termina componenteCapturaInicio() e devolve o markup capturado como slot de componente. */
+    function componenteCapturaFim(): HtmlSeguro
+    {
+        return new HtmlSeguro((string) ob_get_clean());
+    }
+}
+
+if (! function_exists('componenteView')) {
+    /**
+     * Markup de outra view própria (ex.: `os/partes/notas-fiscais`) como slot de
+     * componente. Mesma regra de componenteCapturaInicio(): só views do projeto,
+     * com valores escapados com `e()`.
+     *
+     * @param  array<string, mixed>  $dados
+     */
+    function componenteView(string $view, array $dados = []): HtmlSeguro
+    {
+        $ci = &get_instance();
+
+        return new HtmlSeguro((string) $ci->load->view($view, $dados, true));
     }
 }
 

@@ -33,7 +33,6 @@ class Agenda extends MY_Controller
         $this->data['disponivel'] = $this->db->field_exists('data_agendamento', 'os');
         $this->data['semData'] = $this->data['disponivel'] ? $this->osSemData() : [];
         $this->data['view'] = 'agenda/agenda';
-        $this->data['topbar_acao'] = ['label' => 'Atribuir / agendar OS', 'icon' => 'plus', 'href' => site_url('os/atribuir')];
 
         return $this->layout();
     }

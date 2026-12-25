@@ -20,17 +20,13 @@ $dados = array_filter([
 ], static fn ($valor) => trim($valor) !== '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <div>
-        <?= component('button', ['label' => 'Termos de garantia', 'icon' => 'chevron-left', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('garantias'), 'class' => '-ml-3']) ?>
-    </div>
-
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0">
-            <h1 class="font-display text-heading-xl [overflow-wrap:anywhere] text-text"><?= e($nome) ?></h1>
-            <p class="text-caption text-muted">Termo de garantia</p>
-        </div>
-        <?= component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'outline', 'href' => site_url('garantias/imprimir/' . (int) $result->idGarantias), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'shield-check', 'title' => $nome, 'subtitle' => 'Termo de garantia',
+            'actions' => [component('button', ['label' => 'Imprimir', 'icon' => 'printer', 'href' => site_url('garantias/imprimir/' . (int) $result->idGarantias), 'variant' => 'dark', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]),
+                ...($pode['editar'] ? [component('button', ['label' => 'Editar', 'icon' => 'pencil', 'href' => site_url('garantias/editar/' . (int) $result->idGarantias), 'variant' => 'success'])] : []),
+                component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'href' => site_url('garantias'), 'variant' => 'orange']),
+            ]]) ?>
+    </section>
 
     <?php if (empty($emitente)) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => [
@@ -45,7 +41,7 @@ $dados = array_filter([
             <div class="min-w-0 flex-1 text-body-md text-text">
                 <p class="font-display text-heading-sm [overflow-wrap:anywhere]"><?= e($emitente->nome) ?></p>
                 <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->cnpj) ?></p>
-                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->rua . ', nº:' . $emitente->numero . ', ' . $emitente->bairro . ' - ' . $emitente->cidade . ' - ' . $emitente->uf) ?></p>
+                <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e(implode(' - ', array_filter([implode(', ', array_filter([$emitente->rua, $emitente->numero ? 'nº:' . $emitente->numero : '', $emitente->bairro])), $emitente->cidade, $emitente->uf]))) ?></p>
                 <p class="text-caption text-muted [overflow-wrap:anywhere]"><?= e($emitente->email . ' - Fone: ' . $emitente->telefone) ?></p>
             </div>
         </section>

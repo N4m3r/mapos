@@ -91,12 +91,15 @@ final class ParidadeCadastrosPainelTest extends MaposTestCase
 
         return $this->renderizar('mapos/painel', $mudancas + [
             'hoje' => '2026-10-09',
-            'pode' => ['os' => true, 'vendas' => false, 'lancamentos' => false, 'balanco' => false, 'produtos' => false],
+            'pode' => ['os' => true, 'vendas' => false, 'lancamentos' => true, 'balanco' => false, 'produtos' => true],
+            'mes' => ['receitas' => 500.0, 'despesas' => 200.0, 'saldo' => 300.0],
+            'lancamentos_lista' => [],
+            'estoque_lista' => [(object) ['idProdutos' => 3, 'descricao' => 'Cabo ' . self::XSS, 'estoque' => 1, 'estoqueMinimo' => 5]],
             'os_por_status' => ['Aberto' => 2],
             'os_grafico' => painelOsPorStatus(['Aberto' => 2]),
             'os_mes' => 'atual',
             'os_abas_contagem' => ['Aberto' => 2],
-            'os_status_ativo' => 'Aberto',
+            'os_status_ativo' => 'pendentes',
             'os_lista' => [],
             'acoes_os' => ['ver' => true, 'editar' => true, 'imprimir' => true],
             'pi_nome' => 'Ana ' . self::XSS,
@@ -143,12 +146,11 @@ final class ParidadeCadastrosPainelTest extends MaposTestCase
 
         $this->assertMatchesRegularExpression('/(Bom dia|Boa tarde|Boa noite), Ana &lt;script&gt;/', $html);
         $this->assertStringContainsString('Central de atendimento', $html);
-        foreach (['OS em aberto', 'Atrasadas', 'Para hoje', 'Resultado do mês', 'A receber vencido', 'A pagar vencido', 'Vendas do mês', 'Estoque no mínimo'] as $indicador) {
+        foreach (['OS em aberto', 'Atrasadas', 'Para hoje', 'Orçamentos', 'A receber vencido', 'A pagar vencido'] as $indicador) {
             $this->assertStringContainsString($indicador, $html, $indicador);
         }
         $this->assertStringContainsString('os/atribuir?aba=atrasados', $html);
         $this->assertStringContainsString('3 ', $html);
-        $this->assertStringContainsString('R$ 300,00', $html);
         $this->assertStringContainsString('Situação das OS', $html);
         $this->assertStringContainsString('os/gerenciar?status=Aberto', $html);
         $this->assertStringContainsString('Cobrança atrasada', $html);

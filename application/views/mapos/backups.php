@@ -16,13 +16,7 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Backups do banco de dados</h1>
-            <p class="text-caption text-muted">Cópias de segurança do banco. Baixe um arquivo ou gere um backup agora.</p>
-        </div>
-        <?= component('button', ['label' => 'Fazer backup agora', 'icon' => 'download', 'variant' => 'outline', 'href' => site_url('mapos/backup')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'archive', 'title' => 'Backups do banco de dados', 'subtitle' => 'Cópias de segurança do banco. Baixe um arquivo ou gere um backup agora.', 'actions' => [component('button', ['label' => 'Fazer backup agora', 'icon' => 'download', 'variant' => 'success', 'href' => site_url('mapos/backup')])]]) ?>
 
     <?= component('alert', ['variant' => 'info', 'message' => [
         'Os backups automáticos são gerados pelo comando ',

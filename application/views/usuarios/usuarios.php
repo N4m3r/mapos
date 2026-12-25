@@ -49,26 +49,26 @@ $colunas = [
             $min > 0 ? component('pill-status', ['label' => 'Bloqueado ' . $min . ' min', 'variant' => 'warning']) : '',
         ];
     }],
-    ['label' => 'Senha', 'nowrap' => true, 'hide_until' => 'xl', 'render' => function ($u) use ($variantesForca) {
+    ['label' => 'Senha', 'nowrap' => true, 'hide_until' => '2xl', 'render' => function ($u) use ($variantesForca) {
         [$texto, $classe] = senha_forca_rotulo($u->senha_forca ?? null);
 
         return component('pill-status', ['label' => $texto, 'variant' => $variantesForca[$classe] ?? 'neutral']);
     }],
     ['label' => 'Último acesso', 'nowrap' => true, 'hide_until' => 'lg', 'render' => fn ($u) => dataBr($u->ultimo_acesso ?? null) ?: 'Nunca'],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($u) use ($logado, $minutosDeBloqueio) {
+    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'fixa' => true, 'render' => function ($u) use ($logado, $minutosDeBloqueio) {
         $acoes = [];
         if ($minutosDeBloqueio($u) > 0) {
-            $acoes[] = component('button', ['label' => 'Liberar acesso de ' . $u->nome, 'icon' => 'key-round', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Liberar acesso de ' . $u->nome, 'icon' => 'key-round', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'liberar-usuario',
                 'data-valor-id' => (string) $u->idUsuarios,
                 'data-valor-nome' => (string) $u->nome,
             ]]);
         }
         if (usuarioPodeSerEditadoPor((int) $u->idUsuarios, $logado) === null) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $u->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios)]);
+            $acoes[] = component('button', ['label' => 'Editar ' . $u->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('usuarios/editar/' . (int) $u->idUsuarios)]);
         }
         if (usuarioPodeSerRemovido((int) $u->idUsuarios, $logado) === null) {
-            $acoes[] = component('button', ['label' => 'Excluir ' . $u->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Excluir ' . $u->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'excluir-usuario',
                 'data-valor-id' => (string) $u->idUsuarios,
                 'data-valor-nome' => (string) $u->nome,
@@ -82,23 +82,19 @@ $colunas = [
 $resumo = ($total === 1 ? '1 usuário' : number_format($total, 0, ',', '.') . ' usuários') . ($temFiltro ? ($total === 1 ? ' encontrado' : ' encontrados') . ' com os filtros' : '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Usuários</h1>
-            <p class="text-caption text-muted">Quem acessa o sistema, com o perfil, a situação e a validade de cada conta.</p>
-            <p class="text-caption text-muted" aria-live="polite"><?= e($resumo) ?></p>
-        </div>
-        <?php if (!empty($pode_perfis)) { ?>
-            <?= component('button', ['label' => 'Perfis', 'icon' => 'key-round', 'variant' => 'outline', 'href' => site_url('permissoes')]) ?>
-        <?php } ?>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'users', 'title' => 'Usuários', 'subtitle' => 'Quem acessa o sistema, com o perfil, a situação e a validade de cada conta. ' . $resumo,
+            'actions' => [...(! empty($pode_perfis) ? [component('button', ['label' => 'Perfis', 'icon' => 'key-round', 'href' => site_url('permissoes'), 'variant' => 'dark'])] : []),
+            component('button', ['label' => 'Usuário', 'icon' => 'plus', 'href' => site_url('usuarios/adicionar'), 'variant' => 'success'])
+            ]]) ?>
 
-    <form method="get" action="<?= e(site_url('usuarios')) ?>" role="search" aria-label="Filtrar usuários" class="grid items-end gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_12rem_auto]">
+    <form method="get" action="<?= e(site_url('usuarios')) ?>" role="search" aria-label="Filtrar usuários" class="mb-4 grid items-end gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem_auto]">
+        <?php if (($por_pagina ?? 10) !== 10) { ?><input type="hidden" name="por_pagina" value="<?= e((string) $por_pagina) ?>"><?php } ?>
         <?= component('input', ['name' => 'pesquisa', 'label' => 'Buscar', 'type' => 'search', 'value' => $filtros['pesquisa'] ?? null, 'placeholder' => 'Nome, e-mail, CPF ou telefone', 'attrs' => ['maxlength' => 100]]) ?>
         <?= component('select', ['name' => 'perfil', 'label' => 'Perfil', 'placeholder' => 'Todos', 'options' => $opcoesPerfil, 'selected' => $filtros['perfil'] ?? null]) ?>
         <?= component('select', ['name' => 'situacao', 'label' => 'Situação', 'placeholder' => 'Todas', 'options' => ['ativo' => 'Ativos', 'inativo' => 'Inativos'], 'selected' => $filtros['situacao'] ?? null]) ?>
         <div class="flex gap-2">
-            <?= component('button', ['label' => 'Filtrar', 'icon' => 'search', 'variant' => 'outline', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Buscar', 'icon' => 'search', 'variant' => 'orange', 'type' => 'submit']) ?>
             <?php if ($temFiltro) { ?>
                 <?= component('button', ['label' => 'Limpar', 'icon' => 'x', 'variant' => 'ghost', 'href' => site_url('usuarios')]) ?>
             <?php } ?>
@@ -123,9 +119,17 @@ $resumo = ($total === 1 ? '1 usuário' : number_format($total, 0, ',', '.') . ' 
                 'icon' => 'users',
                 'class' => 'border-0',
             ]),
+        'toolbar' => [
+            'action' => site_url('usuarios'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
 
     <?= component('pagination', $paginacao) ?>
+    </section>
 </div>
 
 <form id="form-excluir-usuario" method="post" action="<?= e(site_url('usuarios/excluir') . listagemQuery($filtros)) ?>" hidden>

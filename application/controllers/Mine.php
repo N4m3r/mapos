@@ -362,8 +362,9 @@ class Mine extends CI_Controller
         $total = $this->Conecte_model->count('os', $permitidos, $filtros);
 
         return $this->tela('conecte/os', 'os', [
-            'results' => $this->Conecte_model->getOs('os', '*', '', self::POR_PAGINA, $offset, '', '', $permitidos, $filtros),
+            'results' => $this->Conecte_model->getOs('os', '*', '', $this->porPagina(), $offset, '', '', $permitidos, $filtros),
             'total' => $total,
+            'por_pagina' => $this->porPagina(),
             'paginacao' => $this->paginacao(site_url('mine/os'), $total, $offset, $filtros),
             'filtros' => $filtros,
             'clientesFiltro' => $this->Conecte_model->getClientesByIds($permitidos),
@@ -527,8 +528,9 @@ class Mine extends CI_Controller
         $total = $this->Conecte_model->count('vendas', $permitidos, $filtros);
 
         return $this->tela('conecte/compras', 'compras', [
-            'results' => $this->Conecte_model->getCompras('vendas', '*', '', self::POR_PAGINA, $offset, '', '', $permitidos, $filtros),
+            'results' => $this->Conecte_model->getCompras('vendas', '*', '', $this->porPagina(), $offset, '', '', $permitidos, $filtros),
             'total' => $total,
+            'por_pagina' => $this->porPagina(),
             'paginacao' => $this->paginacao(site_url('mine/compras'), $total, $offset, $filtros),
             'filtros' => $filtros,
             'clientesFiltro' => $this->Conecte_model->getClientesByIds($permitidos),
@@ -593,8 +595,9 @@ class Mine extends CI_Controller
         $this->load->config('payment_gateways');
 
         return $this->tela('conecte/cobrancas', 'cobrancas', [
-            'results' => $this->Conecte_model->getCobrancas('cobrancas', '*', '', self::POR_PAGINA, $offset, '', '', $permitidos, $filtros),
+            'results' => $this->Conecte_model->getCobrancas('cobrancas', '*', '', $this->porPagina(), $offset, '', '', $permitidos, $filtros),
             'total' => $total,
+            'por_pagina' => $this->porPagina(),
             'paginacao' => $this->paginacao(site_url('mine/cobrancas'), $total, $offset, $filtros),
             'filtros' => $filtros,
             'clientesFiltro' => $this->Conecte_model->getClientesByIds($permitidos),
@@ -1211,7 +1214,7 @@ class Mine extends CI_Controller
     /** Ação principal das telas de OS: abrir uma nova (topo da moldura). */
     private function acaoAbrirOs(): array
     {
-        return ['label' => 'Abrir OS', 'icon' => 'plus', 'href' => site_url('mine/adicionarOs')];
+        return ['label' => 'Adicionar', 'icon' => 'plus', 'variant' => 'success', 'href' => site_url('mine/adicionarOs')];
     }
 
     /**
@@ -1240,16 +1243,24 @@ class Mine extends CI_Controller
         ]);
     }
 
+    /** "Mostrar N registros" da barra da tabela: só os tamanhos permitidos. */
+    private function porPagina(): int
+    {
+        $pedido = (int) $this->input->get('por_pagina');
+
+        return in_array($pedido, [10, 25, 50, 100], true) ? $pedido : self::POR_PAGINA;
+    }
+
     /** Props do componente pagination das listagens. */
     private function paginacao(string $urlBase, int $total, int $offset, array $filtros = []): array
     {
         return paginacaoProps([
             'base_url' => $urlBase,
             'total_rows' => $total,
-            'per_page' => self::POR_PAGINA,
+            'per_page' => $this->porPagina(),
             'offset' => $offset,
-            // Os filtros do portal seguem nos links das páginas.
-            'params' => $filtros,
+            // Os filtros e o tamanho da página seguem nos links das páginas.
+            'params' => $filtros + ['por_pagina' => $this->porPagina()],
         ]);
     }
 

@@ -40,8 +40,8 @@ $valores = ! empty($permissao_eOs);
                     <tbody>
                         <tr>
                             <td class="text-center"><?= e($result->status) ?></td>
-                            <td class="text-center"><?= date('d/m/Y', strtotime($result->dataInicial)) ?></td>
-                            <td class="text-center"><?= $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : '' ?></td>
+                            <td class="text-center"><?= e(dataBr($result->dataInicial)) ?></td>
+                            <td class="text-center"><?= e(dataBr($result->dataFinal)) ?></td>
                             <?php if ($result->garantia) : ?>
                                 <td class="text-center"><?= e($result->garantia . ' dia(s)') ?></td>
                             <?php endif; ?>
@@ -64,9 +64,10 @@ $valores = ! empty($permissao_eOs);
                     <?php if (! empty($result->chamado_id)) : ?><span>Chamado: <b><?= e($result->chamado_id) ?></b></span><br /><?php endif; ?>
             </div>
             <div class="text-right">
-                <span><?= e($result->rua.', '.$result->numero.', '.$result->bairro) ?></span><br />
-                <span><?= e($result->complemento.' - '.$result->cidade.' - '.$result->estado) ?></span><br />
-                <span>CEP: <?= e($result->cep) ?></span><br />
+                <?php /* Só as partes preenchidas, sem vírgulas e traços soltos. */ ?>
+                <span><?= e(implode(', ', array_filter([$result->rua, $result->numero, $result->bairro]))) ?></span><br />
+                <span><?= e(implode(' - ', array_filter([$result->complemento, $result->cidade, $result->estado]))) ?></span><br />
+                <?php if (! empty($result->cep)) : ?><span>CEP: <?= e($result->cep) ?></span><br /><?php endif; ?>
             </div>
         </div>
 
@@ -250,9 +251,9 @@ $valores = ! empty($permissao_eOs);
     </section>
     <footer class="doc-rodape">
         <div class="flex justify-between">
-            <span>Data inicial: <b><?= date('d/m/Y', strtotime($result->dataInicial)) ?></b></span>
+            <span>Data inicial: <b><?= e(dataBr($result->dataInicial)) ?></b></span>
             <span>ORDEM DE SERVIÇO <b>#<?= e(str_pad($result->idOs, 4, 0, STR_PAD_LEFT)) ?></b></span>
-            <span>Data final: <b><?= $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : '' ?></b></span>
+            <span>Data final: <b><?= e(dataBr($result->dataFinal)) ?></b></span>
         </div>
         <?php $this->load->view('os/partes/impressao-assinaturas', ['assinaturas' => $assinaturas ?? []]); ?>
     </footer>

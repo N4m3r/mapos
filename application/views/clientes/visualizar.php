@@ -79,23 +79,11 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
 }
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="font-display text-heading-xl [overflow-wrap:anywhere] text-text"><?= e($cliente->nomeCliente) ?></h1>
-                <?= component('pill-status', $cliente->fornecedor ? ['label' => 'Fornecedor', 'variant' => 'info'] : ['label' => 'Cliente', 'variant' => 'neutral']) ?>
-            </div>
-            <p class="text-caption text-muted"><?= e('Cliente nº ' . $id . ($cliente->documento ? ' · ' . $cliente->documento : '')) ?></p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <?php if ($cliente->email) { ?>
-                <?= component('button', ['label' => 'Área do cliente', 'icon' => 'key-round', 'variant' => 'ghost', 'href' => site_url('mine') . '?' . http_build_query(['e' => $cliente->email]), 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-            <?php } ?>
-            <?php if ($pode['excluir']) { ?>
-                <?= component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'ghost', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-cliente']]) ?>
-            <?php } ?>
-        </div>
-    </header>
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+    <?= component('page-header', ['icon' => 'user', 'title' => $cliente->nomeCliente . ' · ' . ($cliente->fornecedor ? 'Fornecedor' : 'Cliente'), 'subtitle' => ($cliente->fornecedor ? 'Fornecedor' : 'Cliente') . ' nº ' . $id . ($cliente->documento ? ' · ' . $cliente->documento : ''),
+            'actions' => [...($cliente->email ? [component('button', ['label' => 'Área do cliente', 'icon' => 'key-round', 'href' => site_url('mine') . '?' . http_build_query(['e' => $cliente->email]), 'variant' => 'teal', 'attrs' => ['target' => '_blank', 'rel' => 'noopener']])] : []),
+            ...($pode['excluir'] ? [component('button', ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-cliente']])] : []),
+            ]]) ?>
 
     <?= component('tabs', [
         'label' => 'Seções do cliente',
@@ -107,23 +95,28 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
     ]) ?>
 
     <?php if ($aba === 'dados') { ?>
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="flex flex-col gap-2">
+            <?php $primeira = true; ?>
             <?php foreach ($secoes as $titulo => $itens) { ?>
-                <section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-label="<?= e($titulo) ?>">
-                    <h2 class="text-heading-sm text-text"><?= e($titulo) ?></h2>
+                <details class="group overflow-hidden rounded-lg border border-border" <?= $primeira ? 'open' : '' ?>>
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 bg-info-soft px-4 py-3 text-body-md font-medium text-info-ink focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                        <span><?= e($titulo) ?></span>
+                        <?= icon('chevron-down', ['class' => 'size-4 transition-transform group-open:rotate-180']) ?>
+                    </summary>
                     <?php if ($itens === []) { ?>
-                        <p class="mt-3 text-caption text-muted">Nada informado.</p>
+                        <p class="px-4 py-3 text-caption text-muted">Nada informado.</p>
                     <?php } else { ?>
-                        <dl class="mt-3 flex flex-col gap-3">
+                        <dl class="divide-y divide-border">
                             <?php foreach ($itens as $rotulo => $valor) { ?>
-                                <div>
-                                    <dt class="text-caption text-muted"><?= e($rotulo) ?></dt>
-                                    <dd class="text-body-md [overflow-wrap:anywhere] text-text"><?= componenteConteudo($valor) ?></dd>
+                                <div class="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:grid-cols-[14rem_minmax(0,1fr)]">
+                                    <dt class="border-r border-border px-4 py-2 text-right text-caption font-semibold text-text"><?= e($rotulo) ?></dt>
+                                    <dd class="px-4 py-2 text-caption [overflow-wrap:anywhere] text-text"><?= componenteConteudo($valor) ?></dd>
                                 </div>
                             <?php } ?>
                         </dl>
                     <?php } ?>
-                </section>
+                </details>
+                <?php $primeira = false; ?>
             <?php } ?>
         </div>
     <?php } elseif ($aba === 'os') { ?>
@@ -141,10 +134,10 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
                 ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode) {
                     $acoes = [];
                     if ($pode['ver_os']) {
-                        $acoes[] = component('button', ['label' => 'Ver OS ' . $o->idOs, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/visualizar/' . $o->idOs)]);
+                        $acoes[] = component('button', ['label' => 'Ver OS ' . $o->idOs, 'icon' => 'eye', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('os/visualizar/' . $o->idOs)]);
                     }
                     if ($pode['editar_os']) {
-                        $acoes[] = component('button', ['label' => 'Editar OS ' . $o->idOs, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os/editar/' . $o->idOs)]);
+                        $acoes[] = component('button', ['label' => 'Editar OS ' . $o->idOs, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('os/editar/' . $o->idOs)]);
                     }
 
                     return $acoes;
@@ -165,10 +158,10 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
                 ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($pode) {
                     $acoes = [];
                     if ($pode['ver_venda']) {
-                        $acoes[] = component('button', ['label' => 'Ver venda ' . $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/visualizar/' . $v->idVendas)]);
+                        $acoes[] = component('button', ['label' => 'Ver venda ' . $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('vendas/visualizar/' . $v->idVendas)]);
                     }
                     if ($pode['editar_venda']) {
-                        $acoes[] = component('button', ['label' => 'Editar venda ' . $v->idVendas, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas/editar/' . $v->idVendas)]);
+                        $acoes[] = component('button', ['label' => 'Editar venda ' . $v->idVendas, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('vendas/editar/' . $v->idVendas)]);
                     }
 
                     return $acoes;
@@ -177,6 +170,14 @@ foreach (['Dados fiscais', 'Aprovação e faturamento'] as $opcional) {
         ]) ?>
         <?= component('pagination', $paginacao) ?>
     <?php } ?>
+
+    <div class="mt-4 flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+        <?php if (! empty($pode['editar'])) { ?>
+            <?= component('button', ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'teal', 'href' => site_url('clientes/editar/' . $id)]) ?>
+        <?php } ?>
+        <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('clientes')]) ?>
+    </div>
+    </section>
 </div>
 
 <?php if ($pode['excluir']) { ?>

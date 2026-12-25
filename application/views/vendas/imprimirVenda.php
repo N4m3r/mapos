@@ -35,7 +35,7 @@ $totalProdutos = 0;
                             <tbody>
                                 <tr>
                                     <td class="text-center"><?= e($result->status) ?></td>
-                                    <td class="text-center"><?= date('d/m/Y H:i:s', strtotime($result->dataVenda)) ?></td>
+                                    <td class="text-center"><?= date('d/m/Y', strtotime($result->dataVenda)) ?></td>
                                     <td class="text-center">
                                         <?php if ($result->garantia > 0): ?>
                                             <?= e($result->garantia . ' dia(s)') ?>
@@ -69,9 +69,9 @@ $totalProdutos = 0;
                         <span><?= e($result->email) ?></span><br />
                     </div>
                     <div class="text-right">
-                        <span><?= e($result->rua.', '.$result->numero.', '.$result->bairro) ?></span><br />
-                        <span><?= e($result->complemento.' - '.$result->cidade.' - '.$result->estado) ?></span><br />
-                        <span>CEP: <?= e($result->cep) ?></span><br />
+                        <span><?= e(implode(', ', array_filter([$result->rua, $result->numero, $result->bairro]))) ?></span><br />
+                        <span><?= e(implode(' - ', array_filter([$result->complemento, $result->cidade, $result->estado]))) ?></span><br />
+                        <?php if (! empty($result->cep)) : ?><span>CEP: <?= e($result->cep) ?></span><br /><?php endif; ?>
                     </div>
                 </div>
 

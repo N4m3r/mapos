@@ -8,6 +8,8 @@
  * @var list<object> $results
  * @var int          $grupo_logado
  */
+$filtros ??= [];
+$por_pagina ??= 10;
 $colunas = [
     ['label' => 'Grupo', 'class' => 'min-w-40 [overflow-wrap:anywhere]', 'render' => fn ($g) => [
         component('link', ['label' => (string) $g->nome, 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao), 'class' => 'font-medium']),
@@ -27,10 +29,10 @@ $colunas = [
     ['label' => 'Criado em', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'md', 'render' => fn ($g) => dataBr($g->data)],
     ['label' => 'Situação', 'nowrap' => true, 'render' => fn ($g) => component('pill-status', (int) $g->situacao === 1 ? ['label' => 'Ativo', 'variant' => 'success'] : ['label' => 'Inativo', 'variant' => 'neutral'])],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($g) use ($grupo_logado) {
-        $acoes = [component('button', ['label' => 'Editar ' . $g->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao)]),
-            component('button', ['label' => 'Duplicar ' . $g->nome, 'icon' => 'copy', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('permissoes/duplicar/' . (int) $g->idPermissao)])];
+        $acoes = [component('button', ['label' => 'Editar ' . $g->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'href' => site_url('permissoes/editar/' . (int) $g->idPermissao)]),
+            component('button', ['label' => 'Duplicar ' . $g->nome, 'icon' => 'copy', 'icon_only' => true, 'tone' => 'view', 'size' => 'sm', 'href' => site_url('permissoes/duplicar/' . (int) $g->idPermissao)])];
         if ((int) $g->situacao === 1 && (int) $g->idPermissao !== $grupo_logado && (int) $g->idPermissao !== PERMISSAO_ADMIN) {
-            $acoes[] = component('button', ['label' => 'Desativar ' . $g->nome, 'icon' => 'x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Desativar ' . $g->nome, 'icon' => 'x', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'desativar-grupo',
                 'data-valor-id' => (string) $g->idPermissao,
                 'data-valor-nome' => (string) $g->nome,
@@ -46,24 +48,33 @@ $colunas = [
     }],
 ];
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Permissões</h1>
-            <p class="text-caption text-muted">Cada usuário pertence a um grupo, que define o que ele pode ver e fazer.</p>
-        </div>
-        <?= component('button', ['label' => 'Ver usuários', 'icon' => 'users', 'variant' => 'outline', 'href' => site_url('usuarios')]) ?>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-5">
+        <?= component('page-header', ['icon' => 'key-round', 'title' => 'Perfis de permissão', 'subtitle' => 'Cada perfil define o que os usuários podem ver ou fazer. Um usuário herda o perfil da sua conta.',
+            'actions' => [component('button', ['label' => 'Ver usuários', 'icon' => 'users', 'href' => site_url('usuarios'), 'variant' => 'dark']),
+                component('button', ['label' => 'Novo perfil', 'icon' => 'plus', 'href' => site_url('permissoes/adicionar'), 'variant' => 'success']),
+            ]]) ?>
 
-    <?php // O fork avisava aqui como o uso do grupo afeta a desativação.?>
-    <?= component('alert', ['variant' => 'info', 'message' => 'Desativar um grupo tira o acesso de quem está nele. Troque o grupo desses usuários em Usuários antes, ou reative o grupo em Editar.']) ?>
+        <?= component('alert', ['variant' => 'info', 'message' => 'O perfil só pode ser desativado quando nenhuma conta ativa estiver usando. Troque o perfil dessas contas em Usuários antes.', 'class' => 'mb-4']) ?>
 
     <?= component('data-table', [
         'columns' => $colunas,
         'rows' => $results,
         'caption' => 'Grupos de permissão',
         'empty' => component('empty-state', ['title' => 'Nenhum grupo de permissão', 'message' => 'Crie um grupo para cadastrar usuários.', 'icon' => 'key-round', 'class' => 'border-0']),
+        'toolbar' => [
+            'action' => site_url('permissoes'),
+            'per_page' => $por_pagina ?? 10,
+            'search_name' => 'pesquisa',
+            'search' => $filtros['pesquisa'] ?? '',
+            'hidden' => array_diff_key($filtros, ['pesquisa' => 1]),
+        ],
     ]) ?>
+
+    <?php if (! empty($paginacao)) { ?>
+        <?= component('pagination', $paginacao) ?>
+    <?php } ?>
+    </section>
 </div>
 
 <?php foreach ($results as $g) { ?>

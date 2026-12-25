@@ -17,11 +17,8 @@ foreach ($etapas as $et) {
     $opcoesEtapas[(string) (int) $et->idEtapa] = $et->nome;
 }
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" id="obra-material" <?= js_module('obramaterial/material') ?> data-buscar-url="<?= e(site_url('obramaterial/buscarProduto')) ?>" data-modo="entregar">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Entregar material à equipe</h1>
-        <p class="text-caption text-muted">Projeto: <?= e($obra->nome) ?>. Registre a saída do material do almoxarifado para uma equipe.</p>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" id="obra-material" <?= js_module('obramaterial/material') ?> data-buscar-url="<?= e(site_url('obramaterial/buscarProduto')) ?>" data-modo="entregar">
+    <?= component('page-header', ['title' => 'Entregar material à equipe', 'subtitle' => 'Projeto: ' . ($obra->nome) . '. Registre a saída do material do almoxarifado para uma equipe.', 'icon' => 'upload']) ?>
 
     <?php if ($saldos) { ?>
         <section aria-label="Saldo disponível" class="flex flex-wrap items-center gap-2 text-caption text-muted">
@@ -43,8 +40,8 @@ foreach ($etapas as $et) {
         <?php $this->load->view('obramaterial/_leitor', ['modo' => 'entregar', 'rotulo_qtd' => 'Qtd. entregue', 'rotulo_assinatura' => 'Assinatura do recebedor', 'rotulo_fotos' => 'Fotos (opcional)']); ?>
 
         <div class="flex flex-wrap justify-center gap-2">
-            <?= component('button', ['label' => 'Confirmar entrega', 'icon' => 'save', 'type' => 'submit']) ?>
-            <?= component('button', ['label' => 'Voltar', 'variant' => 'outline', 'href' => site_url('obras/visualizar/' . (int) $obra->idObra)]) ?>
+            <?= component('button', ['label' => 'Confirmar entrega', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit']) ?>
+            <?= component('button', ['label' => 'Voltar', 'variant' => 'orange', 'href' => site_url('obras/visualizar/' . (int) $obra->idObra)]) ?>
         </div>
     </form>
 </div>

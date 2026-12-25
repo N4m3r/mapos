@@ -53,9 +53,9 @@ class Mapos extends MY_Controller
         if ($pode['os']) {
             // Contagem total por status (os cards de resumo não dependem do mês).
             $painel['os_por_status'] = $this->mapos_model->contarPorStatus('os');
-            // Gráfico de OS por status (#3037): abre no mês atual (pela data de
-            // abertura); o filtro de mês troca a série via mapos/painelGraficoOs.
-            $painel['os_mes'] = 'atual';
+            // Situação das OS: abre em "Todas" (o que está pendente pode ter sido aberto
+            // em meses anteriores); o filtro de mês (#3037) troca a série via mapos/painelGraficoOs.
+            $painel['os_mes'] = 'todas';
             $intervaloOs = painelMesIntervalo($painel['os_mes'], $hoje);
             $osResumo = $this->mapos_model->osResumoPorStatus($intervaloOs['inicio'], $intervaloOs['fim']);
             $painel['os_grafico'] = painelOsGrafico($osResumo);
@@ -64,10 +64,10 @@ class Mapos extends MY_Controller
             // mesmo resumo do gráfico.
             $osAbasContagem = array_map(static fn ($r) => (int) ($r['qtd'] ?? 0), $osResumo);
             $painel['os_abas_contagem'] = $osAbasContagem;
-            // A lista abre no status pedido na URL (fallback sem JS) ou no primeiro
-            // que tem registro no mês.
-            $painel['os_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_OS_ABAS), $osAbasContagem, $this->input->get('os_tab'));
-            $painel['os_lista'] = $this->mapos_model->osParaPainel([$painel['os_status_ativo']], 8, $intervaloOs['inicio'], $intervaloOs['fim']);
+            // A lista abre em "Precisa de você"; ?os_tab= (fallback sem JS) abre um status.
+            $pedido = (string) $this->input->get('os_tab');
+            $painel['os_status_ativo'] = in_array($pedido, PAINEL_OS_ABAS, true) ? $pedido : 'pendentes';
+            $painel['os_lista'] = $painel['os_status_ativo'] === 'pendentes' ? [] : $this->mapos_model->osParaPainel([$pedido], 8);
             $painel['acoes_os'] = ['ver' => $this->permite('vOs'), 'editar' => $this->permite('eOs'), 'imprimir' => $this->permite('vOs')];
         }
 
@@ -88,7 +88,8 @@ class Mapos extends MY_Controller
             $indice = (int) date('n') - 1;
             $painel['mes'] = ['receitas' => $mesAtual['receitas'][$indice], 'despesas' => $mesAtual['despesas'][$indice], 'saldo' => $mesAtual['saldo'][$indice]];
             $painel['visao_geral'] = $this->financeiro_model->visaoGeral();
-            $painel['lancamentos_lista'] = $this->financeiro_model->proximosPendentes(8);
+            $this->load->model('painel_model');
+            $painel['lancamentos_lista'] = $this->painel_model->lancamentosAVencer(6, Financeiro_model::LIQUIDO);
         }
 
         if ($pode['balanco']) {
@@ -119,11 +120,9 @@ class Mapos extends MY_Controller
 
         $this->data = array_merge($this->data, $painel);
 
-        if ($this->permite('aOs')) {
-            $this->data['topbar_acao'] = ['label' => 'Nova OS', 'icon' => 'plus', 'href' => site_url('os/adicionar')];
-        } elseif ($this->permite('aVenda')) {
-            $this->data['topbar_acao'] = ['label' => 'Nova venda', 'icon' => 'plus', 'href' => site_url('vendas/adicionar')];
-        }
+        // Os botões "Nova OS"/"Nova venda" ficam no cabeçalho do painel, como na versão anterior.
+        $this->data['pi_nova_os'] = $this->permite('aOs');
+        $this->data['pi_nova_venda'] = ! $this->data['pi_nova_os'] && $this->permite('aVenda');
 
         $this->data['menuPainel'] = 'Painel';
         $this->data['view'] = 'mapos/painel';
@@ -147,8 +146,7 @@ class Mapos extends MY_Controller
         $dados = [
             'pi_nome' => (string) $this->session->userdata('nome_admin'),
             'pi_os' => [],
-            'pi_status' => [],
-            'pi_status_pontos' => [],
+            'pi_tiles' => [],
             'pi_em_aberto' => 0,
             'pi_agenda' => ['atrasadas' => 0, 'hoje' => 0],
             'pi_movimento' => ['os' => 0, 'vendas' => 0],
@@ -165,8 +163,6 @@ class Mapos extends MY_Controller
 
         if ($verOs) {
             $contagens = $this->painel_model->contagemPorStatus();
-            $dados['pi_status'] = Painel_inicio::resumoStatus($contagens);
-            $dados['pi_status_pontos'] = Painel_inicio::pontosStatus($contagens);
             $dados['pi_em_aberto'] = Painel_inicio::totalEmAberto($contagens);
             $dados['pi_agenda'] = $this->painel_model->agendaResumo();
             $dados['pi_movimento'] = $this->painel_model->movimentoDeHoje();
@@ -181,6 +177,34 @@ class Mapos extends MY_Controller
                 $dados['pi_mes'] = $this->painel_model->financeiroDoMes();
             }
         }
+        // Atalhos grandes do topo (como na v4.52), com o total de cada cadastro e a tecla.
+        $this->load->model('financeiro_model');
+        foreach ([
+            ['vCliente', 'clientes', 'Clientes', 'users', 'teal', 'F1', 'clientes'],
+            ['vProduto', 'produtos', 'Produtos', 'package', 'orange', 'F2', 'produtos'],
+            ['vServico', 'servicos', 'Serviços', 'wrench', 'blue', 'F3', 'servicos'],
+            ['vOs', 'os', 'Ordens', 'file-text', 'red', 'F4', 'os'],
+            ['vVenda', 'vendas', 'Vendas', 'shopping-cart', 'success', 'F6', 'vendas'],
+            ['vLancamento', 'financeiro/lancamentos', 'Lançamentos', 'chart-column', 'dark', 'F7', null],
+        ] as [$permissao, $rota, $rotulo, $icone, $cor, $tecla, $tabela]) {
+            if (! $this->permite($permissao)) {
+                continue;
+            }
+            $tile = ['href' => site_url($rota), 'label' => $rotulo, 'icon' => $icone, 'cor' => $cor, 'tecla' => $tecla, 'sensivel' => false];
+            if ($tabela !== null) {
+                $total = $this->painel_model->totalRegistros($tabela);
+                $tile['detalhe'] = number_format($total, 0, ',', '.') . ($total === 1 ? ' cadastro' : ' cadastros');
+                if (in_array($tabela, ['os', 'vendas'], true)) {
+                    $tile['detalhe'] = number_format($total, 0, ',', '.') . ' no total';
+                }
+            } else {
+                $dia = $this->painel_model->financeiroDeHoje(Financeiro_model::LIQUIDO);
+                $tile['detalhe'] = 'Hoje: +' . dinheiro($dia['receita']) . ' −' . dinheiro($dia['despesa']);
+                $tile['sensivel'] = true;
+            }
+            $dados['pi_tiles'][] = $tile;
+        }
+
         if ($this->permite('vProduto')) {
             $dados['pi_estoque'] = $this->painel_model->estoqueMinimo(5);
         }
@@ -191,9 +215,8 @@ class Mapos extends MY_Controller
         $atalhos = [];
         foreach ([
             ['aCliente', 'clientes/adicionar', 'user-plus', 'Novo cliente'],
-            ['aOs', 'os/adicionar', 'file', 'Nova OS'],
             ['aVenda', 'pdv', 'shopping-cart', 'PDV'],
-            ['vLancamento', 'financeiro/lancamentos', 'circle-dollar-sign', 'Lançamentos'],
+            ['vGarantia', 'garantias', 'shield-check', 'Garantias'],
             ['vOs', 'agenda', 'calendar', 'Agenda'],
             ['rOs', 'relatorioos', 'chart-column', 'OS realizadas'],
             ['rProduto', 'comprasugerida', 'shopping-basket', 'Compra sugerida'],
@@ -224,6 +247,18 @@ class Mapos extends MY_Controller
         }
 
         $this->load->helper(['os', 'painel']);
+
+        // Aba "Precisa de você": OS em aberto pela data combinada, com técnico e WhatsApp.
+        if ($this->input->get('status') === 'pendentes') {
+            $this->load->helper('painel_inicio');
+            $this->load->model('painel_model');
+            $html = $this->load->view('mapos/partes/painel-os-precisa', ['pi_os' => $this->painel_model->osEmAberto(8)], true);
+
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['result' => true, 'html' => $html]));
+        }
+
         $status = listagemFiltros(['status' => PAINEL_OS_ABAS], $this->input->get())['status'] ?? null;
 
         if ($status === null) {

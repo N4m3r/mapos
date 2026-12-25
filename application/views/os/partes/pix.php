@@ -45,7 +45,7 @@ if ($pix === null || ! ($pode['valores'] ?? true)) {
                     <?= component('button', [
                         'label' => 'Enviar pelo WhatsApp',
                         'icon' => 'message-circle',
-                        'variant' => 'ghost',
+                        'variant' => 'success',
                         'href' => 'https://wa.me/' . $whatsapp['telefone'] . '?text=' . rawurlencode($pix['payload']),
                         'attrs' => ['target' => '_blank', 'rel' => 'noopener'],
                     ]) ?>

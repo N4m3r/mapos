@@ -868,13 +868,20 @@ abstract class REST_Controller extends CI_Controller
     /**
      * Takes mixed data and optionally a status code, then creates the response
      *
-     * @param  array|null  $data  Data to output to the user
+     * @param  array|object|null  $data  Data to output to the user
      * @param  int|null  $http_code  HTTP status code
      * @param  bool  $continue  TRUE to flush the response to the client and continue
      *                          running the script; otherwise, exit
      */
     public function response($data = null, $http_code = null, $continue = false)
     {
+        // Ponto único de saída da API: nenhum endpoint devolve hash ou token,
+        // nem valores a quem não pode vê-los (helpers/api_helper.php).
+        if (is_array($data) || is_object($data)) {
+            require_once APPPATH . 'helpers/api_helper.php';
+            $data = apiFiltrarResposta($data, apiCamposOcultos($this->respostaSemValores(), isset($this->client)));
+        }
+
         //if profiling enabled then print profiling data
         $isProfilingEnabled = $this->config->item('enable_profiling');
         if (! $isProfilingEnabled) {
@@ -953,13 +960,23 @@ abstract class REST_Controller extends CI_Controller
         }
     }
 
+    /** O usuário do token é técnico de campo (sem vOs)? Só há usuário depois de logged_user(). */
+    private function respostaSemValores(): bool
+    {
+        $nivel = $this->user->level ?? null;
+
+        return $nivel !== null
+            && $this->permission->checkPermission($nivel, 'vTecnicoDashboard')
+            && ! $this->permission->checkPermission($nivel, 'vOs');
+    }
+
     /**
      * Takes mixed data and optionally a status code, then creates the response
      * within the buffers of the Output class. The response is sent to the client
      * lately by the framework, after the current controller's method termination.
      * All the hooks after the controller's method termination are executable
      *
-     * @param  array|null  $data  Data to output to the user
+     * @param  array|object|null  $data  Data to output to the user
      * @param  int|null  $http_code  HTTP status code
      */
     public function set_response($data = null, $http_code = null)

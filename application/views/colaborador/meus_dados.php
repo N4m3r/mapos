@@ -10,13 +10,13 @@ $this->load->view('colaborador/_topo', [
 ]);
 ?>
 <div class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
-    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-border bg-surface p-4 text-body-md">
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4 text-body-md">
         <dt class="text-muted">Nome</dt><dd class="font-medium text-text"><?= e($colaborador->nome) ?></dd>
         <dt class="text-muted">Cargo</dt><dd class="text-text"><?= e($colaborador->cargo ?: '-') ?></dd>
         <dt class="text-muted">Admissão</dt><dd class="text-text"><?= e($colaborador->admissao ? date('d/m/Y', strtotime($colaborador->admissao)) : '-') ?></dd>
     </dl>
 
-    <form method="post" action="<?= e(site_url('colaborador/meusDados')) ?>" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+    <form method="post" action="<?= e(site_url('colaborador/meusDados')) ?>" novalidate class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
         <?= tecnicoCamposOcultos(['salvar' => 1]) ?>
         <?= component('input', ['name' => 'email', 'label' => 'E-mail', 'type' => 'email', 'value' => $colaborador->email]) ?>
         <?= component('input', ['name' => 'celular', 'label' => 'Celular', 'type' => 'tel', 'value' => $colaborador->celular]) ?>

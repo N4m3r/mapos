@@ -25,7 +25,7 @@ $statusVariantes = ['planejamento' => 'neutral', 'em_execucao' => 'progress', 'p
                 $pct = max(0, min(100, (float) $p->percentual_concluido));
                 ?>
                 <li>
-                    <a href="<?= e(site_url('tecnico/projeto/' . (int) $p->idObra)) ?>" class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <a href="<?= e(site_url('tecnico/projeto/' . (int) $p->idObra)) ?>" class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4 hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         <span class="flex items-center justify-between gap-2">
                             <span class="text-label-md text-text"><?= e($p->nome) ?></span>
                             <?= component('pill-status', ['label' => $statusLabels[$p->status] ?? (string) $p->status, 'variant' => $statusVariantes[$p->status] ?? 'neutral']) ?>

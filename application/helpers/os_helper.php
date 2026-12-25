@@ -205,11 +205,31 @@ if (! function_exists('osTemFormatacao')) {
     }
 }
 
+if (! function_exists('osSemValores')) {
+    /**
+     * Linha de OS ou de cliente sem valores (e sem a senha do cliente), para as
+     * respostas JSON da área do técnico, que não mostra preços.
+     */
+    function osSemValores(?object $linha): ?object
+    {
+        if ($linha === null) {
+            return null;
+        }
+
+        $copia = clone $linha;
+        foreach (['valorTotal', 'desconto', 'valor_desconto', 'tipo_desconto', 'custo_equipe', 'senha', 'asaas_id'] as $campo) {
+            unset($copia->{$campo});
+        }
+
+        return $copia;
+    }
+}
+
 if (! function_exists('osDataParaCampo')) {
     /** Data do banco (DATE) para o input type=date; vazia ou zerada vira ''. */
     function osDataParaCampo(?string $data): string
     {
-        return dataIsoParaYmd(substr((string) $data, 0, 10)) ?? '';
+        return dataSemValor($data) ? '' : (dataIsoParaYmd(substr((string) $data, 0, 10)) ?? '');
     }
 }
 
@@ -582,7 +602,7 @@ if (! function_exists('osBotaoDescontoDoItem')) {
             'label' => 'Desconto de ' . $nome,
             'icon' => 'percent',
             'icon_only' => true,
-            'variant' => 'ghost',
+            'tone' => 'edit',
             'size' => 'sm',
             'attrs' => [
                 'data-modal-abrir' => 'desconto-item-' . $tipo,
@@ -831,7 +851,7 @@ if (! function_exists('osVencimentoGarantia')) {
     {
         $dias = is_numeric($dias) ? (int) $dias : 0;
         $base = dataIsoParaYmd(substr((string) $dataFinal, 0, 10));
-        if ($dias <= 0 || $base === null || ! in_array($status, ['Finalizado', 'Faturado'], true)) {
+        if ($dias <= 0 || $base === null || dataSemValor($dataFinal) || ! in_array($status, ['Finalizado', 'Faturado'], true)) {
             return null;
         }
 

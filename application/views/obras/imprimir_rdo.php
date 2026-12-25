@@ -10,7 +10,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
 <head>
     <meta charset="utf-8">
     <title>Registro de execução Nº <?= (int) $rdo->numero ?> — <?= html_escape($obra->nome ?? '') ?></title>
-    <style>
+    <style nonce="<?= e(segurancaNonceAtual()) ?>">
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; color: #222; margin: 24px; font-size: 13px; }
         .rdo-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 14px; }
@@ -33,6 +33,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
         .rodape { margin-top: 24px; font-size: 11px; color: #888; text-align: center; }
         .btn-print { position: fixed; top: 12px; right: 12px; padding: 8px 16px; background: #2b7; color: #fff; border: 0; border-radius: 4px; cursor: pointer; font-size: 14px; }
         @media print { .btn-print { display: none; } body { margin: 0; } }
+        .largo { min-width: 100%; }
     </style>
     <?= js_lib('acoes') ?>
 </head>
@@ -57,7 +58,7 @@ $condicoes = ['praticavel' => 'Normal', 'parcial' => 'Impedimento parcial', 'imp
     <div class="grid">
         <div><span class="lbl">Projeto</span><br><?= html_escape($obra->nome ?? '—') ?><?= ! empty($obra->codigo) ? ' (#' . html_escape($obra->codigo) . ')' : '' ?></div>
         <div><span class="lbl">Cliente</span><br><?= html_escape($obra->nomeCliente ?? '—') ?></div>
-        <div style="min-width:100%"><span class="lbl">Local</span><br><?= html_escape($end ?: '—') ?></div>
+        <div class="largo"><span class="lbl">Local</span><br><?= html_escape($end ?: '—') ?></div>
     </div>
 
     <h2>Condições do dia</h2>

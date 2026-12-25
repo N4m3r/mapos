@@ -339,7 +339,7 @@ final class LayoutTest extends MaposTestCase
     public function testMenuSeparadoEmGrupos(): void
     {
         foreach (layoutMenu() as $item) {
-            $this->assertContains($item['grupo'] ?? null, ['Operação', 'Comercial e Projetos', 'Financeiro', 'Fiscal', 'Relatórios e análise', 'Sistema'], "Item {$item['label']} sem grupo da sidebar.");
+            $this->assertContains($item['grupo'] ?? null, ['Operação', 'Cadastros', 'Comercial e Projetos', 'Financeiro', 'Fiscal', 'Relatórios e análise', 'Sistema'], "Item {$item['label']} sem grupo da sidebar.");
         }
 
         $todas = ['vCliente', 'vProduto', 'vServico', 'vVenda', 'vOs', 'vGarantia', 'vArquivo', 'vLancamento', 'vCobranca',
@@ -347,17 +347,18 @@ final class LayoutTest extends MaposTestCase
             'cSistema', 'cUsuario', 'cEmitente', 'cPermissao', 'cAuditoria', 'cEmail', 'cBackup', 'cNfe'];
         $grupos = layoutMenuGrupos(layoutMenuVisivel(layoutMenu(), $this->permite($todas), 'Mapos', 'index'));
 
-        $this->assertSame(['Operação', 'Comercial e Projetos', 'Financeiro', 'Fiscal', 'Relatórios e análise', 'Sistema'], array_column($grupos, 'label'));
+        $this->assertSame(['Operação', 'Cadastros', 'Comercial e Projetos', 'Financeiro', 'Fiscal', 'Relatórios e análise', 'Sistema'], array_column($grupos, 'label'));
         $this->assertSame('Início', $grupos[0]['itens'][0]['label']);
-        $this->assertSame('Configurações', end($grupos[5]['itens'])['label']);
+        $this->assertSame('Configurações', end($grupos[6]['itens'])['label']);
     }
 
     public function testGrupoSemItemVisivelNaoApareceNaSidebar(): void
     {
         $grupos = layoutMenuGrupos(layoutMenuVisivel(layoutMenu(), $this->permite(['vCliente']), 'Mapos', 'index'));
 
-        $this->assertSame(['Operação'], array_column($grupos, 'label'));
-        $this->assertSame(['Início', 'Cliente / Fornecedor'], array_column($grupos[0]['itens'], 'label'));
+        $this->assertSame(['Operação', 'Cadastros'], array_column($grupos, 'label'));
+        $this->assertSame(['Início'], array_column($grupos[0]['itens'], 'label'));
+        $this->assertSame(['Cliente / Fornecedor'], array_column($grupos[1]['itens'], 'label'));
     }
 
     public static function nomes(): array

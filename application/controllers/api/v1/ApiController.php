@@ -96,7 +96,7 @@ class ApiController extends REST_Controller
                     'id' => $os->idOs,
                     'cliente' => '<b>Cliente:</b> ' . html_escape($os->nomeCliente),
                     'dataInicial' => '<b>Data Inicial:</b> ' . date('d/m/Y', strtotime($os->dataInicial)),
-                    'dataFinal' => '<b>Data Final:</b> ' . date('d/m/Y', strtotime($os->dataFinal)),
+                    'dataFinal' => '<b>Data Final:</b> ' . dataBr($os->dataFinal),
                     'garantia' => '<b>Garantia:</b> ' . html_escape(formatar_garantia($os->garantia)),
                     'status' => '<b>Status da OS:</b> ' . html_escape($os->status),
                     'description' => '<b>Descrição/Produto:</b> ' . html_escape(strip_tags(html_entity_decode($os->descricaoProduto))),

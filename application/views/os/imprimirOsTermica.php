@@ -67,8 +67,8 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 <tbody>
                     <?php if ($result->dataInicial != null) { ?>
                         <tr>
-                            <td><b>Inicial: </b><?php echo date('d/m/Y', strtotime($result->dataInicial)); ?></td>
-                            <td><b>Final: </b><?php echo $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : ''; ?></td>
+                            <td><b>Inicial: </b><?php echo e(dataBr($result->dataInicial)); ?></td>
+                            <td><b>Final: </b><?php echo e(dataBr($result->dataFinal)); ?></td>
                             <?php if ($result->garantia != null) { ?><td><b>Garantia:</b><br><?php echo e($result->garantia . ' dia(s)'); ?></td><?php } ?>
                         </tr>
                     <?php } ?>
@@ -106,17 +106,17 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
             </table>
 
             <?php if ($produtos != null) { ?>
-                <table class="cupom-tabela cupom-tabela-grade" id="tblProdutos">
+                <table class="cupom-tabela cupom-tabela-grade text-[9px] [&_td]:px-0.5 [&_th]:px-0.5" id="tblProdutos">
                     <thead>
                         <tr class="bg-surface-subtle">
-                            <th class="text-left">Qtd</th>
+                            <th class="text-left">Qt</th>
                             <th class="text-left">Produto</th>
-                            <th class="text-left">Cód. fab.</th>
+                            <th class="text-left">Cód.</th>
                             <th class="text-left">NCM</th>
                             <th class="text-left">EAN</th>
                             <?php if ($valores) : ?>
-                                <th class="text-left">Unitário</th>
-                                <th class="text-left">Subtotal</th>
+                                <th class="text-left">Unit.</th>
+                                <th class="text-left">Total</th>
                             <?php endif; ?>
                         </tr>
                     </thead>
@@ -126,13 +126,13 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 $totalProdutos = $totalProdutos + $p->subTotal;
                 echo '<tr>';
                 echo '<td>' . e($p->quantidade) . '</td>';
-                echo '<td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
-                echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
+                echo '<td class="break-words">' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                echo '<td class="[overflow-wrap:anywhere]">' . e($p->cod_fabricante ?? '') . '</td>';
                 echo '<td>' . e($p->ncm ?? '') . '</td>';
                 echo '<td>' . e($p->ean ?? '') . '</td>';
                 if ($valores) {
-                    echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
-                    echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                    echo '<td>' . number_format((float) ($p->preco ?: $p->precoVenda), 2, ',', '.') . '</td>';
+                    echo '<td>' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                 }
                 echo '</tr>';
             } ?>
@@ -168,7 +168,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     echo '<td>' . e(($s->quantidade ?: 1)) . '</td>';
                     echo '<td>' . e($s->nome) . osDescontoItemNota($s) . '</td>';
                     if ($valores) {
-                        echo '<td>R$ ' . e($preco) . '</td>';
+                        echo '<td>R$ ' . number_format((float) $preco, 2, ',', '.') . '</td>';
                         echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
                     }
                     echo '</tr>';
@@ -277,8 +277,8 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 <tbody>
                     <?php if ($result->dataInicial != null) { ?>
                         <tr>
-                            <td><b>Inicial: </b><?php echo date('d/m/Y', strtotime($result->dataInicial)); ?></td>
-                            <td><b>Final: </b><?php echo $result->dataFinal ? date('d/m/Y', strtotime($result->dataFinal)) : ''; ?></td>
+                            <td><b>Inicial: </b><?php echo e(dataBr($result->dataInicial)); ?></td>
+                            <td><b>Final: </b><?php echo e(dataBr($result->dataFinal)); ?></td>
                             <td>
                             <?php if ($result->garantia != null) { ?>
                                 <b>Garantia: </b><?php echo e($result->garantia . ' dia(s)'); ?>
@@ -320,17 +320,17 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
             </table>
 
             <?php if ($produtos != null) { ?>
-                <table class="cupom-tabela cupom-tabela-grade" id="tblProdutos">
+                <table class="cupom-tabela cupom-tabela-grade text-[9px] [&_td]:px-0.5 [&_th]:px-0.5" id="tblProdutos">
                     <thead>
                         <tr class="bg-surface-subtle">
-                            <th class="text-left">Qtd</th>
+                            <th class="text-left">Qt</th>
                             <th class="text-left">Produto</th>
-                            <th class="text-left">Cód. fab.</th>
+                            <th class="text-left">Cód.</th>
                             <th class="text-left">NCM</th>
                             <th class="text-left">EAN</th>
                             <?php if ($valores) : ?>
-                                <th class="text-left">Unitário</th>
-                                <th class="text-left">Subtotal</th>
+                                <th class="text-left">Unit.</th>
+                                <th class="text-left">Total</th>
                             <?php endif; ?>
                         </tr>
                     </thead>
@@ -340,13 +340,13 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 $totalProdutos = $totalProdutos + $p->subTotal;
                 echo '<tr>';
                 echo '<td>' . e($p->quantidade) . '</td>';
-                echo '<td>' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
-                echo '<td>' . e($p->cod_fabricante ?? '') . '</td>';
+                echo '<td class="break-words">' . e($p->descricao) . osDescontoItemNota($p) . '</td>';
+                echo '<td class="[overflow-wrap:anywhere]">' . e($p->cod_fabricante ?? '') . '</td>';
                 echo '<td>' . e($p->ncm ?? '') . '</td>';
                 echo '<td>' . e($p->ean ?? '') . '</td>';
                 if ($valores) {
-                    echo '<td>R$ ' . e($p->preco ?: $p->precoVenda) . '</td>';
-                    echo '<td>R$ ' . number_format($p->subTotal, 2, ',', '.') . '</td>';
+                    echo '<td>' . number_format((float) ($p->preco ?: $p->precoVenda), 2, ',', '.') . '</td>';
+                    echo '<td>' . number_format($p->subTotal, 2, ',', '.') . '</td>';
                 }
                 echo '</tr>';
             } ?>
@@ -382,7 +382,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                     echo '<td>' . e(($s->quantidade ?: 1)) . '</td>';
                     echo '<td>' . e($s->nome) . osDescontoItemNota($s) . '</td>';
                     if ($valores) {
-                        echo '<td>R$ ' . e($preco) . '</td>';
+                        echo '<td>R$ ' . number_format((float) $preco, 2, ',', '.') . '</td>';
                         echo '<td>R$ ' . number_format($subtotal, 2, ',', '.') . '</td>';
                     }
                     echo '</tr>';

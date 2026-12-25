@@ -81,16 +81,7 @@ $colunas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Automação de faturamento</h1>
-            <p class="flex flex-wrap items-center gap-2 text-caption text-muted">
-                Emissão de NFS-e e geração de boleto quando o cliente aceita a OS.
-                <?= component('pill-status', ['label' => $automacao_ativa ? 'Ativa' : 'Desligada', 'variant' => $automacao_ativa ? 'success' : 'neutral', 'dot' => true]) ?>
-            </p>
-        </div>
-        <?= component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'outline', 'href' => site_url('nfe/gerenciar')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'settings', 'title' => 'Automação de faturamento', 'subtitle' => 'Emissão de NFS-e e geração de boleto quando o cliente aceita a OS.', 'actions' => [component('pill-status', ['label' => $automacao_ativa ? 'Ativa' : 'Desligada', 'variant' => $automacao_ativa ? 'success' : 'neutral', 'dot' => true]), component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('nfe/gerenciar')])]]) ?>
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <?= component('kpi-card', ['label' => 'Aguardando', 'value' => (int) ($resumo['futuros'] ?? 0), 'icon' => 'history', 'accent' => 'info', 'caption' => (int) ($resumo['aguardando'] ?? 0) . ' em fila no total']) ?>

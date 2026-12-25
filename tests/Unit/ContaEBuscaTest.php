@@ -150,9 +150,10 @@ final class ContaEBuscaTest extends MaposTestCase
         $this->assertStringContainsString('Confira os 2 campos destacados.', $html);
         $this->assertMatchesRegularExpression('/<input[^>]*name="novaSenha"[^>]*minlength="8"/', $html);
         $this->assertMatchesRegularExpression('/<input[^>]*name="oldSenha"[^>]*autocomplete="current-password"/', $html);
-        // "Alterar senha" na página e "Enviar foto" no modal (fechado, só abre ao pedido).
-        $this->assertSame(2, preg_match_all('/<button[^>]*bg-primary/', $html));
-        $this->assertSame(1, preg_match_all('/<button[^>]*bg-primary/', $this->conta(['pode_foto' => false])), 'Sem o modal, um único button-primary.');
+        // "Alterar senha" é azul (versão anterior); o único button-primary é o "Enviar foto" do modal (fechado, só abre ao pedido).
+        $this->assertSame(1, preg_match_all('/<button[^>]*bg-primary/', $html));
+        $this->assertStringContainsString('Alterar senha', $html);
+        $this->assertSame(0, preg_match_all('/<button[^>]*bg-primary/', $this->conta(['pode_foto' => false])), 'Sem o modal, nenhum button-primary.');
     }
 
     public function testRegrasDaTrocaDeSenhaEControllerSemRedirecionarOsErros(): void

@@ -11,16 +11,19 @@
 $temFiltro = ! empty($filtros['cliente_id']) || ! empty($filtros['data_inicio']) || ! empty($filtros['data_fim']);
 ?>
 <div class="flex flex-col gap-4">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Compras</h1>
-        <p class="text-caption text-muted" aria-live="polite"><?= e($total === 1 ? '1 compra' : number_format($total, 0, ',', '.') . ' compras') ?></p>
-    </header>
-
+    <h1 class="sr-only">Compras</h1>
     <?php $this->load->view('conecte/partes/filtros', ['acaoFiltro' => 'mine/compras']); ?>
 
-    <?= component('data-table', [
+    <?= component('card', [
+        'title' => 'Compras',
+        'icon' => 'shopping-cart',
+        'subtitle' => $total === 1 ? '1 compra' : number_format($total, 0, ',', '.') . ' compras',
+        'padded' => false,
+        'body' => component('data-table', [
         'columns' => conecteColunasCompras(true),
         'rows' => $results,
+            'class' => 'rounded-none border-0 shadow-none',
+            'toolbar' => ['action' => site_url('mine/compras'), 'per_page' => $por_pagina ?? 10, 'hidden' => array_filter($filtros ?? [], static fn ($v) => $v !== null && $v !== '')],
         'caption' => 'Compras',
         'empty' => $temFiltro
             ? component('empty-state', [
@@ -36,7 +39,7 @@ $temFiltro = ! empty($filtros['cliente_id']) || ! empty($filtros['data_inicio'])
                 'icon' => 'shopping-cart',
                 'class' => 'border-0',
             ]),
-    ]) ?>
+    ])]) ?>
 
     <?= component('pagination', $paginacao) ?>
 </div>

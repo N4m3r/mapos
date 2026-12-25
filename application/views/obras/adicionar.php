@@ -33,12 +33,9 @@ foreach ($usuarios as $u) {
     $opcoesUsuarios[(string) $u->idUsuarios] = $u->nome;
 }
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('obras/assistente') ?>>
+<div class="max-w-4xl mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('obras/assistente') ?>>
     <?= page_data('dados-assistente', ['pontos' => $pontosJs, 'sugeridos' => $sugeridos, 'urlEtapas' => site_url('obras/etapasPadraoTipo')]) ?>
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Novo projeto</h1>
-        <p class="text-caption text-muted">Responda em 3 passos. O que você não souber agora, ajuste depois.</p>
-    </header>
+    <?= component('page-header', ['title' => 'Novo projeto', 'subtitle' => 'Responda em 3 passos. O que você não souber agora, ajuste depois.', 'icon' => 'plus']) ?>
 
     <ol id="paPassos" class="flex flex-wrap gap-2 text-caption" aria-label="Passos">
         <?php foreach ([1 => 'Cliente e tipo', 2 => 'Escopo', 3 => 'Prazo e equipe'] as $n => $rot) { ?>

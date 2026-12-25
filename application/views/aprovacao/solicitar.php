@@ -12,7 +12,7 @@
  * @var string|null $info     Flashdata de aviso
  * @var object|null $emitente
  */
-$publico = ['titulo' => 'Aprovação por chamado', 'emitente' => $emitente ?? null, 'largura' => 'max-w-xl'];
+$publico = ['titulo' => 'Aprovação por chamado', 'cor' => 'azul', 'emitente' => $emitente ?? null, 'largura' => 'max-w-xl'];
 include APPPATH . 'views/publico/inicio.php';
 ?>
         <?php if (! empty($erro)) { ?>

@@ -28,13 +28,7 @@ $linhas = [
 ];
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('tributacao/simulador') ?> data-parcela-padrao="<?= e((string) (float) SIMULADOR_PARCELA_IBSCBS_DAS_PADRAO) ?>">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Simulador: continuar no DAS ou usar o regime regular?</h1>
-            <p class="text-caption text-muted">A escolha do Simples é feita uma vez por semestre (de 1 a 31 de março de 2027). Altere os valores e veja o resultado.</p>
-        </div>
-        <?= component('button', ['label' => 'Central da Reforma', 'icon' => 'shield-check', 'variant' => 'ghost', 'href' => site_url('tributacao/central')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'percent', 'title' => 'Simulador: continuar no DAS ou usar o regime regular?', 'subtitle' => 'A escolha do Simples é feita uma vez por semestre (de 1 a 31 de março de 2027). Altere os valores e veja o resultado.', 'actions' => [component('button', ['label' => 'Central da Reforma', 'icon' => 'shield-check', 'variant' => 'dark', 'href' => site_url('tributacao/central')])]]) ?>
 
     <?php if (! empty($parametros_estimado)) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'As alíquotas de 2027 ainda não foram confirmadas no sistema; estamos usando uma estimativa.']) ?>

@@ -19,10 +19,10 @@ $colunas = [
     ['label' => 'Encarregado', 'render' => fn ($q) => $q->encarregado ?: '—'],
     ['label' => 'Membros', 'align' => 'right', 'render' => fn ($q) => (string) (int) $q->total_membros],
     ['label' => 'Ativa', 'nowrap' => true, 'render' => fn ($q) => component('pill-status', $q->ativo ? ['label' => 'Sim', 'variant' => 'success'] : ['label' => 'Não', 'variant' => 'neutral'])],
-    ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($q) use ($pode) {
-        $acoes = [component('button', ['label' => 'Membros e alocação de ' . $q->nome, 'icon' => 'users', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('obraequipe/membros/' . (int) $q->idEquipe)])];
+    ['label' => 'Ações', 'nowrap' => true, 'render' => function ($q) use ($pode) {
+        $acoes = [component('button', ['label' => 'Membros e alocação de ' . $q->nome, 'icon' => 'users', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'href' => site_url('obraequipe/membros/' . (int) $q->idEquipe)])];
         if ($pode) {
-            $acoes[] = component('button', ['label' => 'Editar ' . $q->nome, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => [
+            $acoes[] = component('button', ['label' => 'Editar ' . $q->nome, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'attrs' => [
                 'data-modal-abrir' => 'modal-equipe',
                 'data-valor-id' => (string) (int) $q->idEquipe,
                 'data-valor-nome' => (string) $q->nome,
@@ -34,25 +34,17 @@ $colunas = [
                 'data-valor-contato' => (string) ($q->contato ?? ''),
                 'data-valor-tel' => (string) ($q->telefone ?? ''),
             ]]);
-            $acoes[] = component('button', ['label' => 'Excluir ' . $q->nome, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-equipe', 'data-valor-id' => (string) (int) $q->idEquipe, 'data-valor-nome' => (string) $q->nome]]);
+            $acoes[] = component('button', ['label' => 'Excluir ' . $q->nome, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'excluir-equipe', 'data-valor-id' => (string) (int) $q->idEquipe, 'data-valor-nome' => (string) $q->nome]]);
         }
 
         return $acoes;
     }],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('obras/equipes') ?>>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none" <?= js_module('obras/equipes') ?>>
     <?php $this->load->view('obras/_nav'); ?>
 
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Equipes de Projeto</h1>
-            <p class="text-caption text-muted">Equipes internas e terceirizadas, com encarregado e membros alocados.</p>
-        </div>
-        <?php if ($pode) { ?>
-            <?= component('button', ['label' => 'Nova equipe', 'icon' => 'plus', 'attrs' => ['data-modal-abrir' => 'modal-equipe']]) ?>
-        <?php } ?>
-    </header>
+    <?= component('page-header', ['title' => 'Equipes de Projeto', 'subtitle' => 'Equipes internas e terceirizadas, com encarregado e membros alocados.', 'icon' => 'users', 'actions' => [component('button', ['label' => 'Nova equipe', 'icon' => 'plus', 'variant' => 'success', 'attrs' => ['data-modal-abrir' => 'modal-equipe']])]]) ?>
 
     <?= component('data-table', [
         'columns' => $colunas,

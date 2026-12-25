@@ -45,7 +45,7 @@ $totalFinal = $temDesconto ? (float) $valorDesconto : $subtotalGeral;
     </section>
 <?php } ?>
 
-<div class="rounded-xl border border-border bg-surface px-5 py-4 text-right">
+<div class="border-t border-border pt-4 text-right">
     <?php if ($temDesconto) { ?>
         <p class="text-caption text-muted">Subtotal: <span class="tabular-nums"><?= e(dinheiro($subtotalGeral)) ?></span></p>
     <?php } ?>

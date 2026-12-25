@@ -30,14 +30,12 @@ $campo = static fn (string $nome, array $props) => $props + [
     'error' => $errosDeCampo[$nome] ?? null,
 ];
 
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'min-w-0';
 $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('clientes/formulario') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar cliente' : 'Novo cliente') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? $cliente->nomeCliente : 'Cliente ou fornecedor. Só o nome é obrigatório.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('clientes/formulario') ?>>
+  <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'user', 'title' => $editando ? 'Editar cliente ou fornecedor' : 'Novo cliente ou fornecedor', 'subtitle' => $editando ? $cliente->nomeCliente : 'Preencha os dados principais. Só o nome é obrigatório.']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -48,8 +46,10 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
+        <div class="grid items-start gap-6 lg:grid-cols-2">
+            <div class="flex min-w-0 flex-col gap-6">
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-identificacao">
-            <h2 id="secao-identificacao" class="text-heading-sm text-text">Identificação</h2>
+            <h2 id="secao-identificacao" class="border-b border-border pb-1 text-label-md font-semibold text-text">Dados gerais</h2>
             <div class="<?= e($grade) ?>">
                 <fieldset class="flex flex-col gap-2 sm:col-span-2">
                     <legend class="text-label-md text-text">Tipo</legend>
@@ -88,7 +88,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-contato">
-            <h2 id="secao-contato" class="text-heading-sm text-text">Contato</h2>
+            <h2 id="secao-contato" class="border-b border-border pb-1 text-label-md font-semibold text-text">Contato</h2>
             <div class="<?= e($grade) ?>">
                 <?= component('input', $campo('telefone', ['label' => 'Telefone', 'type' => 'tel', 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20]])) ?>
                 <?= component('input', $campo('celular', ['label' => 'Celular', 'type' => 'tel', 'autocomplete' => 'tel', 'attrs' => ['data-mascara' => 'telefone', 'maxlength' => 20]])) ?>
@@ -115,8 +115,37 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
             </div>
         </section>
 
+            </div>
+        <section class="<?= e($caixa) ?>" aria-labelledby="secao-endereco">
+            <h2 id="secao-endereco" class="border-b border-border pb-1 text-label-md font-semibold text-text">Endereço</h2>
+            <p class="mt-0.5 text-caption text-muted">Digite o CEP para preencher o resto.</p>
+            <div class="<?= e($grade) ?>">
+                <?= component('input', $campo('cep', ['label' => 'CEP', 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9]])) ?>
+                <div class="hidden sm:block" aria-hidden="true"></div>
+                <?= component('input', $campo('rua', ['label' => 'Rua', 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70]])) ?>
+                <div class="grid grid-cols-2 gap-4">
+                    <?= component('input', $campo('numero', ['label' => 'Número', 'attrs' => ['maxlength' => 15]])) ?>
+                    <?= component('input', $campo('complemento', ['label' => 'Complemento', 'autocomplete' => 'address-line2', 'attrs' => ['maxlength' => 45]])) ?>
+                </div>
+                <?= component('input', $campo('bairro', ['label' => 'Bairro', 'attrs' => ['maxlength' => 45]])) ?>
+                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+                    <?= component('input', $campo('cidade', ['label' => 'Cidade', 'autocomplete' => 'address-level2', 'attrs' => ['maxlength' => 45]])) ?>
+                    <?= component('select', [
+                        'name' => 'estado',
+                        'label' => 'UF',
+                        'placeholder' => '—',
+                        'options' => array_combine(array_keys(ufsDoBrasil()), array_keys(ufsDoBrasil())),
+                        'selected' => $valores['estado'] !== '' ? strtoupper((string) $valores['estado']) : null,
+                        'error' => $errosDeCampo['estado'] ?? null,
+                        'attrs' => ['autocomplete' => 'address-level1'],
+                    ]) ?>
+                </div>
+            </div>
+        </section>
+        </div>
+
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-fiscal">
-            <h2 id="secao-fiscal" class="text-heading-sm text-text">Dados fiscais</h2>
+            <h2 id="secao-fiscal" class="border-b border-border pb-1 text-label-md font-semibold text-text">Dados fiscais</h2>
             <p class="mt-0.5 text-caption text-muted">Opcional. Define como a nota identifica este cliente.</p>
             <div class="<?= e($grade) ?>">
                 <?= component('select', [
@@ -157,7 +186,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-automacao">
-            <h2 id="secao-automacao" class="text-heading-sm text-text">Aprovação e faturamento</h2>
+            <h2 id="secao-automacao" class="border-b border-border pb-1 text-label-md font-semibold text-text">Aprovação e faturamento</h2>
             <p class="mt-0.5 text-caption text-muted">Regras aplicadas às ordens de serviço deste cliente.</p>
             <div class="mt-4 flex flex-col gap-4">
                 <?= component('checkbox', ['name' => 'automacao_aprovacao', 'value' => '1', 'label' => 'Automação na aprovação', 'checked' => (bool) $valores['automacao_aprovacao'], 'help' => 'Ao aprovar a OS, emite a NFS-e e gera o boleto automaticamente.']) ?>
@@ -177,7 +206,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-acesso">
-            <h2 id="secao-acesso" class="text-heading-sm text-text">Área do cliente</h2>
+            <h2 id="secao-acesso" class="border-b border-border pb-1 text-label-md font-semibold text-text">Área do cliente</h2>
             <p class="mt-0.5 text-caption text-muted">Acesso do cliente para acompanhar ordens de serviço, compras e cobranças.</p>
             <div class="<?= e($grade) ?>">
                 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
@@ -196,7 +225,7 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
 
         <?php if (! empty($vinculosSuportado)) { ?>
             <section class="<?= e($caixa) ?>" aria-labelledby="secao-vinculos" <?= js_module('clientes/vinculos') ?>>
-                <h2 id="secao-vinculos" class="text-heading-sm text-text">Acesso multi-CNPJ no portal</h2>
+                <h2 id="secao-vinculos" class="border-b border-border pb-1 text-label-md font-semibold text-text">Acesso multi-CNPJ no portal</h2>
                 <p class="mt-0.5 text-caption text-muted">Marque os clientes cujos dados (OS, cobranças, notas, aprovações) este login também vê na área do cliente.</p>
                 <div class="mt-4 flex flex-col gap-3">
                     <?= component('input', ['name' => 'busca_vinculo', 'label' => 'Buscar por nome ou documento', 'type' => 'search', 'attrs' => ['data-vinculo-busca' => true, 'autocomplete' => 'off']]) ?>
@@ -218,36 +247,11 @@ $grade = 'mt-4 grid gap-4 sm:grid-cols-2';
             </section>
         <?php } ?>
 
-        <section class="<?= e($caixa) ?>" aria-labelledby="secao-endereco">
-            <h2 id="secao-endereco" class="text-heading-sm text-text">Endereço</h2>
-            <p class="mt-0.5 text-caption text-muted">Digite o CEP para preencher o resto.</p>
-            <div class="<?= e($grade) ?>">
-                <?= component('input', $campo('cep', ['label' => 'CEP', 'autocomplete' => 'postal-code', 'attrs' => ['data-mascara' => 'cep', 'inputmode' => 'numeric', 'maxlength' => 9]])) ?>
-                <div class="hidden sm:block" aria-hidden="true"></div>
-                <?= component('input', $campo('rua', ['label' => 'Rua', 'autocomplete' => 'address-line1', 'attrs' => ['maxlength' => 70]])) ?>
-                <div class="grid grid-cols-2 gap-4">
-                    <?= component('input', $campo('numero', ['label' => 'Número', 'attrs' => ['maxlength' => 15]])) ?>
-                    <?= component('input', $campo('complemento', ['label' => 'Complemento', 'autocomplete' => 'address-line2', 'attrs' => ['maxlength' => 45]])) ?>
-                </div>
-                <?= component('input', $campo('bairro', ['label' => 'Bairro', 'attrs' => ['maxlength' => 45]])) ?>
-                <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
-                    <?= component('input', $campo('cidade', ['label' => 'Cidade', 'autocomplete' => 'address-level2', 'attrs' => ['maxlength' => 45]])) ?>
-                    <?= component('select', [
-                        'name' => 'estado',
-                        'label' => 'UF',
-                        'placeholder' => '—',
-                        'options' => array_combine(array_keys(ufsDoBrasil()), array_keys(ufsDoBrasil())),
-                        'selected' => $valores['estado'] !== '' ? strtoupper((string) $valores['estado']) : null,
-                        'error' => $errosDeCampo['estado'] ?? null,
-                        'attrs' => ['autocomplete' => 'address-level1'],
-                    ]) ?>
-                </div>
-            </div>
-        </section>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => site_url('clientes')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Cadastrar cliente', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Adicionar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => site_url('clientes')]) ?>
         </div>
     </form>
+  </section>
 </div>

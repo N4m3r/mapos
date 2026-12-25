@@ -45,17 +45,19 @@ $nomeSistema = (string) (($configuracao['app_name'] ?? '') ?: 'Map-OS');
 <body class="flex min-h-screen flex-col bg-bg font-sans text-text antialiased" data-tec-corpo>
     <a href="#conteudo-principal" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-label-md focus:text-text focus:shadow-overlay">Pular para o conteúdo</a>
 
-    <header class="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
-        <div class="mx-auto flex min-h-14 w-full max-w-3xl items-center gap-2 px-3 lg:max-w-5xl">
-            <button type="button" id="tec-menu-btn" class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="tec-menu" aria-expanded="false"><?= icon('menu', ['class' => 'size-6']) ?></button>
-            <div class="min-w-0 flex-1 leading-tight">
-                <h1 class="truncate font-display text-heading-sm text-text"><?= e($tituloPagina) ?></h1>
-                <?php if ($header_sub) { ?><p class="truncate text-caption text-muted"><?= e($header_sub) ?></p><?php } ?>
+    <header class="sticky top-0 z-30 bg-brand-grad pt-[env(safe-area-inset-top)] text-on-primary shadow-elev-2">
+        <div class="mx-auto flex min-h-[4.5rem] w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 lg:max-w-5xl">
+            <div class="flex min-w-0 items-center gap-3">
+                <button type="button" id="tec-menu-btn" class="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-ink/10 text-on-primary hover:bg-ink/20 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="tec-menu" aria-expanded="false"><?= icon('menu', ['class' => 'size-6']) ?></button>
+                <div class="min-w-0 leading-tight">
+                    <h1 class="truncate text-lg font-bold text-on-primary"><?= e($tituloPagina) ?></h1>
+                    <?php if ($header_sub) { ?><p class="mt-0.5 truncate text-caption text-on-primary"><?= e($header_sub) ?></p><?php } ?>
+                </div>
             </div>
             <?php if ($voltar_url) { ?>
-                <?= component('button', ['label' => 'Voltar', 'icon' => 'chevron-left', 'variant' => 'outline', 'href' => $voltar_url, 'class' => 'min-h-11']) ?>
+                <a href="<?= e($voltar_url) ?>" class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md bg-ink/10 px-3 text-label-md whitespace-nowrap text-on-primary hover:bg-ink/20 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"><?= icon('chevron-left', ['class' => 'size-4']) ?>Voltar</a>
             <?php } ?>
         </div>
     </header>
 <?php $this->load->view('tecnico/_menu_lateral', ['menu_offline' => true]); ?>
-    <main id="conteudo-principal" tabindex="-1" class="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 lg:max-w-5xl lg:pb-10">
+    <main id="conteudo-principal" tabindex="-1" class="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 lg:max-w-5xl">

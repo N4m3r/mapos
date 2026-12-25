@@ -19,11 +19,8 @@
  */
 $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
 ?>
-<div class="flex max-w-3xl flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Autenticação em dois fatores</h1>
-        <p class="text-caption text-muted">Além da senha, o login pede um código de 6 dígitos gerado no seu celular.</p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8">
+    <?= component('page-header', ['icon' => 'fingerprint', 'title' => 'Autenticação em dois fatores', 'subtitle' => 'Além da senha, o login pede um código de 6 dígitos gerado no seu celular.']) ?>
 
     <?php if ($exigido && ! $ativo) { ?>
         <?= component('alert', ['variant' => 'warning', 'message' => 'O seu grupo de permissão exige a autenticação em dois fatores. Ative abaixo para usar o sistema.']) ?>

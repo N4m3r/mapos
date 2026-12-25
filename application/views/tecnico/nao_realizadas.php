@@ -26,7 +26,7 @@ $this->load->view('tecnico/_topo', [
     <?php } else { ?>
         <ul class="flex flex-col gap-3">
             <?php foreach ($ocorrencias as $oc) { ?>
-                <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+                <li class="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-elev-1 p-4">
                     <div class="flex items-center justify-between gap-2">
                         <?= component('link', ['label' => 'OS ' . sprintf('%04d', (int) $oc->os_id), 'href' => site_url('tecnico/visualizar/' . (int) $oc->os_id), 'class' => 'text-label-md']) ?>
                         <?= component('pill-status', ['label' => 'Não deu para fazer', 'variant' => 'danger']) ?>

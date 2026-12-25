@@ -12,7 +12,7 @@ $opcoesTecnicos = [];
 foreach ($tecnicos as $t) {
     $opcoesTecnicos[(string) (int) $t->usuarios_id] = $t->nome;
 }
-$abaClasse = 'inline-flex min-h-11 items-center gap-2 rounded-t-md border-b-[3px] px-4 text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
+$abaClasse = 'inline-flex min-h-10 items-center gap-2 rounded-full border-2 px-4 text-label-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
 $mapa = 'relative z-0 h-[66vh] min-h-96 w-full rounded-lg border border-border';
 $kpis = [['kpi-osdia', 'OS do dia'], ['kpi-visitadas', 'Visitadas'], ['kpi-semvisita', 'Sem visita'], ['kpi-posicoes', 'Posições'], ['kpi-distancia', 'Distância'], ['kpi-tempo', 'Tempo em campo']];
 $ponto = static fn (string $cor, string $rotulo) => new HtmlSeguro('<span class="inline-flex items-center gap-1.5"><span class="inline-block size-3 rounded-full border border-border" style="background:' . e($cor) . '"></span>' . e($rotulo) . '</span>');
@@ -20,24 +20,25 @@ $ponto = static fn (string $cor, string $rotulo) => new HtmlSeguro('<span class=
 <link rel="stylesheet" href="<?= e(base_url('assets/plugins/leaflet/leaflet.css')) ?>">
 
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('localizacao/gestao') ?> data-base="<?= e(base_url()) ?>">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Gestão do Técnico no Mapa</h1>
-        <p class="text-caption text-muted">Acompanhe a localização dos técnicos em tempo real e o histórico de deslocamento.</p>
-    </header>
+    <?= component('page-header', [
+        'title' => 'Gestão do Técnico no Mapa',
+        'icon' => 'map-pin',
+        'subtitle' => 'Acompanhe a localização dos técnicos em tempo real e o histórico de deslocamento.',
+    ]) ?>
 
-    <div class="flex gap-1 border-b border-border" role="tablist" aria-label="Visões do mapa">
-        <button type="button" role="tab" aria-selected="true" data-tab="tempo-real" class="<?= e($abaClasse) ?> border-primary bg-primary-tint font-semibold text-text"><?= icon('map-pin', ['class' => 'size-4']) ?>Tempo real</button>
-        <button type="button" role="tab" aria-selected="false" data-tab="percurso" class="<?= e($abaClasse) ?> border-border text-muted"><?= icon('history', ['class' => 'size-4']) ?>Percurso (histórico)</button>
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Visões do mapa">
+        <button type="button" role="tab" aria-selected="true" data-tab="tempo-real" class="<?= e($abaClasse) ?> border-azulescuro bg-azulescuro font-semibold text-on-dark"><?= icon('map-pin', ['class' => 'size-4']) ?>Tempo real</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="percurso" class="<?= e($abaClasse) ?> border-border bg-surface text-text"><?= icon('history', ['class' => 'size-4']) ?>Percurso (histórico)</button>
     </div>
 
     <section id="pane-tempo-real" role="tabpanel" class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-end gap-3">
-            <p class="text-caption text-muted"><span id="loc-total">0</span> técnico(s) em campo</p>
-            <div class="min-w-52"><?= component('select', ['name' => 'loc-tecnico', 'id' => 'loc-tecnico', 'label' => 'Técnico', 'placeholder' => 'Todos os técnicos', 'options' => $opcoesTecnicos]) ?></div>
+        <div class="flex flex-wrap items-center gap-3">
+            <p class="inline-flex items-center rounded-full bg-azulescuro px-3 py-1 text-caption font-semibold text-on-dark"><span id="loc-total">0</span>&nbsp;técnico(s) em campo</p>
+            <div class="min-w-52"><?= component('select', ['name' => 'loc-tecnico', 'id' => 'loc-tecnico', 'label' => 'Técnico', 'hide_label' => true, 'placeholder' => 'Todos os técnicos', 'options' => $opcoesTecnicos]) ?></div>
             <span class="text-caption text-muted">Atualizado: <span id="loc-atualizado">—</span></span>
             <?= component('checkbox', ['name' => 'loc-auto', 'id' => 'loc-auto', 'label' => 'Atualização automática', 'value' => '1', 'checked' => true, 'class' => 'min-h-11']) ?>
-            <?= component('button', ['label' => 'Atualizar agora', 'icon' => 'rotate-ccw', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'loc-refresh']]) ?>
-            <?= component('button', ['label' => 'Enquadrar', 'icon' => 'map-pin', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'loc-fit']]) ?>
+            <?= component('button', ['label' => 'Atualizar agora', 'icon' => 'rotate-ccw', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'attrs' => ['id' => 'loc-refresh']]) ?>
+            <?= component('button', ['label' => 'Enquadrar', 'icon' => 'map-pin', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'attrs' => ['id' => 'loc-fit']]) ?>
         </div>
 
         <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">

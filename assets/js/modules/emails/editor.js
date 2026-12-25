@@ -5,6 +5,8 @@
 //   oculto [data-previa] (cada <input type=hidden> recebe o valor do campo de
 //   mesmo name) e o envia para o iframe; uma pré-visualização já abre ao carregar.
 
+import { tokenCsrf } from '../../lib/http.js';
+
 export function inserirNoCursor(campo, texto) {
     const inicio = campo.selectionStart ?? campo.value.length;
     const fim = campo.selectionEnd ?? inicio;
@@ -21,6 +23,17 @@ export function copiarParaPrevia(previa, origem) {
         if (campo && campo !== oculto && 'value' in campo) {
             oculto.value = campo.value;
         }
+    }
+}
+
+// A pré-visualização é um POST que regenera o token do CSRF: sem isto, o
+// próximo envio (prévia ou "Salvar") vai com o token velho e recebe 403.
+export function sincronizarCsrf(raiz, csrf) {
+    if (!csrf) {
+        return;
+    }
+    for (const campo of raiz.querySelectorAll(`input[name="${csrf.campo}"]`)) {
+        campo.value = csrf.valor;
     }
 }
 
@@ -47,11 +60,13 @@ export default function iniciar(raiz) {
         if (!previa) {
             return;
         }
+        sincronizarCsrf(raiz, tokenCsrf());
         // Os campos de edição ficam fora do formulário oculto, no <main> da página.
         copiarParaPrevia(previa, raiz);
         previa.submit();
     };
 
+    raiz.addEventListener('submit', () => sincronizarCsrf(raiz, tokenCsrf()), true);
     raiz.querySelector('[data-acao="previsualizar"]')?.addEventListener('click', previsualizar);
     previsualizar();
 }

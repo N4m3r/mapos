@@ -216,7 +216,7 @@ final class ParidadePortalViewsTest extends MaposTestCase
         $this->assertStringContainsString('Responsável', $html);
         $this->assertStringContainsString('Técnico &lt;i&gt;Zé&lt;/i&gt;', $html);
         $this->assertStringContainsString('Sem garantia', $html);
-        $this->assertStringContainsString('Previsão', $html);
+        $this->assertStringContainsString('Data final', $html);
 
         $venda = (object) ['idVendas' => 9, 'dataVenda' => '2026-10-01', 'garantia' => '0', 'status' => 'Faturado', 'faturado' => 1, 'nome' => 'Vendedor'];
         $compras = $this->renderizar('conecte/compras', [

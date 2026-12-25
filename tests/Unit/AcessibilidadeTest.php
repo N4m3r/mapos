@@ -91,16 +91,16 @@ final class AcessibilidadeTest extends MaposTestCase
         $conteudo = (string) file_get_contents(APPPATH . 'views/tema/conteudo.php');
 
         $this->assertStringNotContainsString('aria-label="Menu do usuário"', $conteudo, 'aria-label diferente do texto visível (WCAG 2.5.3).');
-        $this->assertStringContainsString('<span class="sr-only">Menu do usuário</span>', $conteudo);
+        $this->assertStringContainsString('<span class="sr-only">Preferências e conta</span>', $conteudo);
     }
 
     public function testTopbarCabeEm320pxComOModoDeCorNoMenuDoUsuario(): void
     {
         $conteudo = (string) file_get_contents(APPPATH . 'views/tema/conteudo.php');
 
-        $this->assertStringContainsString('max-sm:hidden inline-flex', $conteudo, 'O seletor de modo de cor some da topbar no celular.');
-        $this->assertSame(2, substr_count($conteudo, 'data-tema-escolher'), 'Nos dois lugares: topbar (sm+) e menu do usuário (celular).');
-        $this->assertStringContainsString('max-w-[calc(100vw-1rem)]', $conteudo, 'O menu do usuário não passa da largura da tela.');
+        $this->assertStringContainsString('dark:hidden', $conteudo, 'A topbar alterna claro/escuro com um botão só (lua ou sol).');
+        $this->assertGreaterThanOrEqual(3, substr_count($conteudo, 'data-tema-escolher'), 'Botões lua/sol da topbar e os três modos do menu de preferências.');
+        $this->assertStringContainsString('max-w-[calc(100vw-1rem)]', $conteudo, 'O menu de preferências não passa da largura da tela.');
     }
 
     public function testCalendarioDaAgendaNaoTemIconeSemTextoNemDiaApagado(): void

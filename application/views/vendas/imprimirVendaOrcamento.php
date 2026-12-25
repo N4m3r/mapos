@@ -69,9 +69,9 @@ $totalProdutos = 0;
                         <span><?= e($result->emailCliente) ?></span><br />
                     </div>
                     <div class="text-right">
-                        <span><?= e($result->rua.', '.$result->numero.', '.$result->bairro) ?></span><br />
-                        <span><?= e($result->complemento.' - '.$result->cidade.' - '.$result->estado) ?></span><br />
-                        <span>CEP: <?= e($result->cep) ?></span><br />
+                        <span><?= e(implode(', ', array_filter([$result->rua, $result->numero, $result->bairro]))) ?></span><br />
+                        <span><?= e(implode(' - ', array_filter([$result->complemento, $result->cidade, $result->estado]))) ?></span><br />
+                        <?php if (! empty($result->cep)) : ?><span>CEP: <?= e($result->cep) ?></span><br /><?php endif; ?>
                     </div>
                 </div>
 

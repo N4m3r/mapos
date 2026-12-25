@@ -26,22 +26,20 @@ $brl = static fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
         <?= component('empty-state', ['title' => 'Holerite ainda não liberado', 'message' => 'O holerite oficial desta competência ainda não foi liberado pelo RH.', 'icon' => 'shield-off']) ?>
     <?php } ?>
 
-    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4" aria-labelledby="demonstrativo">
+    <section class="flex flex-col gap-3 rounded-xl border border-border bg-surface shadow-elev-1 p-4" aria-labelledby="demonstrativo">
         <h2 id="demonstrativo" class="inline-flex items-center gap-2 text-label-md text-text"><?= icon('banknote', ['class' => 'size-4']) ?>Demonstrativo</h2>
         <?php if (empty($resumo['itens'])) { ?>
             <p class="text-body-md text-muted">Nenhum lançamento aprovado nesta competência.</p>
         <?php } else { ?>
-            <table class="w-full text-body-md">
-                <caption class="sr-only">Lançamentos da competência</caption>
-                <tbody>
-                    <?php foreach ($resumo['itens'] as $it) { ?>
-                        <tr class="border-b border-border last:border-b-0">
-                            <td class="py-1.5 text-text"><?= e($it->descricao ?: ($labelTipo[$it->tipo] ?? $it->tipo)) ?></td>
-                            <td class="py-1.5 text-right whitespace-nowrap <?= $it->natureza === 'desconto' ? 'text-danger-ink' : 'text-success-ink' ?>"><?= $it->natureza === 'desconto' ? '−' : '+' ?> <?= e($brl($it->valor)) ?></td>
-                        </tr>
-                    <?php } ?>
-                </tbody>
-            </table>
+            <?= component('data-table', [
+                'caption' => 'Lançamentos da competência',
+                'rows' => $resumo['itens'],
+                'dense' => true,
+                'columns' => [
+                    ['label' => 'Descrição', 'render' => static fn ($it) => (string) ($it->descricao ?: ($labelTipo[$it->tipo] ?? $it->tipo))],
+                    ['label' => 'Valor', 'align' => 'right', 'nowrap' => true, 'render' => static fn ($it) => ($it->natureza === 'desconto' ? '− ' : '+ ') . $brl($it->valor)],
+                ],
+            ]) ?>
             <dl class="flex flex-col gap-1 border-t border-border pt-3 text-body-md">
                 <div class="flex justify-between"><dt class="text-muted">Proventos</dt><dd class="font-medium text-success-ink"><?= e($brl($resumo['proventos'])) ?></dd></div>
                 <div class="flex justify-between"><dt class="text-muted">Descontos</dt><dd class="font-medium text-danger-ink"><?= e($brl($resumo['descontos'])) ?></dd></div>

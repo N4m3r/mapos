@@ -51,6 +51,9 @@ class RelatorioPdfController extends AreaApiController
             'produtos' => $this->os_model->getProdutos($osId),
             'servicos' => $this->os_model->getServicos($osId),
             'emitente' => $this->mapos_model->getEmitente(),
+            // Técnico de campo (sem vOs) leva a OS sem preços nem totais.
+            'semValores' => ! $this->permission->checkPermission($user->level, 'vOs')
+                && $this->permission->checkPermission($user->level, 'vTecnicoDashboard'),
         ], true);
 
         $this->servirPdf($html, 'OS-' . str_pad((string) $osId, 4, '0', STR_PAD_LEFT));

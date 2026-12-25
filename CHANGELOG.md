@@ -11,6 +11,7 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige que seja igual ao `app_version`). Quem está na 5.3.3 ou na 4.x do fork vê esta versão como atualização.
 
 ### Added
+- Painel inicial: os atalhos grandes da versão anterior voltaram (Clientes, Produtos, Serviços, Ordens, Vendas e Lançamentos), com o total de cada cadastro, a receita e a despesa do dia e a tecla; **F6** (Vendas) e **F7** (Lançamentos) se somam a F1–F4.
 - **Código do fabricante, NCM e EAN** no cadastro do produto (formulário e ficha; o EAN é validado pelo dígito verificador GS1) e **por item da OS**: o modal "Editar produto" da OS traz os três campos, preenchidos com o valor vigente; vazio usa o do cadastro. Tela da OS e impressões A4 e térmica mostram as colunas. A NF-e, a cobrança, o e-mail e a API continuam com os dados do cadastro. Migrations `20261216000000` e `20261216050000`.
 - Migrations de dados `20261216010000` a `20261216040000`: NCM e código do fabricante dos produtos existentes, EANs confirmados, patch panel Furukawa e padronização de nomes (só preenchem campo vazio; o NCM por categoria precisa de conferência do contador).
 - Cabeçalho do emitente comum (nome fantasia, CNPJ, IE e IM) nas impressões de OS, venda, orçamento e do portal; logo do emitente na barra do portal do cliente.
@@ -24,6 +25,13 @@ Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige
 - Testes: PDFs do RH renderizados de verdade, classes dos PDFs, `pdf.css` aplicado pelo mPDF, lógica de sessão do app móvel, ações só por POST, erros fatais da API.
 
 ### Fixed
+- **API:** as respostas deixaram de trazer os tokens dos links públicos da OS, valores ao técnico de campo e o custo do produto ao cliente; a área do técnico no painel também deixou de enviar valores e o cadastro completo do cliente.
+- Câmera e localização voltam a funcionar (ponto, biometria, check-in, posição do técnico, leitor): `Permissions-Policy` libera só a própria origem.
+- Reconhecimento facial e mapa das unidades servidos de `assets/vendor` (a CSP bloqueava os CDNs); a segunda CSP do hook antigo foi removida.
+- Rolagem horizontal no celular (abas da topbar, das telas e passos da OS); breadcrumb com nomes em português; cores no mapa de gestão sem `style` inline.
+- Datas "zero" gravadas por versões antigas (31/12/1969, 01/01/1970) são tratadas como não informadas: sem "Atrasado 20812 dias" no painel nem data de 1969 em listas e impressões; a API não grava mais data final inválida.
+- Busca completa encontra a OS pelo nome do cliente, como a paleta Ctrl+K.
+- Menu no celular: o logo não cobre mais o botão de fechar; valores dos cartões não quebram em duas linhas.
 - A impressão da OS pelo técnico voltou a ocultar preços, totais e Pix (sem a permissão `eOs`); formulários respondidos na aba Atendimento da OS voltaram a aparecer (a v5 procurava etapas com nome errado).
 - **PDFs sem estilo:** o mPDF sem rede não lia o `pdf.css` (os relatórios saíam sem formatação, também na v5 original); o link agora vira o arquivo local e o negrito é reconhecido.
 - Erros fatais na API: `Obra_pontos_model->precisaTeste` (tela de ponto do técnico) e `HTTP_INTERNAL_ERROR` inexistente (PDF).
@@ -34,6 +42,8 @@ Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige
 - App móvel: uma renovação de sessão por vez (o refresh token é de uso único).
 
 ### Changed
+- Painel inicial reorganizado sem blocos repetidos: um só conjunto de indicadores; "Precisa de você" virou a primeira aba de Ordens de serviço; "Situação das OS" junta a lista por status e o gráfico, e abre em "Todas" (antes só o mês atual, escondendo pendências antigas); "Lançamentos a vencer" mostra os próximos a vencer (antes, os mais distantes).
+- **Visual da versão anterior recriado no design system v5** (Tailwind, tokens e componentes, sem Bootstrap, jQuery nem script inline): `DESIGN.md` reescrito com contrastes recalculados; casca com logo MAP-OS, menu lateral claro com grupos recolhidos, abas das páginas visitadas e saudação com perfil; cabeçalho de página com botões coloridos; cartões; tabelas com "Mostrar N registros" e "Pesquisa rápida" (pelo servidor), ações com ícones coloridos e coluna Ações fixa; passos do andamento; abas em pills; formulários em cartão único com rótulo à esquerda. Componentes novos: `page-header`, `stepper`, `form-section`; variantes de cor no `button`, `tone`, `kpi-card` plano e helpers `componenteCapturaInicio/Fim` e `componenteView`. Telas refeitas: OS (lista, ficha, formulário, Central), vendas, financeiro, cadastros, painel, portal do cliente, técnico e colaborador, RH e projetos.
 - Scripts clássicos viraram módulos ES em `assets/js/lib`; sem jQuery, Bootstrap nem `<script>` inline. PDFs do RH no `pdf.css`, sem cores fixas.
 - PHPStan sem ruído de ambiente; os avisos restantes estão no baseline.
 

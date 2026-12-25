@@ -28,13 +28,11 @@ $campo = static fn (string $nome, array $props) => $props + [
     'value' => ($valores[$nome] ?? '') !== '' ? $valores[$nome] : null,
     'error' => $errosDeCampo[$nome] ?? null,
 ];
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'min-w-0 border-t border-border pt-4';
 ?>
-<div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('produtos/formulario') ?>>
-    <header>
-        <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar produto' : 'Novo produto') ?></h1>
-        <p class="text-caption text-muted"><?= e($editando ? $produto->descricao : 'Peça, acessório ou item vendido e usado nas ordens de serviço.') ?></p>
-    </header>
+<div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('produtos/formulario') ?>>
+  <section class="rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6">
+    <?= component('page-header', ['icon' => 'shopping-basket', 'title' => $editando ? 'Editar produto' : 'Novo produto', 'subtitle' => $editando ? $produto->descricao : 'Peça, acessório ou item vendido e usado nas ordens de serviço.']) ?>
 
     <?php if ($erroGeral !== null) { ?>
         <?= component('alert', ['variant' => 'danger', 'message' => $erroGeral]) ?>
@@ -46,7 +44,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-produto">
-            <h2 id="secao-produto" class="text-heading-sm text-text">Produto</h2>
+            <h2 id="secao-produto" class="border-b border-border pb-1 text-label-md font-semibold text-text">Produto</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
                 <?= component('input', $campo('descricao', [
                     'label' => 'Descrição',
@@ -78,7 +76,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-fiscal">
-            <h2 id="secao-fiscal" class="text-heading-sm text-text">Dados fiscais</h2>
+            <h2 id="secao-fiscal" class="border-b border-border pb-1 text-label-md font-semibold text-text">Dados fiscais</h2>
             <p class="mt-0.5 text-caption text-muted">Usados na emissão da nota. Só números.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-3">
                 <?= component('input', $campo('ncm', [
@@ -112,7 +110,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         <?php $this->load->view('tributacao/_classificacao_item', ['tipo' => 'produto', 'valores' => $classificacao, 'erros' => $errosDeCampo]); ?>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-precos">
-            <h2 id="secao-precos" class="text-heading-sm text-text">Preços</h2>
+            <h2 id="secao-precos" class="border-b border-border pb-1 text-label-md font-semibold text-text">Preços</h2>
             <p class="mt-0.5 text-caption text-muted">Informe o lucro para calcular o preço de venda, ou digite o preço direto.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <?= component('input', $campo('precoCompra', [
@@ -145,7 +143,7 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-estoque">
-            <h2 id="secao-estoque" class="text-heading-sm text-text">Estoque</h2>
+            <h2 id="secao-estoque" class="border-b border-border pb-1 text-label-md font-semibold text-text">Estoque</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <?= component('input', $campo('estoque', [
                     'label' => $editando ? 'Quantidade em estoque' : 'Estoque inicial',
@@ -163,9 +161,10 @@ $caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
             </div>
         </section>
 
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <?= component('button', ['label' => 'Cancelar', 'variant' => 'ghost', 'href' => $editando ? site_url('produtos/visualizar/' . (int) $produto->idProdutos) : site_url('produtos')]) ?>
-            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Cadastrar produto', 'icon' => 'save', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-border pt-4">
+            <?= component('button', ['label' => $editando ? 'Salvar alterações' : 'Adicionar', 'icon' => 'save', 'variant' => 'success', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Salvando…']]) ?>
+            <?= component('button', ['label' => 'Voltar', 'icon' => 'rotate-ccw', 'variant' => 'orange', 'href' => $editando ? site_url('produtos/visualizar/' . (int) $produto->idProdutos) : site_url('produtos')]) ?>
         </div>
     </form>
+  </section>
 </div>

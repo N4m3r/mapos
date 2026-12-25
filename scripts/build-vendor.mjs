@@ -94,6 +94,30 @@ const bibliotecas = {
       },
     ],
   },
+  // Mapa das unidades do RH (modules/rh/unidades.js), sem CDN por causa da CSP.
+  leaflet: {
+    pacote: 'leaflet',
+    arquivos: {
+      'dist/leaflet.js': 'leaflet.js',
+      'dist/leaflet.css': 'leaflet.css',
+      'dist/images/layers.png': 'images/layers.png',
+      'dist/images/layers-2x.png': 'images/layers-2x.png',
+      'dist/images/marker-icon.png': 'images/marker-icon.png',
+      'dist/images/marker-icon-2x.png': 'images/marker-icon-2x.png',
+      'dist/images/marker-shadow.png': 'images/marker-shadow.png',
+    },
+  },
+  // Reconhecimento facial do ponto (assets/js/lib/facial.js) e os três modelos
+  // que o rh-facial.js carrega (o fallback quando assets/models/face está vazia).
+  'face-api': {
+    pacote: '@vladmandic/face-api',
+    arquivos: Object.fromEntries([
+      ['dist/face-api.js', 'face-api.min.js'],
+      ...['tiny_face_detector', 'face_landmark_68', 'face_recognition'].flatMap((modelo) =>
+        [`${modelo}_model.bin`, `${modelo}_model-weights_manifest.json`].map((nome) => [`model/${nome}`, `model/${nome}`])
+      ),
+    ]),
+  },
 };
 
 function lerPacote(pacote) {

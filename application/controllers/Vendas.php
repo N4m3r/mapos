@@ -43,11 +43,15 @@ class Vendas extends MY_Controller
         $filtros = $this->filtrosDaListagem();
         $offset = (int) $this->uri->segment(3);
         $total = $this->vendas_model->contar($filtros);
+        $porPagina = $this->porPaginaDaListagem();
+        // A paginação lê o tamanho da página da configuração: usa o escolhido na barra da tabela.
+        $this->data['configuration']['per_page'] = $porPagina;
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['results'] = $this->vendas_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset);
-        $this->data['paginacao'] = $this->paginacao(site_url('vendas/gerenciar'), $total, $offset, null, $filtros);
+        $this->data['por_pagina'] = $porPagina;
+        $this->data['results'] = $this->vendas_model->listar($filtros, $porPagina, $offset);
+        $this->data['paginacao'] = $this->paginacao(site_url('vendas/gerenciar'), $total, $offset, null, $filtros + $this->porPaginaNaUrl($porPagina));
         $this->data['pode'] = [
             'adicionar' => $this->permite('aVenda'),
             'editar' => $this->permite('eVenda'),
@@ -55,10 +59,6 @@ class Vendas extends MY_Controller
             'nfe' => $this->permite('eNfe'),
         ];
         $this->data['controle_edicao'] = ($this->data['configuration']['control_edit_vendas'] ?? '0') == '1';
-
-        if ($this->data['pode']['adicionar']) {
-            $this->data['topbar_acao'] = ['label' => 'Nova venda', 'icon' => 'plus', 'href' => site_url('vendas/adicionar')];
-        }
 
         $this->data['view'] = 'vendas/vendas';
 
@@ -72,6 +72,20 @@ class Vendas extends MY_Controller
      *
      * @return array<string, string>
      */
+    /** Registros por página escolhidos na barra da tabela (10, 25, 50 ou 100); sem escolha vale a configuração. */
+    private function porPaginaDaListagem(): int
+    {
+        $escolhido = (int) $this->input->get('por_pagina');
+
+        return in_array($escolhido, [10, 25, 50, 100], true) ? $escolhido : max(1, (int) $this->data['configuration']['per_page']);
+    }
+
+    /**  array<string, string> */
+    private function porPaginaNaUrl(int $porPagina): array
+    {
+        return in_array((int) $this->input->get('por_pagina'), [10, 25, 50, 100], true) ? ['por_pagina' => (string) $porPagina] : [];
+    }
+
     private function filtrosDaListagem(): array
     {
         $filtros = listagemFiltros(self::FILTROS, $this->input->get());
@@ -288,12 +302,9 @@ class Vendas extends MY_Controller
 
         $this->data = array_merge($this->data, $this->dadosDaTela($venda));
 
-        if ($this->data['pode']['editar']) {
-            $this->data['topbar_acao'] = ['label' => 'Editar venda', 'icon' => 'pencil', 'href' => site_url('vendas/editar/' . (int) $venda->idVendas)];
-        }
 
         $this->data['gateways'] = [];
-        if ($this->data['pode']['cobrar']) {
+        if ($this->data['pode']['pode_cobrar']) {
             $this->load->config('payment_gateways');
             $this->data['gateways'] = osOpcoesDeCobranca($this->config->item('payment_gateways'));
         }
@@ -343,6 +354,8 @@ class Vendas extends MY_Controller
                 'faturar' => $editavel && (int) $venda->faturado === 0 && $venda->status !== 'Cancelado',
                 'excluir' => $this->permite('dVenda') && $this->vendas_model->isEditable($idVenda),
                 'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
+                // Pode vir a cobrar: a tela já leva o modal, mesmo com a venda ainda sem produtos.
+                'pode_cobrar' => $this->permite('aCobranca') && ! $cobrancas,
                 'ver_cobranca' => $this->permite('vCobranca'),
                 'ver_cliente' => $this->permite('vCliente'),
                 // NF-e do fork: só de venda faturada (Nfe::emitirNfe).
@@ -733,8 +746,8 @@ class Vendas extends MY_Controller
     private function responderTrechos(int $idVenda, string $tipo, string $mensagem, int $status = 200, array $extras = []): void
     {
         $partes = match ($tipo) {
-            'produto' => ['produtos', 'totais', 'desconto', 'pix'],
-            'desconto' => ['totais', 'desconto', 'pix'],
+            'produto' => ['produtos', 'totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'],
+            'desconto' => ['totais', 'desconto', 'pix', 'faturaraviso', 'faturarbotao', 'cobrarbotao', 'cobraraviso'],
             default => throw new InvalidArgumentException("Tipo de trecho desconhecido: {$tipo}"),
         };
 

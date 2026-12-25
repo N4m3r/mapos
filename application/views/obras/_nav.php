@@ -15,4 +15,4 @@ if ($this->permission->checkPermission($this->session->userdata('permissao'), 'v
     $itens[] = ['label' => 'Equipes', 'url' => site_url('obraequipe'), 'active' => $ativo === 'equipes'];
 }
 ?>
-<?= component('tabs', ['label' => 'Projetos', 'items' => $itens, 'class' => 'mb-4']) ?>
+<?= component('tabs', ['label' => 'Projetos', 'items' => $itens, 'variant' => 'pills', 'class' => 'mb-4']) ?>

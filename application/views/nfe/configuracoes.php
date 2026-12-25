@@ -20,18 +20,12 @@ $paAno = (int) ($pa['ano'] ?? date('Y'));
 $temAliqSimples = property_exists($configNfe, 'simples_aliquota_efetiva');
 $regimeNormal = (int) $configNfe->op_simp_nac === 1;
 $reformaLigada = ! empty($configNfe->reforma_ativa) || $regimeNormal;
-$caixa = 'rounded-xl border border-border bg-surface p-4 sm:p-6';
+$caixa = 'overflow-hidden rounded-lg border border-border bg-surface p-4 shadow-card';
 $valorOu = static fn ($valor, string $padrao): string => isset($valor) && $valor !== '' ? (string) $valor : $padrao;
 $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-body-md text-text file:mr-3 file:rounded-sm file:border-0 file:bg-surface-subtle file:px-3 file:py-1 file:text-label-md file:text-text focus:outline-3 focus:outline-offset-0 focus:outline-ring';
 ?>
 <div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('nfe/configuracoes') ?> data-url-salvar-certificado="<?= e(site_url('nfe/salvarCertificado')) ?>" data-url-testar-certificado="<?= e(site_url('nfe/testarCertificado')) ?>">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="font-display text-heading-xl text-text">Configurações fiscais</h1>
-            <p class="text-caption text-muted">Siga os 4 passos abaixo para deixar o sistema pronto para emitir notas.</p>
-        </div>
-        <?= component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'ghost', 'href' => site_url('nfe/gerenciar')]) ?>
-    </header>
+    <?= component('page-header', ['icon' => 'settings', 'title' => 'Configurações fiscais', 'subtitle' => 'Siga os 4 passos abaixo para deixar o sistema pronto para emitir notas.', 'actions' => [component('button', ['label' => 'Notas fiscais', 'icon' => 'receipt', 'variant' => 'orange', 'href' => site_url('nfe/gerenciar')])]]) ?>
 
     <?= component('alert', ['variant' => 'info', 'message' => 'Comece sempre no ambiente de Homologação (notas de teste, sem valor fiscal). Só mude para Produção depois de validar uma emissão completa.']) ?>
 
@@ -43,7 +37,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
         <?= component('alert', ['variant' => 'danger', 'title' => 'Atenção', 'message' => 'Cadastre os dados do emitente (CNPJ, IE e endereço) antes de emitir notas.']) ?>
         <p class="text-body-md"><?= component('link', ['label' => 'Ir para o cadastro do emitente', 'href' => site_url('mapos/emitente')]) ?></p>
     <?php } else { ?>
-        <p class="rounded-xl border border-border bg-surface p-4 text-body-md text-text">
+        <p class="rounded-lg border border-border bg-surface p-3 shadow-card text-body-md text-text">
             Emitente: <strong class="font-medium"><?= e($emitente->nome) ?></strong>, CNPJ <?= e($emitente->cnpj) ?>, IE <?= e($emitente->ie) ?>.
             <?= component('link', ['label' => 'Alterar dados do emitente', 'href' => site_url('mapos/emitente')]) ?>
         </p>
@@ -53,7 +47,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 
         <section class="<?= e($caixa) ?>" aria-labelledby="passo-1">
-            <h2 id="passo-1" class="text-heading-sm text-text">1. Sua empresa</h2>
+            <h2 id="passo-1" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">1. Sua empresa</h2>
             <p class="mt-1 text-caption text-muted">Escolha como sua empresa é enquadrada. Não sabe? Pergunte ao seu contador.</p>
 
             <fieldset class="mt-4">
@@ -127,7 +121,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="passo-2">
-            <h2 id="passo-2" class="text-heading-sm text-text">2. Certificado digital</h2>
+            <h2 id="passo-2" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">2. Certificado digital</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div class="flex min-w-0 flex-col gap-1.5">
                     <label for="certificado" class="text-label-md text-text">Arquivo .pfx / .p12</label>
@@ -158,7 +152,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="passo-3">
-            <h2 id="passo-3" class="text-heading-sm text-text">3. Reforma Tributária (IBS/CBS)</h2>
+            <h2 id="passo-3" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">3. Reforma Tributária (IBS/CBS)</h2>
             <div class="mt-3 flex flex-col gap-3">
                 <?= component('alert', ['variant' => 'info', 'message' => '2026 é ano de teste: os valores aparecem na nota mas não são cobrados. Para empresas do Simples o preenchimento em 2026 é opcional. Confirme com seu contador.']) ?>
                 <div id="avisoRegimeNormal" class="<?= e($regimeNormal ? '' : 'hidden') ?>">
@@ -197,7 +191,7 @@ $arquivo = 'block w-full rounded-sm border border-input bg-field px-3 py-2 text-
         </section>
 
         <section class="<?= e($caixa) ?>" aria-labelledby="passo-4">
-            <h2 id="passo-4" class="text-heading-sm text-text">4. Numeração das notas</h2>
+            <h2 id="passo-4" class="-mx-4 -mt-4 mb-4 border-b border-border bg-surface-subtle px-4 py-2.5 text-heading-sm text-text">4. Numeração das notas</h2>
             <p class="mt-1 text-caption text-muted">Se já emitiu notas em outro sistema, informe o próximo número livre de cada série.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <?= component('input', ['name' => 'serie_nfe', 'label' => 'NF-e (venda): série', 'value' => $configNfe->serie_nfe, 'required' => true, 'help' => 'Nota de venda de produtos (modelo 55). Normalmente série 1.', 'attrs' => ['maxlength' => 3, 'data-msg-vazio' => 'Informe a série da NF-e.']]) ?>

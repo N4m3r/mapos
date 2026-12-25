@@ -101,7 +101,7 @@ class Painel_inicio
     public static function prazo($data, $hoje = null)
     {
         $data = trim((string) $data);
-        if ($data === '' || strpos($data, '0000-00-00') === 0) {
+        if ($data === '' || in_array(substr($data, 0, 10), ['0000-00-00', '1969-12-31', '1970-01-01'], true)) {
             return ['Sem data', ''];
         }
         $hoje = $hoje ?: date('Y-m-d');

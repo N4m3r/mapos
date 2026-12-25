@@ -173,8 +173,8 @@ $colunasPt = ($ptEdita ? 1 : 0) + 8 + ($ptMuda ? 1 : 0);
                                     <div class="flex items-center gap-1">
                                         <?= component('button', ['label' => 'OK', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit', 'attrs' => ['title' => 'Atualizar status']]) ?>
                                         <?php if ($ptEdita) { ?>
-                                            <?= component('button', ['label' => 'Editar ' . $pt->identificacao, 'icon' => 'pencil', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'modal-ponto'] + $dadosEditar]) ?>
-                                            <?= component('button', ['label' => 'Excluir ' . $pt->identificacao, 'icon' => 'trash-2', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'type' => 'button', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'excluir-ponto', 'data-valor-id' => (string) (int) $pt->idPonto, 'data-valor-nome' => (string) $pt->identificacao]]) ?>
+                                            <?= component('button', ['label' => 'Editar ' . $pt->identificacao, 'icon' => 'pencil', 'icon_only' => true, 'tone' => 'edit', 'size' => 'sm', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'modal-ponto'] + $dadosEditar]) ?>
+                                            <?= component('button', ['label' => 'Excluir ' . $pt->identificacao, 'icon' => 'trash-2', 'icon_only' => true, 'tone' => 'delete', 'size' => 'sm', 'type' => 'button', 'attrs' => ['data-modal-abrir' => 'excluir-ponto', 'data-valor-id' => (string) (int) $pt->idPonto, 'data-valor-nome' => (string) $pt->identificacao]]) ?>
                                         <?php } ?>
                                     </div>
                                 </form>

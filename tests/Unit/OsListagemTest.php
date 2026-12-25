@@ -271,7 +271,8 @@ final class OsListagemTest extends MaposTestCase
         preg_match('/public function excluir\(\).*?\n    }\n/s', $controller, $excluir);
 
         $this->assertNotEmpty($gerenciar);
-        $this->assertStringContainsString("'Nova OS'", $gerenciar[0]);
+        // "Nova OS" vai no cabeçalho da página (botão verde), não na topbar.
+        $this->assertStringNotContainsString('topbar_acao', $gerenciar[0]);
         $this->assertNotEmpty($excluir);
         $this->assertStringContainsString("delete('anotacoes_os', 'os_id', \$id)", $excluir[0]);
         $this->assertStringContainsString('osArquivosDosAnexos(', $excluir[0]);
@@ -279,6 +280,7 @@ final class OsListagemTest extends MaposTestCase
         $this->assertStringNotContainsString('${', $excluir[0]);
 
         $view = (string) file_get_contents(APPPATH . 'views/os/os.php');
+        $this->assertStringContainsString("'Nova Ordem de Serviço'", $view);
         $this->assertStringContainsString("component('modal-confirm'", $view);
         $this->assertStringContainsString('osStatusPillOs(', $view);
         $this->assertStringNotContainsString('excluir_notificacao', $view);

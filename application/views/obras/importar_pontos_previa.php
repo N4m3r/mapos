@@ -26,11 +26,8 @@ $colunas = [
     ['label' => 'Motivo', 'render' => fn ($l) => (string) $l['motivo']],
 ];
 ?>
-<div class="flex flex-col gap-4 pt-2 pb-8">
-    <header>
-        <h1 class="font-display text-heading-xl text-text">Importar pontos: prévia</h1>
-        <p class="text-caption text-muted">Projeto: <?= e($obra->nome) ?></p>
-    </header>
+<div class="mb-8 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-elev-1 sm:p-6 print:mb-0 print:border-0 print:p-0 print:shadow-none">
+    <?= component('page-header', ['title' => 'Importar pontos: prévia', 'subtitle' => 'Projeto: ' . ($obra->nome), 'icon' => 'upload']) ?>
 
     <p class="text-body-md text-text">
         <strong><?= (int) $contagem['novo'] ?></strong> novo(s),

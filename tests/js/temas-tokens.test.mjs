@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { TEMAS, STATUS, statusDe } from '../../scripts/contraste-temas.mjs';
+import { TEMAS, STATUS, ACOES, statusDe } from '../../scripts/contraste-temas.mjs';
 
 const css = readFileSync(new URL('../../assets/src/tokens.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -108,4 +108,14 @@ test('a lista de temas do script é a allow-list do PHP', () => {
     const lista = php.match(/define\('TEMA_CORES', \[([^\]]+)\]\)/)[1].replaceAll("'", '').split(',').map((s) => s.trim());
 
     assert.deepEqual(lista, Object.keys(TEMAS));
+});
+
+test('as cores das ações (botões coloridos) batem com o script', () => {
+    for (const [nome, { bg, on }] of Object.entries(ACOES)) {
+        const fundo = css.match(new RegExp(`--color-act-${nome}:\\s*([^;]+);`))?.[1].trim().toLowerCase();
+        const rotulo = css.match(new RegExp(`--color-act-${nome}-on:\\s*([^;]+);`))?.[1].trim().toLowerCase();
+
+        assert.equal(fundo, bg, `act-${nome}`);
+        assert.equal(rotulo, on, `act-${nome}-on`);
+    }
 });

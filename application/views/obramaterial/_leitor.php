@@ -16,9 +16,9 @@ $receber = $modo === 'receber';
         <div class="min-w-56 flex-1">
             <?= component('input', ['name' => 'cod-barras', 'id' => 'cod-barras', 'label' => 'Código de barras', 'placeholder' => 'Leia ou digite o código de barras', 'attrs' => ['autocomplete' => 'off']]) ?>
         </div>
-        <?= component('button', ['label' => 'Adicionar', 'icon' => 'plus', 'variant' => 'outline', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-add-cod']]) ?>
-        <?= component('button', ['label' => 'Ler código', 'icon' => 'camera', 'variant' => 'outline', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-scan']]) ?>
-        <?= component('button', ['label' => 'Item manual', 'icon' => 'package-plus', 'variant' => 'outline', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-add-manual']]) ?>
+        <?= component('button', ['label' => 'Adicionar', 'icon' => 'plus', 'variant' => 'dark', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-add-cod']]) ?>
+        <?= component('button', ['label' => 'Ler código', 'icon' => 'camera', 'variant' => 'blue', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-scan']]) ?>
+        <?= component('button', ['label' => 'Item manual', 'icon' => 'package-plus', 'variant' => 'success', 'type' => 'button', 'class' => 'min-h-11', 'attrs' => ['id' => 'btn-add-manual']]) ?>
     </div>
     <p id="scanner-status" role="status" aria-live="polite" class="text-caption text-muted"></p>
     <video id="scanner-video" hidden playsinline class="max-h-64 w-full rounded-lg bg-ink object-cover"></video>
@@ -52,7 +52,7 @@ $receber = $modo === 'receber';
         <span class="text-label-md text-text"><?= e($rotulo_assinatura) ?></span>
         <canvas id="assinatura" width="420" height="150" class="w-full touch-none rounded-lg border-2 border-dashed border-input bg-field text-text" aria-label="Quadro de assinatura"></canvas>
         <input type="hidden" name="assinatura" id="assinatura_hidden">
-        <?= component('button', ['label' => 'Limpar assinatura', 'icon' => 'x', 'variant' => 'outline', 'size' => 'sm', 'type' => 'button', 'class' => 'self-start', 'attrs' => ['id' => 'assinatura_limpar']]) ?>
+        <?= component('button', ['label' => 'Limpar assinatura', 'icon' => 'x', 'variant' => 'orange', 'size' => 'sm', 'type' => 'button', 'class' => 'self-start', 'attrs' => ['id' => 'assinatura_limpar']]) ?>
     </div>
 </div>
 

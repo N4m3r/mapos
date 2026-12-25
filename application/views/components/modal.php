@@ -30,7 +30,7 @@ $atributos = [
     'data-modal-aberto' => $open ? 'true' : null,
     'aria-labelledby' => $id . '-titulo',
     'class' => componenteClasses(
-        'm-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-surface p-0 text-text shadow-overlay',
+        'm-auto w-[calc(100%-2rem)] rounded-lg border border-border bg-surface p-0 text-text shadow-overlay',
         'backdrop:bg-backdrop backdrop:backdrop-blur-[1px]',
         $larguras[$size],
         $class

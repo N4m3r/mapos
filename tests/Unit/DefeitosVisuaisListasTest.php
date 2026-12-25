@@ -126,12 +126,12 @@ final class DefeitosVisuaisListasTest extends MaposTestCase
         $this->assertStringNotContainsString('data-valor-atual="Faturado"', $html);
     }
 
-    public function testColunaDeAcoesFicaFixaNaDireita(): void
+    public function testColunaDeAcoesFicaNaPrimeiraPosicaoComoNaTelaAntiga(): void
     {
         $html = $this->listaDeOs([$this->os(1, 'Aberto')]);
 
-        $this->assertMatchesRegularExpression('/<th[^>]*sm:sticky[^>]*sm:right-0[^>]*>Ações<\/th>/', $html);
-        $this->assertSame(1, preg_match_all('/<td[^>]*data-label="Ações"[^>]*sm:sticky[^>]*sm:right-0/', $html), 'a célula de ações da linha também');
-        $this->assertDoesNotMatchRegularExpression('/<th[^>]*sm:sticky[^>]*>Cliente<\/th>/', $html, 'só a coluna marcada fica fixa');
+        $this->assertMatchesRegularExpression('/<th[^>]*>Ações<\/th>/', $html);
+        $this->assertSame(1, preg_match_all('/<td[^>]*data-label="Ações"/', $html), 'a célula de ações da linha');
+        $this->assertDoesNotMatchRegularExpression('/<th[^>]*sm:sticky[^>]*>Ações<\/th>/', $html, 'a coluna de ações não é mais colada à direita');
     }
 }

@@ -97,7 +97,7 @@ $dl = 'grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md';
                 <?php foreach ($usuarios_projeto as $u) { ?>
                     <li class="flex items-center justify-between gap-2 py-2">
                         <span class="text-body-md text-text"><?= e($u->nome ?: '—') ?><small class="block text-caption text-muted"><?= e($u->email ?: '') ?></small></span>
-                        <?php if ($ptEdita) { ?><?= component('button', ['label' => 'Desvincular ' . $u->nome, 'icon' => 'user-x', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'class' => 'hover:text-danger-ink', 'attrs' => ['data-modal-abrir' => 'desvincular-usuario', 'data-valor-id' => (string) (int) $u->idObraUsuario, 'data-valor-nome' => (string) $u->nome]]) ?><?php } ?>
+                        <?php if ($ptEdita) { ?><?= component('button', ['label' => 'Desvincular ' . $u->nome, 'icon' => 'user-x', 'icon_only' => true, 'tone' => 'more', 'size' => 'sm', 'attrs' => ['data-modal-abrir' => 'desvincular-usuario', 'data-valor-id' => (string) (int) $u->idObraUsuario, 'data-valor-nome' => (string) $u->nome]]) ?><?php } ?>
                     </li>
                 <?php } ?>
             </ul>

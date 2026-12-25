@@ -127,7 +127,9 @@ class OsController extends REST_Controller
 
             if ($dataFinal) {
                 $dataFinal = explode('/', $dataFinal);
-                $dataFinal = $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0];
+                $dataFinal = count($dataFinal) === 3 && checkdate((int) $dataFinal[1], (int) $dataFinal[0], (int) $dataFinal[2])
+                    ? $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0]
+                    : date('Y-m-d');
             } else {
                 $dataFinal = date('Y/m/d');
             }
@@ -245,7 +247,9 @@ class OsController extends REST_Controller
 
             if ($dataFinal) {
                 $dataFinal = explode('/', $dataFinal);
-                $dataFinal = $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0];
+                $dataFinal = count($dataFinal) === 3 && checkdate((int) $dataFinal[1], (int) $dataFinal[0], (int) $dataFinal[2])
+                    ? $dataFinal[2] . '-' . $dataFinal[1] . '-' . $dataFinal[0]
+                    : date('Y-m-d');
             } else {
                 $dataFinal = date('Y/m/d');
             }
@@ -1240,10 +1244,7 @@ class OsController extends REST_Controller
             strip_tags($os->observacoes),
             strip_tags($os->defeito),
             strip_tags($os->laudoTecnico),
-            date(
-                'd/m/Y',
-                strtotime($os->dataFinal)
-            ),
+            dataBr($os->dataFinal),
             date(
                 'd/m/Y',
                 strtotime($os->dataInicial)
