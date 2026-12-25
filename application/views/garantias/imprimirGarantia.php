@@ -16,7 +16,7 @@
             </div>
         <?php } else { ?>
             <div class="doc-cabecalho">
-                <div class="w-1/4"><img src="<?php echo e($emitente->url_logo); ?>" alt=""></div>
+                <div class="flex w-1/4 items-center"><img src="<?php echo e($emitente->url_logo); ?>" class="h-auto max-h-24 w-auto max-w-full object-contain" alt=""></div>
                 <div class="flex-1">
                     <span class="text-xl"><?php echo e($emitente->nome); ?></span><br>
                     <span>

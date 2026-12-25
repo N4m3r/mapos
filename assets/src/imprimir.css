@@ -18,6 +18,8 @@
 @source "../../application/views/pdv/cupom.php";
 @source "../../application/views/ponto/comprovante.php";
 @source "../../application/views/conecte/partes/impressao*.php";
+@source "../../application/views/os/partes/impressao*.php";
+@source "../../application/views/comum/_emitente_cabecalho.php";
 
 /*
  * Documento A4 (OS, venda, garantia). Em tela é uma folha sobre fundo cinza;
