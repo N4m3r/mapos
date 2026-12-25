@@ -60,7 +60,8 @@ export function ehAtalhoBusca(evento) {
 // não têm atalho. Dentro de um campo de formulário não agem: navegar
 // descartaria o que a pessoa está digitando.
 export function urlDoAtalho(evento, atalhos) {
-    if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) {
+    // A tela já usou a tecla (PDV: F2 busca, F4 finaliza): não navega por cima.
+    if (evento.defaultPrevented || evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) {
         return null;
     }
 

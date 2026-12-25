@@ -50,6 +50,10 @@ test('os atalhos não roubam combinações com Ctrl, Alt, Shift ou ⌘', () => {
     }
 });
 
+test('o atalho não navega quando a tela já usou a tecla (PDV: F4 finaliza a venda)', () => {
+    assert.equal(urlDoAtalho({ key: 'F4', defaultPrevented: true }, { F4: '/os' }), null);
+});
+
 test('Ctrl K continua sendo o atalho da busca', () => {
     assert.equal(ehAtalhoBusca({ key: 'k', ctrlKey: true }), true);
     assert.equal(ehAtalhoBusca({ key: 'K', metaKey: true }), true);

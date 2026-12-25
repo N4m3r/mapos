@@ -367,6 +367,6 @@ export default function iniciar(raiz, { buscarJson = get, enviar = post } = {}) 
             e.preventDefault();
             limpar();
         }
-    });
+    }, true); // captura: roda antes dos atalhos globais, que respeitam o preventDefault
     renderizar();
 }
