@@ -1234,6 +1234,74 @@ class Mapos extends MY_Controller
      * no .env (configuracaoCampos()). Segredos do .env não voltam para a tela
      * e, em branco, ficam como estão.
      */
+    /**
+     * Aba MCP: situação, chaves de API e, num POST, criar ou revogar uma chave.
+     * A chave nova vai direto para esta resposta e não é guardada em lugar
+     * nenhum. Quem não é administrador só cria e revoga as próprias.
+     */
+    private function dadosDaAbaMcp(): array
+    {
+        $this->load->model('api_chaves_model');
+        $this->load->model('usuarios_model');
+        $this->load->helper('usuarios');
+
+        $eu = (int) $this->session->userdata('id_admin');
+        $admin = $eu === USUARIO_SUPER_ADMIN || (int) $this->session->userdata('permissao') === PERMISSAO_ADMIN;
+        $dono = $admin ? null : $eu;
+        $disponivel = $this->api_chaves_model->disponivel();
+        $nova = null;
+        $erro = null;
+
+        if ($disponivel && $this->input->method() === 'post') {
+            if ($this->input->post('acao') === 'revogar') {
+                if ($this->api_chaves_model->revogar((int) $this->input->post('id'), $dono)) {
+                    log_info('Revogou uma chave de API. ID: ' . (int) $this->input->post('id'));
+                    $this->session->set_flashdata('success', 'Chave revogada.');
+                } else {
+                    $this->session->set_flashdata('error', 'Chave não encontrada ou já revogada.');
+                }
+                redirect(site_url('mapos/configurar') . '?aba=mcp');
+            }
+
+            $nome = trim((string) $this->input->post('nome'));
+            $escopo = (string) $this->input->post('escopo');
+            $alvo = $admin ? (int) $this->input->post('usuarios_id') : $eu;
+            $usuario = $alvo > 0 ? $this->usuarios_model->getById($alvo) : null;
+
+            if ($nome === '' || mb_strlen($nome) > 80) {
+                $erro = 'Dê um nome de até 80 caracteres para a chave.';
+            } elseif (! isset(API_CHAVE_ESCOPOS[$escopo])) {
+                $erro = 'Escolha o nível da chave.';
+            } elseif (! $usuario || (int) $usuario->situacao !== 1) {
+                $erro = 'Escolha um usuário ativo.';
+            } elseif (usuarioPodeSerEditadoPor($alvo, $eu) !== null) {
+                $erro = 'Só o próprio administrador principal cria chaves para a conta dele.';
+            } else {
+                $nova = $this->api_chaves_model->criar($alvo, $nome, $escopo);
+                log_info('Criou uma chave de API (' . API_CHAVE_ESCOPOS[$escopo] . ') para o usuário ' . $alvo . '.');
+                $this->output->set_header('Cache-Control: no-store');
+            }
+        }
+
+        $usuarios = [];
+        if ($admin) {
+            foreach ($this->db->select('idUsuarios, nome')->where('situacao', 1)->order_by('nome')->get('usuarios')->result() as $u) {
+                $usuarios[(string) $u->idUsuarios] = $u->nome;
+            }
+        }
+
+        return configuracaoMcp(base_url(), $_ENV, $nova) + [
+            'disponivel' => $disponivel,
+            'chaves' => $disponivel ? $this->api_chaves_model->listar($dono) : [],
+            'usuarios' => $usuarios,
+            'eu' => (string) $eu,
+            'nova' => $nova,
+            'erro' => $erro,
+            'csrf_nome' => $this->security->get_csrf_token_name(),
+            'csrf' => $this->security->get_csrf_hash(),
+        ];
+    }
+
     public function configurar()
     {
         if (!$this->permission->checkPermission($this->session->userdata('permissao'), 'cSistema')) {
@@ -1269,7 +1337,7 @@ class Mapos extends MY_Controller
         $this->data['erros'] = $erros;
         $this->data['pode_backup'] = $this->permite('cBackup');
         $this->data['tema_pessoal'] = configuracaoTemaPessoal($this->data['configuration']);
-        $this->data['mcp'] = $aba === 'mcp' ? configuracaoMcp(base_url(), $_ENV) : null;
+        $this->data['mcp'] = $aba === 'mcp' ? $this->dadosDaAbaMcp() : null;
         $this->data['view'] = 'mapos/configurar';
 
         return $this->layout();

@@ -57,22 +57,24 @@ if (! function_exists('configuracaoDiasDeBoleto')) {
 if (! function_exists('configuracaoMcp')) {
     /**
      * Dados da aba "MCP (Claude)". Do .env só sai se a API está ligada e se a
-     * chave dos tokens serve; o valor dela nunca é devolvido.
+     * chave dos tokens serve; o valor dela nunca é devolvido. $chave é a chave
+     * de API recém-criada, para o comando já vir preenchido.
      *
      * @return array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, comando: string, comando_alteracoes: string, desktop: string}
      */
-    function configuracaoMcp(string $url, array $env): array
+    function configuracaoMcp(string $url, array $env, ?string $chave = null): array
     {
         $url = rtrim($url, '/') . '/';
-        $chave = (string) ($env['API_JWT_KEY'] ?? '');
+        $jwt = (string) ($env['API_JWT_KEY'] ?? '');
         $local = in_array(parse_url($url, PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
+        $chave ??= 'CHAVE_DO_MCP';
         // Aspas no endereço quebrariam o comando colado no terminal.
-        $comando = 'claude mcp add mapos --env "MAPOS_URL=' . str_replace('"', '%22', $url) . '" --env MAPOS_EMAIL=EMAIL_DO_MCP --env MAPOS_SENHA=SENHA';
+        $comando = 'claude mcp add mapos --env "MAPOS_URL=' . str_replace('"', '%22', $url) . '" --env MAPOS_CHAVE=' . $chave;
         $fim = ' -- node CAMINHO/mcp/server.mjs';
 
         return [
             'api_ligada' => filter_var($env['API_ENABLED'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'chave_ok' => strlen($chave) >= 32 && $chave !== 'enter_jwt_key',
+            'chave_ok' => strlen($jwt) >= 32 && $jwt !== 'enter_jwt_key',
             'url' => $url,
             'url_segura' => $local || parse_url($url, PHP_URL_SCHEME) === 'https',
             'comando' => $comando . $fim,
@@ -80,7 +82,7 @@ if (! function_exists('configuracaoMcp')) {
             'desktop' => (string) json_encode(['mcpServers' => ['mapos' => [
                 'command' => 'node',
                 'args' => ['CAMINHO/mcp/server.mjs'],
-                'env' => ['MAPOS_URL' => $url, 'MAPOS_EMAIL' => 'EMAIL_DO_MCP', 'MAPOS_SENHA' => 'SENHA'],
+                'env' => ['MAPOS_URL' => $url, 'MAPOS_CHAVE' => $chave],
             ]]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
         ];
     }

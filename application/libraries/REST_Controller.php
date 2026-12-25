@@ -2316,6 +2316,10 @@ abstract class REST_Controller extends CI_Controller
 
         $this->load->library('Authorization_Token');
         $token = explode(' ', $_SERVER["HTTP_AUTHORIZATION"]);
+        require_once APPPATH . 'helpers/api_chave_helper.php';
+        if (str_starts_with((string) ($token[1] ?? ''), API_CHAVE_PREFIXO)) {
+            return $this->usuarioDaChave((string) $token[1]);
+        }
         $decodedToken = (object) $this->authorization_token->validateToken($token[1] ?? '');
 
         if (! $decodedToken->status || ! isset($decodedToken->data)) {
@@ -2375,6 +2379,43 @@ abstract class REST_Controller extends CI_Controller
                 'message' => 'Faça o login novamente!',
             ], self::HTTP_FORBIDDEN);
         }
+
+        return $this->user;
+    }
+
+    /**
+     * Autenticação por chave de API (Configurações > MCP): o mesmo formato de
+     * logged_user(), com o usuário e a permissão lidos do banco, e limitada ao
+     * nível da chave (apiChavePermite()).
+     */
+    protected function usuarioDaChave(string $chave)
+    {
+        $this->load->model('api_chaves_model');
+        $linha = $this->api_chaves_model->autenticar($chave);
+
+        $estado = null;
+        if ($linha) {
+            $this->load->model('mapos_model');
+            $estado = $this->mapos_model->estadoDaSessao((int) $linha->usuarios_id);
+        }
+        if (! $estado || $estado['situacao'] !== 1 || $estado['expirada'] || ! $estado['grupo_ativo']) {
+            $this->response([
+                'status' => false,
+                'message' => 'Chave de API inválida ou revogada.',
+            ], self::HTTP_FORBIDDEN);
+        }
+
+        if (! apiChavePermite((string) $linha->escopo, (string) $this->request->method, (string) $this->uri->segment(3))) {
+            $this->response([
+                'status' => false,
+                'message' => 'O nível desta chave não permite esta ação.',
+            ], self::HTTP_UNAUTHORIZED);
+        }
+
+        $this->load->model('Usuarios_model');
+        $this->user = (object) ['status' => true, 'data' => (object) ['uid' => (int) $linha->usuarios_id, 'type' => self::TOKEN_TYPE_USER]];
+        $this->user->usuario = $this->Usuarios_model->getById($linha->usuarios_id);
+        $this->user->level = $estado['permissoes_id'];
 
         return $this->user;
     }

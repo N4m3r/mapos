@@ -4,7 +4,7 @@
  * para conectar o Claude (mcp/README.md). Só leitura; nunca mostra senha nem a
  * chave dos tokens.
  *
- * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, comando: string, comando_alteracoes: string, desktop: string} $mcp
+ * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, comando: string, comando_alteracoes: string, desktop: string, disponivel: bool, chaves: list<object>, usuarios: array<string, string>, eu: string, nova: ?string, erro: ?string, csrf_nome: string, csrf: string} $mcp
  */
 $caixa = 'min-w-0 border-t border-border pt-4';
 $titulo = 'mb-3 border-b border-border pb-1 text-label-md font-semibold text-text';
@@ -30,13 +30,72 @@ $blocos = [
         <?php } ?>
     </section>
 
+    <section class="<?= e($caixa) ?>" aria-labelledby="secao-mcp-chaves">
+        <h2 id="secao-mcp-chaves" class="<?= e($titulo) ?>">Chaves do MCP</h2>
+        <?php if (! $mcp['disponivel']) { ?>
+            <?= component('alert', ['variant' => 'warning', 'message' => 'Atualize o banco de dados (aba Atualizações) para usar chaves.']) ?>
+        <?php } else { ?>
+            <?php if ($mcp['erro'] !== null) { ?>
+                <?= component('alert', ['variant' => 'danger', 'message' => $mcp['erro'], 'class' => 'mb-3']) ?>
+            <?php } ?>
+            <?php if ($mcp['nova'] !== null) { ?>
+                <?= component('alert', ['variant' => 'success', 'message' => 'Chave criada. Copie agora: ela não será mostrada de novo. Os comandos abaixo já estão com ela.', 'class' => 'mb-3']) ?>
+                <div class="mb-4 flex flex-col gap-2">
+                    <?= component('input', ['name' => 'mcp_chave_nova', 'id' => 'mcp-chave-nova', 'label' => 'Chave nova', 'value' => $mcp['nova'], 'readonly' => true, 'class' => 'font-mono text-caption']) ?>
+                    <div><?= component('button', ['label' => 'Copiar chave', 'icon' => 'copy', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-copiar' => 'mcp-chave-nova']]) ?></div>
+                </div>
+            <?php } ?>
+
+            <form method="post" action="<?= e(site_url('mapos/configurar') . '?aba=mcp') ?>" class="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <input type="hidden" name="<?= e($mcp['csrf_nome']) ?>" value="<?= e($mcp['csrf']) ?>">
+                <input type="hidden" name="acao" value="criar">
+                <?= component('input', ['name' => 'nome', 'id' => 'mcp-nome', 'label' => 'Nome da chave', 'required' => true, 'attrs' => ['maxlength' => 80, 'placeholder' => 'Computador do escritório']]) ?>
+                <?= component('select', ['name' => 'escopo', 'id' => 'mcp-escopo', 'label' => 'Nível', 'options' => API_CHAVE_ESCOPOS, 'selected' => 'leitura']) ?>
+                <?php if ($mcp['usuarios'] !== []) { ?>
+                    <?= component('select', ['name' => 'usuarios_id', 'id' => 'mcp-usuario', 'label' => 'Age como o usuário', 'options' => $mcp['usuarios'], 'selected' => $mcp['eu']]) ?>
+                <?php } ?>
+                <div><?= component('button', ['label' => 'Criar chave', 'icon' => 'key-round', 'variant' => 'outline', 'type' => 'submit']) ?></div>
+            </form>
+            <p class="mt-2 text-caption text-muted">A chave pode no máximo o que o usuário dela pode, e só em OS, clientes, produtos e serviços.</p>
+
+            <ul class="mt-4 divide-y divide-border">
+                <?php foreach ($mcp['chaves'] as $c) { ?>
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div class="min-w-0">
+                            <p class="flex flex-wrap items-center gap-2 text-label-md text-text">
+                                <?= e($c->nome) ?>
+                                <?= component('pill-status', ['label' => $c->revogada_em ? 'Revogada' : 'Ativa', 'variant' => $c->revogada_em ? 'neutral' : 'success']) ?>
+                            </p>
+                            <p class="text-caption text-muted [overflow-wrap:anywhere]">
+                                <?= e($c->prefixo) ?>… · <?= e(API_CHAVE_ESCOPOS[$c->escopo] ?? $c->escopo) ?> · <?= e((string) $c->usuario) ?>
+                                · criada em <?= e(date('d/m/Y H:i', strtotime($c->criada_em))) ?>
+                                · <?= e($c->ultimo_uso_em ? 'último uso em ' . date('d/m/Y H:i', strtotime($c->ultimo_uso_em)) : 'nunca usada') ?>
+                            </p>
+                        </div>
+                        <?php if (! $c->revogada_em) { ?>
+                            <form method="post" action="<?= e(site_url('mapos/configurar') . '?aba=mcp') ?>">
+                                <input type="hidden" name="<?= e($mcp['csrf_nome']) ?>" value="<?= e($mcp['csrf']) ?>">
+                                <input type="hidden" name="acao" value="revogar">
+                                <input type="hidden" name="id" value="<?= (int) $c->id ?>">
+                                <?= component('button', ['label' => 'Revogar', 'icon' => 'x', 'variant' => 'danger', 'size' => 'sm', 'type' => 'submit']) ?>
+                            </form>
+                        <?php } ?>
+                    </li>
+                <?php } ?>
+                <?php if ($mcp['chaves'] === []) { ?>
+                    <li class="py-3 text-body-md text-muted">Nenhuma chave criada.</li>
+                <?php } ?>
+            </ul>
+        <?php } ?>
+    </section>
+
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-mcp-passos">
         <h2 id="secao-mcp-passos" class="<?= e($titulo) ?>">Passo a passo</h2>
         <ol class="list-decimal space-y-1 pl-5 text-body-md text-text">
-            <li>Crie um usuário só para o MCP, sem verificação em duas etapas, num grupo com as permissões de ver OS, clientes, produtos e serviços. Para gravar, inclua adicionar e editar OS.</li>
+            <li>Crie uma chave acima. De preferência para um usuário só do MCP, num grupo com o mínimo de permissões.</li>
             <li>No seu computador, instale o Node 22 ou mais novo e copie a pasta <code>mcp</code> que vem no pacote do Map-OS.</li>
             <li>Dentro dela, rode <code>npm ci</code>.</li>
-            <li>Copie um dos comandos abaixo e troque o e-mail, a senha e o caminho da pasta.</li>
+            <li>Copie um dos comandos abaixo e troque o caminho da pasta (e a chave, se não a criou agora).</li>
         </ol>
     </section>
 
@@ -50,6 +109,6 @@ $blocos = [
                 </div>
             <?php } ?>
         </div>
-        <p class="mt-4 text-caption text-muted">Excluir OS pede também <code>MAPOS_PERMITIR_EXCLUSAO=true</code> e a permissão de excluir OS. A exclusão não tem como desfazer. A senha fica em texto na configuração do Claude, e os dados consultados (nomes, documentos e telefones) são enviados a ele.</p>
+        <p class="mt-4 text-caption text-muted">Para excluir, a chave precisa do nível com exclusão e o comando de <code>MAPOS_PERMITIR_ALTERACOES=true</code> e <code>MAPOS_PERMITIR_EXCLUSAO=true</code>. A exclusão não tem como desfazer. A chave fica em texto na configuração do Claude, e os dados consultados (nomes, documentos e telefones) são enviados a ele.</p>
     </section>
 </div>

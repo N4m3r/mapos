@@ -9,9 +9,11 @@ export const STATUS_OS = ['Aberto', 'Orçamento', 'Negociação', 'Aprovado', 'A
 export class ErroMapos extends Error {}
 
 export function lerConfig(env) {
-    const faltam = ['MAPOS_URL', 'MAPOS_EMAIL', 'MAPOS_SENHA'].filter((nome) => !env[nome]);
+    // Com MAPOS_CHAVE (Configurações > MCP) não há senha; e-mail e senha seguem valendo.
+    const exigidas = env.MAPOS_CHAVE ? ['MAPOS_URL'] : ['MAPOS_URL', 'MAPOS_EMAIL', 'MAPOS_SENHA'];
+    const faltam = exigidas.filter((nome) => !env[nome]);
     if (faltam.length) {
-        throw new ErroMapos(`Defina as variáveis ${faltam.join(', ')}.`);
+        throw new ErroMapos(`Defina ${faltam.join(', ')}${env.MAPOS_CHAVE ? '' : ' (ou MAPOS_CHAVE no lugar de e-mail e senha)'}.`);
     }
 
     const url = new URL(env.MAPOS_URL);
@@ -22,6 +24,7 @@ export function lerConfig(env) {
 
     return {
         base: `${url.origin}${url.pathname.replace(/\/+$/, '').replace(/\/index\.php$/, '')}/index.php/api/v1`,
+        chave: env.MAPOS_CHAVE || null,
         email: env.MAPOS_EMAIL,
         senha: env.MAPOS_SENHA,
         pasta: resolve(env.MAPOS_PASTA_DOWNLOADS || join(homedir(), 'Downloads', 'mapos')),
@@ -54,7 +57,7 @@ export function dataIso(valor) {
 }
 
 export function criarCliente(config, buscar = fetch) {
-    let token = null;
+    let token = config.chave;
 
     async function entrar() {
         const resposta = await buscar(`${config.base}/login`, {
@@ -82,7 +85,7 @@ export function criarCliente(config, buscar = fetch) {
             body: dados ? JSON.stringify(dados) : undefined,
         });
         // 403 é o token vencido ou revogado: entra de novo e repete uma vez.
-        if (resposta.status === 403 && !repetiu) {
+        if (resposta.status === 403 && !repetiu && !config.chave) {
             token = null;
 
             return requisitar(metodo, rota, dados, true);
