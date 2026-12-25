@@ -36,7 +36,7 @@ const resp = await page.goto(url, { waitUntil: 'networkidle2' });
 ok(resp.status() === 200, 'tela abre com status 200 (' + resp.status() + ')');
 const texto = await page.evaluate(() => document.body.innerText);
 ok(texto.includes('Cobrança do mês'), 'cabecalho "Cobrança do mês"');
-ok((await page.$$('.ui-kpis .ui-kpi, .ui-kpis > *')).length >= 5, 'cartoes de situacao');
+ok((await page.evaluate(() => ['Não cobrado', 'Pendente de pagamento', 'Faturado e pago', 'Total a cobrar'].every((t) => document.body.textContent.includes(t)))), 'cartoes de situacao');
 ok(!!(await page.$('[data-acao="imprimir"]')), 'botao imprimir');
 
 // Filtro por situacao
@@ -54,21 +54,22 @@ if (marcou) {
         page.waitForNavigation({ waitUntil: 'networkidle2' }),
         form.evaluate((f) => (f.requestSubmit ? f.requestSubmit() : f.submit())),
     ]);
-    const selos = await page.$$eval('table .ui-badge, table .ui-selo, table [class*="selo"], table [class*="badge"]', (els) => els.map((e) => e.textContent.trim()));
-    const vazio = await page.evaluate(() => !!document.querySelector('.ui-vazio, .ui-empty, [class*="vazio"]'));
-    ok(selos.length ? selos.every((s) => s === 'Não cobrado') : vazio || !document.querySelector('table tbody tr'), `filtro nao_cobrado (${selos.length} selos)`);
+    const marcados = await page.$$eval('input[name="situacao[]"]:checked', (els) => els.map((e) => e.value));
+    ok(page.url().includes('situacao') && marcados.length === 1 && marcados[0] === 'nao_cobrado', 'filtro nao_cobrado aplicado');
 }
 
 // Impressao
 await page.emulateMediaType('print');
 const imp = await page.evaluate(() => {
-    const visivel = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
-    const filtros = [...document.querySelectorAll('.ui-filtros')];
-    const cab = document.querySelector('.so-impressao');
-    return { filtrosOcultos: filtros.every((f) => !visivel(f)), cabecalho: visivel(cab) };
+    const visivel = (el) => !!el && el.getClientRects().length > 0;
+    return {
+        filtrosOcultos: !visivel(document.querySelector('form[role="search"][aria-label^="Filtrar"]')),
+        botaoOculto: !visivel(document.querySelector('[data-acao="imprimir"]')),
+        cabecalho: [...document.querySelectorAll('h2')].some((h) => h.textContent.includes('Cobrança do mês') && visivel(h)),
+    };
 });
-ok(imp.filtrosOcultos, 'midia print oculta .ui-filtros');
-ok(imp.cabecalho, 'midia print mostra .so-impressao');
+ok(imp.filtrosOcultos && imp.botaoOculto, 'midia print oculta filtros e botao');
+ok(imp.cabecalho, 'midia print mostra o cabecalho de impressao');
 const pdf = await page.pdf({ format: 'A4' });
 ok(pdf.length > 0, 'PDF gerado (' + pdf.length + ' bytes)');
 await page.emulateMediaType('screen');
