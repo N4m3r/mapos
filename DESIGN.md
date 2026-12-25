@@ -139,6 +139,10 @@ Status in dark mode uses lighter bases that double as text, on a soft fill mixed
 
 `button-danger` keeps `{colors.danger}` with white text in both modes.
 
+### Black mode
+
+A fourth color mode (`preto`), for OLED screens and dark rooms. It is Panel Dark Mode with black neutrals: canvas and surface `#000000`, surface-subtle `#111111`, border `#2a2a2a`, input border `#6e6e6e`. Action, status and theme colors are the dark ones. "Follow the system" keeps using the violet dark. Contrast on `#000000`: text 21:1, muted 10.9:1, input border 4.1:1.
+
 ### Color Themes
 
 Orange is the default and the brand: a user who never opens the theme setting sees exactly the palette above. Each user may pick a **color theme** — Padrão (orange), Azul, Verde, Violeta or Grafite — saved per user like the color mode. Theme and mode are independent: five themes × Claro / Escuro / Sistema. A theme swaps the action color and, in light mode, the sidebar; it never touches status colors, inputs, muted text, disabled states, or the entry surfaces.
@@ -384,7 +388,9 @@ Map-OS doesn't use traditional photography — it uses **illustrated stickers an
 **`select-violet`** — the dropdown variant used inside dark contact panels.
 - Background `{colors.accent-violet-deep}`, text `{colors.on-dark}`, type `{typography.body-md}`, padding `{spacing.sm} {spacing.lg}`, rounded `{rounded.md}`. Distinctive because it doesn't mimic a plain text input — it reads as a deliberate brand surface. Reserved for entry surfaces; selects inside the dark panel mode use `select` with the dark-mode input tokens.
 
-**Long forms (service order).** Two columns from `lg`: what must be filled on the left, status and dates on the right. Labels on top. Rarely used fields live in a closed `<details>` that opens by itself when it holds a value or an error. The action bar is sticky at the bottom, with one `button-primary` and a `button-ghost` to cancel. Section pills in the header use a single color.
+**Long forms (service order).** Two columns from `lg`: what must be filled on the left, status and dates on the right. Labels on top. Rarely used fields live in a closed `<details>` that opens by itself when it holds a value or an error. The action bar is sticky at the bottom, with one `button-primary` and a `button-ghost` to cancel. Section navigation in the order screens uses underline `tabs`, not pills: only actions look like buttons.
+
+**Order actions.** One `button-primary` chosen by the status (start the visit while open, bill when finished), "Editar" beside it, everything else inside two menus.
 
 ### Navigation
 

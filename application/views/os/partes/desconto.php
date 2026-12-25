@@ -17,14 +17,18 @@ if (! $pode['editar'] || ! ($pode['valores'] ?? true)) {
 
 $valorAtual = $totais['desconto'] > 0 ? rtrim(rtrim(number_format($totais['informado'], 2, ',', ''), '0'), ',') : null;
 ?>
-<section class="rounded-xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="secao-desconto">
-    <h2 id="secao-desconto" class="text-heading-sm text-text">Desconto</h2>
-    <p class="mt-1 text-caption text-muted">
+<details class="group rounded-lg border border-border bg-surface shadow-card"<?= $totais['desconto'] > 0 ? ' open' : '' ?>>
+    <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-label-md text-text focus-visible:outline-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span>Desconto <span class="font-normal text-muted"><?= e($totais['desconto'] > 0 ? dinheiro($totais['desconto']) : 'sem desconto') ?></span></span>
+        <?= icon('chevron-down', ['class' => 'size-4 shrink-0 text-muted group-open:rotate-180']) ?>
+    </summary>
+    <div class="border-t border-border p-4">
+    <p class="text-caption text-muted">
         <?= e($totais['desconto'] > 0
             ? 'Desconto de ' . dinheiro($totais['desconto']) . '. Total da OS: ' . dinheiro($totais['total']) . '.'
-            : 'Sem desconto. Adicionar ou remover produtos e serviços também tira o desconto.') ?>
+            : 'Adicionar ou remover produtos e serviços também tira o desconto.') ?>
     </p>
-    <form method="post" action="<?= e(site_url('os/adicionarDesconto')) ?>" novalidate class="mt-4 grid gap-4 sm:grid-cols-[9rem_minmax(0,16rem)_auto] sm:items-start" data-os-acao="desconto">
+    <form method="post" action="<?= e(site_url('os/adicionarDesconto')) ?>" novalidate class="mt-3 flex flex-col gap-3" data-os-acao="desconto">
         <input type="hidden" name="idOs" value="<?= e((int) $os->idOs) ?>">
         <?= component('select', [
             'name' => 'tipoDesconto',
@@ -49,8 +53,9 @@ $valorAtual = $totais['desconto'] > 0 ? rtrim(rtrim(number_format($totais['infor
                 'data-msg-invalido' => 'Use só números, como 10 ou 10,50.',
             ],
         ]) ?>
-        <div class="sm:pt-7">
+        <div>
             <?= component('button', ['label' => 'Aplicar desconto', 'icon' => 'percent', 'variant' => 'outline', 'type' => 'submit', 'attrs' => ['data-rotulo-carregando' => 'Aplicando…']]) ?>
         </div>
     </form>
-</section>
+    </div>
+</details>

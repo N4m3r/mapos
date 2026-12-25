@@ -220,7 +220,7 @@ final class ParidadeCadastrosPainelTest extends MaposTestCase
         $this->assertStringContainsString('Ativa', $html);
         $this->assertStringContainsString('Códigos de recuperação restantes', $html);
         $this->assertStringContainsString('Restam poucos códigos de recuperação', $html);
-        $this->assertSame(3, substr_count($html, 'data-tema-escolher='), 'Claro, escuro e como o sistema.');
+        $this->assertSame(4, substr_count($html, 'data-tema-escolher='), 'Claro, escuro, preto e como o sistema.');
         $this->assertSame(count(temaCoresRotulos()), substr_count($html, 'data-tema-cor-escolher='));
         $this->assertStringContainsString('data-module="usuarios/forca-senha"', $html);
         $this->assertStringContainsString('data-forca-barra', $html);

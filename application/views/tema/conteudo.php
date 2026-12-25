@@ -31,7 +31,7 @@ if ($perfilNome === '') {
     }
     $this->session->set_userdata('perfil_nome_admin', $perfilNome);
 }
-$modos = ['claro' => ['Modo claro', 'sun'], 'escuro' => ['Modo escuro', 'moon'], 'sistema' => ['Seguir o sistema', 'monitor']];
+$modos = ['claro' => ['Modo claro', 'sun'], 'escuro' => ['Modo escuro', 'moon'], 'preto' => ['Modo preto', 'contrast'], 'sistema' => ['Seguir o sistema', 'monitor']];
 $itemMenu = 'flex items-center gap-2 rounded-md px-3 py-2 text-[0.8125rem] text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring';
 $botaoTopo = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-subtle hover:text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
 ?>

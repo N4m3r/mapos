@@ -53,46 +53,54 @@ $textos = [
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8" <?= js_module('os/tela') ?> data-os-aba="<?= e($aba) ?>">
     <?php
-    // Barra de botões coloridos da versão anterior (component button). Cada item:
-    // props do botão; 'form' envolve o botão num formulário POST com CSRF.
-    $barra = [];
+    // Ações da OS. À vista ficam o próximo passo (um só botão principal) e
+    // "Editar"; o resto vai nos menus ('grupo'). 'form' envolve o botão num
+    // formulário POST com CSRF.
+    $aAtender = $fork('atendimento') && in_array($os->status, ['Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças'], true);
+$principal = $pode['faturar'] && ($os->status === 'Finalizado' || ! $aAtender) ? 'faturar' : ($aAtender ? 'atender' : 'editar');
+$barra = [];
 $blank = ['target' => '_blank', 'rel' => 'noopener'];
 if ($pode['editar']) {
-    $barra[] = ['label' => 'Editar', 'icon' => 'pencil', 'variant' => 'success', 'href' => site_url('os/editar/' . $idOs)];
+    $barra[] = ['label' => 'Editar', 'icon' => 'pencil', 'variant' => $principal === 'editar' ? 'primary' : 'outline', 'href' => site_url('os/editar/' . $idOs)];
 }
 if ($pode['faturar']) {
-    $barra[] = ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'faturar-os']];
+    $faturar = ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'variant' => 'primary', 'attrs' => ['data-modal-abrir' => 'faturar-os']];
+    if ($principal === 'faturar') {
+        array_unshift($barra, $faturar);
+    } else {
+        $barra[] = ['grupo' => 'mais'] + $faturar;
+    }
 }
-$barra[] = ['label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('os/imprimir/' . $idOs), 'attrs' => $blank];
-$barra[] = ['label' => 'Cupom 80mm', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('os/imprimirTermica/' . $idOs), 'attrs' => $blank];
+$barra[] = ['grupo' => 'documentos', 'label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('os/imprimir/' . $idOs), 'attrs' => $blank];
+$barra[] = ['grupo' => 'documentos', 'label' => 'Cupom 80mm', 'icon' => 'receipt', 'variant' => 'dark', 'href' => site_url('os/imprimirTermica/' . $idOs), 'attrs' => $blank];
 if ($os->garantias_id) {
-    $barra[] = ['label' => 'Termo de garantia', 'icon' => 'file-text', 'variant' => 'dark', 'href' => site_url('garantias/imprimirGarantiaOs/' . $idOs), 'attrs' => $blank];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Termo de garantia', 'icon' => 'file-text', 'variant' => 'dark', 'href' => site_url('garantias/imprimirGarantiaOs/' . $idOs), 'attrs' => $blank];
 }
 if ($whatsapp !== null && $whatsappApiAtivo) {
-    $barra[] = ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'success', 'attrs' => ['data-os-whatsapp-api' => site_url('whatsapp/enviarOs/' . $idOs), 'data-rotulo-carregando' => 'Enviando…']];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Enviar por WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'attrs' => ['data-os-whatsapp-api' => site_url('whatsapp/enviarOs/' . $idOs), 'data-rotulo-carregando' => 'Enviando…']];
 } elseif ($whatsapp !== null) {
-    $barra[] = ['label' => 'WhatsApp', 'icon' => 'message-circle', 'variant' => 'success', 'href' => 'https://wa.me/' . $whatsapp['telefone'] . '?text=' . rawurlencode($whatsapp['texto']), 'attrs' => $blank];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Enviar por WhatsApp', 'icon' => 'message-circle', 'variant' => 'outline', 'href' => 'https://wa.me/' . $whatsapp['telefone'] . '?text=' . rawurlencode($whatsapp['texto']), 'attrs' => $blank];
 }
-$barra[] = ['label' => 'via E-mail', 'icon' => 'mail', 'variant' => 'orange', 'type' => 'submit', 'form' => site_url('os/enviar_email/' . $idOs)];
+$barra[] = ['grupo' => 'documentos', 'label' => 'Enviar por e-mail', 'icon' => 'mail', 'variant' => 'orange', 'type' => 'submit', 'form' => site_url('os/enviar_email/' . $idOs)];
 foreach ([['nfse', 'NFS-e', 'receipt', $notaFiscal, 'success'], ['nfe', 'NF-e', 'package', $notaFiscalNfe, 'blue']] as [$tipoNota, $rotuloNota, $iconeNota, $nota, $corNota]) {
     if ($nota && $nota->status === 'autorizada') {
-        $barra[] = ['label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => $corNota, 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => $blank];
+        $barra[] = ['grupo' => 'documentos', 'label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => $corNota, 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => $blank];
     } elseif ($statusNota && $fork('emitir_nfe')) {
-        $barra[] = ['label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
+        $barra[] = ['grupo' => 'mais', 'label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
     }
 }
 // Enquanto não há cobrança o lugar do botão fica reservado: ele aparece quando os itens dão total.
 if ($pode['pode_cobrar'] ?? $pode['cobrar']) {
-    $barra[] = ['parte' => 'cobrarbotao'];
+    $barra[] = ['grupo' => 'mais', 'parte' => 'cobrarbotao'];
 } elseif ($cobranca !== null && $pode['ver_cobranca']) {
-    $barra[] = ['label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'blue', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)];
+    $barra[] = ['grupo' => 'mais', 'label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)];
 }
 if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'notas'], true)) {
     foreach (array_filter([$notaFiscal, $notaFiscalNfe], static fn ($n) => $n && $n->status === 'autorizada') as $nota) {
         $ativos = array_filter(($boletosPorNota ?? [])[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
         if ($ativos === []) {
             $valores = boletoValoresNota($nota, $configNfe ?? null);
-            $barra[] = ['label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
+            $barra[] = ['grupo' => 'mais', 'label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
                 'data-modal-abrir' => 'gerar-boleto',
                 'data-valor-nota' => (string) $nota->idNota,
                 'data-valor-bruto' => number_format($valores['bruto'], 2, '.', ''),
@@ -103,10 +111,10 @@ if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'nota
     }
 }
 if (! empty($aprovacaoSuportada) && $pode['ver_os']) {
-    $barra[] = ['label' => 'Link Aprovação', 'icon' => 'shield-check', 'variant' => 'teal', 'attrs' => ['data-modal-abrir' => 'link-aprovacao']];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Link Aprovação', 'icon' => 'shield-check', 'variant' => 'teal', 'attrs' => ['data-modal-abrir' => 'link-aprovacao']];
 }
 if ($automacao !== null) {
-    $barra[] = ['label' => 'Automação: ' . ($automacao['ativa'] ? 'ON' : 'OFF'), 'icon' => 'settings', 'variant' => 'dark', 'attrs' => [
+    $barra[] = ['grupo' => 'mais', 'label' => 'Automação: ' . ($automacao['ativa'] ? 'ON' : 'OFF'), 'icon' => 'settings', 'variant' => 'dark', 'attrs' => [
         'data-os-automacao' => site_url('os/toggleAutomacao'),
         'data-id' => (string) $idOs,
         'data-valor' => $automacao['ativa'] ? '0' : '1',
@@ -115,40 +123,76 @@ if ($automacao !== null) {
     ]];
 }
 if (! empty($aceiteSuportado) && in_array($os->status, ['Finalizado', 'Faturado'], true) && $pode['ver_os']) {
-    $barra[] = ['label' => 'Link Aceite', 'icon' => 'circle-check', 'variant' => 'success', 'attrs' => ['data-modal-abrir' => 'link-aceite']];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Link Aceite', 'icon' => 'circle-check', 'variant' => 'success', 'attrs' => ['data-modal-abrir' => 'link-aceite']];
 }
 if (! empty($acompanhamentoSuportado) && $pode['ver_os']) {
-    $barra[] = ['label' => 'Acompanhamento', 'icon' => 'external-link', 'variant' => 'teal', 'href' => site_url('os/acompanhamento/' . $idOs), 'attrs' => $blank];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Acompanhamento', 'icon' => 'external-link', 'variant' => 'teal', 'href' => site_url('os/acompanhamento/' . $idOs), 'attrs' => $blank];
 }
 if ($fork('atendimento')) {
-    $barra[] = ['label' => 'Iniciar Atendimento', 'icon' => 'play', 'variant' => 'success', 'href' => site_url('os/visualizar/' . $idOs) . listagemQuery(['aba' => 'atendimento'])];
+    $atender = ['label' => 'Iniciar Atendimento', 'icon' => 'play', 'variant' => 'primary', 'href' => site_url('os/visualizar/' . $idOs) . listagemQuery(['aba' => 'atendimento'])];
+    if ($principal === 'atender') {
+        array_unshift($barra, $atender);
+    } else {
+        $barra[] = ['grupo' => 'mais'] + $atender;
+    }
 }
 if ($fork('duplicar')) {
-    $barra[] = ['label' => 'Copiar OS', 'icon' => 'copy', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'duplicar-os', 'data-valor-id' => (string) $idOs, 'data-valor-numero' => '#' . $idOs]];
+    $barra[] = ['grupo' => 'mais', 'label' => 'Copiar OS', 'icon' => 'copy', 'variant' => 'blue', 'attrs' => ['data-modal-abrir' => 'duplicar-os', 'data-valor-id' => (string) $idOs, 'data-valor-numero' => '#' . $idOs]];
 }
 if ($checkins !== []) {
-    $barra[] = ['label' => 'Relatório de atendimento', 'icon' => 'file-text', 'variant' => 'teal', 'href' => site_url('checkin/imprimir/' . $idOs), 'attrs' => $blank];
+    $barra[] = ['grupo' => 'documentos', 'label' => 'Relatório de atendimento', 'icon' => 'file-text', 'variant' => 'teal', 'href' => site_url('checkin/imprimir/' . $idOs), 'attrs' => $blank];
 }
 if ($pode['excluir']) {
-    $barra[] = ['label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-os']];
+    $barra[] = ['grupo' => 'mais', 'label' => 'Excluir', 'icon' => 'trash-2', 'variant' => 'red', 'attrs' => ['data-modal-abrir' => 'excluir-os']];
 }
 ?>
-    <section class="rounded-xl border border-border bg-surface p-3 shadow-card" aria-label="Ações da OS <?= e($idOs) ?>">
-        <div class="flex flex-wrap items-center gap-2">
-            <?php foreach ($barra as $botao) { ?>
-                <?php if (isset($botao['parte'])) { ?>
-                    <span class="contents" data-os-parte="<?= e($botao['parte']) ?>"><?php $this->load->view('os/partes/' . $botao['parte']); ?></span>
-                <?php } elseif (isset($botao['form'])) { ?>
-                    <form method="post" action="<?= e($botao['form']) ?>" class="inline">
-                        <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
-                        <?= component('button', array_diff_key($botao, ['form' => 1])) ?>
-                    </form>
-                <?php } else { ?>
-                    <?= component('button', array_diff_key($botao, ['form' => 1])) ?>
-                <?php } ?>
-            <?php } ?>
-        </div>
-    </section>
+    <?php
+    $formulario = function (array $botao): void {
+        $props = array_diff_key($botao, ['form' => 1, 'grupo' => 1]);
+        if (isset($botao['parte'])) { ?>
+            <span class="contents" data-os-parte="<?= e($botao['parte']) ?>"><?php $this->load->view('os/partes/' . $botao['parte']); ?></span>
+        <?php } elseif (isset($botao['form'])) { ?>
+            <form method="post" action="<?= e($botao['form']) ?>" class="contents">
+                <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
+                <?= component('button', $props) ?>
+            </form>
+        <?php } else { ?>
+            <?= component('button', $props) ?>
+        <?php }
+        };
+$menus = ['documentos' => ['Enviar e imprimir', 'send'], 'mais' => ['Mais', 'ellipsis']];
+?>
+    <?= component('page-header', [
+    'title' => 'Ordem de Serviço #' . str_pad((string) $idOs, 4, '0', STR_PAD_LEFT),
+    'badge' => component('pill-status', osStatusPillOs($os->status)),
+    'subtitle' => (string) $os->nomeCliente,
+    'class' => 'mb-0',
+]) ?>
+
+    <div class="relative flex flex-wrap items-center gap-2" role="group" aria-label="Ações da OS <?= e($idOs) ?>">
+        <?php foreach ($barra as $botao) {
+            if (! isset($botao['grupo'])) {
+                $formulario($botao);
+            }
+        } ?>
+        <?php foreach ($menus as $grupo => [$rotuloMenu, $iconeMenu]) {
+            $itens = array_filter($barra, static fn ($b) => ($b['grupo'] ?? null) === $grupo);
+            if ($itens === []) {
+                continue;
+            } ?>
+            <details data-menu-suspenso class="group sm:relative">
+                <summary class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-label-md text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                    <?= icon($iconeMenu, ['class' => 'size-4 text-muted']) ?><?= e($rotuloMenu) ?><?= icon('chevron-down', ['class' => 'size-4 text-muted group-open:rotate-180']) ?>
+                </summary>
+                <div data-menu-itens class="absolute top-full right-0 left-0 z-30 mt-1 flex sm:right-auto sm:w-60 flex-col items-stretch gap-0.5 rounded-lg border border-border bg-surface p-2 shadow-overlay">
+                    <?php foreach ($itens as $botao) {
+                        $perigo = ($botao['label'] ?? '') === 'Excluir';
+                        $formulario(['variant' => 'ghost', 'class' => 'w-full justify-start' . ($perigo ? ' text-danger-ink' : '')] + $botao);
+                    } ?>
+                </div>
+            </details>
+        <?php } ?>
+    </div>
 
     <?php if ($fechada && ! $pode['editar']) { ?>
         <?= component('alert', ['variant' => 'info', 'message' => 'Esta OS está ' . ($os->status === 'Cancelado' ? 'cancelada' : 'faturada') . ': produtos, serviços, anexos, anotações e desconto não podem mais ser alterados.']) ?>
@@ -161,14 +205,20 @@ if ($pode['excluir']) {
     <div data-os-parte="abas"><?php $this->load->view('os/partes/abas'); ?></div>
 
     <?php if ($aba === 'resumo') { ?>
-        <?php $this->load->view('os/partes/documento', ['endereco' => $endereco, 'textos' => $textos]); ?>
-
-        <?php $this->load->view('os/partes/aprovacao-info'); ?>
-        <div data-os-parte="desconto"><?php $this->load->view('os/partes/desconto'); ?></div>
-        <div data-os-parte="pix"><?php $this->load->view('os/partes/pix'); ?></div>
-        <?php if ($fork('ver_nfe')) { ?>
-            <?= component('card', ['title' => 'Notas Fiscais Emitidas', 'icon' => 'receipt', 'body' => componenteView('os/partes/notas-fiscais')]) ?>
-        <?php } ?>
+        <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+            <div class="flex min-w-0 flex-col gap-4">
+                <?php $this->load->view('os/partes/documento', ['endereco' => $endereco, 'textos' => $textos]); ?>
+                <?php if ($fork('ver_nfe')) { ?>
+                    <?= component('card', ['title' => 'Notas Fiscais Emitidas', 'icon' => 'receipt', 'body' => componenteView('os/partes/notas-fiscais')]) ?>
+                <?php } ?>
+            </div>
+            <div class="flex min-w-0 flex-col gap-4">
+                <?php $this->load->view('os/partes/resumo-lateral', ['endereco' => $endereco]); ?>
+                <div data-os-parte="desconto"><?php $this->load->view('os/partes/desconto'); ?></div>
+                <?php $this->load->view('os/partes/aprovacao-info'); ?>
+                <div data-os-parte="pix"><?php $this->load->view('os/partes/pix'); ?></div>
+            </div>
+        </div>
     <?php } elseif ($aba === 'produtos' || $aba === 'servicos') { ?>
         <?php $produto = $aba === 'produtos'; ?>
         <?php if ($pode['editar']) { ?>

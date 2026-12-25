@@ -62,8 +62,8 @@ $errosDeCampo = $erros;
         <section class="<?= e($caixa) ?>" aria-labelledby="secao-aparencia" data-conta-aparencia>
             <h2 id="secao-aparencia" class="text-heading-sm text-text">Aparência</h2>
             <p class="mt-0.5 text-caption text-muted">Vale só para você. É o mesmo que o botão de modo e a cor do tema no topo.</p>
-            <div class="mt-4 grid sm:grid-cols-3 gap-2" role="group" aria-label="Modo de cor do painel">
-                <?php foreach (['claro' => ['Claro', 'sun'], 'escuro' => ['Escuro', 'moon'], 'sistema' => ['Como o sistema', 'monitor']] as $modo => [$rotulo, $icone]) { ?>
+            <div class="mt-4 grid sm:grid-cols-2 gap-2" role="group" aria-label="Modo de cor do painel">
+                <?php foreach (['claro' => ['Claro', 'sun'], 'escuro' => ['Escuro', 'moon'], 'preto' => ['Preto', 'contrast'], 'sistema' => ['Como o sistema', 'monitor']] as $modo => [$rotulo, $icone]) { ?>
                     <?= component('button', [
                         'label' => $rotulo,
                         'icon' => $icone,

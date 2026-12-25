@@ -117,11 +117,12 @@ final class VisualOsCabecalhoTest extends MaposTestCase
         $this->assertStringContainsString('aria-current="step"', $html);
     }
 
-    public function testAbasDaFichaEDoFormularioSaoPills(): void
+    public function testAbasDaFichaEDoFormularioNaoParecemBotoes(): void
     {
+        // Sublinhadas (padrão do component tabs): no topo da OS só as ações são botões.
         foreach (['partes/abas', 'formulario'] as $arquivo) {
             $fonte = (string) file_get_contents(APPPATH . 'views/os/' . $arquivo . '.php');
-            $this->assertStringContainsString("'variant' => 'pills'", $fonte, $arquivo);
+            $this->assertStringNotContainsString("'variant' => 'pills'", $fonte, $arquivo);
         }
         $this->assertStringContainsString("component('form-section'", (string) file_get_contents(APPPATH . 'views/os/formulario.php'));
         $this->assertStringContainsString("'badge' =>", (string) file_get_contents(APPPATH . 'views/os/formulario.php'));

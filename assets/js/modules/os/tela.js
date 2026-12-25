@@ -140,6 +140,11 @@ function botaoDeEnvio(form, evento, doc) {
 }
 
 export default function iniciar(raiz, { post = postPadrao, doc = document, navegar = (url) => window.location.assign(url) } = {}) {
+    // Escolher um item dos menus de ações fecha o menu (o modal ou o envio seguem).
+    raiz.addEventListener?.('click', (evento) => {
+        const item = evento.target.closest?.('[data-menu-itens] a, [data-menu-itens] button');
+        item?.closest('details')?.removeAttribute('open');
+    });
     iniciarAutocompletes(raiz);
 
     // Preço com a máscara de dinheiro dos formulários (1.234,56).
