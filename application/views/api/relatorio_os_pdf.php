@@ -55,21 +55,23 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
 <head>
 <meta charset="utf-8">
 <style>
-    body { font-family: sans-serif; font-size: 9pt; color: #141413; }
+    /* Medidas da impressão A4 (assets/src/imprimir.css): 12px = 9pt, margem de 5mm + 7mm. */
+    @page { margin: 12mm; }
+    body { font-family: rubik; font-size: 9pt; line-height: 1.5; color: #1f1633; }
     table { width: 100%; border-collapse: collapse; }
     td, th { vertical-align: middle; }
-    .caixa { border: 0.2mm solid #d1d5db; }
-    .caixa td { padding: 6px; }
-    .titulo { border: 0.2mm solid #d1d5db; background: #f3f4f6; margin-top: 8px; }
-    .titulo td { padding: 4px; font-weight: bold; }
-    .subtitulo { border: 0.2mm solid #d1d5db; background: #f3f4f6; padding: 4px 6px; margin-top: 8px; font-weight: bold; }
-    .dados { border: 0.2mm solid #d1d5db; border-top: 0; padding: 6px; }
-    .grade { margin-top: 8px; }
-    .grade th { background: #f3f4f6; border: 0.2mm solid #d1d5db; padding: 3px 8px; }
-    .grade td { border: 0.2mm solid #d1d5db; padding: 3px 8px; }
+    .caixa { border: 0.2mm solid #cfcfdb; }
+    .caixa td { padding: 9px 7px; line-height: 1.6; }
+    .titulo { border: 0.2mm solid #cfcfdb; background: #f3f4f6; margin-top: 10px; }
+    .titulo td { padding: 8px 4px; font-weight: bold; }
+    .subtitulo { border: 0.2mm solid #cfcfdb; background: #f3f4f6; padding: 6px; margin-top: 10px; font-weight: bold; }
+    .dados { border: 0.2mm solid #cfcfdb; padding: 7px 6px; font-weight: bold; }
+    .grade { margin-top: 10px; }
+    .grade th { background: #f3f4f6; border: 0.2mm solid #cfcfdb; padding: 3px 8px; text-align: center; font-weight: bold; }
+    .grade td { border: 0.2mm solid #cfcfdb; padding: 3px 8px; }
     .centro { text-align: center; }
     .direita { text-align: right; }
-    .suave { color: #6b7280; font-size: 8pt; }
+    .suave { color: #6b6b80; font-size: 8pt; }
 </style>
 </head>
 <body>
@@ -78,13 +80,13 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
 
     <table class="caixa">
         <tr>
-            <?php if ($logo) { ?><td width="24%"><img src="<?= e($logo) ?>" style="max-width: 36mm; max-height: 22mm;"></td><?php } ?>
+            <?php if ($logo) { ?><td width="29%"><img src="<?= e($logo) ?>" style="max-width: 47mm; max-height: 25mm;"></td><?php } ?>
             <td style="padding-left: 12px;">
-                <b style="font-size: 11pt;"><?= e(emitente_nome_exibicao($emitente)) ?></b><br>
+                <b style="font-size: 12pt;"><?= e(emitente_nome_exibicao($emitente)) ?></b><br>
                 <?php if (! empty($emitente->nome_fantasia) && trim($emitente->nome_fantasia) !== trim((string) $emitente->nome)) { ?><span class="suave"><?= e($emitente->nome) ?></span><br><?php } ?>
                 <?php foreach (emitente_cabecalho($emitente) as $linha) { ?><?= e($linha) ?><br><?php } ?>
             </td>
-            <td width="30%" class="direita">
+            <td width="24%" class="direita">
                 <?php if (! empty($emitente->telefone)) { ?><b>Tel: <?= e($emitente->telefone) ?></b><br><?php } ?>
                 <?php if (! empty($emitente->email)) { ?><b><?= e($emitente->email) ?></b><br><?php } ?>
                 <?php if (! empty($result->nome)) { ?>Responsável: <b><?= e($result->nome) ?></b><?php } ?>
@@ -95,8 +97,8 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
     <table class="titulo">
         <tr>
             <td width="30%"><?= e($via) ?></td>
-            <td class="centro" style="font-size: 12pt;">ORDEM DE SERVIÇO #<?= e($numero) ?></td>
-            <td width="30%" class="direita" style="font-size: 8pt;">Emissão: <?= e(date('d/m/Y H:i:s')) ?></td>
+            <td class="centro" style="font-size: 13.5pt;">ORDEM DE SERVIÇO #<?= e($numero) ?></td>
+            <td width="30%" class="direita" style="font-size: 9pt;">Emissão: <?= e(date('d/m/Y H:i:s')) ?></td>
         </tr>
     </table>
 
@@ -121,14 +123,14 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
     <div class="dados">
         <table>
             <tr>
-                <td width="55%" style="vertical-align: top;">
+                <td width="55%" style="vertical-align: top; font-weight: bold;">
                     <b><?= e($result->nomeCliente ?? '') ?></b><br>
                     <b>CPF/CNPJ: <?= e($result->documento ?? '') ?></b><br>
                     <?= e(trim(($result->contato_cliente ?? '') . ' ' . ($result->telefone ?? ''))) ?><?= e(! empty($result->telefone) && ! empty($result->celular) ? ' / ' . $result->celular : ($result->celular ?? '')) ?><br>
                     <?= e($result->email ?? '') ?>
                     <?php if (! empty($result->chamado_id)) { ?><br>Chamado: <b><?= e($result->chamado_id) ?></b><?php } ?>
                 </td>
-                <td class="direita" style="vertical-align: top;">
+                <td class="direita" style="vertical-align: top; font-weight: bold;">
                     <?= e(implode(', ', array_filter([$result->rua ?? '', $result->numero ?? '', $result->bairro ?? '']))) ?><br>
                     <?= e(implode(' - ', array_filter([$result->complemento ?? '', $result->cidade ?? '', $result->estado ?? '']))) ?><br>
                     <?php if (! empty($result->cep)) { ?>CEP: <?= e($result->cep) ?><?php } ?>
@@ -148,7 +150,7 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
     <?php if ($produtos) { ?>
         <table class="grade">
             <tr>
-                <th style="text-align: left;">PRODUTO(S)</th><th width="12%">CÓD. FAB.</th><th width="10%">NCM</th><th width="13%">EAN</th><th width="7%">QTD</th>
+                <th>PRODUTO(S)</th><th width="12%">CÓD. FAB.</th><th width="10%">NCM</th><th width="13%">EAN</th><th width="7%">QTD</th>
                 <?php if ($valores) { ?><th width="10%">UNT</th><th width="14%" class="direita">SUBTOTAL</th><?php } ?>
             </tr>
             <?php foreach ($produtos as $p) { ?>
@@ -173,7 +175,7 @@ $vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
     <?php if ($servicos) { ?>
         <table class="grade">
             <tr>
-                <th style="text-align: left;">SERVIÇO(S)</th><th width="10%">QTD</th>
+                <th>SERVIÇO(S)</th><th width="10%">QTD</th>
                 <?php if ($valores) { ?><th width="10%">UNT</th><th width="15%" class="direita">SUBTOTAL</th><?php } ?>
             </tr>
             <?php foreach ($servicos as $s) { ?>
