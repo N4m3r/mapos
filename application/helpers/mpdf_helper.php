@@ -26,8 +26,19 @@ if (! function_exists('mpdfCriar')) {
     /** mPDF A4 sem acesso à rede, com a pasta temporária do projeto. */
     function mpdfCriar(bool $landscape = false): \Mpdf\Mpdf
     {
+        // A Rubik das impressões (assets/fonts/pdf), para o documento que a pedir
+        // por font-family: rubik. Sem uso, não entra no PDF.
+        $pastas = (new \Mpdf\Config\ConfigVariables())->getDefaults()['fontDir'];
+        $fontes = (new \Mpdf\Config\FontVariables())->getDefaults()['fontdata'];
+
         return new \Mpdf\Mpdf(
-            ['c', $landscape ? 'A4-L' : 'A4', 'tempDir' => FCPATH . 'assets/uploads/temp/'],
+            [
+                'c',
+                $landscape ? 'A4-L' : 'A4',
+                'tempDir' => FCPATH . 'assets/uploads/temp/',
+                'fontDir' => [...$pastas, FCPATH . 'assets/fonts/pdf'],
+                'fontdata' => $fontes + ['rubik' => ['R' => 'Rubik-Regular.ttf', 'B' => 'Rubik-Bold.ttf']],
+            ],
             new \Mpdf\Container\SimpleContainer(['httpClient' => new MpdfClienteSemRede()])
         );
     }
