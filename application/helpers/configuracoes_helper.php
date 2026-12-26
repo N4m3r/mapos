@@ -60,7 +60,7 @@ if (! function_exists('configuracaoMcp')) {
      * chave dos tokens serve; o valor dela nunca é devolvido. $chave é a chave
      * de API recém-criada, para o comando já vir preenchido.
      *
-     * @return array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, comando: string, comando_alteracoes: string, desktop: string}
+     * @return array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, url_remota: string, comando: string, comando_alteracoes: string, desktop: string}
      */
     function configuracaoMcp(string $url, array $env, ?string $chave = null): array
     {
@@ -77,6 +77,8 @@ if (! function_exists('configuracaoMcp')) {
             'chave_ok' => strlen($jwt) >= 32 && $jwt !== 'enter_jwt_key',
             'url' => $url,
             'url_segura' => $local || parse_url($url, PHP_URL_SCHEME) === 'https',
+            // Conector do claude.ai: o cabeçalho é Authorization: Bearer <chave>.
+            'url_remota' => $url . 'index.php/api/v1/mcp',
             'comando' => $comando . $fim,
             'comando_alteracoes' => $comando . ' --env MAPOS_PERMITIR_ALTERACOES=true' . $fim,
             'desktop' => (string) json_encode(['mcpServers' => ['mapos' => [

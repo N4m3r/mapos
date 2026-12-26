@@ -4,7 +4,7 @@
  * para conectar o Claude (mcp/README.md). Só leitura; nunca mostra senha nem a
  * chave dos tokens.
  *
- * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, comando: string, comando_alteracoes: string, desktop: string, disponivel: bool, chaves: list<object>, usuarios: array<string, string>, eu: string, nova: ?string, erro: ?string, csrf_nome: string, csrf: string} $mcp
+ * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, url_remota: string, comando: string, comando_alteracoes: string, desktop: string, disponivel: bool, chaves: list<object>, usuarios: array<string, string>, eu: string, nova: ?string, erro: ?string, csrf_nome: string, csrf: string} $mcp
  */
 $caixa = 'min-w-0 border-t border-border pt-4';
 $titulo = 'mb-3 border-b border-border pb-1 text-label-md font-semibold text-text';
@@ -89,8 +89,17 @@ $blocos = [
         <?php } ?>
     </section>
 
+    <section class="<?= e($caixa) ?>" aria-labelledby="secao-mcp-remoto">
+        <h2 id="secao-mcp-remoto" class="<?= e($titulo) ?>">Conector remoto (claude.ai, navegador e celular)</h2>
+        <p class="mb-3 text-body-md text-text">Nada para instalar. No Claude, adicione um conector personalizado com o endereço abaixo e, nos cabeçalhos da requisição, <code>Authorization</code> com o valor <code>Bearer SUA_CHAVE</code>. O endereço precisa ser https e acessível pela internet.</p>
+        <div class="flex flex-col gap-2">
+            <?= component('input', ['name' => 'mcp_url_remota', 'id' => 'mcp-url-remota', 'label' => 'Endereço do conector', 'value' => $mcp['url_remota'], 'readonly' => true, 'class' => 'font-mono text-caption']) ?>
+            <div><?= component('button', ['label' => 'Copiar endereço', 'icon' => 'copy', 'variant' => 'outline', 'size' => 'sm', 'attrs' => ['data-copiar' => 'mcp-url-remota']]) ?></div>
+        </div>
+    </section>
+
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-mcp-passos">
-        <h2 id="secao-mcp-passos" class="<?= e($titulo) ?>">Passo a passo</h2>
+        <h2 id="secao-mcp-passos" class="<?= e($titulo) ?>">MCP local (Claude Code e Claude Desktop)</h2>
         <ol class="list-decimal space-y-1 pl-5 text-body-md text-text">
             <li>Crie uma chave acima. De preferência para um usuário só do MCP, num grupo com o mínimo de permissões.</li>
             <li>No seu computador, instale o Node 22 ou mais novo e copie a pasta <code>mcp</code> que vem no pacote do Map-OS.</li>

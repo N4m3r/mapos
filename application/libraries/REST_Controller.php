@@ -961,7 +961,7 @@ abstract class REST_Controller extends CI_Controller
     }
 
     /** O usuário do token é técnico de campo (sem vOs)? Só há usuário depois de logged_user(). */
-    private function respostaSemValores(): bool
+    protected function respostaSemValores(): bool
     {
         $nivel = $this->user->level ?? null;
         if ($nivel === null) {
@@ -2390,6 +2390,30 @@ abstract class REST_Controller extends CI_Controller
      */
     protected function usuarioDaChave(string $chave)
     {
+        $escopo = $this->autenticarChave($chave);
+        if ($escopo === null) {
+            $this->response([
+                'status' => false,
+                'message' => 'Chave de API inválida ou revogada.',
+            ], self::HTTP_FORBIDDEN);
+        }
+
+        if (! apiChavePermite($escopo, (string) $this->request->method, (string) $this->uri->segment(3))) {
+            $this->response([
+                'status' => false,
+                'message' => 'O nível desta chave não permite esta ação.',
+            ], self::HTTP_UNAUTHORIZED);
+        }
+
+        return $this->user;
+    }
+
+    /**
+     * Confere a chave e o usuário dela, preenche $this->user e devolve o nível.
+     * Null se a chave não vale. Quem chama ainda precisa conferir o nível.
+     */
+    protected function autenticarChave(string $chave): ?string
+    {
         $this->load->model('api_chaves_model');
         $linha = $this->api_chaves_model->autenticar($chave);
 
@@ -2399,17 +2423,7 @@ abstract class REST_Controller extends CI_Controller
             $estado = $this->mapos_model->estadoDaSessao((int) $linha->usuarios_id);
         }
         if (! $estado || $estado['situacao'] !== 1 || $estado['expirada'] || ! $estado['grupo_ativo']) {
-            $this->response([
-                'status' => false,
-                'message' => 'Chave de API inválida ou revogada.',
-            ], self::HTTP_FORBIDDEN);
-        }
-
-        if (! apiChavePermite((string) $linha->escopo, (string) $this->request->method, (string) $this->uri->segment(3))) {
-            $this->response([
-                'status' => false,
-                'message' => 'O nível desta chave não permite esta ação.',
-            ], self::HTTP_UNAUTHORIZED);
+            return null;
         }
 
         $this->load->model('Usuarios_model');
@@ -2417,7 +2431,7 @@ abstract class REST_Controller extends CI_Controller
         $this->user->usuario = $this->Usuarios_model->getById($linha->usuarios_id);
         $this->user->level = $estado['permissoes_id'];
 
-        return $this->user;
+        return (string) $linha->escopo;
     }
 
     /** O refresh token da sessão que emitiu este access token (claim `sid`) não foi revogado. */

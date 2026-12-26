@@ -6,6 +6,7 @@ if (! defined('BASEPATH')) {
 
 // Rotas API V1
 $route['api/v1'] = 'api/v1/ApiController/index';
+$route['api/v1/mcp'] = 'api/v1/McpController/index';
 $route['api/v1/audit'] = 'api/v1/ApiController/audit';
 $route['api/v1/emitente'] = 'api/v1/ApiController/emitente';
 $route['api/v1/marca'] = 'api/v1/ApiController/marca';

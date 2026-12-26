@@ -16,6 +16,12 @@ class OsController extends REST_Controller
         $this->load->helper(['os', 'api']);
     }
 
+    /** Corpo da requisição; o MCP remoto troca pelos argumentos da ferramenta. */
+    protected function corpoDaRequisicao(): string
+    {
+        return (string) file_get_contents('php://input');
+    }
+
     public function index_get($id = '')
     {
         $this->logged_user();
@@ -107,7 +113,7 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
-        $_POST = (array) json_decode(file_get_contents('php://input'), true);
+        $_POST = (array) json_decode($this->corpoDaRequisicao(), true);
 
         $this->load->library('form_validation');
 
@@ -224,7 +230,7 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_BAD_REQUEST);
         }
 
-        $_POST = (array) json_decode(file_get_contents('php://input'), true);
+        $_POST = (array) json_decode($this->corpoDaRequisicao(), true);
 
         if (! isset($_POST['dataInicial']) ||
            ! isset($_POST['dataFinal']) ||
@@ -462,7 +468,7 @@ class OsController extends REST_Controller
             $this->response(['status' => false, 'message' => 'Esta OS já foi faturada ou está cancelada.'], 422);
         }
 
-        $entrada = (array) json_decode((string) file_get_contents('php://input'), true) ?: (array) $this->post();
+        $entrada = (array) json_decode((string) $this->corpoDaRequisicao(), true) ?: (array) $this->post();
         $entrada['descricao'] ??= "Fatura de OS Nº: {$idOs}";
         $totais = $this->os_model->totais($os);
         [$lancamento, $erros] = osFaturaDoFormulario($entrada, $os, $totais, (int) ($usuario->usuario->idUsuarios ?? 0) ?: null);
@@ -557,7 +563,7 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
-        $_POST = (array) json_decode(trim(file_get_contents('php://input')));
+        $_POST = (array) json_decode(trim($this->corpoDaRequisicao()));
         $_POST['idOsProduto'] = $id;
 
         $this->load->library('form_validation');
@@ -740,7 +746,7 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
-        $_POST = (array) json_decode(trim(file_get_contents('php://input')));
+        $_POST = (array) json_decode(trim($this->corpoDaRequisicao()));
         $_POST['idOsServico'] = $id;
 
         $this->load->library('form_validation');
@@ -909,7 +915,7 @@ class OsController extends REST_Controller
             ], REST_Controller::HTTP_UNAUTHORIZED);
         }
 
-        $_POST = (array) json_decode(trim(file_get_contents('php://input')));
+        $_POST = (array) json_decode(trim($this->corpoDaRequisicao()));
         $_POST['os_id'] = $id;
 
         $this->load->library('form_validation');

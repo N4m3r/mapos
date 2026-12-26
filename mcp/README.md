@@ -4,6 +4,17 @@ Conecta o Claude ao Map-OS pela API v1: consultar clientes, OS, produtos e servi
 
 No sistema, **Configurações → MCP (Claude)** mostra estas instruções com o endereço já preenchido.
 
+## Sem instalar nada: MCP remoto
+
+O próprio Map-OS responde MCP em `https://empresa.com.br/index.php/api/v1/mcp` (Streamable HTTP, em PHP, sem Node). Precisa de `API_ENABLED=true`, https e uma chave de Configurações → MCP.
+
+- **claude.ai, app e Desktop:** adicione um conector personalizado com esse endereço e, em cabeçalhos da requisição, `Authorization` = `Bearer mapos_SUA_CHAVE`.
+- **Claude Code:** `claude mcp add --transport http mapos https://empresa.com.br/index.php/api/v1/mcp --header "Authorization: Bearer mapos_SUA_CHAVE"`
+
+O que cada chave pode é definido pelo nível dela (não há variáveis `MAPOS_PERMITIR_*`). Ainda não há download do PDF da OS por aqui. Todos que usam o mesmo conector agem como o usuário da chave.
+
+O resto deste arquivo é sobre o MCP local, que roda no seu computador.
+
 ## Antes
 
 1. No `.env` do Map-OS: `API_ENABLED=true` e `API_JWT_KEY` com pelo menos 32 caracteres (veja `docs/api-autenticacao.md`).
