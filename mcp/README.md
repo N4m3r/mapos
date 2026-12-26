@@ -11,7 +11,7 @@ O próprio Map-OS responde MCP em `https://empresa.com.br/index.php/api/v1/mcp` 
 - **claude.ai, app e Desktop:** adicione um conector personalizado com esse endereço e, em cabeçalhos da requisição, `Authorization` = `Bearer mapos_SUA_CHAVE`.
 - **Claude Code:** `claude mcp add --transport http mapos https://empresa.com.br/index.php/api/v1/mcp --header "Authorization: Bearer mapos_SUA_CHAVE"`
 
-O que cada chave pode é definido pelo nível dela (não há variáveis `MAPOS_PERMITIR_*`). Ainda não há download do PDF da OS por aqui. Todos que usam o mesmo conector agem como o usuário da chave.
+O que cada chave pode é escolhido por módulo (sem acesso, ler, alterar ou excluir) em Configurações → MCP e pode ser mudado depois (não há variáveis `MAPOS_PERMITIR_*`). Além de OS e cadastros, há financeiro, cobranças (só leitura), vendas, garantias, projetos, contratos, agenda e administração (só leitura). Só aqui há cadastro e edição de clientes, fornecedores, produtos e serviços (`criar_*`, `editar_*`) e a troca de quantidade ou preço de um produto da OS (`editar_item_produto_os`), a partir do nível de alteração; o usuário da chave precisa da permissão de cada cadastro. `baixar_pdf_os` devolve um link de download válido por 10 minutos, com o PDF no layout da impressão; quem tiver o link baixa sem chave nesse prazo. Todos que usam o mesmo conector agem como o usuário da chave.
 
 O resto deste arquivo é sobre o MCP local, que roda no seu computador.
 

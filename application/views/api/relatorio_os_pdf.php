@@ -1,161 +1,279 @@
 <?php
 /**
- * OS em PDF para o app (mPDF). Layout enxuto, sem framework de CSS: o mPDF so entende
- * CSS simples, e a impressao da web (os/imprimirOs) depende do navegador.
+ * OS em PDF para download (mPDF): mesmo conteúdo e ordem da impressão A4
+ * (os/imprimirOs e os/partes/impressao-via). Mudou lá, muda aqui. O mPDF só
+ * entende CSS simples, por isso o layout é feito com tabelas.
  *
- * Variaveis: $result (Os_model::getById), $produtos, $servicos, $emitente e
- * $semValores (tecnico de campo: sem precos nem totais).
+ * Variáveis: $result (Os_model::getById), $produtos, $servicos, $emitente,
+ * $semValores (técnico de campo: sem preços, totais nem Pix) e, opcionais,
+ * $duasVias, $assinaturas, $observacoesTecnico, $qrCode e $chavePix.
  */
-$verValores = empty($semValores);
-$e = static function ($v) {
-    return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-};
-$dinheiro = static function ($v) {
-    return 'R$ ' . number_format((float) $v, 2, ',', '.');
-};
-$data = static function ($v) {
-    $t = $v ? strtotime((string) $v) : false;
+require_once APPPATH . 'helpers/emitente_helper.php';
+require_once APPPATH . 'helpers/os_pdf_helper.php';
 
-    return $t ? date('d/m/Y', $t) : '';
-};
+$valores = empty($semValores);
+$dinheiro = static fn ($v): string => 'R$ ' . number_format((float) $v, 2, ',', '.');
+$numero = str_pad((string) $result->idOs, 4, '0', STR_PAD_LEFT);
+$dataInicial = ! empty($result->dataInicial) ? dataBr($result->dataInicial) : '';
+$dataFinal = ! empty($result->dataFinal) ? dataBr($result->dataFinal) : '';
+$encerrada = in_array($result->status ?? '', ['Finalizado', 'Faturado'], true);
+
 $totalProdutos = 0.0;
 foreach ($produtos as $p) {
-    $totalProdutos += (float) ($p->subTotal ?? ((float) ($p->preco ?? 0) * (float) ($p->quantidade ?? 0)));
+    $totalProdutos += (float) $p->subTotal;
 }
 $totalServicos = 0.0;
 foreach ($servicos as $s) {
-    $totalServicos += (float) ($s->subTotal ?? ((float) ($s->preco ?? 0) * (float) ($s->quantidade ?? 1)));
+    $totalServicos += (float) osValorDoItem($s);
 }
 $total = $totalProdutos + $totalServicos;
 $comDesconto = (float) ($result->valor_desconto ?? 0);
+
 $logo = trim((string) ($emitente->url_logo ?? ''));
-$logoArquivo = $logo !== '' ? convertUrlToUploadsPath($logo) : null;
+$logo = $logo !== '' ? convertUrlToUploadsPath($logo) : null;
+$logo = $logo && is_file($logo) ? $logo : null;
+
 $textos = [
-    'Descrição' => $result->descricaoProduto ?? null,
-    'Defeito apresentado' => $result->defeito ?? null,
-    'Observações' => $result->observacoes ?? null,
-    'Laudo técnico' => $result->laudoTecnico ?? null,
+    'DESCRIÇÃO' => $result->descricaoProduto ?? null,
+    'DEFEITO APRESENTADO' => $result->defeito ?? null,
+    'OBSERVAÇÕES' => $result->observacoes ?? null,
+    'PARECER TÉCNICO' => $result->laudoTecnico ?? null,
+    'TERMO DE GARANTIA' => ! empty($result->garantias_id) ? ($result->textoGarantia ?? null) : null,
 ];
+$temAprovacao = in_array($result->aprovacao_status ?? '', ['aprovado', 'reprovado'], true);
+$temAceite = in_array($result->aceite_status ?? '', ['aceito', 'recusado'], true);
+$quando = static fn ($data): string => ! empty($data) ? ' em ' . date('d/m/Y H:i', strtotime((string) $data)) : '';
+
+$porTipo = [];
+foreach ($assinaturas ?? [] as $assinatura) {
+    $porTipo[$assinatura->tipo] = $assinatura;
+}
+$campos = ['cliente_saida' => ['Assinatura do cliente', 'Cliente'], 'tecnico_saida' => ['Assinatura do técnico', 'Técnico']];
+$vias = ! empty($duasVias) ? ['Via cliente', 'Via Empresa'] : [''];
 ?>
 <html>
 <head>
 <meta charset="utf-8">
 <style>
-    body { font-family: sans-serif; font-size: 10pt; color: #222; }
-    .topo td { vertical-align: top; }
-    .empresa { font-size: 9pt; color: #444; }
-    h1 { font-size: 15pt; margin: 0; }
-    h2 { font-size: 11pt; margin: 14px 0 4px; border-bottom: 1px solid #999; padding-bottom: 2px; }
-    table.grade { width: 100%; border-collapse: collapse; }
-    table.grade th { background: #eee; text-align: left; font-size: 9pt; padding: 4px; border: 1px solid #ccc; }
-    table.grade td { padding: 4px; border: 1px solid #ccc; font-size: 9pt; }
-    .num { text-align: right; }
-    .rotulo { color: #666; font-size: 8pt; }
-    .total { text-align: right; font-size: 11pt; margin-top: 6px; }
-    .texto { margin: 2px 0 8px; }
+    body { font-family: sans-serif; font-size: 9pt; color: #141413; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { vertical-align: middle; }
+    .caixa { border: 0.2mm solid #d1d5db; }
+    .caixa td { padding: 6px; }
+    .titulo { border: 0.2mm solid #d1d5db; background: #f3f4f6; margin-top: 8px; }
+    .titulo td { padding: 4px; font-weight: bold; }
+    .subtitulo { border: 0.2mm solid #d1d5db; background: #f3f4f6; padding: 4px 6px; margin-top: 8px; font-weight: bold; }
+    .dados { border: 0.2mm solid #d1d5db; border-top: 0; padding: 6px; }
+    .grade { margin-top: 8px; }
+    .grade th { background: #f3f4f6; border: 0.2mm solid #d1d5db; padding: 3px 8px; }
+    .grade td { border: 0.2mm solid #d1d5db; padding: 3px 8px; }
+    .centro { text-align: center; }
+    .direita { text-align: right; }
+    .suave { color: #6b7280; font-size: 8pt; }
 </style>
 </head>
 <body>
-<table width="100%" class="topo">
-    <tr>
-        <?php if ($logoArquivo && is_file($logoArquivo)) { ?>
-            <td width="110"><img src="<?= e($e($logoArquivo)) ?>" style="max-width: 100px; max-height: 70px;"></td>
-        <?php } ?>
-        <td class="empresa">
-            <b><?= e($e($emitente->nome ?? '')) ?></b><br>
-            <?= e(! empty($emitente->cnpj) ? 'CNPJ ' . $e($emitente->cnpj) . '<br>' : '') ?>
-            <?= e($e(trim(($emitente->rua ?? '') . ', ' . ($emitente->numero ?? '') . ' - ' . ($emitente->bairro ?? '') . ' - ' . ($emitente->cidade ?? '') . '/' . ($emitente->uf ?? ''), ' ,-/'))) ?><br>
-            <?= e($e(trim(($emitente->telefone ?? '') . '  ' . ($emitente->email ?? '')))) ?>
-        </td>
-        <td width="170" style="text-align: right;">
-            <h1>OS <?= e($e(str_pad((string) $result->idOs, 4, '0', STR_PAD_LEFT))) ?></h1>
-            <span class="rotulo">Status</span> <?= e($e($result->status ?? '')) ?><br>
-            <?php if (! empty($result->chamado_id)) { ?><span class="rotulo">Chamado</span> <?= e($e($result->chamado_id)) ?><br><?php } ?>
-            <span class="rotulo">Entrada</span> <?= e($e($data($result->dataInicial ?? null))) ?>
-            <?php if (! empty($result->dataFinal)) { ?><br><span class="rotulo">Previsão</span> <?= e($e($data($result->dataFinal))) ?><?php } ?>
-        </td>
-    </tr>
-</table>
+<?php foreach ($vias as $indice => $via) { ?>
+    <?php if ($indice > 0) { ?><pagebreak /><?php } ?>
 
-<h2>Cliente</h2>
-<table width="100%">
-    <tr>
-        <td><span class="rotulo">Nome</span><br><?= e($e($result->nomeCliente ?? '')) ?></td>
-        <td><span class="rotulo">Documento</span><br><?= e($e($result->documento ?? '')) ?></td>
-        <td><span class="rotulo">Contato</span><br><?= e($e(trim(($result->celular_cliente ?? '') . ' ' . ($result->telefone_cliente ?? '')))) ?></td>
-    </tr>
-    <tr>
-        <td colspan="2"><span class="rotulo">Endereço</span><br><?= e($e(trim(($result->rua ?? '') . ', ' . ($result->numero ?? '') . ' - ' . ($result->bairro ?? '') . ' - ' . ($result->cidade ?? '') . '/' . ($result->estado ?? ''), ' ,-/'))) ?></td>
-        <td><span class="rotulo">Técnico</span><br><?= e($e($result->nome ?? '')) ?></td>
-    </tr>
-</table>
+    <table class="caixa">
+        <tr>
+            <?php if ($logo) { ?><td width="24%"><img src="<?= e($logo) ?>" style="max-width: 36mm; max-height: 22mm;"></td><?php } ?>
+            <td style="padding-left: 12px;">
+                <b style="font-size: 11pt;"><?= e(emitente_nome_exibicao($emitente)) ?></b><br>
+                <?php if (! empty($emitente->nome_fantasia) && trim($emitente->nome_fantasia) !== trim((string) $emitente->nome)) { ?><span class="suave"><?= e($emitente->nome) ?></span><br><?php } ?>
+                <?php foreach (emitente_cabecalho($emitente) as $linha) { ?><?= e($linha) ?><br><?php } ?>
+            </td>
+            <td width="30%" class="direita">
+                <?php if (! empty($emitente->telefone)) { ?><b>Tel: <?= e($emitente->telefone) ?></b><br><?php } ?>
+                <?php if (! empty($emitente->email)) { ?><b><?= e($emitente->email) ?></b><br><?php } ?>
+                <?php if (! empty($result->nome)) { ?>Responsável: <b><?= e($result->nome) ?></b><?php } ?>
+            </td>
+        </tr>
+    </table>
 
-<?php foreach ($textos as $rotulo => $texto) {
-    if (trim(strip_tags((string) $texto)) === '') {
-        continue;
+    <table class="titulo">
+        <tr>
+            <td width="30%"><?= e($via) ?></td>
+            <td class="centro" style="font-size: 12pt;">ORDEM DE SERVIÇO #<?= e($numero) ?></td>
+            <td width="30%" class="direita" style="font-size: 8pt;">Emissão: <?= e(date('d/m/Y H:i:s')) ?></td>
+        </tr>
+    </table>
+
+    <?php if ($dataInicial !== '') { ?>
+        <table class="grade">
+            <tr>
+                <th>STATUS</th><th>DATA INICIAL</th><th>DATA FINAL</th>
+                <?php if (! empty($result->garantia)) { ?><th>GARANTIA</th><?php } ?>
+                <?php if ($encerrada) { ?><th>VENC. GARANTIA</th><?php } ?>
+            </tr>
+            <tr>
+                <td class="centro"><?= e($result->status) ?></td>
+                <td class="centro"><?= e($dataInicial) ?></td>
+                <td class="centro"><?= e($dataFinal) ?></td>
+                <?php if (! empty($result->garantia)) { ?><td class="centro"><?= e($result->garantia . ' dia(s)') ?></td><?php } ?>
+                <?php if ($encerrada) { ?><td class="centro"><?= e(dateInterval($result->dataFinal, $result->garantia ?? '')) ?></td><?php } ?>
+            </tr>
+        </table>
+    <?php } ?>
+
+    <div class="subtitulo">DADOS DO CLIENTE</div>
+    <div class="dados">
+        <table>
+            <tr>
+                <td width="55%" style="vertical-align: top;">
+                    <b><?= e($result->nomeCliente ?? '') ?></b><br>
+                    <b>CPF/CNPJ: <?= e($result->documento ?? '') ?></b><br>
+                    <?= e(trim(($result->contato_cliente ?? '') . ' ' . ($result->telefone ?? ''))) ?><?= e(! empty($result->telefone) && ! empty($result->celular) ? ' / ' . $result->celular : ($result->celular ?? '')) ?><br>
+                    <?= e($result->email ?? '') ?>
+                    <?php if (! empty($result->chamado_id)) { ?><br>Chamado: <b><?= e($result->chamado_id) ?></b><?php } ?>
+                </td>
+                <td class="direita" style="vertical-align: top;">
+                    <?= e(implode(', ', array_filter([$result->rua ?? '', $result->numero ?? '', $result->bairro ?? '']))) ?><br>
+                    <?= e(implode(' - ', array_filter([$result->complemento ?? '', $result->cidade ?? '', $result->estado ?? '']))) ?><br>
+                    <?php if (! empty($result->cep)) { ?>CEP: <?= e($result->cep) ?><?php } ?>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <?php foreach ($textos as $rotulo => $texto) {
+        if (trim((string) $texto) === '') {
+            continue;
+        } ?>
+        <div class="subtitulo"><?= e($rotulo) ?></div>
+        <div class="dados"><?= printSafeHtml($texto) ?></div>
+    <?php } ?>
+
+    <?php if ($produtos) { ?>
+        <table class="grade">
+            <tr>
+                <th style="text-align: left;">PRODUTO(S)</th><th width="12%">CÓD. FAB.</th><th width="10%">NCM</th><th width="13%">EAN</th><th width="7%">QTD</th>
+                <?php if ($valores) { ?><th width="10%">UNT</th><th width="14%" class="direita">SUBTOTAL</th><?php } ?>
+            </tr>
+            <?php foreach ($produtos as $p) { ?>
+                <tr>
+                    <td><?= e($p->descricao) ?><?= printSafeHtml(osDescontoItemNota($p)) ?></td>
+                    <td class="centro"><?= e($p->cod_fabricante ?? '') ?></td>
+                    <td class="centro"><?= e($p->ncm ?? '') ?></td>
+                    <td class="centro"><?= e($p->ean ?? '') ?></td>
+                    <td class="centro"><?= e($p->quantidade) ?></td>
+                    <?php if ($valores) { ?>
+                        <td class="centro"><?= e(number_format((float) ($p->preco ?: ($p->precoVenda ?? 0)), 2, ',', '.')) ?></td>
+                        <td class="direita"><?= e($dinheiro($p->subTotal)) ?></td>
+                    <?php } ?>
+                </tr>
+            <?php } ?>
+            <?php if ($valores) { ?>
+                <tr><td colspan="6" class="direita"><b>TOTAL PRODUTOS:</b></td><td class="direita"><b><?= e($dinheiro($totalProdutos)) ?></b></td></tr>
+            <?php } ?>
+        </table>
+    <?php } ?>
+
+    <?php if ($servicos) { ?>
+        <table class="grade">
+            <tr>
+                <th style="text-align: left;">SERVIÇO(S)</th><th width="10%">QTD</th>
+                <?php if ($valores) { ?><th width="10%">UNT</th><th width="15%" class="direita">SUBTOTAL</th><?php } ?>
+            </tr>
+            <?php foreach ($servicos as $s) { ?>
+                <tr>
+                    <td><?= e($s->nome) ?><?= printSafeHtml(osDescontoItemNota($s)) ?></td>
+                    <td class="centro"><?= e($s->quantidade ?: 1) ?></td>
+                    <?php if ($valores) { ?>
+                        <td class="centro"><?= e(number_format((float) ($s->preco ?: ($s->precoVenda ?? 0)), 2, ',', '.')) ?></td>
+                        <td class="direita"><?= e($dinheiro(osValorDoItem($s))) ?></td>
+                    <?php } ?>
+                </tr>
+            <?php } ?>
+            <?php if ($valores) { ?>
+                <tr><td colspan="3" class="direita"><b>TOTAL SERVIÇOS:</b></td><td class="direita"><b><?= e($dinheiro($totalServicos)) ?></b></td></tr>
+            <?php } ?>
+        </table>
+    <?php } ?>
+
+    <?php if ($total != 0 && $valores) { ?>
+        <table style="margin-top: 8px;">
+            <tr>
+                <td width="18%"><?php if (! empty($qrCode)) { ?><img src="<?= e($qrCode) ?>" style="width: 32mm;"><?php } ?></td>
+                <td width="30%" class="centro">
+                    <?php if (! empty($qrCode)) { ?>Escaneie o QRCode ao lado para pagar por Pix<br><br>Chave Pix: <b><?= e($chavePix ?? '') ?></b><?php } ?>
+                </td>
+                <td width="4%"></td>
+                <td style="vertical-align: middle;">
+                    <table class="grade">
+                        <tr><th colspan="2">RESUMO DOS VALORES</th></tr>
+                        <?php if ($comDesconto != 0) { ?>
+                            <tr><td width="65%"><b>SUBTOTAL</b></td><td><b><?= e($dinheiro($total)) ?></b></td></tr>
+                            <tr><td><b>DESCONTO</b></td><td><b><?= e($dinheiro($comDesconto - $total)) ?></b></td></tr>
+                            <tr><td><b>TOTAL</b></td><td><b><?= e($dinheiro($comDesconto)) ?></b></td></tr>
+                        <?php } else { ?>
+                            <tr><td width="65%"><b>TOTAL</b></td><td><b><?= e($dinheiro($total)) ?></b></td></tr>
+                        <?php } ?>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    <?php } ?>
+
+    <?php if ($indice === 0 && ! empty($observacoesTecnico)) { ?>
+        <div class="subtitulo">OBSERVAÇÕES DO TÉCNICO</div>
+        <div class="dados">
+            <?php foreach ($observacoesTecnico as $observacao) { ?>
+                <span class="suave"><?= e(date('d/m/Y H:i', strtotime((string) $observacao->data_hora))) ?> · <?= e($observacao->nome_usuario ?: 'Técnico') ?></span><br>
+                <?php foreach (explode("\n", (string) $observacao->texto) as $linha) { ?><?= e($linha) ?><br><?php } ?>
+            <?php } ?>
+        </div>
+    <?php } ?>
+
+    <?php if ($temAprovacao || $temAceite) { ?>
+        <div class="subtitulo">REGISTRO DE APROVAÇÃO DO CLIENTE</div>
+        <div class="dados">
+            <?php if ($temAprovacao) { ?>
+                Orçamento <b><?= e($result->aprovacao_status === 'aprovado' ? 'APROVADO' : 'REPROVADO') ?></b> por <b><?= e($result->aprovacao_nome ?: '—') ?></b><?= e($quando($result->aprovacao_data ?? null) . (! empty($result->aprovacao_ip) ? ' (IP ' . $result->aprovacao_ip . ')' : '')) ?><br>
+                <?php if (! empty($result->aprovacao_obs)) { ?><i>Motivo: <?= e($result->aprovacao_obs) ?></i><br><?php } ?>
+            <?php } ?>
+            <?php if ($temAceite) { ?>
+                Serviço <b><?= e($result->aceite_status === 'aceito' ? 'ACEITO' : 'RECUSADO') ?></b> por <b><?= e($result->aceite_nome ?: '—') ?></b><?= e($quando($result->aceite_data ?? null) . (! empty($result->aceite_ip) ? ' (IP ' . $result->aceite_ip . ')' : '')) ?><br>
+                <?php if (! empty($result->aceite_obs)) { ?><i>Observação: <?= e($result->aceite_obs) ?></i><?php } ?>
+            <?php } ?>
+        </div>
+    <?php } ?>
+
+    <div style="page-break-inside: avoid; border: 0.2mm solid #d1d5db; padding: 6px; margin-top: 10px;">
+        <table>
+            <tr>
+                <td width="33%">Data inicial: <b><?= e($dataInicial) ?></b></td>
+                <td width="34%" class="centro">ORDEM DE SERVIÇO <b>#<?= e($numero) ?></b></td>
+                <td class="direita">Data final: <b><?= e($dataFinal) ?></b></td>
+            </tr>
+        </table>
+        <?php
+        $assinados = [];
+    foreach ($campos as $tipo => [$rotulo, $padrao]) {
+        $assinatura = $porTipo[$tipo] ?? null;
+        $assinados[] = [
+            'imagem' => $assinatura ? osPdfImagem((string) ($assinatura->assinatura ?? '')) : null,
+            'texto' => $assinatura ? ($assinatura->nome_assinante ?: $padrao) : $rotulo,
+        ];
     } ?>
-    <h2><?= e($e($rotulo)) ?></h2>
-    <div class="texto"><?= componenteConteudo(new HtmlSeguro(nl2br($e(strip_tags((string) $texto))))) ?></div>
-<?php } ?>
-
-<?php if ($servicos) { ?>
-    <h2>Serviços</h2>
-    <table class="grade">
-        <tr><th>Serviço</th><th class="num">Qtd</th><?php if ($verValores) { ?><th class="num">Preço</th><th class="num">Subtotal</th><?php } ?></tr>
-        <?php foreach ($servicos as $s) {
-            $qtd = (float) ($s->quantidade ?? 1);
-            $preco = (float) ($s->preco ?? ($s->precoVenda ?? 0)); ?>
+        <table style="margin-top: 6mm;">
             <tr>
-                <td><?= e($e($s->nome ?? '')) ?></td>
-                <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
-                <?php if ($verValores) { ?>
-                    <td class="num"><?= e($dinheiro($preco)) ?></td>
-                    <td class="num"><?= e($dinheiro($s->subTotal ?? $preco * $qtd)) ?></td>
+                <?php foreach ($assinados as $campo) { ?>
+                    <td width="5%"></td>
+                    <td width="40%" class="centro" style="height: 16mm; vertical-align: bottom; border-bottom: 0.2mm solid #141413;">
+                        <?php if ($campo['imagem'] !== null) { ?><img src="<?= e($campo['imagem']) ?>" style="max-height: 15mm; max-width: 40mm;"><?php } ?>
+                    </td>
+                    <td width="5%"></td>
                 <?php } ?>
             </tr>
-        <?php } ?>
-    </table>
-<?php } ?>
-
-<?php if ($produtos) { ?>
-    <h2>Produtos</h2>
-    <table class="grade">
-        <tr><th>Produto</th><th class="num">Qtd</th><?php if ($verValores) { ?><th class="num">Preço</th><th class="num">Subtotal</th><?php } ?></tr>
-        <?php foreach ($produtos as $p) {
-            $qtd = (float) ($p->quantidade ?? 0);
-            $preco = (float) ($p->preco ?? ($p->precoVenda ?? 0)); ?>
             <tr>
-                <td><?= e($e($p->descricao ?? '')) ?></td>
-                <td class="num"><?= e($e(rtrim(rtrim(number_format($qtd, 2, ',', '.'), '0'), ','))) ?></td>
-                <?php if ($verValores) { ?>
-                    <td class="num"><?= e($dinheiro($preco)) ?></td>
-                    <td class="num"><?= e($dinheiro($p->subTotal ?? $preco * $qtd)) ?></td>
+                <?php foreach ($assinados as $campo) { ?>
+                    <td></td><td class="centro"><?= e($campo['texto']) ?></td><td></td>
                 <?php } ?>
             </tr>
-        <?php } ?>
-    </table>
-<?php } ?>
-
-<?php if ($verValores && ($servicos || $produtos)) { ?>
-    <div class="total">
-        <?php if ($comDesconto > 0 && $comDesconto < $total) { ?>
-            Subtotal <?= e($dinheiro($total)) ?><br>
-            Desconto <?= e($dinheiro($total - $comDesconto)) ?><br>
-            <b>Total <?= e($dinheiro($comDesconto)) ?></b>
-        <?php } else { ?>
-            <b>Total <?= e($dinheiro($total)) ?></b>
-        <?php } ?>
+        </table>
     </div>
 <?php } ?>
-
-<?php if (! empty($result->garantia) || ! empty($result->textoGarantia)) { ?>
-    <h2>Garantia</h2>
-    <div class="texto">
-        <?= e(! empty($result->garantia) ? $e($result->garantia) . ' dia(s). ' : '') ?>
-        <?= componenteConteudo(new HtmlSeguro(nl2br($e(strip_tags((string) ($result->textoGarantia ?? '')))))) ?>
-    </div>
-<?php } ?>
-
-<p class="rotulo" style="margin-top: 24px;">Gerado em <?= date('d/m/Y H:i') ?></p>
 </body>
 </html>

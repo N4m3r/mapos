@@ -1252,6 +1252,8 @@ class Mapos extends MY_Controller
         $nova = null;
         $erro = null;
 
+        $porModulo = $disponivel && $this->api_chaves_model->porModulo();
+
         if ($disponivel && $this->input->method() === 'post') {
             if ($this->input->post('acao') === 'revogar') {
                 if ($this->api_chaves_model->revogar((int) $this->input->post('id'), $dono)) {
@@ -1263,22 +1265,36 @@ class Mapos extends MY_Controller
                 redirect(site_url('mapos/configurar') . '?aba=mcp');
             }
 
+            if ($this->input->post('acao') === 'permissoes' && $porModulo) {
+                $id = (int) $this->input->post('id');
+                $modulos = apiChaveModulosValidos($this->input->post('modulos'));
+                if ($this->api_chaves_model->definirModulos($id, $modulos, $dono)) {
+                    log_info('Alterou as permissões de uma chave de API. ID: ' . $id);
+                    $this->session->set_flashdata('success', 'Permissões da chave salvas.');
+                } else {
+                    $this->session->set_flashdata('error', 'Chave não encontrada ou já revogada.');
+                }
+                redirect(site_url('mapos/configurar') . '?aba=mcp');
+            }
+
             $nome = trim((string) $this->input->post('nome'));
-            $escopo = (string) $this->input->post('escopo');
+            $modulos = apiChaveModulosValidos($this->input->post('modulos'));
             $alvo = $admin ? (int) $this->input->post('usuarios_id') : $eu;
             $usuario = $alvo > 0 ? $this->usuarios_model->getById($alvo) : null;
 
             if ($nome === '' || mb_strlen($nome) > 80) {
                 $erro = 'Dê um nome de até 80 caracteres para a chave.';
-            } elseif (! isset(API_CHAVE_ESCOPOS[$escopo])) {
-                $erro = 'Escolha o nível da chave.';
+            } elseif (! $porModulo) {
+                $erro = 'Atualize o banco de dados (aba Atualizações) para criar chaves.';
+            } elseif ($modulos === []) {
+                $erro = 'Libere pelo menos um módulo para a chave.';
             } elseif (! $usuario || (int) $usuario->situacao !== 1) {
                 $erro = 'Escolha um usuário ativo.';
             } elseif (usuarioPodeSerEditadoPor($alvo, $eu) !== null) {
                 $erro = 'Só o próprio administrador principal cria chaves para a conta dele.';
             } else {
-                $nova = $this->api_chaves_model->criar($alvo, $nome, $escopo);
-                log_info('Criou uma chave de API (' . API_CHAVE_ESCOPOS[$escopo] . ') para o usuário ' . $alvo . '.');
+                $nova = $this->api_chaves_model->criar($alvo, $nome, 'modulos', $modulos);
+                log_info('Criou uma chave de API para o usuário ' . $alvo . '.');
                 $this->output->set_header('Cache-Control: no-store');
             }
         }
@@ -1292,6 +1308,7 @@ class Mapos extends MY_Controller
 
         return configuracaoMcp(base_url(), $_ENV, $nova) + [
             'disponivel' => $disponivel,
+            'por_modulo' => $porModulo,
             'chaves' => $disponivel ? $this->api_chaves_model->listar($dono) : [],
             'usuarios' => $usuarios,
             'eu' => (string) $eu,

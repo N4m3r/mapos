@@ -3,12 +3,14 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__ . '/api_chave_helper.php';
+require_once __DIR__ . '/mcp_modulos_helper.php';
 
 /*
  * MCP remoto (api/v1/mcp): catálogo de ferramentas e protocolo JSON-RPC, sem
  * banco e sem HTTP. Cada ferramenta declara o método e o recurso da API que
  * ela equivale, para o nível da chave valer igual (apiChavePermite()).
- * Os nomes e argumentos são os mesmos do MCP local (mcp/server.mjs).
+ * As ferramentas que o MCP local (mcp/server.mjs) também tem usam os mesmos
+ * nomes e argumentos; cadastro e edição só existem aqui.
  */
 if (! defined('MCP_VERSOES')) {
     define('MCP_VERSOES', ['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -31,13 +33,51 @@ if (! function_exists('mcpFerramentas')) {
         $f = static fn (string $descricao, string $metodo, string $recurso, array $campos, array $obrigatorios = []): array => compact('descricao', 'metodo', 'recurso', 'campos', 'obrigatorios');
         $listagem = ['busca' => $busca, 'pagina' => $pagina];
 
-        return [
+        $ate = static fn (int $max): array => ['type' => 'string', 'maxLength' => $max];
+        $valor = ['type' => 'number', 'minimum' => 0, 'maximum' => 99999999.99];
+        $quantia = ['type' => 'integer', 'minimum' => 0, 'maximum' => 999999999];
+        $pessoa = [
+            'nome' => $ate(255),
+            'documento' => $ate(20) + ['description' => 'CPF ou CNPJ'],
+            'telefone' => $ate(20),
+            'celular' => $ate(20),
+            'email' => $ate(100),
+            'rua' => $ate(70),
+            'numero' => $ate(15),
+            'bairro' => $ate(45),
+            'cidade' => $ate(45),
+            'estado' => $ate(2) + ['description' => 'Sigla (UF)'],
+            'cep' => $ate(20),
+            'complemento' => $ate(45),
+        ];
+        $produto = [
+            'descricao' => $ate(80),
+            'unidade' => $ate(10) + ['description' => 'Sem ela, UN'],
+            'precoCompra' => $valor,
+            'precoVenda' => $valor,
+            'estoque' => $quantia,
+            'estoqueMinimo' => $quantia,
+            'codDeBarra' => $ate(70),
+        ];
+        $servico = ['nome' => $ate(45), 'descricao' => $ate(45), 'preco' => $valor];
+
+        return mcpFerramentasDosModulos() + [
             'buscar_clientes' => $f('Busca clientes por nome, documento, telefone ou e-mail.', 'get', 'clientes', $listagem),
             'ver_cliente' => $f('Dados de um cliente e as OS dele.', 'get', 'clientes', ['id' => $id], ['id']),
             'listar_os' => $f('Lista ordens de serviço, com filtros opcionais.', 'get', 'os', ['busca' => $busca, 'status' => ['type' => 'string', 'enum' => [...MCP_STATUS_OS, 'Faturado']], 'de' => $data, 'ate' => $data, 'pagina' => $pagina]),
             'ver_os' => $f('Detalhes de uma OS: cliente, itens, anotações, anexos e totais.', 'get', 'os', ['id' => $id], ['id']),
             'buscar_produtos' => $f('Busca produtos do cadastro, com preço e estoque.', 'get', 'produtos', $listagem),
             'buscar_servicos' => $f('Busca serviços do cadastro, com preço.', 'get', 'servicos', $listagem),
+            'criar_cliente' => $f('Cadastra um cliente. Se já houver um com o mesmo CPF/CNPJ, e-mail ou nome, não cria e devolve o existente.', 'post', 'clientes', $pessoa, ['nome']),
+            'criar_fornecedor' => $f('Cadastra um fornecedor (no cadastro de clientes, marcado como fornecedor). Se já houver cadastro com o mesmo CPF/CNPJ, e-mail ou nome, não cria e devolve o existente.', 'post', 'clientes', $pessoa, ['nome']),
+            'criar_produto' => $f('Cadastra um produto. Se já houver um com o mesmo código de barras ou descrição, não cria e devolve o existente.', 'post', 'produtos', $produto, ['descricao']),
+            'criar_servico' => $f('Cadastra um serviço. Se já houver um com o mesmo nome, não cria e devolve o existente.', 'post', 'servicos', $servico, ['nome']),
+            'editar_cliente' => $f('Altera os dados de um cliente. Só os campos enviados mudam.', 'put', 'clientes', ['id' => $id] + $pessoa, ['id']),
+            'editar_fornecedor' => $f('Altera os dados de um fornecedor. Só os campos enviados mudam.', 'put', 'clientes', ['id' => $id] + $pessoa, ['id']),
+            'editar_produto' => $f('Altera um produto do cadastro, inclusive preços e estoque. Só os campos enviados mudam. OS já lançadas mantêm o preço.', 'put', 'produtos', ['id' => $id] + $produto, ['id']),
+            'editar_servico' => $f('Altera um serviço do cadastro, inclusive o preço. Só os campos enviados mudam. OS já lançadas mantêm o preço.', 'put', 'servicos', ['id' => $id] + $servico, ['id']),
+            'editar_item_produto_os' => $f('Muda a quantidade ou o preço de um produto dentro de uma OS (item_id mostrado por ver_os) e ajusta o estoque. Remove o desconto aplicado ao total da OS. Não altera o cadastro.', 'put', 'os', ['os_id' => $id, 'item_id' => $id, 'quantidade' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 999999], 'preco' => $valor], ['os_id', 'item_id']),
+            'baixar_pdf_os' => $f('Gera um link para baixar o PDF da OS, no mesmo layout da impressão. O link vale por 10 minutos; entregue-o ao usuário como está.', 'get', 'os', ['id' => $id], ['id']),
             'criar_os' => $f('Cria uma OS. Pode disparar e-mail ao cliente, conforme a configuração do sistema.', 'post', 'os', [
                 'clientes_id' => $id,
                 'usuarios_id' => $id + ['description' => 'Responsável; sem ele, o usuário da chave'],
@@ -70,10 +110,10 @@ if (! function_exists('mcpFerramentas')) {
 }
 
 if (! function_exists('mcpFerramentasPermitidas')) {
-    /** As ferramentas que o nível da chave alcança. */
-    function mcpFerramentasPermitidas(string $escopo): array
+    /** As ferramentas que os níveis por módulo da chave alcançam. */
+    function mcpFerramentasPermitidas(array $modulos): array
     {
-        return array_filter(mcpFerramentas(), static fn (array $f): bool => apiChavePermite($escopo, $f['metodo'], $f['recurso']));
+        return array_filter(mcpFerramentas(), static fn (array $f): bool => apiChaveAlcanca($modulos, $f['recurso'], $f['metodo']));
     }
 }
 
@@ -107,6 +147,7 @@ if (! function_exists('mcpValidarArgumentos')) {
                 && (! isset($regra['const']) || $valor === $regra['const'])
                 && (! isset($regra['enum']) || in_array($valor, $regra['enum'], true))
                 && (! isset($regra['minimum']) || $valor >= $regra['minimum'])
+                && (! isset($regra['maximum']) || $valor <= $regra['maximum'])
                 && (! isset($regra['exclusiveMinimum']) || $valor > $regra['exclusiveMinimum'])
                 && (! isset($regra['minLength']) || mb_strlen($valor) >= $regra['minLength'])
                 && (! isset($regra['maxLength']) || mb_strlen($valor) <= $regra['maxLength']);
@@ -150,6 +191,34 @@ if (! function_exists('mcpOrigemPermitida')) {
     }
 }
 
+if (! function_exists('mcpLinkAssinar')) {
+    /**
+     * Passe de um download: diz qual OS e qual chave, até quando. Assinado, para
+     * o link não poder ser trocado por outra OS nem esticado.
+     */
+    function mcpLinkAssinar(int $osId, int $chaveId, int $expira, string $segredo): string
+    {
+        $dados = "{$osId}.{$chaveId}.{$expira}";
+
+        return $dados . '.' . hash_hmac('sha256', "mcp-pdf|{$dados}", $segredo);
+    }
+}
+
+if (! function_exists('mcpLinkLer')) {
+    /** @return ?array{os: int, chave: int} null se o passe é inválido ou venceu */
+    function mcpLinkLer(string $passe, int $agora, string $segredo): ?array
+    {
+        if ($segredo === '' || ! preg_match('/^(\d+)\.(\d+)\.(\d+)\.[0-9a-f]{64}$/', $passe, $p)) {
+            return null;
+        }
+        if ((int) $p[3] < $agora || ! hash_equals(mcpLinkAssinar((int) $p[1], (int) $p[2], (int) $p[3], $segredo), $passe)) {
+            return null;
+        }
+
+        return ['os' => (int) $p[1], 'chave' => (int) $p[2]];
+    }
+}
+
 if (! function_exists('mcpResponder')) {
     /**
      * Trata uma mensagem JSON-RPC. Devolve null para notificações e respostas do
@@ -158,7 +227,7 @@ if (! function_exists('mcpResponder')) {
      * @param  mixed  $mensagem  corpo já decodificado
      * @param  callable(string, array): array{0: bool, 1: mixed}  $executar  ferramenta e argumentos já validados; devolve [deu certo, resultado ou motivo]
      */
-    function mcpResponder($mensagem, string $escopo, callable $executar): ?array
+    function mcpResponder($mensagem, array $modulos, callable $executar): ?array
     {
         $erro = static fn ($id, int $codigo, string $texto): array => ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => $codigo, 'message' => $texto]];
         if (! is_array($mensagem) || ($mensagem['jsonrpc'] ?? null) !== '2.0') {
@@ -186,8 +255,8 @@ if (! function_exists('mcpResponder')) {
                 return $ok(new stdClass());
             case 'tools/list':
                 $lista = [];
-                foreach (mcpFerramentasPermitidas($escopo) as $nome => $f) {
-                    $esquema = ['type' => 'object', 'properties' => $f['campos']];
+                foreach (mcpFerramentasPermitidas($modulos) as $nome => $f) {
+                    $esquema = ['type' => 'object', 'properties' => $f['campos'] ?: new stdClass()];
                     if ($f['obrigatorios'] !== []) {
                         $esquema['required'] = $f['obrigatorios'];
                     }
@@ -202,7 +271,7 @@ if (! function_exists('mcpResponder')) {
                 return $ok(['tools' => $lista]);
             case 'tools/call':
                 $nome = $parametros['name'] ?? null;
-                $ferramenta = is_string($nome) ? (mcpFerramentasPermitidas($escopo)[$nome] ?? null) : null;
+                $ferramenta = is_string($nome) ? (mcpFerramentasPermitidas($modulos)[$nome] ?? null) : null;
                 if ($ferramenta === null) {
                     return $erro($id, -32602, 'Ferramenta desconhecida ou fora do nível desta chave.');
                 }

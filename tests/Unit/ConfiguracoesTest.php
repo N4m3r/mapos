@@ -288,7 +288,7 @@ final class ConfiguracoesTest extends MaposTestCase
                 'pode_backup' => true,
                 'tema_pessoal' => 'Escuro · Azul',
                 'mcp' => $aba === 'mcp' ? configuracaoMcp('https://empresa.example/', $env) + [
-                    'disponivel' => true, 'usuarios' => ['1' => 'Ana'], 'eu' => '1', 'nova' => null, 'erro' => null, 'csrf_nome' => 'MAPOS_TOKEN', 'csrf' => 'hash-csrf',
+                    'disponivel' => true, 'por_modulo' => true, 'usuarios' => ['1' => 'Ana'], 'eu' => '1', 'nova' => null, 'erro' => null, 'csrf_nome' => 'MAPOS_TOKEN', 'csrf' => 'hash-csrf',
                     'chaves' => [(object) ['id' => 3, 'nome' => '<b>pc</b>', 'prefixo' => 'mapos_abcdef', 'escopo' => 'leitura', 'usuario' => 'Ana', 'criada_em' => '2026-12-25 10:00:00', 'ultimo_uso_em' => null, 'revogada_em' => null]],
                 ] : null,
             ]);

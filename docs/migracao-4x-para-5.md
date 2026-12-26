@@ -343,6 +343,8 @@ O `tecnickcom/tcpdf` não é mais instalado. Ao atualizar uma instalação exist
 
 Rode as migrations (cria `api_chaves`). As chaves são criadas e revogadas em Configurações → MCP (Claude) e substituem e-mail e senha no `mcp/`.
 
+Rode as migrations de novo (coluna `api_chaves.modulos`, níveis por módulo). Chaves antigas continuam com o mesmo alcance.
+
 Rota nova: `POST /api/v1/mcp`, o MCP remoto (claude.ai). Só existe com `API_ENABLED=true`, exige uma chave do MCP no cabeçalho `Authorization` e precisa de https (`mcp/README.md`).
 
 ## App atualizado pelo servidor

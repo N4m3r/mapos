@@ -10,7 +10,7 @@ final class McpTest extends MaposTestCase
 
     private function pedir(string $metodo, array $params = [], string $escopo = 'leitura'): ?array
     {
-        return mcpResponder(['jsonrpc' => '2.0', 'id' => 7, 'method' => $metodo, 'params' => $params], $escopo, function (string $nome, array $a): array {
+        return mcpResponder(['jsonrpc' => '2.0', 'id' => 7, 'method' => $metodo, 'params' => $params], apiChaveModulosDoEscopo($escopo), function (string $nome, array $a): array {
             $this->executadas[] = [$nome, $a];
 
             return [true, ['ok' => true]];
@@ -30,8 +30,8 @@ final class McpTest extends MaposTestCase
 
     public function testNotificacaoNaoTemRespostaEMensagemInvalidaTemErro(): void
     {
-        $this->assertNull(mcpResponder(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], 'leitura', fn () => [true, 1]));
-        $this->assertSame(-32600, mcpResponder(null, 'leitura', fn () => [true, 1])['error']['code']);
+        $this->assertNull(mcpResponder(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], apiChaveModulosDoEscopo('leitura'), fn () => [true, 1]));
+        $this->assertSame(-32600, mcpResponder(null, apiChaveModulosDoEscopo('leitura'), fn () => [true, 1])['error']['code']);
         $this->assertSame(-32601, $this->pedir('server/discover')['error']['code']);
     }
 
@@ -71,6 +71,57 @@ final class McpTest extends MaposTestCase
 
         $this->assertFalse($r['result']['isError']);
         $this->assertSame([['criar_os', ['clientes_id' => 3, 'dataInicial' => '25/12/2026']]], $this->executadas);
+    }
+
+    public function testCadastroExigeNivelDeAlteracaoSoNoMcp(): void
+    {
+        $this->assertNotContains('criar_cliente', $this->nomes('leitura'));
+        $this->assertNotContains('editar_produto', $this->nomes('leitura'));
+        foreach (['criar_cliente', 'criar_fornecedor', 'criar_produto', 'criar_servico', 'editar_cliente', 'editar_fornecedor', 'editar_produto', 'editar_servico', 'editar_item_produto_os'] as $nome) {
+            $this->assertContains($nome, $this->nomes('alteracao'));
+        }
+        $this->assertFalse(apiChavePermite('exclusao', 'post', 'clientes'), 'A API REST não muda.');
+        $this->assertFalse(apiChaveAlcanca(apiChaveModulosDoEscopo('exclusao'), 'clientes', 'delete'));
+    }
+
+    public function testCadaModuloSoAbreAsFerramentasDele(): void
+    {
+        $nomes = fn (array $modulos) => array_keys(mcpFerramentasPermitidas($modulos));
+
+        $this->assertSame(['listar_vendas', 'ver_venda'], $nomes(['vendas' => 'ler']));
+        $this->assertContains('criar_venda', $nomes(['vendas' => 'alterar']));
+        $this->assertNotContains('excluir_venda', $nomes(['vendas' => 'alterar']));
+        $this->assertContains('excluir_venda', $nomes(['vendas' => 'excluir']));
+        $this->assertNotContains('listar_lancamentos', $nomes(apiChaveModulosDoEscopo('exclusao')), 'Chave antiga não ganha módulo novo.');
+    }
+
+    public function testAdministracaoNuncaEscreveENivelNaoPassaDoMaximo(): void
+    {
+        $tudo = apiChaveModulosValidos(array_fill_keys(array_keys(API_CHAVE_MODULOS), 'excluir') + ['inventado' => 'excluir']);
+
+        $this->assertSame('ler', $tudo['administracao']);
+        $this->assertSame('ler', $tudo['cobrancas']);
+        $this->assertArrayNotHasKey('inventado', $tudo);
+        foreach (mcpFerramentasPermitidas($tudo) as $nome => $f) {
+            if (in_array($f['recurso'], ['administracao', 'cobrancas'], true)) {
+                $this->assertSame('get', $f['metodo'], $nome);
+            }
+        }
+        $this->assertFalse(apiChavePermiteModulos($tudo, 'post', 'clientes'), 'A API REST só altera OS.');
+        $this->assertFalse(apiChavePermiteModulos(['financeiro' => 'excluir'], 'get', 'os'));
+        $this->assertSame([], apiChaveModulosValidos(['os' => 'nenhum']));
+    }
+
+    public function testLinkDoPdfNaoPodeSerTrocadoNemUsadoVencido(): void
+    {
+        $passe = mcpLinkAssinar(12, 3, 1000, 'segredo');
+
+        $this->assertSame(['os' => 12, 'chave' => 3], mcpLinkLer($passe, 999, 'segredo'));
+        $this->assertNull(mcpLinkLer($passe, 1001, 'segredo'), 'vencido');
+        $this->assertNull(mcpLinkLer(str_replace('12.3.', '13.3.', $passe), 999, 'segredo'), 'outra OS');
+        $this->assertNull(mcpLinkLer(str_replace('.1000.', '.9000.', $passe), 999, 'segredo'), 'validade esticada');
+        $this->assertNull(mcpLinkLer($passe, 999, 'outro'));
+        $this->assertNull(mcpLinkLer($passe, 999, ''));
     }
 
     public function testDatasEOrigem(): void
