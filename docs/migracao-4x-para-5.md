@@ -343,6 +343,8 @@ O `tecnickcom/tcpdf` não é mais instalado. Ao atualizar uma instalação exist
 
 Rode as migrations (cria `api_chaves`). As chaves são criadas e revogadas em Configurações → MCP (Claude) e substituem e-mail e senha no `mcp/`.
 
+Rota nova: `POST /api/v1/mcp`, o MCP remoto (claude.ai). Só existe com `API_ENABLED=true`, exige uma chave do MCP no cabeçalho `Authorization` e precisa de https (`mcp/README.md`).
+
 ## App atualizado pelo servidor
 
 A partir do app 1.5.0 o pacote leva `mobile-app/`, e o app instalado se atualiza sozinho (`docs/app-atualizacao.md`). Instale o APK 1.5.0 uma vez nos aparelhos.

@@ -62,8 +62,8 @@ final class ApiDesligadaTest extends MaposTestCase
         foreach ($arquivos as $arquivo) {
             $fonte = (string) file_get_contents($arquivo);
             $this->assertMatchesRegularExpression(
-                // AreaApiController é abstract e já herda de REST_Controller (decisão da migração 5.3.3).
-                '/^(?:abstract )?class \w+ extends (?:REST_Controller|AreaApiController)\b/m',
+                // AreaApiController e OsController (base do McpController) já herdam de REST_Controller.
+                '/^(?:abstract )?class \w+ extends (?:REST_Controller|AreaApiController|OsController)\b/m',
                 $fonte,
                 basename($arquivo) . ' precisa herdar de REST_Controller para respeitar API_ENABLED'
             );
