@@ -24,7 +24,7 @@ class RelatorioPdfController extends AreaApiController
         $this->load->model('mapos_model');
         $this->load->model('obras_model');
         $this->load->model('obra_pontos_model');
-        $this->load->helper(['mpdf', 'usuarios']);
+        $this->load->helper(['mpdf', 'usuarios', 'os_pdf']);
     }
 
     /** GET /api/v1/os/{id}/pdf */
@@ -46,18 +46,12 @@ class RelatorioPdfController extends AreaApiController
             $this->naoEncontrada('OS não encontrada.');
         }
 
-        $html = $this->load->view('api/relatorio_os_pdf', [
-            'result' => $os,
-            'produtos' => $this->os_model->getProdutos($osId),
-            'servicos' => $this->os_model->getServicos($osId),
-            'emitente' => $this->mapos_model->getEmitente(),
-            // Quem usa o painel do técnico leva a OS sem preços nem totais.
-            'semValores' => painelTecnicoOcultaValores(
-                (bool) $this->permission->checkPermission($user->level, 'vTecnicoDashboard'),
-                (int) $user->level,
-                $uid
-            ),
-        ], true);
+        // Quem usa o painel do técnico leva a OS sem preços nem totais.
+        $html = osPdfHtml($osId, painelTecnicoOcultaValores(
+            (bool) $this->permission->checkPermission($user->level, 'vTecnicoDashboard'),
+            (int) $user->level,
+            $uid
+        ));
 
         $this->servirPdf($html, 'OS-' . str_pad((string) $osId, 4, '0', STR_PAD_LEFT));
     }
@@ -101,18 +95,13 @@ class RelatorioPdfController extends AreaApiController
     /** Gera o PDF num arquivo temporario, envia o binario e apaga o arquivo. */
     private function servirPdf($html, $nome, $paisagem = false)
     {
-        $nome = preg_replace('/[^A-Za-z0-9_-]/', '', $nome) . '-' . bin2hex(random_bytes(4));
-        $caminho = pdf_create($html, $nome, false, $paisagem);
-        $bin = is_string($caminho) && is_file($caminho) ? file_get_contents($caminho) : false;
-        if (is_string($caminho) && is_file($caminho)) {
-            unlink($caminho);
-        }
-        if ($bin === false) {
+        $bin = osPdfBytes($html, $nome, $paisagem);
+        if ($bin === null) {
             $this->response(['status' => false, 'message' => 'Não foi possível gerar o PDF.'], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="' . preg_replace('/-[0-9a-f]{8}$/', '', $nome) . '.pdf"');
+        header('Content-Disposition: inline; filename="' . $nome . '.pdf"');
         header('Content-Length: ' . strlen($bin));
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store');

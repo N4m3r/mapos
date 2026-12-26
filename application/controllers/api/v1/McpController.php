@@ -4,6 +4,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__ . '/OsController.php';
 require_once APPPATH . 'helpers/mcp_helper.php';
+require_once APPPATH . 'libraries/mcp/Mcp_financeiro.php';
+require_once APPPATH . 'libraries/mcp/Mcp_vendas.php';
+require_once APPPATH . 'libraries/mcp/Mcp_projetos.php';
 
 /** O que um controller da API respondeu durante uma ferramenta do MCP. */
 final class McpResposta extends Exception
@@ -24,6 +27,15 @@ final class McpResposta extends Exception
  */
 class McpController extends OsController
 {
+    use Mcp_financeiro;
+    use Mcp_vendas;
+    use Mcp_projetos;
+
+    /** Lido por models que no painel usam $this->data (Vendas_model). */
+    public $data = [];
+
+    private int $idDaChave = 0;
+
     private bool $executando = false;
 
     private string $corpo = '';
@@ -31,6 +43,9 @@ class McpController extends OsController
     /** Só o endpoint: nada do que foi herdado do OsController responde por URL. */
     public function _remap($object_called, $arguments = [])
     {
+        if ($object_called === 'pdf' && count($arguments) === 1 && $this->input->method() === 'get') {
+            $this->pdf((string) $arguments[0]);
+        }
         if ($object_called !== 'index' || $arguments !== []) {
             show_404();
         }
@@ -42,6 +57,36 @@ class McpController extends OsController
         $this->index_post();
     }
 
+    /**
+     * Download do PDF pelo link de baixar_pdf_os. Sem cabeçalho: o passe
+     * assinado diz a chave, que precisa seguir ativa e com acesso à OS.
+     */
+    private function pdf(string $passe): never
+    {
+        $dados = mcpLinkLer($passe, time(), (string) config_item('encryption_key'));
+        $this->load->model('api_chaves_model');
+        $modulos = $dados ? $this->sessaoDaChave($this->api_chaves_model->ativa($dados['chave'])) : null;
+        if ($modulos === null || ! apiChaveAlcanca($modulos, 'os', 'get') || ! $this->permission->checkPermission($this->user->level, 'vOs')) {
+            $this->enviar(403, ['error' => 'Link inválido, vencido ou sem acesso. Peça o PDF de novo.']);
+        }
+
+        $this->load->helper(['usuarios', 'os_pdf']);
+        $html = osPdfHtml($dados['os'], $this->respostaSemValores());
+        $pdf = $html === null ? null : osPdfBytes($html, 'OS-' . $dados['os']);
+        if ($pdf === null) {
+            $this->enviar(404, ['error' => 'Não foi possível gerar o PDF desta OS.']);
+        }
+
+        $nome = 'OS-' . str_pad((string) $dados['os'], 4, '0', STR_PAD_LEFT);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $nome . '.pdf"');
+        header('Content-Length: ' . strlen($pdf));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        echo $pdf;
+        exit;
+    }
+
     public function index_post()
     {
         if (! mcpOrigemPermitida($_SERVER['HTTP_ORIGIN'] ?? null, base_url())) {
@@ -49,8 +94,8 @@ class McpController extends OsController
         }
 
         $versao = $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] ?? null;
-        $escopo = preg_match('/^Bearer\s+(\S+)$/i', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''), $p) ? $this->autenticarChave($p[1]) : null;
-        if ($escopo === null) {
+        $modulos = preg_match('/^Bearer\s+(\S+)$/i', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''), $p) ? $this->autenticarChave($p[1]) : null;
+        if ($modulos === null) {
             header('WWW-Authenticate: Bearer realm="mapos"');
             $this->enviar(401, ['error' => 'Chave de API ausente, inválida ou revogada.']);
         }
@@ -58,8 +103,10 @@ class McpController extends OsController
             $this->enviar(400, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Versão do protocolo não suportada.']]);
         }
 
+        $this->idDaChave = (int) $this->db->select('id')->where('hash', apiChaveHash($p[1]))->get('api_chaves', 1)->row('id');
+
         $mensagem = json_decode((string) $this->input->raw_input_stream, true);
-        $resposta = mcpResponder($mensagem, $escopo, fn (string $nome, array $a): array => $this->executarFerramenta($nome, $a));
+        $resposta = mcpResponder($mensagem, $modulos, fn (string $nome, array $a): array => $this->executarFerramenta($nome, $a));
         $this->enviar($resposta === null ? 202 : 200, $resposta);
     }
 
@@ -141,10 +188,20 @@ class McpController extends OsController
         throw new McpResposta(['status' => false, 'message' => $mensagem], $status);
     }
 
+    private function devolver(mixed $resultado): never
+    {
+        throw new McpResposta(['status' => true, 'result' => $resultado], self::HTTP_OK);
+    }
+
+    private function idDoUsuario(): int
+    {
+        return (int) $this->user->usuario->idUsuarios;
+    }
+
     private function exigir(string $permissao): void
     {
         if (! $this->permission->checkPermission($this->user->level, $permissao)) {
-            $this->falhar('Você não está autorizado a fazer esta consulta.', 401);
+            $this->falhar('Você não está autorizado a fazer esta ação.', 401);
         }
     }
 
@@ -166,6 +223,73 @@ class McpController extends OsController
         $this->response(['status' => true, 'result' => is_array($itens) ? $itens : []], self::HTTP_OK);
     }
 
+    /** Cria (sem id) ou edita um cadastro e registra na auditoria. */
+    private function cadastrar(string $permissao, string $tipo, array $a): void
+    {
+        $this->exigir($permissao);
+        $this->load->model('mcp_cadastro_model');
+        $this->load->model('produtos_model');
+
+        $id = $a['id'] ?? null;
+        unset($a['id']);
+        $a = $this->security->xss_clean($a);
+        $estoque = $a['estoque'] ?? null;
+        if ($id !== null) {
+            // Estoque editado vai pelo histórico de movimentações, abaixo.
+            unset($a['estoque']);
+        }
+        $usuario = (int) $this->user->usuario->idUsuarios;
+
+        if ($id !== null && $a === [] && $tipo === 'produto' && $estoque !== null) {
+            $produto = $this->produtos_model->getById($id) ?: $this->falhar('Produto não encontrado.', 404);
+            [$certo, $saida] = [true, ['id' => $id, 'registro' => $produto]];
+        } else {
+            [$certo, $saida] = $id === null ? $this->mcp_cadastro_model->criar($tipo, $a) : $this->mcp_cadastro_model->editar($tipo, $id, $a);
+        }
+        if (! $certo) {
+            $this->falhar($saida);
+        }
+
+        if ($tipo === 'produto' && $estoque !== null) {
+            if ($id !== null) {
+                $this->produtos_model->ajustarEstoque($id, $estoque, ['tipo' => 'api', 'observacao' => 'Alterado pelo MCP', 'usuario' => $usuario]);
+            } elseif ($saida['criado'] && $estoque > 0) {
+                $this->produtos_model->registrarMovimentacao($saida['id'], $estoque, 0, $estoque, ['tipo' => 'cadastro', 'observacao' => 'Estoque inicial (MCP)', 'usuario' => $usuario]);
+            }
+            $saida['registro'] = $this->produtos_model->getById($saida['id']);
+        }
+
+        if ($id !== null || $saida['criado']) {
+            $this->log_app(($id === null ? 'Adicionou' : 'Alterou') . " um {$tipo} pelo MCP. ID: {$saida['id']}");
+        }
+        throw new McpResposta(['status' => true, 'result' => $saida], self::HTTP_OK);
+    }
+
+    /** O que não vier fica como está no item; o OsController confere permissão, OS aberta e estoque. */
+    private function editarItemProduto(array $a): void
+    {
+        if (! isset($a['quantidade']) && ! isset($a['preco'])) {
+            $this->falhar('Informe a quantidade ou o preço.');
+        }
+        $this->exigir('eOs');
+        $item = $this->os_model->getProdutoDaOs($a['os_id'], $a['item_id']) ?: $this->falhar('Não foi encontrado esse Produto na OS.', 404);
+        $this->entrada([], [
+            'preco' => $a['preco'] ?? (float) $item->preco,
+            'quantidade' => $a['quantidade'] ?? (int) $item->quantidade,
+        ]);
+
+        try {
+            $this->produtos_put($a['os_id'], $a['item_id']);
+        } catch (McpResposta $r) {
+            // Como ao lançar ou remover item: o desconto sobre o total antigo não vale mais.
+            if ($r->status < 400) {
+                $this->db->where('idOs', $a['os_id'])->update('os', ['desconto' => 0, 'valor_desconto' => 0, 'tipo_desconto' => null]);
+            }
+
+            throw $r;
+        }
+    }
+
     private function chamar(string $nome, array $a): void
     {
         $id = $a['id'] ?? 0;
@@ -178,6 +302,33 @@ class McpController extends OsController
                 break;
             case 'buscar_servicos':
                 $this->listar('vServico', 'servicos_model', 'servicos', $a);
+                break;
+            case 'criar_cliente':
+                $this->cadastrar('aCliente', 'cliente', $a);
+                break;
+            case 'criar_fornecedor':
+                $this->cadastrar('aCliente', 'fornecedor', $a);
+                break;
+            case 'criar_produto':
+                $this->cadastrar('aProduto', 'produto', $a);
+                break;
+            case 'criar_servico':
+                $this->cadastrar('aServico', 'servico', $a);
+                break;
+            case 'editar_cliente':
+                $this->cadastrar('eCliente', 'cliente', $a);
+                break;
+            case 'editar_fornecedor':
+                $this->cadastrar('eCliente', 'fornecedor', $a);
+                break;
+            case 'editar_produto':
+                $this->cadastrar('eProduto', 'produto', $a);
+                break;
+            case 'editar_servico':
+                $this->cadastrar('eServico', 'servico', $a);
+                break;
+            case 'editar_item_produto_os':
+                $this->editarItemProduto($a);
                 break;
             case 'ver_cliente':
                 $this->exigir('vCliente');
@@ -196,6 +347,15 @@ class McpController extends OsController
                 ]));
                 parent::index_get();
                 break;
+            case 'baixar_pdf_os':
+                $this->exigir('vOs');
+                $this->os_model->getById($id) ?: $this->falhar('OS não encontrada.', 404);
+                $expira = time() + 600;
+                $this->devolver([
+                    'link' => site_url('api/v1/mcp/pdf/' . mcpLinkAssinar($id, $this->idDaChave, $expira, (string) config_item('encryption_key'))),
+                    'valido_ate' => date('d/m/Y H:i', $expira),
+                ]);
+                // no break
             case 'ver_os':
                 $this->entrada();
                 parent::index_get($id);
@@ -267,7 +427,9 @@ class McpController extends OsController
                 };
                 break;
             default:
-                $this->falhar('Ferramenta sem execução.');
+                if (! $this->chamarFinanceiro($nome, $a) && ! $this->chamarVendas($nome, $a) && ! $this->chamarProjetos($nome, $a)) {
+                    $this->falhar('Ferramenta sem execução.');
+                }
         }
     }
 }

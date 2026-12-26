@@ -4,7 +4,7 @@
  * para conectar o Claude (mcp/README.md). Só leitura; nunca mostra senha nem a
  * chave dos tokens.
  *
- * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, url_remota: string, comando: string, comando_alteracoes: string, desktop: string, disponivel: bool, chaves: list<object>, usuarios: array<string, string>, eu: string, nova: ?string, erro: ?string, csrf_nome: string, csrf: string} $mcp
+ * @var array{api_ligada: bool, chave_ok: bool, url: string, url_segura: bool, url_remota: string, comando: string, comando_alteracoes: string, desktop: string, disponivel: bool, por_modulo: bool, chaves: list<object>, usuarios: array<string, string>, eu: string, nova: ?string, erro: ?string, csrf_nome: string, csrf: string} $mcp
  */
 $caixa = 'min-w-0 border-t border-border pt-4';
 $titulo = 'mb-3 border-b border-border pb-1 text-label-md font-semibold text-text';
@@ -14,6 +14,17 @@ $blocos = [
     ['mcp-comando-alteracoes', 'Claude Code: com criar, alterar e faturar', $mcp['comando_alteracoes'], 4, 'Copiar comando'],
     ['mcp-desktop', 'Claude Desktop (claude_desktop_config.json): somente leitura', $mcp['desktop'], 17, 'Copiar configuração'],
 ];
+
+// Um seletor por módulo; cada um só oferece até o nível máximo do módulo.
+$seletores = static function (string $prefixo, array $atuais): array {
+    $props = [];
+    foreach (API_CHAVE_MODULOS as $modulo => $m) {
+        $niveis = array_slice(API_CHAVE_NIVEIS, 0, array_search($m['maximo'], array_keys(API_CHAVE_NIVEIS), true) + 1, true);
+        $props[] = ['name' => "modulos[{$modulo}]", 'id' => "{$prefixo}-{$modulo}", 'label' => $m['nome'], 'options' => ['nenhum' => 'Sem acesso'] + $niveis, 'selected' => $atuais[$modulo] ?? 'nenhum'];
+    }
+
+    return $props;
+};
 ?>
 <div class="flex flex-col gap-5">
     <section class="<?= e($caixa) ?>" aria-labelledby="secao-mcp-estado">
@@ -50,13 +61,18 @@ $blocos = [
                 <input type="hidden" name="<?= e($mcp['csrf_nome']) ?>" value="<?= e($mcp['csrf']) ?>">
                 <input type="hidden" name="acao" value="criar">
                 <?= component('input', ['name' => 'nome', 'id' => 'mcp-nome', 'label' => 'Nome da chave', 'required' => true, 'attrs' => ['maxlength' => 80, 'placeholder' => 'Computador do escritório']]) ?>
-                <?= component('select', ['name' => 'escopo', 'id' => 'mcp-escopo', 'label' => 'Nível', 'options' => API_CHAVE_ESCOPOS, 'selected' => 'leitura']) ?>
                 <?php if ($mcp['usuarios'] !== []) { ?>
                     <?= component('select', ['name' => 'usuarios_id', 'id' => 'mcp-usuario', 'label' => 'Age como o usuário', 'options' => $mcp['usuarios'], 'selected' => $mcp['eu']]) ?>
                 <?php } ?>
+                <fieldset class="grid gap-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4">
+                    <legend class="mb-2 text-label-md text-text">Permissões por módulo</legend>
+                    <?php foreach ($seletores('mcp-novo', apiChaveModulosDoEscopo('leitura')) as $props) { ?>
+                        <?= component('select', $props) ?>
+                    <?php } ?>
+                </fieldset>
                 <div><?= component('button', ['label' => 'Criar chave', 'icon' => 'key-round', 'variant' => 'outline', 'type' => 'submit']) ?></div>
             </form>
-            <p class="mt-2 text-caption text-muted">A chave pode no máximo o que o usuário dela pode, e só em OS, clientes, produtos e serviços.</p>
+            <p class="mt-2 text-caption text-muted">A chave pode no máximo o que o usuário dela pode. Usuários, permissões e configurações são só para leitura.</p>
 
             <ul class="mt-4 divide-y divide-border">
                 <?php foreach ($mcp['chaves'] as $c) { ?>
@@ -67,7 +83,7 @@ $blocos = [
                                 <?= component('pill-status', ['label' => $c->revogada_em ? 'Revogada' : 'Ativa', 'variant' => $c->revogada_em ? 'neutral' : 'success']) ?>
                             </p>
                             <p class="text-caption text-muted [overflow-wrap:anywhere]">
-                                <?= e($c->prefixo) ?>… · <?= e(API_CHAVE_ESCOPOS[$c->escopo] ?? $c->escopo) ?> · <?= e((string) $c->usuario) ?>
+                                <?= e($c->prefixo) ?>… · <?= e((string) $c->usuario) ?>
                                 · criada em <?= e(date('d/m/Y H:i', strtotime($c->criada_em))) ?>
                                 · <?= e($c->ultimo_uso_em ? 'último uso em ' . date('d/m/Y H:i', strtotime($c->ultimo_uso_em)) : 'nunca usada') ?>
                             </p>
@@ -79,6 +95,20 @@ $blocos = [
                                 <input type="hidden" name="id" value="<?= (int) $c->id ?>">
                                 <?= component('button', ['label' => 'Revogar', 'icon' => 'x', 'variant' => 'danger', 'size' => 'sm', 'type' => 'submit']) ?>
                             </form>
+                        <?php } ?>
+                        <?php if (! $c->revogada_em && $mcp['por_modulo']) { ?>
+                            <details class="w-full">
+                                <summary class="cursor-pointer text-label-md text-text">Permissões</summary>
+                                <form method="post" action="<?= e(site_url('mapos/configurar') . '?aba=mcp') ?>" class="mt-3 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                                    <input type="hidden" name="<?= e($mcp['csrf_nome']) ?>" value="<?= e($mcp['csrf']) ?>">
+                                    <input type="hidden" name="acao" value="permissoes">
+                                    <input type="hidden" name="id" value="<?= (int) $c->id ?>">
+                                    <?php foreach ($seletores('mcp-chave-' . (int) $c->id, apiChaveModulos($c)) as $props) { ?>
+                                        <?= component('select', $props) ?>
+                                    <?php } ?>
+                                    <div><?= component('button', ['label' => 'Salvar permissões', 'icon' => 'check', 'variant' => 'outline', 'size' => 'sm', 'type' => 'submit']) ?></div>
+                                </form>
+                            </details>
                         <?php } ?>
                     </li>
                 <?php } ?>
@@ -118,6 +148,6 @@ $blocos = [
                 </div>
             <?php } ?>
         </div>
-        <p class="mt-4 text-caption text-muted">Para excluir, a chave precisa do nível com exclusão e o comando de <code>MAPOS_PERMITIR_ALTERACOES=true</code> e <code>MAPOS_PERMITIR_EXCLUSAO=true</code>. A exclusão não tem como desfazer. A chave fica em texto na configuração do Claude, e os dados consultados (nomes, documentos e telefones) são enviados a ele.</p>
+        <p class="mt-4 text-caption text-muted">No MCP local, para excluir, a chave precisa do nível com exclusão e o comando de <code>MAPOS_PERMITIR_ALTERACOES=true</code> e <code>MAPOS_PERMITIR_EXCLUSAO=true</code>. A exclusão não tem como desfazer. A chave fica em texto na configuração do Claude, e os dados consultados (nomes, documentos e telefones) são enviados a ele.</p>
     </section>
 </div>

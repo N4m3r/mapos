@@ -2390,15 +2390,15 @@ abstract class REST_Controller extends CI_Controller
      */
     protected function usuarioDaChave(string $chave)
     {
-        $escopo = $this->autenticarChave($chave);
-        if ($escopo === null) {
+        $modulos = $this->autenticarChave($chave);
+        if ($modulos === null) {
             $this->response([
                 'status' => false,
                 'message' => 'Chave de API inválida ou revogada.',
             ], self::HTTP_FORBIDDEN);
         }
 
-        if (! apiChavePermite($escopo, (string) $this->request->method, (string) $this->uri->segment(3))) {
+        if (! apiChavePermiteModulos($modulos, (string) $this->request->method, (string) $this->uri->segment(3))) {
             $this->response([
                 'status' => false,
                 'message' => 'O nível desta chave não permite esta ação.',
@@ -2409,14 +2409,19 @@ abstract class REST_Controller extends CI_Controller
     }
 
     /**
-     * Confere a chave e o usuário dela, preenche $this->user e devolve o nível.
-     * Null se a chave não vale. Quem chama ainda precisa conferir o nível.
+     * Confere a chave e o usuário dela, preenche $this->user e devolve os níveis
+     * por módulo. Null se a chave não vale. Quem chama ainda confere o nível.
      */
-    protected function autenticarChave(string $chave): ?string
+    protected function autenticarChave(string $chave): ?array
     {
         $this->load->model('api_chaves_model');
-        $linha = $this->api_chaves_model->autenticar($chave);
 
+        return $this->sessaoDaChave($this->api_chaves_model->autenticar($chave));
+    }
+
+    /** O mesmo que autenticarChave(), a partir da linha de api_chaves já achada. */
+    protected function sessaoDaChave(?object $linha): ?array
+    {
         $estado = null;
         if ($linha) {
             $this->load->model('mapos_model');
@@ -2431,7 +2436,7 @@ abstract class REST_Controller extends CI_Controller
         $this->user->usuario = $this->Usuarios_model->getById($linha->usuarios_id);
         $this->user->level = $estado['permissoes_id'];
 
-        return (string) $linha->escopo;
+        return apiChaveModulos($linha);
     }
 
     /** O refresh token da sessão que emitiu este access token (claim `sid`) não foi revogado. */
