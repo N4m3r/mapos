@@ -47,6 +47,8 @@ const ESCAPE_FUNCOES_SEGURAS = [
     // partials de views/components, que escapam tudo; componenteAtributos()
     // escapa nome e valor; componenteConteudo() escapa texto e só deixa
     // passar HtmlSeguro.
+    // danfe_helper.php: SVG do código de barras; a chave é reduzida a dígitos antes.
+    'danfe_barcode_svg',
     'component',
     'componenteatributos',
     'componenteconteudo',
