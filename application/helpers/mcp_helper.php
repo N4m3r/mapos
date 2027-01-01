@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__ . '/api_chave_helper.php';
 require_once __DIR__ . '/mcp_modulos_helper.php';
+require_once __DIR__ . '/mcp_extras_helper.php';
 
 /*
  * MCP remoto (api/v1/mcp): catálogo de ferramentas e protocolo JSON-RPC, sem
@@ -61,7 +62,7 @@ if (! function_exists('mcpFerramentas')) {
         ];
         $servico = ['nome' => $ate(45), 'descricao' => $ate(45), 'preco' => $valor];
 
-        return mcpFerramentasDosModulos() + [
+        return mcpFerramentasDosModulos() + mcpFerramentasExtras() + [
             'buscar_clientes' => $f('Busca clientes por nome, documento, telefone ou e-mail.', 'get', 'clientes', $listagem),
             'ver_cliente' => $f('Dados de um cliente e as OS dele.', 'get', 'clientes', ['id' => $id], ['id']),
             'listar_os' => $f('Lista ordens de serviço, com filtros opcionais.', 'get', 'os', ['busca' => $busca, 'status' => ['type' => 'string', 'enum' => [...MCP_STATUS_OS, 'Faturado']], 'de' => $data, 'ate' => $data, 'pagina' => $pagina]),
@@ -120,13 +121,18 @@ if (! function_exists('mcpFerramentasPermitidas')) {
 if (! function_exists('mcpValidarArgumentos')) {
     /**
      * Confere os argumentos contra o esquema da ferramenta. Só passam os campos
-     * declarados: o resto é descartado antes de chegar ao controller.
+     * declarados; campo desconhecido é recusado, para um erro de digitação não
+     * virar uma ação incompleta.
      *
      * @return array{0: array, 1: ?string} argumentos e erro
      */
     function mcpValidarArgumentos(array $ferramenta, array $argumentos): array
     {
         $limpos = [];
+        $estranhos = array_diff_key($argumentos, $ferramenta['campos']);
+        if ($estranhos !== []) {
+            return [[], 'Campo desconhecido: ' . implode(', ', array_keys($estranhos)) . '.'];
+        }
         foreach ($ferramenta['campos'] as $nome => $regra) {
             $valor = $argumentos[$nome] ?? null;
             if ($valor === null) {
@@ -248,11 +254,26 @@ if (! function_exists('mcpResponder')) {
 
                 return $ok([
                     'protocolVersion' => in_array($pedida, MCP_VERSOES, true) ? $pedida : MCP_VERSOES[0],
-                    'capabilities' => ['tools' => new stdClass()],
+                    'capabilities' => ['tools' => new stdClass(), 'prompts' => new stdClass()],
                     'serverInfo' => ['name' => 'mapos', 'version' => '1.0.0'],
                 ]);
             case 'ping':
                 return $ok(new stdClass());
+            case 'prompts/list':
+                $prompts = [];
+                foreach (mcpPrompts() as $nome => $p) {
+                    $prompts[] = ['name' => $nome, 'description' => $p['descricao']];
+                }
+
+                return $ok(['prompts' => $prompts]);
+            case 'prompts/get':
+                $nome = $parametros['name'] ?? null;
+                $p = is_string($nome) ? (mcpPrompts()[$nome] ?? null) : null;
+
+                return $p === null ? $erro($id, -32602, 'Atalho desconhecido.') : $ok([
+                    'description' => $p['descricao'],
+                    'messages' => [['role' => 'user', 'content' => ['type' => 'text', 'text' => $p['texto']]]],
+                ]);
             case 'tools/list':
                 $lista = [];
                 foreach (mcpFerramentasPermitidas($modulos) as $nome => $f) {
@@ -279,7 +300,7 @@ if (! function_exists('mcpResponder')) {
                 [$certo, $saida] = $invalido === null ? $executar($nome, $argumentos) : [false, $invalido];
 
                 return $ok([
-                    'content' => [['type' => 'text', 'text' => is_string($saida) ? $saida : (string) json_encode($saida, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]],
+                    'content' => $saida instanceof McpConteudo ? $saida->blocos : [['type' => 'text', 'text' => is_string($saida) ? $saida : (string) json_encode($saida, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]],
                     'isError' => ! $certo,
                 ]);
             default:

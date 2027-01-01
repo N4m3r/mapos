@@ -183,6 +183,12 @@ trait Mcp_projetos
         if (! preg_match('/^(0[1-9]|1[0-2])\/(20\d{2})$/', $competencia, $p)) {
             $this->falhar('Informe a competência como mm/aaaa.');
         }
+        if ($contrato->status !== 'ativo') {
+            $this->falhar('Só contrato ativo pode ser faturado.');
+        }
+        if ((float) $contrato->valor <= 0) {
+            $this->falhar('Contrato sem valor: informe o valor antes de faturar.');
+        }
         if ($this->contratos_model->jaFaturado($id, $competencia)) {
             $this->falhar("Este contrato já foi faturado na competência {$competencia}.");
         }
@@ -200,6 +206,9 @@ trait Mcp_projetos
             'observacoes' => "Gerado automaticamente pelo Contrato #{$id} ({$competencia}).",
         ]);
         $idLancamento = (int) $this->db->insert_id();
+        if ($idLancamento === 0) {
+            $this->falhar('Não foi possível criar o lançamento.', 500);
+        }
         $this->log_app("Faturou mensalidade do contrato #{$id} ({$competencia}) pelo MCP.");
         $this->devolver(['id' => $id, 'idLancamento' => $idLancamento, 'valor' => (float) $contrato->valor]);
     }

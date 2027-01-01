@@ -146,7 +146,8 @@ export function criarCliente(config, buscar = fetch) {
         // A API só tem a edição completa: reenvia tudo o que já está gravado.
         const dados = {
             dataInicial: dataBr(os.dataInicial),
-            dataFinal: dataBr(os.dataFinal),
+            // OS sem data final usa a inicial, como no MCP remoto.
+            dataFinal: dataBr(os.dataFinal || os.dataInicial),
             clientes_id: os.clientes_id,
             usuarios_id: os.usuarios_id,
             garantia: os.garantia,

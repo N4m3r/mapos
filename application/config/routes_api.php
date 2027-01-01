@@ -8,6 +8,7 @@ if (! defined('BASEPATH')) {
 $route['api/v1'] = 'api/v1/ApiController/index';
 $route['api/v1/mcp'] = 'api/v1/McpController/index';
 $route['api/v1/mcp/pdf/(:any)'] = 'api/v1/McpController/pdf/$1';
+$route['api/v1/mcp/arquivo/(:any)'] = 'api/v1/McpController/arquivo/$1';
 $route['api/v1/audit'] = 'api/v1/ApiController/audit';
 $route['api/v1/emitente'] = 'api/v1/ApiController/emitente';
 $route['api/v1/marca'] = 'api/v1/ApiController/marca';

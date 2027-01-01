@@ -6,6 +6,12 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **MCP remoto:** anexos da OS, fatura e nota fiscal na conversa; editar e agendar OS, desconto, serviço lançado e anexar arquivo; envio por WhatsApp/e-mail, link de aprovação e cobrança; resumo do dia, movimentação de estoque e atalhos. Listas passam a devolver `itens`, `total` e `tem_mais`; argumento desconhecido é recusado; pedido repetido não grava duas vezes; a auditoria registra a chave. Cobranças aceitam o nível "alterar".
+
+### Fixed
+- A API não deixa mais o estoque negativo ao lançar ou editar produto na OS; o e-mail de OS editada não diz "Criada"; só contrato ativo e com valor é faturado; o MCP local muda o status de OS sem data final.
+
 ## [5.4.0] - 2026-12-17
 
 Fork N4m3r sobre a base Map-OS 5.3.3. Tag da release: `v5.4.0` (o workflow exige que seja igual ao `app_version`). Quem está na 5.3.3 ou na 4.x do fork vê esta versão como atualização.

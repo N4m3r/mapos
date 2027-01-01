@@ -7,6 +7,8 @@ require_once APPPATH . 'helpers/mcp_helper.php';
 require_once APPPATH . 'libraries/mcp/Mcp_financeiro.php';
 require_once APPPATH . 'libraries/mcp/Mcp_vendas.php';
 require_once APPPATH . 'libraries/mcp/Mcp_projetos.php';
+require_once APPPATH . 'libraries/mcp/Mcp_documentos.php';
+require_once APPPATH . 'libraries/mcp/Mcp_rotina.php';
 
 /** O que um controller da API respondeu durante uma ferramenta do MCP. */
 final class McpResposta extends Exception
@@ -30,6 +32,13 @@ class McpController extends OsController
     use Mcp_financeiro;
     use Mcp_vendas;
     use Mcp_projetos;
+    use Mcp_documentos;
+    use Mcp_rotina;
+
+    /** Repetir a mesma criação ou envio dentro deste prazo devolve a resposta anterior. */
+    private const REPETIDA_SEGUNDOS = 60;
+
+    private array $modulos = [];
 
     /** Lido por models que no painel usam $this->data (Vendas_model). */
     public $data = [];
@@ -45,6 +54,9 @@ class McpController extends OsController
     {
         if ($object_called === 'pdf' && count($arguments) === 1 && $this->input->method() === 'get') {
             $this->pdf((string) $arguments[0]);
+        }
+        if ($object_called === 'arquivo' && count($arguments) === 1) {
+            $this->input->method() === 'post' ? $this->receberArquivo((string) $arguments[0]) : $this->arquivo((string) $arguments[0]);
         }
         if ($object_called !== 'index' || $arguments !== []) {
             show_404();
@@ -103,11 +115,20 @@ class McpController extends OsController
             $this->enviar(400, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Versão do protocolo não suportada.']]);
         }
 
-        $this->idDaChave = (int) $this->db->select('id')->where('hash', apiChaveHash($p[1]))->get('api_chaves', 1)->row('id');
+        $chave = $this->db->select('id')->where('hash', apiChaveHash($p[1]))->get('api_chaves', 1)->row();
+        $this->idDaChave = (int) ($chave->id ?? 0);
+        $this->modulos = $modulos;
 
         $mensagem = json_decode((string) $this->input->raw_input_stream, true);
-        $resposta = mcpResponder($mensagem, $modulos, fn (string $nome, array $a): array => $this->executarFerramenta($nome, $a));
+        $resposta = mcpResponder($mensagem, $modulos, fn (string $nome, array $a): array => $this->executarSemRepetir($nome, $a));
         $this->enviar($resposta === null ? 202 : 200, $resposta);
+    }
+
+    /** Auditoria com o nome da chave que agiu. */
+    public function log_app($task, $nome_usuario = '')
+    {
+        // No começo: logs.tarefa é curta e o fim é cortado.
+        parent::log_app(($this->idDaChave ? "[chave #{$this->idDaChave}] " : '') . $task, $nome_usuario);
     }
 
     /** O usuário é o da chave, já conferido; o nível é conferido por ferramenta. */
@@ -144,6 +165,36 @@ class McpController extends OsController
             echo json_encode($corpo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         }
         exit;
+    }
+
+    /**
+     * Criações e envios repetidos em sequência (o cliente do MCP reenvia quando
+     * a resposta se perde) não gravam duas vezes.
+     *
+     * @return array{0: bool, 1: mixed}
+     */
+    private function executarSemRepetir(string $nome, array $a): array
+    {
+        $this->load->model('api_envios_model');
+        // Repetir o inventário não muda o saldo, e bloquear esconderia um acerto legítimo.
+        $inventario = $nome === 'movimentar_estoque' && ($a['operacao'] ?? '') === 'inventario';
+        if ($inventario || (mcpFerramentas()[$nome]['metodo'] ?? '') !== 'post' || ! $this->api_envios_model->disponivel()) {
+            return $this->executarFerramenta($nome, $a);
+        }
+        $envio = substr(hash('sha256', "mcp|{$this->idDaChave}|{$nome}|" . json_encode($a)), 0, 64);
+        $reserva = $this->api_envios_model->reservar($this->idDoUsuario(), $envio, null, self::REPETIDA_SEGUNDOS);
+        if ($reserva['estado'] === 'repetido') {
+            $anterior = $reserva['resposta']['result'] ?? null;
+
+            return [true, ['aviso' => 'Pedido igual feito há menos de 1 minuto: nada foi gravado de novo.', 'resposta_anterior' => $anterior]];
+        }
+        if ($reserva['estado'] === 'processando') {
+            return [false, 'Um pedido igual ainda está em andamento.'];
+        }
+        [$certo, $saida] = $this->executarFerramenta($nome, $a);
+        $this->api_envios_model->concluir($this->idDoUsuario(), $envio, $certo ? 200 : 400, ['status' => $certo, 'result' => $saida]);
+
+        return [$certo, $saida];
     }
 
     /** @return array{0: bool, 1: mixed} */
@@ -219,8 +270,11 @@ class McpController extends OsController
     {
         $this->exigir($permissao);
         $this->load->model($model);
-        $itens = $this->{$model}->get($tabela, '*', trim((string) ($a['busca'] ?? '')), 20, 20 * ($a['pagina'] ?? 0));
-        $this->response(['status' => true, 'result' => is_array($itens) ? $itens : []], self::HTTP_OK);
+        $busca = trim((string) ($a['busca'] ?? ''));
+        $pagina = $a['pagina'] ?? 0;
+        $itens = $this->{$model}->get($tabela, '*', $busca, 20, 20 * $pagina);
+        $total = $this->{$model}->contar(['pesquisa' => $busca]);
+        $this->response(['status' => true, 'result' => ['itens' => is_array($itens) ? $itens : [], 'pagina' => $pagina, 'total' => $total, 'tem_mais' => $total > 20 * ($pagina + 1)]], self::HTTP_OK);
     }
 
     /** Cria (sem id) ou edita um cadastro e registra na auditoria. */
@@ -427,7 +481,8 @@ class McpController extends OsController
                 };
                 break;
             default:
-                if (! $this->chamarFinanceiro($nome, $a) && ! $this->chamarVendas($nome, $a) && ! $this->chamarProjetos($nome, $a)) {
+                if (! $this->chamarFinanceiro($nome, $a) && ! $this->chamarVendas($nome, $a) && ! $this->chamarProjetos($nome, $a)
+                    && ! $this->chamarDocumentos($nome, $a) && ! $this->chamarRotina($nome, $a)) {
                     $this->falhar('Ferramenta sem execução.');
                 }
         }
