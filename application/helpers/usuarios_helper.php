@@ -406,3 +406,32 @@ if (! function_exists('painelTecnicoOcultaValores')) {
         return $temPainelTecnico && $grupo !== PERMISSAO_ADMIN && $usuario !== USUARIO_SUPER_ADMIN;
     }
 }
+
+if (! function_exists('permissoesModelos')) {
+    /**
+     * Perfis prontos para começar um grupo: só pré-marcam o formulário.
+     *
+     * @return array<string, array{nome: string, chaves: list<string>}>
+     */
+    function permissoesModelos(): array
+    {
+        // Chaves que restringem a visão ou são legadas: o Dono não as leva.
+        $foraDoDono = ['vTecnicoOS', 'aTecnico', 'eTecnico'];
+
+        return [
+            'atendente' => ['nome' => 'Atendente', 'chaves' => [
+                'vCliente', 'aCliente', 'eCliente', 'vOs', 'aOs', 'eOs', 'vProduto', 'vServico',
+                'vGarantia', 'vVenda', 'aVenda', 'vArquivo', 'aArquivo',
+            ]],
+            'tecnico' => ['nome' => 'Técnico', 'chaves' => [
+                'vTecnicoDashboard', 'vTecnicoOS', 'eTecnicoCheckin', 'eTecnicoCheckout',
+                'eTecnicoFotos', 'aTecnicoAtividade', 'eTecnicoNaoRealizado', 'vBtnAtendimento',
+            ]],
+            'financeiro' => ['nome' => 'Financeiro', 'chaves' => [
+                'vCliente', 'vOs', 'vVenda', 'vLancamento', 'aLancamento', 'eLancamento',
+                'vCobranca', 'aCobranca', 'eCobranca', 'vNfe', 'eNfe', 'rFinanceiro', 'rOs', 'rVenda',
+            ]],
+            'dono' => ['nome' => 'Dono', 'chaves' => array_values(array_diff(permissoesCodigos(), $foraDoDono))],
+        ];
+    }
+}

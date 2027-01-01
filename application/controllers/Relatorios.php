@@ -24,9 +24,14 @@ class Relatorios extends MY_Controller
         $this->data['menuRelatorios'] = 'Relatórios';
     }
 
+    /**
+     * Todos os relatórios numa página só, cada um conforme a permissão.
+     */
     public function index()
     {
-        redirect(base_url());
+        $this->data['view'] = 'relatorios/index';
+
+        return $this->layout();
     }
 
     public function clientes()

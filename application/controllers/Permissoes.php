@@ -144,16 +144,24 @@ class Permissoes extends MY_Controller
             $base = $this->permissoes_model->getById((int) $this->input->get('perfil'));
         }
 
+        // Perfil pronto (?modelo=atendente): só pré-marca; salvar segue as mesmas regras.
+        $modelo = null;
+        if ($grupo === null && $post === null && $base === null && is_string($this->input->get('modelo'))) {
+            $modelo = permissoesModelos()[$this->input->get('modelo')] ?? null;
+        }
+
         $this->data['grupo'] = $grupo;
         $this->data['valores'] = [
-            'nome' => $post !== null ? (is_scalar($post['nome'] ?? null) ? trim((string) $post['nome']) : '') : ($base !== null ? trim($base->nome . ' (cópia)') : (string) ($grupo->nome ?? '')),
+            'nome' => $post !== null ? (is_scalar($post['nome'] ?? null) ? trim((string) $post['nome']) : '') : ($base !== null ? trim($base->nome . ' (cópia)') : ($modelo['nome'] ?? (string) ($grupo->nome ?? ''))),
             'situacao' => $post !== null ? in_array($post['situacao'] ?? null, ['1', 'on'], true) : (int) ($grupo->situacao ?? 1) === 1,
             'exigir_2fa' => $post !== null ? in_array($post['exigir_2fa'] ?? null, ['1', 'on'], true) : (int) ($grupo->exigir_2fa ?? 0) === 1,
             'marcadas' => $post !== null
                 ? permissoesMarcadas(json_encode(permissoesDoFormulario($post['permissoes'] ?? [])))
-                : ($grupo === null && $base === null
+                : ($modelo !== null
+                    ? permissoesMarcadas(json_encode(permissoesDoFormulario($modelo['chaves'])))
+                    : ($grupo === null && $base === null
                     ? permissoesMarcadas(json_encode(permissoesDoFormulario(permissoes_chaves_padrao())))
-                    : permissoesMarcadas($base->permissoes ?? $grupo->permissoes ?? null)),
+                    : permissoesMarcadas($base->permissoes ?? $grupo->permissoes ?? null))),
         ];
         $this->data['erros'] = $erros;
         $this->data['do_logado'] = $doLogado;

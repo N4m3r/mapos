@@ -36,6 +36,15 @@ $caixa = 'min-w-0 border-t border-border pt-4';
         <?= component('alert', ['variant' => 'info', 'message' => 'Este é o grupo do seu usuário: as mudanças valem também para você.']) ?>
     <?php } ?>
 
+    <?php if (! $editando) { ?>
+        <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Perfis prontos">
+            <span class="text-label-md text-text">Começar de um perfil pronto:</span>
+            <?php foreach (permissoesModelos() as $chave => $modelo) { ?>
+                <?= component('button', ['label' => $modelo['nome'], 'variant' => 'outline', 'size' => 'sm', 'href' => site_url('permissoes/adicionar') . '?modelo=' . $chave]) ?>
+            <?php } ?>
+        </div>
+    <?php } ?>
+
     <form method="post" action="<?= e(current_url()) ?>" novalidate class="flex flex-col gap-4" <?= js_module('formulario/padrao') ?>>
         <input type="hidden" name="<?= e($this->security->get_csrf_token_name()) ?>" value="<?= e($this->security->get_csrf_hash()) ?>">
 

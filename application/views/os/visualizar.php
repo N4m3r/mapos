@@ -61,14 +61,15 @@ $principal = $pode['faturar'] && ($os->status === 'Finalizado' || ! $aAtender) ?
 $barra = [];
 $blank = ['target' => '_blank', 'rel' => 'noopener'];
 if ($pode['editar']) {
-    $barra[] = ['label' => 'Editar', 'icon' => 'pencil', 'variant' => $principal === 'editar' ? 'primary' : 'outline', 'href' => site_url('os/editar/' . $idOs)];
+    // Só o próximo passo fica à vista; o resto vai para os menus.
+    $barra[] = ($principal === 'editar' ? [] : ['grupo' => 'mais']) + ['label' => 'Editar', 'icon' => 'pencil', 'variant' => $principal === 'editar' ? 'primary' : 'outline', 'href' => site_url('os/editar/' . $idOs)];
 }
 if ($pode['faturar']) {
     $faturar = ['label' => 'Faturar', 'icon' => 'circle-dollar-sign', 'variant' => 'primary', 'attrs' => ['data-modal-abrir' => 'faturar-os']];
     if ($principal === 'faturar') {
         array_unshift($barra, $faturar);
     } else {
-        $barra[] = ['grupo' => 'mais'] + $faturar;
+        $barra[] = ['grupo' => 'cobrar'] + $faturar;
     }
 }
 $barra[] = ['grupo' => 'documentos', 'label' => 'Imprimir', 'icon' => 'printer', 'variant' => 'dark', 'href' => site_url('os/imprimir/' . $idOs), 'attrs' => $blank];
@@ -86,21 +87,21 @@ foreach ([['nfse', 'NFS-e', 'receipt', $notaFiscal, 'success'], ['nfe', 'NF-e', 
     if ($nota && $nota->status === 'autorizada') {
         $barra[] = ['grupo' => 'documentos', 'label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => $corNota, 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => $blank];
     } elseif ($statusNota && $fork('emitir_nfe')) {
-        $barra[] = ['grupo' => 'mais', 'label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
+        $barra[] = ['grupo' => 'cobrar', 'label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
     }
 }
 // Enquanto não há cobrança o lugar do botão fica reservado: ele aparece quando os itens dão total.
 if ($pode['pode_cobrar'] ?? $pode['cobrar']) {
     $barra[] = ['grupo' => 'mais', 'parte' => 'cobrarbotao'];
 } elseif ($cobranca !== null && $pode['ver_cobranca']) {
-    $barra[] = ['grupo' => 'mais', 'label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)];
+    $barra[] = ['grupo' => 'cobrar', 'label' => 'Ver cobrança', 'icon' => 'banknote', 'variant' => 'outline', 'href' => site_url('cobrancas/visualizar/' . (int) $cobranca->idCobranca)];
 }
 if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'notas'], true)) {
     foreach (array_filter([$notaFiscal, $notaFiscalNfe], static fn ($n) => $n && $n->status === 'autorizada') as $nota) {
         $ativos = array_filter(($boletosPorNota ?? [])[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
         if ($ativos === []) {
             $valores = boletoValoresNota($nota, $configNfe ?? null);
-            $barra[] = ['grupo' => 'mais', 'label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
+            $barra[] = ['grupo' => 'cobrar', 'label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
                 'data-modal-abrir' => 'gerar-boleto',
                 'data-valor-nota' => (string) $nota->idNota,
                 'data-valor-bruto' => number_format($valores['bruto'], 2, '.', ''),
@@ -160,7 +161,12 @@ if ($pode['excluir']) {
             <?= component('button', $props) ?>
         <?php }
         };
-$menus = ['documentos' => ['Enviar e imprimir', 'send'], 'mais' => ['Mais', 'ellipsis']];
+// O "Gerar cobrança" só aparece quando os itens dão total: sozinho, não abre um menu vazio.
+$temCobrar = array_filter($barra, static fn ($b) => ($b['grupo'] ?? null) === 'cobrar') !== [];
+if ($temCobrar) {
+    $barra = array_map(static fn ($b) => ($b['parte'] ?? null) === 'cobrarbotao' ? ['grupo' => 'cobrar'] + $b : $b, $barra);
+}
+$menus = ['cobrar' => ['Cobrar', 'circle-dollar-sign'], 'documentos' => ['Enviar e imprimir', 'send'], 'mais' => ['Mais', 'ellipsis']];
 ?>
     <?= component('page-header', [
     'title' => 'Ordem de Serviço #' . str_pad((string) $idOs, 4, '0', STR_PAD_LEFT),
