@@ -1437,16 +1437,16 @@
         },
         {
             "name": "nfephp-org/sped-common",
-            "version": "v5.1.18",
+            "version": "v5.1.19",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nfephp-org/sped-common.git",
-                "reference": "39ca47cce3b2b750e305cd84b7d98f3d670f6504"
+                "reference": "12137f0dcd6f95c4ce0db2e9ad2f8dbeed411765"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nfephp-org/sped-common/zipball/39ca47cce3b2b750e305cd84b7d98f3d670f6504",
-                "reference": "39ca47cce3b2b750e305cd84b7d98f3d670f6504",
+                "url": "https://api.github.com/repos/nfephp-org/sped-common/zipball/12137f0dcd6f95c4ce0db2e9ad2f8dbeed411765",
+                "reference": "12137f0dcd6f95c4ce0db2e9ad2f8dbeed411765",
                 "shasum": ""
             },
             "require": {
@@ -1455,7 +1455,7 @@
                 "ext-mbstring": "*",
                 "ext-openssl": "*",
                 "ext-soap": "*",
-                "php": ">= 7.4",
+                "php": ">= 8.0",
                 "psr/log": "^1.0||^2.0||^3.0"
             },
             "require-dev": {
@@ -1510,22 +1510,22 @@
             ],
             "support": {
                 "issues": "https://github.com/nfephp-org/sped-common/issues",
-                "source": "https://github.com/nfephp-org/sped-common/tree/v5.1.18"
+                "source": "https://github.com/nfephp-org/sped-common/tree/v5.1.19"
             },
-            "time": "2026-09-30T21:09:05+00:00"
+            "time": "2026-12-21T12:47:54+00:00"
         },
         {
             "name": "nfephp-org/sped-da",
-            "version": "v1.1.7",
+            "version": "v1.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nfephp-org/sped-da.git",
-                "reference": "105e9c1e1eb218dd489fc0a68ab7813218cd3a4d"
+                "reference": "d4031353c67fa470d5ac3340f31d3e559730a92b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nfephp-org/sped-da/zipball/105e9c1e1eb218dd489fc0a68ab7813218cd3a4d",
-                "reference": "105e9c1e1eb218dd489fc0a68ab7813218cd3a4d",
+                "url": "https://api.github.com/repos/nfephp-org/sped-da/zipball/d4031353c67fa470d5ac3340f31d3e559730a92b",
+                "reference": "d4031353c67fa470d5ac3340f31d3e559730a92b",
                 "shasum": ""
             },
             "require": {
@@ -1588,9 +1588,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nfephp-org/sped-da/issues",
-                "source": "https://github.com/nfephp-org/sped-da/tree/v1.1.7"
+                "source": "https://github.com/nfephp-org/sped-da/tree/v1.2.1"
             },
-            "time": "2026-10-26T13:10:21+00:00"
+            "time": "2026-12-20T01:35:57+00:00"
         },
         {
             "name": "nfephp-org/sped-gtin",
