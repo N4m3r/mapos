@@ -1676,16 +1676,16 @@
         },
         {
             "name": "nfephp-org/sped-nfe",
-            "version": "v5.2.13",
+            "version": "v5.2.14",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nfephp-org/sped-nfe.git",
-                "reference": "6996df84865210049e6d36a23861d71c1d329b33"
+                "reference": "f556b1ba7803090d8b4ed70c10673684e762b946"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nfephp-org/sped-nfe/zipball/6996df84865210049e6d36a23861d71c1d329b33",
-                "reference": "6996df84865210049e6d36a23861d71c1d329b33",
+                "url": "https://api.github.com/repos/nfephp-org/sped-nfe/zipball/f556b1ba7803090d8b4ed70c10673684e762b946",
+                "reference": "f556b1ba7803090d8b4ed70c10673684e762b946",
                 "shasum": ""
             },
             "require": {
@@ -1752,9 +1752,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nfephp-org/sped-nfe/issues",
-                "source": "https://github.com/nfephp-org/sped-nfe/tree/v5.2.13"
+                "source": "https://github.com/nfephp-org/sped-nfe/tree/v5.2.14"
             },
-            "time": "2026-12-15T20:09:45+00:00"
+            "time": "2026-12-21T12:10:18+00:00"
         },
         {
             "name": "paragonie/random_compat",
