@@ -34,13 +34,7 @@ $classeAba = 'inline-flex min-h-12 flex-1 items-center justify-center gap-2 roun
                     <figure class="min-w-36 flex-1 text-center">
                         <figcaption class="mb-2 text-caption text-muted"><?= e(ucfirst(str_replace('_', ' ', $a->tipo))) ?></figcaption>
                         <div class="rounded-lg border border-border bg-field p-1">
-                            <?php if (! empty($a->is_base64)) { ?>
-                                <img src="<?= e($a->url_visualizacao) ?>" alt="Assinatura" class="mx-auto max-w-full">
-                            <?php } elseif (! empty($a->assinatura) && (file_exists($a->assinatura) || file_exists(FCPATH . $a->assinatura))) { ?>
-                                <img src="<?= e(base_url($a->assinatura)) ?>" alt="Assinatura" class="mx-auto max-w-full">
-                            <?php } else { ?>
-                                <span class="text-caption text-muted">Indisponível</span>
-                            <?php } ?>
+                            <img src="<?= e($a->url_visualizacao) ?>" alt="Assinatura" class="mx-auto max-w-full">
                         </div>
                     </figure>
                 <?php } ?>

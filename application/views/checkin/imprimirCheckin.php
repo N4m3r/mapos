@@ -657,15 +657,9 @@
                                         // (checkin/verAssinatura) nao abre: a view recebe
                                         // 'assinaturaUrlBase' apontando para a rota do portal.
                                         $urlBaseAssinatura = isset($assinaturaUrlBase) ? $assinaturaUrlBase : '';
-                                if (! empty($assinatura->is_base64)) {
-                                    $img_src = $urlBaseAssinatura !== ''
-                                        ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
-                                        : $assinatura->url_visualizacao;
-                                } else {
-                                    $img_src = $urlBaseAssinatura !== ''
-                                        ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
-                                        : base_url($assinatura->assinatura);
-                                }
+                                $img_src = $urlBaseAssinatura !== ''
+                                    ? base_url('index.php/' . $urlBaseAssinatura . $assinatura->idAssinatura)
+                                    : $assinatura->url_visualizacao;
                                 ?>
                                         <img src="<?php echo html_escape($img_src); ?>" alt="Assinatura <?php echo html_escape($tipo); ?>">
                                     </div>

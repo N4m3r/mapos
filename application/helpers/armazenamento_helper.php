@@ -213,6 +213,28 @@ if (! function_exists('armazenamentoArquivoDoAnexo')) {
     }
 }
 
+if (! function_exists('armazenamentoArquivoDaAssinatura')) {
+    /**
+     * Arquivo de uma assinatura (os_assinaturas.assinatura), ou null. O valor é
+     * relativo a STORAGE_PATH (`assinaturas/2027-01/...`); os registros antigos,
+     * ainda não movidos pela migration, são relativos à raiz do projeto
+     * (`assets/assinaturas/...`).
+     */
+    function armazenamentoArquivoDaAssinatura(string $gravado, ?string $raizLegada = null): ?string
+    {
+        if ($gravado === '' || str_starts_with($gravado, 'BASE64:')) {
+            return null;
+        }
+
+        $legada = $raizLegada ?? FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'assinaturas';
+        if (str_starts_with($gravado, 'assets/assinaturas/')) {
+            $gravado = $legada . DIRECTORY_SEPARATOR . substr($gravado, strlen('assets/assinaturas/'));
+        }
+
+        return armazenamentoLocalizar($gravado, [$legada]);
+    }
+}
+
 if (! function_exists('armazenamentoConfigUpload')) {
     /**
      * Configuração da biblioteca de upload: pasta, extensões e limite de

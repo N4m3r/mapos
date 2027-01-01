@@ -208,7 +208,7 @@ $estadoAtendimento = $checkins === []
             <h2 id="atend-assinaturas" class="text-heading-sm text-text">Assinaturas</h2>
             <ul class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <?php foreach ($assinaturasExibidas as $a) {
-                    $origem = ! empty($a->is_base64) ? $a->url_visualizacao : base_url($a->assinatura); ?>
+                    $origem = $a->url_visualizacao; ?>
                     <li class="rounded-xl border border-border p-3 text-center" data-atendimento-item="<?= e('assinatura-' . (int) $a->idAssinatura) ?>">
                         <img src="<?= e(componenteUrl((string) $origem)) ?>" alt="<?= e('Assinatura: ' . ($rotuloAssinatura[$a->tipo] ?? $a->tipo)) ?>" class="mx-auto max-h-24 max-w-full bg-field">
                         <p class="mt-2 text-label-md text-text"><?= e($rotuloAssinatura[$a->tipo] ?? (string) $a->tipo) ?></p>

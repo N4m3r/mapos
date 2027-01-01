@@ -15,6 +15,13 @@ class Assinaturas_model extends CI_Model
         return $this->db->table_exists('os_assinaturas');
     }
 
+    /** A imagem só sai pela rota que confere a permissão, nunca pela URL do arquivo. */
+    private function comUrl(object $assinatura): void
+    {
+        $assinatura->url_visualizacao = base_url('index.php/checkin/verAssinatura/' . $assinatura->idAssinatura);
+        $assinatura->is_base64 = str_starts_with((string) ($assinatura->assinatura ?? ''), 'BASE64:');
+    }
+
     /**
      * Obtém assinatura por ID
      */
@@ -38,13 +45,7 @@ class Assinaturas_model extends CI_Model
         $resultado = $query->row();
 
         // Adicionar URL de visualização se for base64
-        if (isset($resultado->assinatura) && strpos($resultado->assinatura, 'BASE64:') === 0) {
-            $resultado->url_visualizacao = base_url('index.php/checkin/verAssinatura/' . $resultado->idAssinatura);
-            $resultado->is_base64 = true;
-        } else {
-            $resultado->url_visualizacao = base_url($resultado->assinatura);
-            $resultado->is_base64 = false;
-        }
+        $this->comUrl($resultado);
 
         return $resultado;
     }
@@ -77,13 +78,7 @@ class Assinaturas_model extends CI_Model
 
         // Adicionar URLs de visualização
         foreach ($resultados as $resultado) {
-            if (isset($resultado->assinatura) && strpos($resultado->assinatura, 'BASE64:') === 0) {
-                $resultado->url_visualizacao = base_url('index.php/checkin/verAssinatura/' . $resultado->idAssinatura);
-                $resultado->is_base64 = true;
-            } else {
-                $resultado->url_visualizacao = base_url($resultado->assinatura);
-                $resultado->is_base64 = false;
-            }
+            $this->comUrl($resultado);
         }
 
         return $resultados;
@@ -205,8 +200,9 @@ class Assinaturas_model extends CI_Model
         // Primeiro obtém o arquivo para deletar fisicamente
         $assinatura = $this->getById($id);
 
-        if ($assinatura && isset($assinatura->assinatura) && file_exists($assinatura->assinatura)) {
-            unlink($assinatura->assinatura);
+        $arquivo = $assinatura ? armazenamentoArquivoDaAssinatura((string) $assinatura->assinatura) : null;
+        if ($arquivo !== null) {
+            unlink($arquivo);
         }
 
         $this->db->where('idAssinatura', $id);
@@ -232,8 +228,9 @@ class Assinaturas_model extends CI_Model
         $assinaturas = $this->getByOs($os_id);
         if (is_array($assinaturas)) {
             foreach ($assinaturas as $assinatura) {
-                if (isset($assinatura->assinatura) && file_exists($assinatura->assinatura)) {
-                    unlink($assinatura->assinatura);
+                $arquivo = armazenamentoArquivoDaAssinatura((string) $assinatura->assinatura);
+                if ($arquivo !== null) {
+                    unlink($arquivo);
                 }
             }
         }
@@ -354,24 +351,16 @@ class Assinaturas_model extends CI_Model
                 break;
         }
 
-        // Criar pasta por data
-        $pasta = 'assets/assinaturas/' . date('Y-m');
-        if (!is_dir($pasta)) {
-            if (!mkdir($pasta, 0755, true)) {
-                log_message('error', 'Assinaturas_model::salvarImagem - Falha ao criar pasta: ' . $pasta);
-                return false;
-            }
-        }
-
-        // Verificar permissões da pasta
-        if (!is_writable($pasta)) {
-            log_message('error', 'Assinaturas_model::salvarImagem - Pasta sem permissão de escrita: ' . $pasta);
+        // Fora de assets/ e com nome imprevisível: só sai por checkin/verAssinatura.
+        $relativo = 'assinaturas/' . date('Y-m');
+        $pasta = armazenamentoPasta($relativo);
+        if ($pasta === null || !is_writable($pasta)) {
+            log_message('error', 'Assinaturas_model::salvarImagem - Pasta sem permissão de escrita: ' . $relativo);
             return false;
         }
 
-        // Nome do arquivo
-        $nome_arquivo = 'os_' . $os_id . '_' . $tipo . '_' . time() . '.' . $extensao;
-        $caminho_completo = $pasta . '/' . $nome_arquivo;
+        $nome_arquivo = 'os_' . (int) $os_id . '_' . bin2hex(random_bytes(16)) . '.' . $extensao;
+        $caminho_completo = $pasta . DIRECTORY_SEPARATOR . $nome_arquivo;
 
         // Salvar arquivo
         $bytes_escritos = file_put_contents($caminho_completo, $image_data);
@@ -385,8 +374,8 @@ class Assinaturas_model extends CI_Model
 
         return [
             'arquivo' => $nome_arquivo,
-            'path' => $caminho_completo,
-            'url' => base_url($caminho_completo),
+            'path' => $relativo . '/' . $nome_arquivo,
+            'url' => '',
             'tamanho' => $bytes_escritos,
             'modo' => 'arquivo'
         ];
@@ -462,9 +451,10 @@ class Assinaturas_model extends CI_Model
         }
 
         // Se é um arquivo no disco
-        if (file_exists($assinatura->assinatura)) {
-            $mime = mime_content_type($assinatura->assinatura);
-            $data = file_get_contents($assinatura->assinatura);
+        $arquivo = armazenamentoArquivoDaAssinatura((string) $assinatura->assinatura);
+        if ($arquivo !== null) {
+            $mime = mime_content_type($arquivo);
+            $data = file_get_contents($arquivo);
             return 'data:' . $mime . ';base64,' . base64_encode($data);
         }
 

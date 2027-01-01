@@ -265,13 +265,7 @@ foreach ($assinaturas as $a) {
                     <div class="text-center">
                         <h4 class="text-caption text-muted"><?= e(in_array($assinatura->tipo, ['solicitante', 'cliente_aceite'], true) ? 'Solicitante' : ucfirst(str_replace('_', ' ', $assinatura->tipo))) ?></h4>
                         <div class="mt-1 rounded-md border border-border bg-white p-1">
-                            <?php if (! empty($assinatura->is_base64)) { ?>
-                                <img src="<?= e($assinatura->url_visualizacao) ?>" alt="Assinatura" class="mx-auto max-h-24">
-                            <?php } elseif (! empty($assinatura->assinatura) && (file_exists($assinatura->assinatura) || file_exists(FCPATH . $assinatura->assinatura))) { ?>
-                                <img src="<?= e(base_url($assinatura->assinatura)) ?>" alt="Assinatura" class="mx-auto max-h-24">
-                            <?php } else { ?>
-                                <span class="text-caption text-muted">Indisponível</span>
-                            <?php } ?>
+                            <img src="<?= e($assinatura->url_visualizacao) ?>" alt="Assinatura" class="mx-auto max-h-24">
                         </div>
                         <small class="text-caption text-muted"><?= e(date('d/m/Y H:i', strtotime($assinatura->data_assinatura))) ?></small>
                     </div>

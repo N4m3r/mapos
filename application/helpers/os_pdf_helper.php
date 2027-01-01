@@ -34,6 +34,9 @@ if (! function_exists('osPdfImagem')) {
 
             return str_starts_with($dados, 'data:') ? $dados : 'data:image/png;base64,' . $dados;
         }
+        if (str_starts_with($gravado, 'assinaturas/') || str_starts_with($gravado, 'assets/assinaturas/')) {
+            return armazenamentoArquivoDaAssinatura($gravado);
+        }
         $raiz = realpath(FCPATH . 'assets');
         $arquivo = $gravado !== '' ? realpath(FCPATH . ltrim($gravado, '/')) : false;
 

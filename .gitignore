@@ -40,6 +40,13 @@ assets/userImage
 
 # Dados de runtime (não versionar)
 assets/anexos/
+# dados de clientes: nunca versionar
+assets/assinaturas/*
+!assets/assinaturas/.htaccess
+!assets/assinaturas/index.php
+assets/fotos_atendimento/*
+!assets/fotos_atendimento/.htaccess
+!assets/fotos_atendimento/index.html
 # Módulo fiscal: certificado A1 e XMLs autorizados nunca vão para o repositório
 # (mantém a pasta e o .htaccess de proteção rastreados)
 application/arquivos_fiscais/certificado/
