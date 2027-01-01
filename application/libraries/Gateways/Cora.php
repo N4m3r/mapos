@@ -578,28 +578,42 @@ class Cora extends BasePaymentGateway
     }
 
     /**
-     * Grava o novo status e, se for pagamento (PAID), dá baixa automática no
-     * lançamento financeiro — uma única vez (não repete se já estava PAID).
+     * Grava o novo status e, se for pagamento (PAID), dá baixa no financeiro
+     * na mesma transação: se a baixa falhar, a cobrança não fica como paga e
+     * pode ser atualizada de novo. Só quem muda o status para PAID baixa.
      */
     private function aplicarStatus($cobranca, $status)
     {
-        $jaEstavaPago = $cobranca->status === 'PAID';
+        if ($status !== 'PAID') {
+            return $this->ci->cobrancas_model->edit('cobrancas', ['status' => $status], 'idCobranca', $cobranca->idCobranca);
+        }
 
-        $ok = $this->ci->cobrancas_model->edit('cobrancas', ['status' => $status], 'idCobranca', $cobranca->idCobranca);
+        $db = $this->ci->db;
+        $db->trans_begin();
+        try {
+            $db->where('idCobranca', $cobranca->idCobranca)->where('status !=', 'PAID')->update('cobrancas', ['status' => 'PAID']);
+            $pagouAgora = $db->affected_rows() === 1;
+            $baixados = $pagouAgora ? $this->ci->cobrancas_model->darBaixaLancamento($cobranca) : 0;
+        } catch (\Throwable $e) {
+            $db->trans_rollback();
+            throw $e;
+        }
 
-        if ($ok && $status === 'PAID' && ! $jaEstavaPago) {
-            try {
-                $baixados = $this->ci->cobrancas_model->darBaixaLancamento($cobranca);
-                log_info('Baixa automática Cora (cobrança ' . $cobranca->idCobranca . '): ' . $baixados . ' lançamento(s).');
-            } catch (\Throwable $e) {
-                log_info('Falha na baixa automática Cora (cobrança ' . $cobranca->idCobranca . '): ' . $e->getMessage());
-            }
+        if ($db->trans_status() === false) {
+            $db->trans_rollback();
+            log_info('Falha na baixa automática Cora (cobrança ' . $cobranca->idCobranca . ').');
 
+            return false;
+        }
+        $db->trans_commit();
+
+        if ($pagouAgora) {
+            log_info('Baixa automática Cora (cobrança ' . $cobranca->idCobranca . '): ' . $baixados . ' lançamento(s).');
             // Notifica o cliente que o pagamento foi confirmado (gatilho pagamento_confirmado).
             $this->notificarPagamento($cobranca);
         }
 
-        return $ok;
+        return true;
     }
 
     /**

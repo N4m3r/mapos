@@ -114,7 +114,7 @@ class Cobrancas_model extends CI_Model
 
         $osTotal = '(COALESCE((SELECT SUM(po.subTotal) FROM produtos_os po WHERE po.os_id = os.idOs),0)'
             . ' + COALESCE((SELECT SUM(' . $this->valorServicoSql('so') . ') FROM servicos_os so WHERE so.os_id = os.idOs),0))';
-        $sqlOs = "SELECT 'os' AS tipo, os.idOs AS ref_id, c.nomeCliente, os.dataFinal AS data_ref,
+        $sqlOs = "SELECT 'os' AS tipo, os.idOs AS ref_id, os.lancamento AS lancamento_id, c.nomeCliente, os.dataFinal AS data_ref,
                 CASE WHEN os.desconto <> 0 AND os.valor_desconto <> 0 THEN os.valor_desconto ELSE $osTotal END AS valor,
                 $osTotal AS bruto,
                 (SELECT GROUP_CONCAT(cb.itens_ref) FROM cobrancas cb WHERE cb.os_id = os.idOs AND $parcial) AS cobrados
@@ -124,7 +124,7 @@ class Cobrancas_model extends CI_Model
               AND NOT EXISTS (SELECT 1 FROM cobrancas cb WHERE cb.os_id = os.idOs AND $inteira)$like";
 
         $vTotal = 'COALESCE((SELECT SUM(iv.subTotal) FROM itens_de_vendas iv WHERE iv.vendas_id = vendas.idVendas),0)';
-        $sqlV = "SELECT 'venda' AS tipo, vendas.idVendas AS ref_id, c.nomeCliente, vendas.dataVenda AS data_ref,
+        $sqlV = "SELECT 'venda' AS tipo, vendas.idVendas AS ref_id, vendas.lancamentos_id AS lancamento_id, c.nomeCliente, vendas.dataVenda AS data_ref,
                 CASE WHEN vendas.valor_desconto <> 0 THEN vendas.valor_desconto ELSE $vTotal END AS valor,
                 $vTotal AS bruto,
                 (SELECT GROUP_CONCAT(cb.itens_ref) FROM cobrancas cb WHERE cb.vendas_id = vendas.idVendas AND $parcial) AS cobrados
@@ -141,9 +141,9 @@ class Cobrancas_model extends CI_Model
             }
         }
 
-        return array_values(array_filter($rows, static function ($r) {
+        return $this->semRecebidos(array_values(array_filter($rows, static function ($r) {
             return (float) $r->valor > 0;
-        }));
+        })));
     }
 
     /**
@@ -232,38 +232,142 @@ class Cobrancas_model extends CI_Model
     }
 
     /**
-     * Dá baixa no(s) lançamento(s) financeiro(s) da OS/venda de origem da
-     * cobrança (marca como recebido). Best-effort: se não achar lançamento,
-     * apenas não faz nada. Retorna a quantidade de lançamentos baixados.
+     * Receitas no financeiro de cada OS/venda. OS: pelo vínculo os.lancamento
+     * ou pela descrição da fatura. Venda: por vendas_id ou vendas.lancamentos_id.
+     *
+     * @param  array<int, int>  $os      idOs => os.lancamento (0 se não houver)
+     * @param  array<int, int>  $vendas  idVendas => vendas.lancamentos_id (0 se não houver)
+     * @return array{os: array<int, list<object>>, venda: array<int, list<object>>}
+     */
+    private function lancamentosDaOrigem(array $os, array $vendas, bool $travar = false): array
+    {
+        require_once APPPATH . 'helpers/os_helper.php';
+        require_once APPPATH . 'helpers/vendas_helper.php';
+
+        $descricoes = [];
+        foreach (array_keys($os) as $id) {
+            foreach (osDescricoesDaFatura((int) $id) as $d) {
+                $descricoes[$d] = (int) $id;
+            }
+        }
+
+        $condicoes = [];
+        $binds = [];
+        foreach ([
+            'vendas_id' => array_keys($vendas),
+            'idLancamentos' => array_filter(array_merge(array_values($os), array_values($vendas))),
+            'descricao' => array_keys($descricoes),
+        ] as $coluna => $valores) {
+            if ($valores) {
+                $condicoes[] = $coluna . ' IN (' . implode(',', array_fill(0, count($valores), '?')) . ')';
+                $binds = array_merge($binds, array_values($valores));
+            }
+        }
+
+        $mapa = ['os' => [], 'venda' => []];
+        if (! $condicoes) {
+            return $mapa;
+        }
+
+        $sql = "SELECT * FROM lancamentos WHERE tipo = 'receita' AND (" . implode(' OR ', $condicoes) . ') ORDER BY data_vencimento, idLancamentos';
+        if ($travar && ($this->db->dbdriver ?? '') === 'mysqli') {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $osPorLancamento = array_flip(array_filter($os));
+        $vendaPorLancamento = array_flip(array_filter($vendas));
+        foreach ($this->db->query($sql, $binds)->result() as $l) {
+            $idOs = $osPorLancamento[$l->idLancamentos] ?? $descricoes[$l->descricao] ?? null;
+            if ($idOs !== null) {
+                $mapa['os'][$idOs][] = $l;
+            }
+            $idVenda = isset($vendas[(int) $l->vendas_id]) ? (int) $l->vendas_id : ($vendaPorLancamento[$l->idLancamentos] ?? null);
+            if ($idVenda !== null) {
+                $mapa['venda'][$idVenda][] = $l;
+            }
+        }
+
+        return $mapa;
+    }
+
+    /**
+     * Registra no financeiro o valor pago da cobrança: baixa os lançamentos em
+     * aberto da OS/venda, do vencimento mais antigo ao mais novo. Pagamento
+     * menor que o lançamento (parcela, cobrança por item) divide a linha: uma
+     * baixada com o valor pago e a original em aberto com o restante.
+     * Chamar dentro de uma transação. Retorna quantos lançamentos baixou.
      */
     public function darBaixaLancamento($cobranca)
     {
-        if (! $cobranca) {
+        if (! $cobranca || ! $this->db->table_exists('lancamentos')) {
             return 0;
         }
-        if (! $this->db->table_exists('lancamentos')) {
-            return 0;
-        }
+        require_once APPPATH . 'helpers/financeiro_helper.php';
 
-        $update = [
-            'baixado' => 1,
-            'data_pagamento' => date('Y-m-d'),
-            'forma_pgto' => 'Boleto/PIX (Cora)',
-        ];
+        // O ISS retido não está no boleto, mas quita a sua parte do lançamento.
+        $restante = round((float) ($cobranca->total ?? 0) / 100 + (float) ($cobranca->valor_iss_retido ?? 0), 2);
 
-        $this->db->where('baixado', 0);
         if (! empty($cobranca->vendas_id)) {
-            // Venda: lançamento vinculado por vendas_id.
-            $this->db->where('vendas_id', $cobranca->vendas_id);
+            $id = (int) $cobranca->vendas_id;
+            $venda = $this->db->query('SELECT lancamentos_id FROM vendas WHERE idVendas = ?', [$id])->row();
+            $lancamentos = $this->lancamentosDaOrigem([], [$id => (int) ($venda->lancamentos_id ?? 0)], true)['venda'][$id] ?? [];
         } elseif (! empty($cobranca->os_id)) {
-            // OS: lançamento de faturamento segue a convenção exata "Fatura de OS - #<id>".
-            $this->db->where('descricao', 'Fatura de OS - #' . $cobranca->os_id);
+            $id = (int) $cobranca->os_id;
+            $os = $this->db->query('SELECT lancamento FROM os WHERE idOs = ?', [$id])->row();
+            $lancamentos = $this->lancamentosDaOrigem([$id => (int) ($os->lancamento ?? 0)], [], true)['os'][$id] ?? [];
         } else {
             return 0;
         }
-        $this->db->update('lancamentos');
 
-        return $this->db->affected_rows();
+        $baixa = ['baixado' => 1, 'data_pagamento' => date('Y-m-d'), 'forma_pgto' => 'Boleto'];
+        $baixados = 0;
+        foreach ($lancamentos as $l) {
+            if ($restante < 0.01) {
+                break;
+            }
+            if ((int) $l->baixado === 1) {
+                continue;
+            }
+            $liquido = financeiroLiquido($l);
+            if ($restante + 0.01 >= $liquido) {
+                $this->db->where('idLancamentos', $l->idLancamentos)->update('lancamentos', $baixa);
+                $restante = round($restante - $liquido, 2);
+            } else {
+                $pago = (array) $l;
+                unset($pago['idLancamentos']);
+                $this->db->insert('lancamentos', array_merge($pago, $baixa, ['valor' => $restante, 'desconto' => 0, 'valor_desconto' => $restante]));
+                $this->db->where('idLancamentos', $l->idLancamentos)->update('lancamentos', [
+                    'valor' => round((float) $l->valor - $restante, 2),
+                    'valor_desconto' => round($liquido - $restante, 2),
+                ]);
+                $restante = 0.0;
+            }
+            $baixados++;
+        }
+
+        return $baixados;
+    }
+
+    /**
+     * Tira de "A cobrar" as OS/vendas já recebidas no financeiro: têm
+     * lançamento e nenhum em aberto.
+     */
+    private function semRecebidos(array $rows): array
+    {
+        $links = ['os' => [], 'venda' => []];
+        foreach ($rows as $r) {
+            $links[$r->tipo][(int) $r->ref_id] = (int) ($r->lancamento_id ?? 0);
+        }
+        $mapa = $this->lancamentosDaOrigem($links['os'], $links['venda']);
+
+        return array_values(array_filter($rows, static function ($r) use ($mapa) {
+            $lancamentos = $mapa[$r->tipo][(int) $r->ref_id] ?? [];
+            $abertos = array_filter($lancamentos, static function ($l) {
+                return (int) $l->baixado !== 1;
+            });
+
+            return ! $lancamentos || $abertos;
+        }));
     }
 
     /**
