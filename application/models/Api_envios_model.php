@@ -21,7 +21,7 @@ class Api_envios_model extends CI_Model
      *
      * @return array{estado: string, codigo?: int, resposta?: mixed}
      */
-    public function reservar(int $idUsuario, string $envioId, ?int $agora = null): array
+    public function reservar(int $idUsuario, string $envioId, ?int $agora = null, ?int $validade = null): array
     {
         $agora ??= time();
         $verbo = str_starts_with((string) $this->db->platform(), 'sqlite') ? 'INSERT OR IGNORE' : 'INSERT IGNORE';
@@ -38,16 +38,27 @@ class Api_envios_model extends CI_Model
         }
 
         $linha = $this->db->where('usuarios_id', $idUsuario)->where('envio_id', $envioId)->get('api_envios', 1)->row();
+        // Com validade, uma resposta antiga não vale mais: o pedido é novo.
+        if ($linha && $validade !== null && $linha->codigo !== null && strtotime($linha->criado_em) < $agora - $validade) {
+            return $this->retomar($idUsuario, $envioId, $linha->criado_em, $agora);
+        }
         if ($linha && $linha->codigo !== null) {
             return ['estado' => 'repetido', 'codigo' => (int) $linha->codigo, 'resposta' => json_decode((string) $linha->resposta, true)];
         }
         if ($linha && strtotime($linha->criado_em) < $agora - self::ABANDONADA_APOS) {
-            $this->db->where('usuarios_id', $idUsuario)->where('envio_id', $envioId)->update('api_envios', ['criado_em' => date('Y-m-d H:i:s', $agora)]);
-
-            return ['estado' => 'novo'];
+            return $this->retomar($idUsuario, $envioId, $linha->criado_em, $agora);
         }
 
         return ['estado' => 'processando'];
+    }
+
+    /** Só um de dois pedidos simultâneos retoma a reserva antiga. */
+    private function retomar(int $idUsuario, string $envioId, string $lida, int $agora): array
+    {
+        $this->db->where('usuarios_id', $idUsuario)->where('envio_id', $envioId)->where('criado_em', $lida)
+            ->update('api_envios', ['criado_em' => date('Y-m-d H:i:s', $agora), 'codigo' => null, 'resposta' => null]);
+
+        return ['estado' => $this->db->affected_rows() === 1 ? 'novo' : 'processando'];
     }
 
     /**

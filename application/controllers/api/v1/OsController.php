@@ -330,7 +330,7 @@ class OsController extends REST_Controller
                         array_push($remetentes, $os->email);
                         break;
                 }
-                $this->enviarOsPorEmail($idOs, $remetentes, 'Ordem de Serviço - Criada');
+                $this->enviarOsPorEmail($idOs, $remetentes, 'Ordem de Serviço - Editada');
             }
 
             $this->log_app('Alterou uma OS. ID: ' . $id);
@@ -578,12 +578,14 @@ class OsController extends REST_Controller
         $this->osParaEditar($id, 'OS Faturada/Cancelada não pode ser alterada.', 'Erro ao tentar inserir produto na OS. OS Não encontrada!');
         $this->validarValoresDoItem($this->post('preco', true), $this->post('quantidade', true));
 
-        if (! $this->os_model->getProdutoCadastro((int) $this->post('idProduto', true))) {
+        $cadastro = $this->os_model->getProdutoCadastro((int) $this->post('idProduto', true));
+        if (! $cadastro) {
             $this->response([
                 'status' => false,
                 'message' => 'Produto não encontrado.',
             ], REST_Controller::HTTP_BAD_REQUEST);
         }
+        $this->exigirEstoque((float) $this->post('quantidade', true), (float) $cadastro->estoque);
 
         $data = [
             'produtos_id' => $this->post('idProduto', true),
@@ -652,6 +654,11 @@ class OsController extends REST_Controller
         }
 
         $this->validarValoresDoItem($this->put('preco', true), $this->put('quantidade', true));
+        // Só o que passa do já lançado sai do estoque.
+        $aMais = (float) $this->put('quantidade', true) - (float) $ddAntigo->quantidade;
+        if ($aMais > 0 && ($cadastro = $this->os_model->getProdutoCadastro((int) $ddAntigo->produtos_id))) {
+            $this->exigirEstoque($aMais, (float) $cadastro->estoque);
+        }
 
         $subTotal = $this->put('preco', true) * $this->put('quantidade', true);
 
@@ -1220,7 +1227,7 @@ class OsController extends REST_Controller
      * total calculado e texto de WhatsApp. Usada pelo GET de detalhe e pelo PUT,
      * para que editar não devolva um objeto parcial (que apagava seções na tela).
      */
-    private function detalheDaOs($id)
+    protected function detalheDaOs($id)
     {
         $os = $this->os_model->getById($id);
         if (! $os) {
@@ -1246,6 +1253,17 @@ class OsController extends REST_Controller
         $os->textoWhatsApp = $this->criarTextoWhats($os, $totalProdutos, $totalServico);
 
         return $os;
+    }
+
+    /** Como na tela: com controle de estoque, não sai mais do que há. */
+    private function exigirEstoque(float $quantidade, float $disponivel): void
+    {
+        if ($this->getConfig('control_estoque') && $quantidade > $disponivel) {
+            $this->response([
+                'status' => false,
+                'message' => 'Estoque insuficiente: há ' . (int) $disponivel . ' em estoque.',
+            ], REST_Controller::HTTP_BAD_REQUEST);
+        }
     }
 
     private function produtoEstoque($produtosId, $quantidade, $operacao, $idOs = null)

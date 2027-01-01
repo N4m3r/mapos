@@ -68,6 +68,11 @@ final class McpTest extends MaposTestCase
     public function testSoOsCamposDeclaradosChegamAExecucao(): void
     {
         $r = $this->pedir('tools/call', ['name' => 'criar_os', 'arguments' => ['clientes_id' => 3, 'dataInicial' => '25/12/2026', 'faturado' => 1]], 'alteracao');
+        $this->assertTrue($r['result']['isError']);
+        $this->assertStringContainsString('faturado', $r['result']['content'][0]['text']);
+        $this->assertSame([], $this->executadas);
+
+        $r = $this->pedir('tools/call', ['name' => 'criar_os', 'arguments' => ['clientes_id' => 3, 'dataInicial' => '25/12/2026']], 'alteracao');
 
         $this->assertFalse($r['result']['isError']);
         $this->assertSame([['criar_os', ['clientes_id' => 3, 'dataInicial' => '25/12/2026']]], $this->executadas);
@@ -100,10 +105,10 @@ final class McpTest extends MaposTestCase
         $tudo = apiChaveModulosValidos(array_fill_keys(array_keys(API_CHAVE_MODULOS), 'excluir') + ['inventado' => 'excluir']);
 
         $this->assertSame('ler', $tudo['administracao']);
-        $this->assertSame('ler', $tudo['cobrancas']);
+        $this->assertSame('alterar', $tudo['cobrancas']);
         $this->assertArrayNotHasKey('inventado', $tudo);
         foreach (mcpFerramentasPermitidas($tudo) as $nome => $f) {
-            if (in_array($f['recurso'], ['administracao', 'cobrancas'], true)) {
+            if ($f['recurso'] === 'administracao') {
                 $this->assertSame('get', $f['metodo'], $nome);
             }
         }

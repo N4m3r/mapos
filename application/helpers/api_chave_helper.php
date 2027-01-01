@@ -22,7 +22,7 @@ if (! defined('API_CHAVE_ESCOPOS')) {
         'produtos' => ['nome' => 'Produtos', 'maximo' => 'alterar'],
         'servicos' => ['nome' => 'Serviços', 'maximo' => 'alterar'],
         'financeiro' => ['nome' => 'Financeiro', 'maximo' => 'excluir'],
-        'cobrancas' => ['nome' => 'Cobranças', 'maximo' => 'ler'],
+        'cobrancas' => ['nome' => 'Cobranças', 'maximo' => 'alterar'],
         'vendas' => ['nome' => 'Vendas', 'maximo' => 'excluir'],
         'garantias' => ['nome' => 'Garantias', 'maximo' => 'excluir'],
         'obras' => ['nome' => 'Projetos (obras)', 'maximo' => 'alterar'],

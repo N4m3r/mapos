@@ -193,6 +193,10 @@ class Contratos extends MY_Controller
             $this->session->set_flashdata('error', 'Módulo financeiro indisponível.');
             redirect('contratos/visualizar/' . $id);
         }
+        if ($contrato->status !== 'ativo' || (float) $contrato->valor <= 0) {
+            $this->session->set_flashdata('error', 'Só contrato ativo e com valor pode ser faturado.');
+            redirect('contratos/visualizar/' . $id);
+        }
         if ($this->contratos_model->jaFaturado($id, $competencia)) {
             $this->session->set_flashdata('error', 'Este contrato já foi faturado na competência ' . $competencia . '.');
             redirect('contratos/visualizar/' . $id);
