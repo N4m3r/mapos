@@ -175,16 +175,14 @@ class MercadoPago extends BasePaymentGateway
             $client = new PaymentClient();
             $payment = $client->get((int) $cobranca->charge_id);
 
-            if ($payment->status === 'approved' || $payment->payment_method_id === 'bolbradesco') {
+            if ($payment->status === 'approved') {
                 $this->atualizarDados($id);
                 return $payment;
             }
 
             if ($payment->status === 'authorized') {
-                $valor = isset($cobranca->total) ? (float) $cobranca->total : 0;
-                if ($valor > 1000) {
-                    $valor /= 100;
-                }
+                // cobrancas.total é gravado em centavos.
+                $valor = isset($cobranca->total) ? (float) $cobranca->total / 100 : 0;
 
                 $payment = $client->capture(
                     (int) $cobranca->charge_id,

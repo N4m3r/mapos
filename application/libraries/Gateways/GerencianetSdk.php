@@ -217,9 +217,6 @@ class GerencianetSdk extends BasePaymentGateway
                     'value' => getMoneyAsCents($valor),
                 ],
             ],
-            'metadata' => [
-                'notification_url' => 'http://mapos.com.br/',
-            ],
             'payment' => [
                 'banking_billet' => [
                     'expire_at' => $expirationDate,
@@ -294,10 +291,6 @@ class GerencianetSdk extends BasePaymentGateway
             ],
         ];
 
-        $metadata = [
-            "notification_url" => "http://mapos.com.br/"
-        ];
-
         $settings = [
             "payment_method" => "all",
             "expire_at" => $expirationDate,
@@ -307,7 +300,6 @@ class GerencianetSdk extends BasePaymentGateway
 
         $body = [
             "items" => $items,
-            "metadata" => $metadata,
             "settings" => $settings,
         ];
 
