@@ -47,7 +47,7 @@ $classeSublink = 'relative flex min-h-8 items-center rounded-md py-1 pr-2.5 pl-1
       <input type="search" name="termo" id="v5-pesquisa" placeholder="Pesquise aqui..." autocomplete="off" aria-keyshortcuts="Control+K Meta+K" class="h-10 w-full rounded-lg border border-border bg-field pr-3 pl-9 text-[0.8125rem] text-text placeholder:text-muted focus-visible:outline-3 focus-visible:outline-ring">
     </form>
 
-    <nav class="flex-1 overflow-y-auto overscroll-contain px-3 py-2 [scrollbar-color:var(--color-input)_transparent] [scrollbar-width:thin]" aria-label="Navegação">
+    <nav class="flex-1 overflow-y-auto overscroll-contain px-3 py-2 [scrollbar-color:var(--color-input)_transparent] [scrollbar-width:thin]" aria-label="Navegação" <?= js_module('layout/favoritos') ?> data-usuario="<?= e((string) $this->session->userdata('id_admin')) ?>">
       <?php foreach ($layout['grupos'] as $indiceGrupo => $grupo) { ?>
         <?php
           $grupoAtual = false;
@@ -59,7 +59,7 @@ $classeSublink = 'relative flex min-h-8 items-center rounded-md py-1 pr-2.5 pl-1
           $grupoAberto = $grupoAtual;
           $iconesGrupo = ['Operação' => 'clipboard-list', 'Cadastros' => 'folder-open', 'Comercial e Projetos' => 'shopping-cart', 'Financeiro' => 'banknote', 'Fiscal' => 'receipt', 'Relatórios e análise' => 'chart-column', 'Sistema' => 'settings'];
           ?>
-        <details class="v5-grupo group/cat mt-1 first:mt-0" <?= $grupoAberto ? 'open' : '' ?>>
+        <details name="v5-menu" class="v5-grupo group/cat mt-1 first:mt-0" <?= $grupoAberto ? 'open' : '' ?>>
           <?php if ($grupo['label'] !== '') { ?>
             <summary class="v5-grupo-titulo flex h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2.5 text-[0.6875rem] leading-none font-semibold tracking-[0.3px] text-muted uppercase hover:text-text <?= e($foco) ?> [&::-webkit-details-marker]:hidden">
               <?= icon($iconesGrupo[$grupo['label']] ?? 'list', ['class' => 'size-4 shrink-0']) ?>
@@ -69,7 +69,7 @@ $classeSublink = 'relative flex min-h-8 items-center rounded-md py-1 pr-2.5 pl-1
           <?php } ?>
           <ul class="mt-0.5 flex flex-col gap-0.5">
             <?php foreach ($grupo['itens'] as $item) { ?>
-              <?php if (isset($item['itens'])) { ?>
+              <?php if (isset($item['itens']) && ! isset($item['pagina'])) { ?>
                 <li>
                   <details class="group/grupo" <?= $item['atual'] ? 'open' : '' ?>>
                     <summary class="<?= e($classeLink) ?> cursor-pointer list-none [&::-webkit-details-marker]:hidden" title="<?= e($item['label']) ?>"<?= $item['atual'] ? ' data-atual' : '' ?>>
@@ -90,7 +90,8 @@ $classeSublink = 'relative flex min-h-8 items-center rounded-md py-1 pr-2.5 pl-1
                 </li>
               <?php } else { ?>
                 <li>
-                  <a href="<?= e(site_url($item['url'])) ?>" class="<?= e($classeLink) ?>" title="<?= e($item['label']) ?>" data-menu-id="<?= $item['url'] === '' ? 'inicio' : e($item['url']) ?>" data-menu-icone="<?= e($item['icon']) ?>"<?= $item['atual'] ? ' aria-current="page"' : '' ?>>
+                  <?php $url = $item['pagina'] ?? $item['url']; ?>
+                  <a href="<?= e(site_url($url)) ?>" class="<?= e($classeLink) ?>" title="<?= e($item['label']) ?>" data-menu-id="<?= $url === '' ? 'inicio' : e($url) ?>" data-menu-icone="<?= e($item['icon']) ?>"<?= $item['atual'] ? ' aria-current="page"' : '' ?>>
                     <?= icon($item['icon'], ['class' => 'size-[18px] shrink-0 text-muted']) ?>
                     <span class="v5-rotulo truncate"><?= e($item['label']) ?></span>
                   </a>

@@ -544,6 +544,7 @@ class MY_Controller extends CI_Controller
             'assets' => layoutAssets(),
             'menu' => $menu,
             'grupos' => layoutMenuGrupos($menu),
+            'barra' => layoutBarraCelular($menu, (bool) $permite('Os', 'adicionar')),
             'breadcrumb' => layoutBreadcrumb([$this->uri->segment(1), $this->uri->segment(2), $this->uri->segment(3)], $siteUrl),
             'saudacao' => layoutSaudacao((int) date('G')),
             'usuario' => $usuario,

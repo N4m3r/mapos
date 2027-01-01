@@ -221,7 +221,7 @@ $config['permissions_map'] = [
     ],
 
     'Relatorios' => [
-        // index() só redireciona para o painel.
+        // index() lista só os relatórios que o usuário pode abrir.
         'index' => '*',
         'clientes' => 'rCliente',
         'clientesCustom' => 'rCliente',

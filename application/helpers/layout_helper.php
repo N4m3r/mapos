@@ -116,6 +116,8 @@ if (! function_exists('layoutMenu')) {
                 'grupo' => $relatorios,
                 'label' => 'Relatórios',
                 'icon' => 'chart-pie',
+                // Um link só no menu: os itens aparecem na página relatorios.
+                'pagina' => 'relatorios',
                 'itens' => [
                     ['label' => 'Clientes', 'url' => 'relatorios/clientes', 'rota' => ['Relatorios', 'clientes'], 'ativo' => ['Relatorios/clientes', 'Relatorios/clientesCustom', 'Relatorios/clientesRapid']],
                     ['label' => 'Produtos', 'url' => 'relatorios/produtos', 'rota' => ['Relatorios', 'produtos'], 'ativo' => ['Relatorios/produtos', 'Relatorios/produtosCustom', 'Relatorios/produtosRapid', 'Relatorios/produtosRapidMin', 'Relatorios/produtosEtiquetas']],
@@ -218,6 +220,33 @@ if (! function_exists('layoutMenuVisivel')) {
         }
 
         return $visivel;
+    }
+}
+
+if (! function_exists('layoutBarraCelular')) {
+    /**
+     * Atalhos da barra inferior do celular, só com o que o menu já liberou.
+     *
+     * @param  list<array<string, mixed>>  $menu  Saída de layoutMenuVisivel()
+     * @return list<array{label: string, icon: string, url: string, atual: bool}>
+     */
+    function layoutBarraCelular(array $menu, bool $podeNovaOs): array
+    {
+        $rotulos = ['' => 'Início', 'os' => 'OS', 'agenda' => 'Agenda'];
+        $barra = [];
+
+        foreach ($menu as $item) {
+            $url = $item['url'] ?? null;
+            if ($url !== null && isset($rotulos[$url])) {
+                $barra[] = ['label' => $rotulos[$url], 'icon' => $item['icon'], 'url' => $url, 'atual' => ! empty($item['atual'])];
+            }
+        }
+
+        if ($podeNovaOs) {
+            $barra[] = ['label' => 'Nova OS', 'icon' => 'plus', 'url' => 'os/adicionar', 'atual' => false];
+        }
+
+        return $barra;
     }
 }
 

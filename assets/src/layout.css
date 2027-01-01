@@ -322,3 +322,25 @@ html[data-gaveta="aberta"] .v5-sidebar {
     }
   }
 }
+
+/* Barra de atalhos do celular: o conteúdo, as barras fixas de formulário e os
+ * avisos ficam acima dela. */
+@media (width < 64rem) {
+  body.v5-layout .v5-main {
+    padding-bottom: 4rem;
+  }
+
+  body.v5-layout .v5-conteudo .sticky.bottom-0 {
+    bottom: 4rem;
+  }
+
+  body.v5-layout [data-toast-region] {
+    bottom: 5rem !important;
+  }
+}
+
+@media print {
+  .v5-shell .v5-barra {
+    display: none !important;
+  }
+}

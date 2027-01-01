@@ -41,6 +41,19 @@ function elemento(tag, classes, texto) {
     return el;
 }
 
+const semAcento = (texto) => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Telas do menu cujo nome contém o termo (no máximo 6). */
+export function telasDoMenu(itens, termo) {
+    const t = semAcento(termo);
+
+    return itens.filter((item) => semAcento(item.titulo).includes(t)).slice(0, 6);
+}
+
+function lerTelas() {
+    return Array.from(document.querySelectorAll('[data-sidebar] nav ul a[data-menu-id]'), (a) => ({ titulo: a.title || a.textContent.trim(), url: a.href }));
+}
+
 export default function iniciar(dialogo) {
     const campo = dialogo.querySelector('[data-busca-campo]');
     const lista = dialogo.querySelector('[data-busca-resultados]');
@@ -89,7 +102,9 @@ export default function iniciar(dialogo) {
         limpar();
 
         let n = 0;
-        for (const grupo of dados.grupos) {
+        const telas = telasDoMenu(lerTelas(), dados.termo);
+        const grupos = telas.length > 0 ? [{ chave: 'telas', titulo: 'Telas', itens: telas }, ...dados.grupos] : dados.grupos;
+        for (const grupo of grupos) {
             const secao = elemento('div', 'py-1');
             secao.setAttribute('role', 'group');
             const titulo = elemento('p', 'px-4 pt-2 pb-1 text-xs font-medium text-muted', grupo.titulo);
