@@ -845,9 +845,8 @@ class Mine extends CI_Controller
         }
 
         // Arquivo em disco: só dentro da pasta de assinaturas, nunca um caminho arbitrário.
-        $caminho = realpath($assinatura->assinatura);
-        $base = realpath(FCPATH . 'assets/assinaturas');
-        if (! $caminho || ! $base || strpos(str_replace('\\', '/', $caminho), str_replace('\\', '/', $base) . '/') !== 0 || ! is_file($caminho)) {
+        $caminho = armazenamentoArquivoDaAssinatura((string) $assinatura->assinatura);
+        if ($caminho === null) {
             show_404();
         }
         $mime = function_exists('mime_content_type') ? mime_content_type($caminho) : 'image/png';

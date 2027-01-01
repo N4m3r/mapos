@@ -360,3 +360,8 @@ Rode as migrations (cria `api_envios`). Sem ela o app funciona, mas um envio rep
 - Rode as migrations (`20261225020000_confirmar_aliquotas_2027`) **antes de 1º/01/2027**: ela grava CBS 10,4% e IBS 0,05% + 0,05% para 2027. Sem isso, a emissão de NF-e/NFC-e com IBS/CBS é bloqueada em 2027.
 - Até 2026 a nota usa as alíquotas da configuração fiscal; de 2027 em diante, a tabela anual (`tributos_parametros`). De 2028 em diante, cadastre o ano antes da virada.
 - No regime normal, a NF-e/NFC-e emitida a partir de 2027 não leva os grupos PIS e COFINS, e a NFS-e leva o grupo IBS/CBS mesmo com "reforma ativa" desligada.
+
+## Assinaturas e IP da Evolution
+
+- Rode as migrations: as assinaturas saem de `assets/assinaturas` para `STORAGE_PATH`. Faça backup antes e, no nginx, bloqueie `/assets/assinaturas/`.
+- O IP da Evolution não vem mais no código. Se a sua hospedagem precisava dele, defina `WHATSAPP_EVOLUTION_RESOLVE_IP` no `.env`.

@@ -42,6 +42,11 @@ CSP ficam lá.
 ## nginx
 
 ```nginx
+# assinaturas antigas: só saem pelo Map-OS
+location ^~ /assets/assinaturas/ {
+    deny all;
+}
+
 location ^~ /application/ { deny all; }
 location ^~ /updates/     { deny all; }
 location ~ ^/(scripts|tests|docker|docs)(/|$) { deny all; }

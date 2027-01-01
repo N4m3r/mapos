@@ -1390,11 +1390,8 @@ class Checkin extends MY_Controller
 
         // Se é arquivo no disco: só dentro da pasta de assinaturas, nunca um
         // caminho arbitrário (mesma regra da rota do portal em Mine).
-        $caminho = realpath((string) $assinatura->assinatura);
-        $baseAssinaturas = realpath('assets/assinaturas');
-        if ($caminho && $baseAssinaturas
-            && strpos(str_replace('\\', '/', $caminho), str_replace('\\', '/', $baseAssinaturas) . '/') === 0
-            && is_file($caminho)) {
+        $caminho = armazenamentoArquivoDaAssinatura((string) $assinatura->assinatura);
+        if ($caminho !== null) {
             $mime = mime_content_type($caminho);
             if (strpos((string) $mime, 'image/') === 0) {
                 header('Content-Type: ' . $mime);
