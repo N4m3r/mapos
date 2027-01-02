@@ -30,6 +30,22 @@ export function valorDaParcela(valor, parcelas) {
     return Math.floor((parseFloat(valor) || 0) * 100 / Math.max(1, parcelas)) / 100;
 }
 
+/** Mesma divisão de cobranca_plano() (PHP), para mostrar antes de transmitir. */
+export function planoDeCobranca(valor, parcelas, metade) {
+    let cents = Math.round((parseFloat(valor) || 0) * 100);
+    const partes = [];
+    if (metade) {
+        const resto = Math.floor(cents / 2);
+        partes.push(cents - resto);
+        cents = resto;
+    }
+    for (let i = 0; i < parcelas; i++) {
+        partes.push(Math.floor(cents / parcelas) + (i < cents % parcelas ? 1 : 0));
+    }
+
+    return partes.map((parte, i) => ({ cents: parte, dias: 30 * (i + 1), boleto: !metade || i === 0 }));
+}
+
 function celula(texto, classe = '') {
     const td = document.createElement('td');
     td.className = `px-2 py-1 ${classe}`.trim();
@@ -80,7 +96,17 @@ function iniciarEmissao(raiz, doc) {
             tr.append(td);
             corpo.append(tr);
         }
-        q('total').textContent = dinheiroBr(parseFloat(estado.dados.total) + (incluir ? parseFloat(estado.dados.totalProdutos) : 0));
+        estado.valor = parseFloat(estado.dados.total) + (incluir ? parseFloat(estado.dados.totalProdutos) : 0);
+        q('total').textContent = dinheiroBr(estado.valor);
+        desenharPlano();
+    };
+
+    const desenharPlano = () => {
+        const ligado = q('prazo').checked;
+        q('prazo-campos').hidden = !ligado;
+        q('plano').textContent = planoDeCobranca(estado.valor, parseInt(q('parcelas').value, 10) || 1, q('metade').checked)
+            .map((p) => `${p.dias} dias: ${dinheiroBr(p.cents / 100)}${p.boleto ? ' (boleto)' : ' (a cobrar depois)'}`)
+            .join(' · ');
     };
 
     // Resposta atrasada de um tipo já trocado não pode sobrescrever a tela.
@@ -148,6 +174,9 @@ function iniciarEmissao(raiz, doc) {
     const abrir = (gatilho) => {
         estado.os = gatilho.getAttribute('data-valor-os') ?? '';
         estado.emitida = false;
+        q('prazo').checked = false;
+        q('metade').checked = false;
+        q('parcelas').value = '1';
         carregar(gatilho.getAttribute('data-valor-tipo') === 'nfe' ? 'nfe' : 'nfse');
     };
 
@@ -162,6 +191,7 @@ function iniciarEmissao(raiz, doc) {
     q('tipo-nfe').addEventListener('change', () => carregar('nfe'));
     q('escopo-servicos')?.addEventListener('change', desenharItens);
     q('escopo-tudo')?.addEventListener('change', desenharItens);
+    ['prazo', 'metade', 'parcelas'].forEach((nome) => q(nome).addEventListener('change', desenharPlano));
     botoes.avancar.addEventListener('click', () => mostrarPasso(2));
     botoes.voltar.addEventListener('click', () => mostrarPasso(1));
     q('previa').addEventListener('click', () => {
@@ -185,6 +215,12 @@ function iniciarEmissao(raiz, doc) {
         } else {
             url = `${modal.dataset.urlNfe}/${encodeURIComponent(estado.os)}`;
             dados.set('info_complementar', q('infocpl-nfe').value);
+        }
+
+        if (q('prazo').checked) {
+            dados.set('cobrar_prazo', '1');
+            dados.set('parcelas', q('parcelas').value);
+            dados.set('metade', q('metade').checked ? '1' : '0');
         }
 
         try {
@@ -285,6 +321,27 @@ function iniciarBoleto(raiz, doc) {
                 copiar.textContent = 'Copiado';
             } catch {
                 window.prompt('Copie o código PIX:', pix);
+            }
+
+            return;
+        }
+
+        const saldo = alvo.closest?.('[data-os-boleto-saldo]');
+        if (saldo) {
+            evento.preventDefault();
+            if (!window.confirm('Gerar o boleto da próxima parcela, com vencimento em 30 dias?')) {
+                return;
+            }
+            saldo.disabled = true;
+            try {
+                const resposta = await post(saldo.getAttribute('data-url'), { nota_id: saldo.getAttribute('data-nota-id'), saldo: 1 });
+                if (resposta?.message && !resposta.charge_id && !resposta.idCobranca) {
+                    throw new Error(resposta.message);
+                }
+                window.location.reload();
+            } catch (falha) {
+                window.alert(falha instanceof ErroHttp ? mensagemDe(falha.corpo, falha.message) : falha.message);
+                saldo.disabled = false;
             }
 
             return;

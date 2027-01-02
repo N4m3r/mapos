@@ -467,6 +467,31 @@ class NfeService
         $std->modFrete = 9;
         $make->tagtransp($std);
 
+        // cobrança a prazo: fatura e duplicatas (quadro Fatura / Duplicata do DANFE)
+        $parcelas = [];
+        if (! $nfce && ! empty($opcoes['cobranca'])) {
+            require_once APPPATH . 'helpers/cobranca_helper.php';
+            $parcelas = cobranca_plano(
+                (int) round(($totalProdutos - $desconto) * 100),
+                (int) $opcoes['cobranca']['parcelas'],
+                (bool) $opcoes['cobranca']['metade'],
+                date('Y-m-d')
+            );
+            $std = new stdClass();
+            $std->nFat = (string) $numero;
+            $std->vOrig = number_format($totalProdutos - $desconto, 2, '.', '');
+            $std->vDesc = '0.00';
+            $std->vLiq = $std->vOrig;
+            $make->tagfat($std);
+            foreach ($parcelas as $i => $p) {
+                $std = new stdClass();
+                $std->nDup = str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT);
+                $std->dVenc = $p['vencimento'];
+                $std->vDup = number_format($p['cents'] / 100, 2, '.', '');
+                $make->tagdup($std);
+            }
+        }
+
         // pagamento
         $std = new stdClass();
         $make->tagpag($std);
@@ -495,6 +520,10 @@ class NfeService
         } else {
             $std = new stdClass();
             $std->tPag = '01'; // dinheiro/à vista (Simples: sem detalhamento de cobrança)
+            if ($parcelas) {
+                $std->indPag = 1; // a prazo
+                $std->tPag = '15'; // boleto
+            }
             $std->vPag = number_format($totalProdutos - $desconto, 2, '.', '');
             $make->tagdetPag($std);
         }

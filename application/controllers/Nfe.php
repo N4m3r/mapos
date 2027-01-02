@@ -447,14 +447,116 @@ class Nfe extends MY_Controller
             $valorTotal += (float) $item->quantidade * (float) $item->preco;
         }
 
+        $nfse = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $idOs);
+        if ($nfse) {
+            $servicos = 0.0;
+            foreach ($this->os_model->getServicos($idOs) as $s) {
+                $servicos += ((float) $s->quantidade ?: 1) * (float) ($s->preco ?: $s->precoVenda);
+            }
+            if ((float) $nfse->valor_total > $servicos + 0.01) {
+                return $this->jsonResponse(false, "Os produtos desta OS já estão na NFS-e nº {$nfse->numero}. Emitir a NF-e cobraria imposto em dobro.");
+            }
+        }
+
+        $pedido = $this->pedidoDeCobranca();
+        if ($pedido) {
+            $valorNota = $valorTotal - max(0.0, min((float) ($os->desconto ?? 0), $valorTotal));
+            $motivo = $this->impedimentoDaCobranca($os, round($valorNota, 2), 0.0, $pedido);
+            if ($motivo !== null) {
+                return $this->jsonResponse(false, $motivo);
+            }
+        }
+
         return $this->processarNfe(
             $os,
             $itens,
             ['os_id' => $idOs],
             round($valorTotal, 2),
             "OS {$idOs}",
-            ['info_complementar' => (string) $this->input->post('info_complementar')]
+            ['info_complementar' => (string) $this->input->post('info_complementar'), 'cobranca' => $pedido]
         );
+    }
+
+    /** "Cobrar a prazo" marcado no assistente: parcelas de 30 dias, opção de cobrar só 50% agora. */
+    private function pedidoDeCobranca(): ?array
+    {
+        if ((int) $this->input->post('cobrar_prazo') !== 1) {
+            return null;
+        }
+        $this->load->helper('cobranca');
+
+        return [
+            'parcelas' => max(1, min(12, (int) $this->input->post('parcelas'))),
+            'metade' => (int) $this->input->post('metade') === 1,
+        ];
+    }
+
+    private function impedimentoDaCobranca(object $os, float $valorNota, float $iss, array $pedido): ?string
+    {
+        $permissao = $this->session->userdata('permissao');
+        if (! $this->permission->checkPermission($permissao, 'aLancamento') || ! $this->permission->checkPermission($permissao, 'aCobranca')) {
+            return 'Você não tem permissão para lançar ou gerar cobrança.';
+        }
+        $this->load->model('obras_model');
+        $this->load->library('projeto_sync');
+        if (! Projeto_sync::podeFaturarOsSozinha($this->obras_model->getVinculoDaOs((int) $os->idOs))) {
+            return 'Esta OS é cobrada pela medição do projeto. Desmarque "Cobrar a prazo".';
+        }
+        $this->load->model('cobranca_nota_model');
+
+        return $this->cobranca_nota_model->impedimento($os, (float) $this->os_model->totais($os)['total'], $valorNota, $iss, $pedido);
+    }
+
+    /**
+     * Depois da nota autorizada: contas a receber e um boleto Cora por
+     * parcela. Nunca lança exceção: a nota já existe, então o que falhar vira
+     * aviso na mensagem.
+     *
+     * @param list<array{cents: int, vencimento: string, boleto: bool}> $parcelas valor bruto de cada uma
+     */
+    private function cobrarNota(object $os, int $idNota, string $rotulo, array $parcelas, float $iss, int $ambiente): string
+    {
+        try {
+            $this->load->helper('cobranca');
+            $this->load->library('Gateways/Cora', null, 'PaymentGateway');
+            if ($ambiente === 2 && $this->PaymentGateway->emProducao()) {
+                return ' Nota de homologação: nada foi lançado nem cobrado (a Cora está em produção).';
+            }
+
+            // O ISS retido não vai no boleto: sai de cada parcela na proporção dela.
+            $issPartes = cobranca_ratear_centavos(array_column($parcelas, 'cents'), (int) round($iss * 100));
+            foreach ($issPartes as $i => $parte) {
+                $parcelas[$i]['iss'] = $parte;
+            }
+
+            $this->load->model('cobranca_nota_model');
+            $usuario = (int) $this->session->userdata('id_admin') ?: null;
+            if (! $this->cobranca_nota_model->lancar($os, (float) $this->os_model->totais($os)['total'], $parcelas, $rotulo, $usuario)) {
+                return ' ATENÇÃO: não foi possível lançar no financeiro. Lance e gere os boletos manualmente.';
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Cobrança da nota: ' . $e->getMessage());
+
+            return ' ATENÇÃO: a cobrança não foi criada (' . $e->getMessage() . ').';
+        }
+
+        $mensagem = ' ' . count($parcelas) . ' parcela(s) em contas a receber.';
+
+        try {
+            $plano = [];
+            foreach ($parcelas as $i => $p) {
+                if ($p['boleto']) {
+                    $plano[] = ['cents' => $p['cents'] - $p['iss'], 'vencimento' => $p['vencimento'], 'iss' => $p['iss'] / 100, 'parcela' => $i + 1, 'de' => count($parcelas)];
+                }
+            }
+            $this->PaymentGateway->gerarBoletoParaNota($idNota, ['plano' => $plano]);
+
+            return $mensagem . (count($plano) < count($parcelas) ? ' Boleto dos 50% gerado na Cora.' : ' Boletos gerados na Cora.');
+        } catch (\Throwable $e) {
+            log_message('error', 'Boletos da nota: ' . $e->getMessage());
+
+            return $mensagem . ' ATENÇÃO: os boletos não foram todos gerados (' . $e->getMessage() . '). Confira a aba de notas.';
+        }
     }
 
     /**
@@ -544,7 +646,20 @@ class Nfe extends MY_Controller
 
             log_info("Emitiu {$rotulo} nº {$numero} (chave {$resultado['chave']}) da {$rotuloLog}");
 
-            return $this->jsonResponse(true, "{$rotulo} nº {$numero} autorizada com sucesso!", [
+            $cobranca = '';
+            if (! empty($opcoes['cobranca'])) {
+                // Vale o que está no XML autorizado.
+                $this->load->helper('danfe');
+                $parcelas = [];
+                foreach (nfe_duplicatas((string) $xmlConteudo) as $i => $d) {
+                    $parcelas[] = $d + ['boleto' => ! $opcoes['cobranca']['metade'] || $i === 0];
+                }
+                $cobranca = $parcelas
+                    ? $this->cobrarNota($origem, (int) $idNota, cobranca_rotulo_nota('nfe', $numero), $parcelas, 0.0, (int) $config->ambiente)
+                    : ' ATENÇÃO: XML sem duplicatas, a cobrança não foi criada.';
+            }
+
+            return $this->jsonResponse(true, "{$rotulo} nº {$numero} autorizada com sucesso!" . $cobranca, [
                 'idNota' => $idNota,
                 'chave' => $resultado['chave'],
                 'protocolo' => $resultado['protocolo'],
@@ -601,6 +716,9 @@ class Nfe extends MY_Controller
             // Cada produto entra como um "item" da nota (sem código de serviço —
             // herda o cTribNac dos serviços/padrão configurado).
             $incluirProdutos = (int) $this->input->post('incluir_produtos') === 1;
+            if ($incluirProdutos && ($nfe = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs))) {
+                return $this->jsonResponse(false, "Os produtos desta OS já estão na NF-e nº {$nfe->numero}. Emita a NFS-e só com os serviços.");
+            }
             if ($incluirProdutos) {
                 foreach ($this->os_model->getProdutos($idOs) as $p) {
                     $item = new stdClass();
@@ -619,6 +737,19 @@ class Nfe extends MY_Controller
             $valorTotal = 0.0;
             foreach ($servicos as $s) {
                 $valorTotal += ((float) ($s->quantidade ?? 1) ?: 1) * (float) ($s->preco ?? $s->precoVenda);
+            }
+
+            $pedido = $this->pedidoDeCobranca();
+            $issRetido = 0.0;
+            if ($pedido) {
+                if ((int) $this->input->post('tp_ret_issqn') === 2) {
+                    $aliquota = (float) str_replace(',', '.', (string) $this->input->post('aliquota_iss'));
+                    $issRetido = round($valorTotal * $aliquota / 100, 2);
+                }
+                $motivo = $this->impedimentoDaCobranca($os, round($valorTotal, 2), $issRetido, $pedido);
+                if ($motivo !== null) {
+                    return $this->jsonResponse(false, $motivo);
+                }
             }
 
             // Reaproveita o número de uma DPS rejeitada/erro da mesma OS
@@ -694,7 +825,14 @@ class Nfe extends MY_Controller
             $this->load->helper('classificacao_fiscal');
             $semCindop = fiscal_aviso_nfse_sem_cindop($servicos, $config);
 
-            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!" . ($semCindop !== null ? ' ' . $semCindop : ''), [
+            $cobranca = '';
+            if ($pedido) {
+                // Contas a receber pelo valor bruto; o plano é o do valor da nota.
+                $parcelas = cobranca_plano((int) round($valorTotal * 100), $pedido['parcelas'], $pedido['metade'], date('Y-m-d'));
+                $cobranca = $this->cobrarNota($os, (int) $idNota, cobranca_rotulo_nota('nfse', $numero), $parcelas, $issRetido, (int) $config->ambiente);
+            }
+
+            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!" . $cobranca . ($semCindop !== null ? ' ' . $semCindop : ''), [
                 'idNota' => $idNota,
                 'chave' => $resultado['chave'],
                 'urlXml' => $xmlPath ? site_url("nfe/xml/{$idNota}") : null,
@@ -1213,7 +1351,7 @@ class Nfe extends MY_Controller
 
             log_info("Cancelou a nota fiscal nº {$nota->numero} ({$nota->tipo})");
 
-            return $this->jsonResponse(true, 'Nota cancelada com sucesso.');
+            return $this->jsonResponse(true, 'Nota cancelada com sucesso. Se ela tinha boletos ou contas a receber, cancele-os também.');
         } catch (\Throwable $e) {
             log_message('error', 'Falha no cancelamento fiscal: ' . $e->getMessage());
 

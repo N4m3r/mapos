@@ -99,7 +99,7 @@ if ($pode['pode_cobrar'] ?? $pode['cobrar']) {
 if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'notas'], true)) {
     foreach (array_filter([$notaFiscal, $notaFiscalNfe], static fn ($n) => $n && $n->status === 'autorizada') as $nota) {
         $ativos = array_filter(($boletosPorNota ?? [])[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
-        if ($ativos === []) {
+        if ($ativos === [] && empty($proximaParcela[$nota->idNota])) {
             $valores = boletoValoresNota($nota, $configNfe ?? null);
             $barra[] = ['grupo' => 'cobrar', 'label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
                 'data-modal-abrir' => 'gerar-boleto',

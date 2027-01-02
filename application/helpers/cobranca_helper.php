@@ -365,3 +365,46 @@ if (! function_exists('cobranca_split_estimado')) {
         return ['v_ibs' => $vIbs, 'v_cbs' => $vCbs, 'v_liquido' => round($total - $vIbs - $vCbs, 2)];
     }
 }
+
+if (! function_exists('cobranca_plano')) {
+    /**
+     * Plano de cobrança a prazo, de 30 em 30 dias a partir de hoje. Com
+     * $metade, cobra só 50% agora (boleto em 30 dias) e o restante fica em
+     * contas a receber, em $parcelas, sem boleto até ser cobrado. Os centavos
+     * que sobram vão para as primeiras partes.
+     *
+     * @return list<array{cents: int, vencimento: string, boleto: bool}>
+     */
+    function cobranca_plano(int $cents, int $parcelas, bool $metade, string $hoje): array
+    {
+        $parcelas = max(1, min(12, $parcelas));
+        $base = new DateTimeImmutable($hoje);
+        $partes = [];
+        if ($metade) {
+            $partes[] = $cents - intdiv($cents, 2);
+            $cents = intdiv($cents, 2);
+        }
+        for ($i = 0; $i < $parcelas; $i++) {
+            $partes[] = intdiv($cents, $parcelas) + ($i < $cents % $parcelas ? 1 : 0);
+        }
+
+        $plano = [];
+        foreach ($partes as $i => $parte) {
+            $plano[] = [
+                'cents' => $parte,
+                'vencimento' => $base->modify('+' . (30 * ($i + 1)) . ' days')->format('Y-m-d'),
+                'boleto' => ! $metade || $i === 0,
+            ];
+        }
+
+        return $plano;
+    }
+}
+
+if (! function_exists('cobranca_rotulo_nota')) {
+    /** Identifica a nota nas observações das contas a receber dela. */
+    function cobranca_rotulo_nota(string $tipo, $numero): string
+    {
+        return ($tipo === 'nfse' ? 'NFS-e DPS nº ' : 'NF-e nº ') . $numero;
+    }
+}

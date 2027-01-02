@@ -1498,6 +1498,7 @@ class Os extends MY_Controller
         $dados['notaFiscalNfe'] = null;
         $dados['notasFiscais'] = [];
         $dados['boletosPorNota'] = [];
+        $dados['proximaParcela'] = [];
         $dados['coraStage'] = false;
         $dados['configNfe'] = null;
         if ($this->db->table_exists('notas_fiscais')) {
@@ -1508,6 +1509,17 @@ class Os extends MY_Controller
                 $dados['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $idOs);
                 $dados['boletosPorNota'] = $this->carregarBoletosPorNota($dados['notasFiscais']);
                 $dados['coraStage'] = $this->coraStageAtivo();
+                $this->load->model('cobranca_nota_model');
+                foreach ($dados['notasFiscais'] as $nota) {
+                    if ($nota->status !== 'autorizada') {
+                        continue;
+                    }
+                    $ativos = array_filter($dados['boletosPorNota'][$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
+                    $proxima = $this->cobranca_nota_model->proximaParcela($nota, count($ativos));
+                    if ($proxima) {
+                        $dados['proximaParcela'][$nota->idNota] = $proxima;
+                    }
+                }
                 $dados['configNfe'] = $this->nfe_model->getConfig();
             }
         }
@@ -1840,6 +1852,12 @@ class Os extends MY_Controller
         }
 
         $totais = $this->os_model->totais($os);
+        // Parte já lançada (cobrança a prazo de uma nota): fatura só o saldo.
+        $lancado = $this->os_model->lancado($os);
+        if ($lancado > 0) {
+            $saldo = max(0.0, round($totais['total'] - $lancado, 2));
+            $totais = ['bruto' => $saldo, 'desconto' => 0.0, 'total' => $saldo] + $totais;
+        }
         [$lancamento, $erros] = osFaturaDoFormulario($this->input->post(), $os, $totais, $this->usuarioLogado());
 
         if ($erros !== []) {
