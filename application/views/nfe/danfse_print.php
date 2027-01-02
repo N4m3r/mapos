@@ -10,7 +10,7 @@ $qr = danfse_qrcode($d['chave']);
     <meta charset="utf-8">
     <title>DANFSe - NFS-e <?= e($d['numero']) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="<?= e(base_url('assets/dist/imprimir.css')) ?>">
+    <link rel="stylesheet" href="<?= e(base_url('assets/dist/imprimir.css') . '?v=' . @filemtime(FCPATH . 'assets/dist/imprimir.css')) ?>">
 </head>
 
 <body>

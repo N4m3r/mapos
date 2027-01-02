@@ -180,6 +180,6 @@ final class NotaFiscalImpressaoTest extends TestCase
 
         $html = $this->renderizar('danfe_print', ['d' => $d, 'emitente' => $emitente]);
 
-        $this->assertMatchesRegularExpression('#<div class="flex items-center gap-2">\s*<img class="size-24 shrink-0 object-contain" src="https://exemplo.test/logo.png"#', $html);
+        $this->assertMatchesRegularExpression('#<div class="flex items-center gap-2">\s*<img class="size-\[150px\] shrink-0 object-contain" width="150" height="150" src="https://exemplo.test/logo.png"#', $html);
     }
 }

@@ -28,7 +28,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <meta charset="utf-8">
     <title>DANFE - NF-e <?= html_escape($d['numero']) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="<?= e(base_url('assets/dist/imprimir.css')) ?>">
+    <link rel="stylesheet" href="<?= e(base_url('assets/dist/imprimir.css') . '?v=' . @filemtime(FCPATH . 'assets/dist/imprimir.css')) ?>">
 </head>
 
 <body>
@@ -56,7 +56,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
             <td class="w-2/5 align-middle!">
                 <div class="flex items-center gap-2">
                 <?php if (!empty($emitente->url_logo)) : ?>
-                    <img class="size-24 shrink-0 object-contain" src="<?= e($emitente->url_logo) ?>" alt="">
+                    <img class="size-[150px] shrink-0 object-contain" width="150" height="150" src="<?= e($emitente->url_logo) ?>" alt="">
                 <?php endif; ?>
                 <div>
                 <b class="block text-[13px]"><?= html_escape($d['emitNome']) ?></b>
