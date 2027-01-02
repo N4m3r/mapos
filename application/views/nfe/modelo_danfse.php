@@ -25,7 +25,7 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
 <head>
     <meta charset="utf-8">
     <title>Prévia DANFSe - OS <?= e($os->idOs) ?></title>
-    <style>
+    <style nonce="<?= e(segurancaNonceAtual()) ?>">
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; background: #eceff1; margin: 0; padding: 20px; }
         .folha { width: 740px; margin: 0 auto; background: #fff; border: 1px solid #607d8b; position: relative; }
@@ -52,13 +52,24 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
         .toolbar { width: 740px; margin: 0 auto 10px; text-align: right; }
         .btn { background: #0b5394; color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; }
         @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .folha { border: 0; } }
+        body .e1.e1 { background:#888 }
+        body .e2.e2 { text-align:right }
+        body .e3.e3 { margin-top:4px }
+        body .e4.e4 { display:flex;align-items:stretch }
+        body .e5.e5 { width:170px;padding:8px;display:flex;align-items:center;justify-content:center;border-right:1px solid #cfd8dc }
+        body .e6.e6 { max-height:70px;max-width:150px }
+        body .e7.e7 { flex:1 }
+        body .e8.e8 { flex:2 }
+        body .e9.e9 { border-top:1px solid #eceff1 }
+        body .e10.e10 { color:#c00 }
+        body .e11.e11 { border-top:1px solid #eceff1;min-height:56px }
     </style>
     <?= js_lib('acoes') ?>
 </head>
 <body>
     <div class="toolbar">
         <button class="btn" data-acao="imprimir">🖨️ Imprimir / Salvar PDF</button>
-        <button class="btn" style="background:#888" data-acao="fechar">Fechar</button>
+        <button class="btn e1" data-acao="fechar">Fechar</button>
     </div>
 
     <div class="folha">
@@ -69,10 +80,10 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
                 <h2>NFS-e</h2>
                 <small>Nota Fiscal de Serviços Eletrônica — Padrão Nacional</small>
             </div>
-            <div style="text-align:right">
+            <div class="e2">
                 <small>Número (prévia)</small><b><?= e(str_pad((string) ($config->proximo_numero_dps ?? 1), 15, '0', STR_PAD_LEFT)) ?></b>
-                <small style="margin-top:4px">Competência</small><?= date('m/Y') ?>
-                <small style="margin-top:4px">Emissão</small><?= date('d/m/Y H:i') ?>
+                <small class="e3">Competência</small><?= date('m/Y') ?>
+                <small class="e3">Emissão</small><?= date('d/m/Y H:i') ?>
             </div>
         </div>
 
@@ -89,19 +100,19 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
 
             <div class="bloco">
                 <div class="cab">Prestador de Serviços</div>
-                <div style="display:flex;align-items:stretch">
+                <div class="e4">
                     <?php if (!empty($emitente->url_logo)) { ?>
-                        <div style="width:170px;padding:8px;display:flex;align-items:center;justify-content:center;border-right:1px solid #cfd8dc">
-                            <img src="<?= e($emitente->url_logo) ?>" alt="Logo" style="max-height:70px;max-width:150px">
+                        <div class="e5">
+                            <img class="e6" src="<?= e($emitente->url_logo) ?>" alt="Logo">
                         </div>
                     <?php } ?>
-                    <div style="flex:1">
+                    <div class="e7">
                         <div class="corpo grid">
-                            <div class="cel" style="flex:2"><span class="rot">Nome / Razão Social</span><?= html_escape($emitente->nome ?? '—') ?></div>
+                            <div class="cel e8"><span class="rot">Nome / Razão Social</span><?= html_escape($emitente->nome ?? '—') ?></div>
                             <div class="cel"><span class="rot">CNPJ</span><?= html_escape($emitente->cnpj ?? '—') ?></div>
                             <div class="cel"><span class="rot">Inscrição Municipal</span><?= html_escape($config->inscricao_municipal ?: '—') ?></div>
                         </div>
-                        <div class="corpo" style="border-top:1px solid #eceff1"><span class="rot">Endereço</span><?= html_escape($emitEndereco) ?></div>
+                        <div class="corpo e9"><span class="rot">Endereço</span><?= html_escape($emitEndereco) ?></div>
                     </div>
                 </div>
             </div>
@@ -109,22 +120,22 @@ $tomaEndereco = trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($o
             <div class="bloco">
                 <div class="cab">Tomador de Serviços</div>
                 <div class="corpo grid">
-                    <div class="cel" style="flex:2"><span class="rot">Nome / Razão Social</span><?= html_escape($os->nomeCliente) ?></div>
+                    <div class="cel e8"><span class="rot">Nome / Razão Social</span><?= html_escape($os->nomeCliente) ?></div>
                     <div class="cel"><span class="rot">CNPJ / CPF</span><?= html_escape($os->documento) ?></div>
                 </div>
-                <div class="corpo" style="border-top:1px solid #eceff1"><span class="rot">Endereço</span><?= html_escape($tomaEndereco ?: '—') ?></div>
+                <div class="corpo e9"><span class="rot">Endereço</span><?= html_escape($tomaEndereco ?: '—') ?></div>
             </div>
 
             <div class="bloco">
                 <div class="cab">Serviço Prestado</div>
                 <div class="corpo grid">
-                    <div class="cel"><span class="rot">Cód. Tributação Nacional</span><?= $cTribNac !== '' ? html_escape($cTribNac) : '<span style="color:#c00">não informado</span>' ?></div>
+                    <div class="cel"><span class="rot">Cód. Tributação Nacional</span><?= $cTribNac !== '' ? html_escape($cTribNac) : '<span class="e10">não informado</span>' ?></div>
                     <div class="cel"><span class="rot">Município da Prestação</span><?= html_escape($config->codigo_municipio ?: '—') ?> (cód. IBGE)</div>
                 </div>
-                <div class="corpo" style="border-top:1px solid #eceff1;min-height:56px">
+                <div class="corpo e11">
                     <span class="rot">Discriminação</span>
                     OS nr. <?= e($os->idOs) ?>:
-                    <?= empty($servicos) ? '<span style="color:#c00">Esta OS não possui serviços lançados.</span>' : html_escape(implode('; ', $descricoes)) ?>
+                    <?= empty($servicos) ? '<span class="e10">Esta OS não possui serviços lançados.</span>' : html_escape(implode('; ', $descricoes)) ?>
                 </div>
             </div>
 
