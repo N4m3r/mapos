@@ -21,34 +21,44 @@ final class NotaFiscalImpressaoTest extends TestCase
         return (string) ob_get_clean();
     }
 
-    private function danfse(string $descricao): string
+    private function danfse(string $descricao, string $tpAmb = '1'): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse">'
-            . '<infNFSe Id="NFS1"><nNFSe>7</nNFSe><DPS><infDPS><toma><CNPJ>11222333000144</CNPJ><xNome>Cliente Teste</xNome></toma>'
-            . '<serv><cServ><xDescServ>' . $descricao . '</xDescServ></cServ></serv></infDPS></DPS></infNFSe></NFSe>';
-        $nota = (object) ['xml' => $xml, 'numero' => 7, 'ambiente' => 1];
-        $emitente = (object) [
-            'nome' => 'Empresa', 'cnpj' => '11.222.333/0001-44', 'rua' => 'Rua A', 'numero' => '1', 'bairro' => 'Centro',
-            'cidade' => 'Manaus', 'uf' => 'AM', 'cep' => '69000-000', 'telefone' => '1', 'email' => 'a@b.com', 'url_logo' => '',
-        ];
+            . '<infNFSe Id="NFS123"><nNFSe>7</nNFSe><cStat>100</cStat><emit><CNPJ>11222333000144</CNPJ><xNome>Empresa</xNome></emit>'
+            . '<valores><vISSQN>5.00</vISSQN><vLiq>95.00</vLiq></valores><DPS><infDPS><tpAmb>' . $tpAmb . '</tpAmb><dCompet>2026-12-14</dCompet>'
+            . '<toma><CNPJ>99888777000166</CNPJ><xNome>Cliente Teste</xNome><end><endNac><cMun>1302603</cMun><CEP>69000000</CEP></endNac><xLgr>Rua B</xLgr></end></toma>'
+            . '<serv><cServ><cTribNac>010701</cTribNac><xDescServ>' . $descricao . '</xDescServ></cServ></serv>'
+            . '<valores><vServPrest><vServ>100.00</vServ></vServPrest><trib><totTrib><pTotTribSN>5.00</pTotTribSN></totTrib></trib></valores>'
+            . '</infDPS></DPS></infNFSe></NFSe>';
 
-        return $this->renderizar('danfse_print', ['d' => danfe_nfse_data($nota), 'emitente' => $emitente]);
+        return $this->renderizar('danfse_print', ['d' => danfse_oficial($xml)]);
     }
 
-    public function testDanfseQuebraOsItensDaDiscriminacaoEmLinhas(): void
+    public function testDanfseSegueOsBlocosDoModeloOficial(): void
     {
-        $html = $this->danfse('OS 1 - PROJETO - LOJA 2 HORAS (10 h): - Levantamento: 2 h - Testes finais: 8 h Total: 10 h Obs.: teste');
+        $html = $this->danfse('Serviço');
 
-        $this->assertStringContainsString("OS 1 - PROJETO - LOJA 2 HORAS (10 h):<br />\n- Levantamento: 2 h<br />\n- Testes finais: 8 h<br />\nTotal: 10 h<br />\nObs.: teste", $html);
+        $posicao = 0;
+        foreach (['DANFSe v2.1', 'CHAVE DE ACESSO DA NFS-e', 'PRESTADOR / FORNECEDOR', 'TOMADOR / ADQUIRENTE', 'DESTINATÁRIO DA OPERAÇÃO', 'INTERMEDIÁRIO DA OPERAÇÃO', 'SERVIÇO PRESTADO', 'TRIBUTAÇÃO MUNICIPAL (ISSQN)', 'TRIBUTAÇÃO FEDERAL', 'TRIBUTAÇÃO IBS / CBS', 'VALOR TOTAL DA NFS-e', 'INFORMAÇÕES COMPLEMENTARES', 'DATA CIENTIFICAÇÃO'] as $bloco) {
+            $nova = strpos($html, $bloco, $posicao);
+            $this->assertNotFalse($nova, $bloco);
+            $posicao = $nova;
+        }
+        $this->assertStringContainsString('data:image/svg+xml;base64,', $html);
+        $this->assertStringContainsString('99.888.777/0001-66', $html);
+        $this->assertStringContainsString('Manaus / AM', $html);
+        $this->assertStringContainsString('01.07.01', $html);
+        $this->assertStringContainsString('R$ 95,00', $html);
+        $this->assertStringContainsString('Simples Nacional: 5,00%', $html);
+        $this->assertStringNotContainsString('SEM VALIDADE JURÍDICA', $html);
     }
 
-    public function testDanfseFormataDocumentoEEstilizaOCabecalho(): void
+    public function testDanfseQuebraOsItensDaDiscriminacaoEAvisaHomologacao(): void
     {
-        $html = $this->danfse('Serviço - Manaus');
+        $html = $this->danfse('PROJETO - LOJA 2 (10 h): - Levantamento: 2 h - Testes: 8 h Total: 10 h', '2');
 
-        $this->assertStringContainsString('Serviço - Manaus', $html);
-        $this->assertStringContainsString('11.222.333/0001-44</td>', $html);
-        $this->assertMatchesRegularExpression('/header\s*\{[^}]*display:\s*flex/', $html);
+        $this->assertStringContainsString("PROJETO - LOJA 2 (10 h):\n- Levantamento: 2 h\n- Testes: 8 h\nTotal: 10 h", $html);
+        $this->assertStringContainsString('SEM VALIDADE JURÍDICA', $html);
     }
 
     public function testDanfeDesenhaOCodigoDeBarras(): void

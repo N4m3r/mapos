@@ -13,6 +13,8 @@ if (! defined('BASEPATH')) {
  * (Mine.php) sem duplicar código. NÃO toca em emissão/assinatura.
  */
 
+require_once __DIR__ . '/danfse_helper.php';
+
 if (! function_exists('danfe_barcode_svg')) {
     /**
      * Gera o SVG do código de barras Code128 da chave de acesso (44 díg.).
