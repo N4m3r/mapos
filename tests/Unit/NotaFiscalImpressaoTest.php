@@ -144,7 +144,30 @@ final class NotaFiscalImpressaoTest extends TestCase
             $fonte = (string) file_get_contents(APPPATH . 'views/nfe/' . $view . '.php');
 
             $this->assertStringContainsString('assets/dist/imprimir.css', $fonte, $view);
-            $this->assertStringContainsString('comum/_emitente_cabecalho', $fonte, $view);
+            $this->assertStringContainsString('doc-folha', $fonte, $view);
         }
+    }
+
+    public function testDanfeSegueAOrdemDosQuadrosOficiaisComFaturaEIpi(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe' . str_repeat('1', 44) . '">'
+            . '<ide><nNF>54</nNF><serie>1</serie><tpNF>1</tpNF></ide><emit><CNPJ>11222333000144</CNPJ><xNome>Empresa XML</xNome><IEST>555</IEST></emit>'
+            . '<det><prod><cProd>1</cProd><xProd>Produto</xProd></prod><imposto><IPI><IPITrib><pIPI>5.00</pIPI><vIPI>7.89</vIPI></IPITrib></IPI></imposto></det>'
+            . '<cobr><dup><nDup>001</nDup><dVenc>2027-02-10</dVenc><vDup>123.45</vDup></dup></cobr></infNFe></NFe>';
+        $d = danfe_nfe_data((object) ['xml' => $xml, 'numero' => 54, 'ambiente' => 1]);
+
+        $html = $this->renderizar('danfe_print', ['d' => $d, 'emitente' => $this->emitente()]);
+
+        $posicao = 0;
+        foreach (['Recebemos de', 'Documento Auxiliar', 'Chave de Acesso', 'Natureza da Operação', 'Subst. Tribut.', 'Destinatário / Remetente', 'Fatura / Duplicata', 'Cálculo do Imposto', 'Transportador', 'Dados dos Produtos', 'Cálculo do ISSQN', 'Dados Adicionais'] as $quadro) {
+            $nova = mb_stripos($html, $quadro, $posicao);
+            $this->assertNotFalse($nova, $quadro);
+            $posicao = $nova;
+        }
+        $this->assertStringContainsString('10/02/2027', $html);
+        $this->assertStringContainsString('123,45', $html);
+        $this->assertStringContainsString('7,89', $html);
+        $this->assertStringContainsString('Empresa XML', $html);
+        $this->assertStringContainsString('>555<', $html);
     }
 }

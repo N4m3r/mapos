@@ -32,54 +32,69 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
 </head>
 
 <body>
-    <div class="doc-folha text-[10px] leading-tight">
-        <header class="doc-cabecalho">
-            <?php $this->load->view('comum/_emitente_cabecalho', ['emitente' => $emitente]); ?>
-        </header>
-
-    <div class="mt-2.5 doc-titulo">
-        <span class="absolute left-1 text-[11px]">DANFE · <?= (string) $d['tpNF'] === '0' ? 'Entrada' : 'Saída' ?></span>
-        NF-e Nº <?= html_escape($d['numero']) ?> · Série <?= html_escape($d['serie']) ?>
-        <span class="absolute right-1 text-[11px]">Emissão: <?= html_escape($dt($d['dhEmi'])) ?></span>
-    </div>
+    <div class="doc-folha text-[9px] leading-tight print:p-0 print:[zoom:0.86]">
+    <!-- Canhoto -->
+    <table class="doc-campos">
+        <tr>
+            <td colspan="2" class="w-4/5">Recebemos de <b><?= html_escape($d['emitNome']) ?></b> os produtos e/ou serviços constantes da nota fiscal eletrônica indicada ao lado. Emissão: <?= html_escape($dt($d['dhEmi'])) ?> - Valor total: R$ <?= e($fmt($d['vNF'])) ?> - Destinatário: <?= html_escape($d['destNome']) ?></td>
+            <td rowspan="2" class="text-center"><b class="text-[13px]">NF-e</b><br><b>Nº <?= html_escape($d['numero']) ?></b><br>Série <?= html_escape($d['serie']) ?></td>
+        </tr>
+        <tr>
+            <td class="h-8 w-1/5"><span class="block text-[8px] font-bold">Data de Recebimento</span></td>
+            <td><span class="block text-[8px] font-bold">Identificação e Assinatura do Recebedor</span></td>
+        </tr>
+    </table>
+    <hr class="my-2 border-t border-dashed border-ink">
 
     <?php if ($homolog) : ?>
-        <div class="w-full bg-danger-soft p-1 text-center font-bold text-danger-ink">NF-e EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL</div>
+        <div class="mb-1 w-full bg-danger-soft p-1 text-center font-bold text-danger-ink">NF-e EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL</div>
     <?php endif; ?>
 
-    <table class="doc-tabela">
+    <!-- Emitente | DANFE | chave -->
+    <table class="doc-campos table-fixed">
         <tr>
-            <td class="text-center">
+            <td class="w-2/5">
+                <?php if (!empty($emitente->url_logo)) : ?>
+                    <img class="mb-1 max-h-16 max-w-[180px] object-contain" src="<?= e($emitente->url_logo) ?>" alt="">
+                <?php endif; ?>
+                <b class="block text-[13px]"><?= html_escape($d['emitNome']) ?></b>
+                <?= html_escape(trim($e['lgr'] . ', ' . $e['nro'] . ($e['cpl'] ? ' ' . $e['cpl'] : ''))) ?><br>
+                <?= html_escape($e['bairro']) ?> - <?= html_escape($e['mun']) ?>/<?= html_escape($e['uf']) ?><br>
+                CEP <?= html_escape($e['cep']) ?> - Fone <?= html_escape($e['fone']) ?>
+            </td>
+            <td class="w-1/5 bg-surface-subtle text-center">
+                <b class="block text-lg">DANFE</b>
+                <span class="block text-[8px]">Documento Auxiliar da Nota Fiscal Eletrônica</span>
+                <div class="my-1 flex items-center justify-center gap-2 text-left">
+                    <div>0 - Entrada<br>1 - Saída</div>
+                    <div class="border border-ink px-2 py-1 text-base font-bold"><?= html_escape($d['tpNF']) ?></div>
+                </div>
+                <b>Nº <?= html_escape($d['numero']) ?><br>Série <?= html_escape($d['serie']) ?></b><br>Folha 1/1
+            </td>
+            <td class="w-2/5 text-center">
                 <?php if (!empty($d['barcodeSvg'])) : ?>
                     <div class="my-1 h-[50px]"><?= danfe_barcode_svg($d['chave']) ?></div>
                 <?php endif; ?>
                 <span class="block text-[8px] font-bold">Chave de Acesso</span>
                 <div class="font-mono font-bold"><?= html_escape($chaveFmt) ?></div>
-                <span>Consulte pela chave de acesso em www.nfe.fazenda.gov.br/portal ou no site da SEFAZ</span>
+                <div class="mt-1">Consulta de autenticidade no portal nacional da NF-e www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora</div>
             </td>
         </tr>
     </table>
-
-    <div class="doc-subtitulo">Emitente</div>
-    <table class="doc-campos">
+    <table class="doc-campos table-fixed">
         <tr>
-            <td colspan="2"><span class="block text-[8px] font-bold">Nome / Razão Social</span><?= html_escape($d['emitNome']) ?></td>
-        </tr>
-        <tr>
-            <td colspan="2"><span class="block text-[8px] font-bold">Endereço</span><?= html_escape(trim($e['lgr'] . ', ' . $e['nro'] . ($e['cpl'] ? ' ' . $e['cpl'] : ''))) ?> - <?= html_escape($e['bairro']) ?> - <?= html_escape($e['mun']) ?>/<?= html_escape($e['uf']) ?> - CEP <?= html_escape($e['cep']) ?> - Fone <?= html_escape($e['fone']) ?></td>
-        </tr>
-        <tr>
-            <td><span class="block text-[8px] font-bold">Natureza da Operação</span><?= html_escape($d['natOp']) ?></td>
+            <td colspan="2"><span class="block text-[8px] font-bold">Natureza da Operação</span><?= html_escape($d['natOp']) ?></td>
             <td><span class="block text-[8px] font-bold">Protocolo de Autorização de Uso</span><?= html_escape($d['protocolo']) ?> - <?= html_escape($dt($d['dhProt']) . ' ' . $hr($d['dhProt'])) ?></td>
         </tr>
         <tr>
             <td><span class="block text-[8px] font-bold">Inscrição Estadual</span><?= html_escape($d['emitIE']) ?></td>
+            <td><span class="block text-[8px] font-bold">Inscrição Estadual do Subst. Tribut.</span><?= html_escape($d['emitIEST']) ?></td>
             <td><span class="block text-[8px] font-bold">CNPJ</span><?= html_escape(danfe_documento($d['emitCnpj'])) ?></td>
         </tr>
     </table>
 
     <!-- Destinatário -->
-    <div class="doc-subtitulo">Destinatário / Remetente</div>
+    <div class="doc-subtitulo mt-1!">Destinatário / Remetente</div>
     <table class="doc-campos">
         <tr>
             <td><span class="block text-[8px] font-bold">Nome / Razão Social</span><?= html_escape($d['destNome']) ?></td>
@@ -98,27 +113,46 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
         </tr>
     </table>
 
+    <!-- Fatura -->
+    <div class="doc-subtitulo mt-1!">Fatura / Duplicata</div>
+    <table class="doc-campos">
+        <tr>
+            <?php if (empty($d['duplicatas'])) : ?>
+                <td>-</td>
+            <?php else : ?>
+                <td>
+                    <div class="flex flex-wrap gap-x-4">
+                        <?php foreach ($d['duplicatas'] as $dup) : ?>
+                            <span><b><?= html_escape($dup['numero']) ?></b> · <?= html_escape($dt($dup['vencimento'])) ?> · R$ <?= e($fmt($dup['valor'])) ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                </td>
+            <?php endif; ?>
+        </tr>
+    </table>
+
     <!-- Cálculo do imposto -->
-    <div class="doc-subtitulo">Cálculo do Imposto</div>
+    <div class="doc-subtitulo mt-1!">Cálculo do Imposto</div>
     <table class="doc-campos">
         <tr>
             <td class="text-center"><span class="block text-[8px] font-bold">BC do ICMS</span><?= e($fmt($d['vBC'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">Valor do ICMS</span><?= e($fmt($d['vICMS'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">BC ICMS ST</span><?= e($fmt($d['vBCST'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">Valor ICMS ST</span><?= e($fmt($d['vST'])) ?></td>
-            <td class="text-center"><span class="block text-[8px] font-bold">V. Total Produtos</span><b><?= e($fmt($d['vProd'])) ?></b></td>
+            <td colspan="2" class="text-center"><span class="block text-[8px] font-bold">V. Total Produtos</span><b><?= e($fmt($d['vProd'])) ?></b></td>
         </tr>
         <tr>
             <td class="text-center"><span class="block text-[8px] font-bold">V. Frete</span><?= e($fmt($d['vFrete'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">V. Seguro</span><?= e($fmt($d['vSeg'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">Desconto</span><?= e($fmt($d['vDesc'])) ?></td>
-            <td class="text-center"><span class="block text-[8px] font-bold">Outras Desp. / IPI</span><?= e($fmt($d['vOutro'])) ?> / <?= e($fmt($d['vIPI'])) ?></td>
+            <td class="text-center"><span class="block text-[8px] font-bold">Outras Despesas</span><?= e($fmt($d['vOutro'])) ?></td>
+            <td class="text-center"><span class="block text-[8px] font-bold">V. IPI</span><?= e($fmt($d['vIPI'])) ?></td>
             <td class="text-center"><span class="block text-[8px] font-bold">V. Total da Nota</span><b><?= e($fmt($d['vNF'])) ?></b></td>
         </tr>
     </table>
 
     <!-- Transportador -->
-    <div class="doc-subtitulo">Transportador / Volumes Transportados</div>
+    <div class="doc-subtitulo mt-1!">Transportador / Volumes Transportados</div>
     <table class="doc-campos">
         <tr>
             <td><span class="block text-[8px] font-bold">Razão Social</span><?= html_escape($d['transpNome']) ?>&nbsp;</td>
@@ -144,7 +178,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     </table>
 
     <!-- Produtos -->
-    <div class="doc-subtitulo">Dados dos Produtos / Serviços</div>
+    <div class="doc-subtitulo mt-1!">Dados dos Produtos / Serviços</div>
     <table class="doc-campos">
         <thead>
             <tr class="bg-surface-subtle">
@@ -159,7 +193,9 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
                 <th class="text-right">V. Total</th>
                 <th class="text-right">BC ICMS</th>
                 <th class="text-right">V. ICMS</th>
-                <th class="text-right">Alíq</th>
+                <th class="text-right">V. IPI</th>
+                <th class="text-right">Alíq ICMS</th>
+                <th class="text-right">Alíq IPI</th>
             </tr>
         </thead>
         <tbody>
@@ -176,14 +212,16 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
                     <td class="text-right"><?= e($fmt($it['vTotal'])) ?></td>
                     <td class="text-right"><?= e($fmt($it['vBcIcms'] ?: 0)) ?></td>
                     <td class="text-right"><?= e($fmt($it['vIcms'] ?: 0)) ?></td>
+                    <td class="text-right"><?= e($fmt($it['vIpi'] ?: 0)) ?></td>
                     <td class="text-right"><?= e($it['pIcms'] !== '' ? $fmt($it['pIcms']) . '%' : '-') ?></td>
+                    <td class="text-right"><?= e($it['pIpi'] !== '' ? $fmt($it['pIpi']) . '%' : '-') ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
 
     <!-- Cálculo do ISSQN -->
-    <div class="doc-subtitulo">Cálculo do ISSQN</div>
+    <div class="doc-subtitulo mt-1!">Cálculo do ISSQN</div>
     <table class="doc-campos">
         <tr>
             <td><span class="block text-[8px] font-bold">Inscrição Municipal</span><?= html_escape($d['issInscMun'] ?: (isset($emitente->inscricao_municipal) ? $emitente->inscricao_municipal : (isset($emitente->im) ? $emitente->im : ''))) ?>&nbsp;</td>
@@ -194,7 +232,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     </table>
 
     <!-- Dados adicionais -->
-    <div class="doc-subtitulo">Dados Adicionais</div>
+    <div class="doc-subtitulo mt-1!">Dados Adicionais</div>
     <table class="doc-campos">
         <tr>
             <td class="h-16"><span class="block text-[8px] font-bold">Informações Complementares</span><?= nl2br(html_escape($d['infCpl'])) ?></td>
@@ -205,15 +243,6 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <div class="mt-1 text-center text-[8px]">
         <?= html_escape($d['xMotivo']) ?> — Documento impresso pelo MapOS. Consulte a autenticidade no portal da NF-e.
     </div>
-    <table class="doc-tabela break-inside-avoid">
-        <tr>
-            <td colspan="2">RECEBEMOS DE <b><?= html_escape($d['emitNome']) ?></b> OS PRODUTOS/SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA Nº <?= html_escape($d['numero']) ?></td>
-        </tr>
-        <tr>
-            <td class="h-10"><span class="block text-[8px] font-bold">Data de Recebimento</span></td>
-            <td><span class="block text-[8px] font-bold">Identificação e Assinatura do Recebedor</span></td>
-        </tr>
-    </table>
     </div><!-- /doc-folha -->
 
     <script src="<?= e(base_url('assets/js/imprimir.js')) ?>"></script>
