@@ -53,14 +53,18 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <!-- Emitente | DANFE | chave -->
     <table class="doc-campos table-fixed">
         <tr>
-            <td class="w-2/5">
+            <td class="w-2/5 align-middle!">
+                <div class="flex items-center gap-2">
                 <?php if (!empty($emitente->url_logo)) : ?>
-                    <img class="mb-1 max-h-16 max-w-[180px] object-contain" src="<?= e($emitente->url_logo) ?>" alt="">
+                    <img class="size-24 shrink-0 object-contain" src="<?= e($emitente->url_logo) ?>" alt="">
                 <?php endif; ?>
+                <div>
                 <b class="block text-[13px]"><?= html_escape($d['emitNome']) ?></b>
                 <?= html_escape(trim($e['lgr'] . ', ' . $e['nro'] . ($e['cpl'] ? ' ' . $e['cpl'] : ''))) ?><br>
                 <?= html_escape($e['bairro']) ?> - <?= html_escape($e['mun']) ?>/<?= html_escape($e['uf']) ?><br>
                 CEP <?= html_escape($e['cep']) ?> - Fone <?= html_escape($e['fone']) ?>
+                </div>
+                </div>
             </td>
             <td class="w-1/5 bg-surface-subtle text-center">
                 <b class="block text-lg">DANFE</b>

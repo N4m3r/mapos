@@ -170,4 +170,16 @@ final class NotaFiscalImpressaoTest extends TestCase
         $this->assertStringContainsString('Empresa XML', $html);
         $this->assertStringContainsString('>555<', $html);
     }
+
+    public function testDanfeMostraALogoGrandeAoLadoDoEmitente(): void
+    {
+        $xml = '<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe' . str_repeat('1', 44) . '"><emit><xNome>Empresa XML</xNome></emit></infNFe></NFe>';
+        $d = danfe_nfe_data((object) ['xml' => $xml, 'numero' => 54, 'ambiente' => 1]);
+        $emitente = $this->emitente();
+        $emitente->url_logo = 'https://exemplo.test/logo.png';
+
+        $html = $this->renderizar('danfe_print', ['d' => $d, 'emitente' => $emitente]);
+
+        $this->assertMatchesRegularExpression('#<div class="flex items-center gap-2">\s*<img class="size-24 shrink-0 object-contain" src="https://exemplo.test/logo.png"#', $html);
+    }
 }
