@@ -12,7 +12,7 @@ $homolog = (int) $config->ambiente === 2;
 <head>
     <meta charset="utf-8">
     <title>Prévia DANFE - OS <?= e($os->idOs) ?></title>
-    <style>
+    <style nonce="<?= e(segurancaNonceAtual()) ?>">
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; background: #f0f0f0; margin: 0; padding: 20px; }
         .folha { width: 800px; margin: 0 auto; background: #fff; padding: 14px; border: 1px solid #999; position: relative; }
@@ -30,13 +30,26 @@ $homolog = (int) $config->ambiente === 2;
         .toolbar { width: 800px; margin: 0 auto 10px; text-align: right; }
         .btn { background: #256; color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; }
         @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .folha { border: 0; } }
+        body .e1.e1 { background:#888 }
+        body .e2.e2 { font-weight:normal;font-size:10px;margin-top:4px;color:#666 }
+        body .e3.e3 { width:55% }
+        body .e4.e4 { max-height:45px;max-width:150px;float:left;margin:0 8px 4px 0 }
+        body .e5.e5 { width:20% }
+        body .e6.e6 { margin-top:6px }
+        body .e7.e7 { width:25% }
+        body .e8.e8 { border-top:0 }
+        body .e9.e9 { letter-spacing:2px }
+        body .e10.e10 { margin-top:8px;font-weight:bold }
+        body .e11.e11 { background:#eee }
+        body .e12.e12 { color:#c00 }
+        body .e13.e13 { height:50px }
     </style>
     <?= js_lib('acoes') ?>
 </head>
 <body>
     <div class="toolbar">
         <button class="btn" data-acao="imprimir">🖨️ Imprimir / Salvar PDF</button>
-        <button class="btn" style="background:#888" data-acao="fechar">Fechar</button>
+        <button class="btn e1" data-acao="fechar">Fechar</button>
     </div>
 
     <div class="folha">
@@ -46,29 +59,29 @@ $homolog = (int) $config->ambiente === 2;
             PRÉVIA ILUSTRATIVA — este documento NÃO é uma NF-e. Serve apenas para conferir o layout antes de emitir.
             <?= $homolog ? ' (Ambiente configurado: HOMOLOGAÇÃO)' : '' ?>
             <?php if (!empty($previaAviso)) { ?>
-                <div style="font-weight:normal;font-size:10px;margin-top:4px;color:#666"><?= html_escape($previaAviso) ?></div>
+                <div class="e2"><?= html_escape($previaAviso) ?></div>
             <?php } ?>
         </div>
 
         <!-- Cabeçalho: emitente + bloco DANFE -->
         <table>
             <tr>
-                <td style="width:55%">
+                <td class="e3">
                     <span class="rot">Emitente</span>
                     <?php if (!empty($emitente->url_logo)) { ?>
-                        <img src="<?= e($emitente->url_logo) ?>" alt="Logo" style="max-height:45px;max-width:150px;float:left;margin:0 8px 4px 0">
+                        <img class="e4" src="<?= e($emitente->url_logo) ?>" alt="Logo">
                     <?php } ?>
                     <span class="titulo"><?= html_escape($emitente->nome ?? '—') ?></span><br>
                     <?= html_escape(trim(($emitente->rua ?? '') . ', ' . ($emitente->numero ?? '') . ' - ' . ($emitente->bairro ?? ''))) ?><br>
                     <?= html_escape(trim(($emitente->cidade ?? '') . '/' . ($emitente->uf ?? '') . ' - CEP ' . ($emitente->cep ?? ''))) ?><br>
                     Fone: <?= html_escape($emitente->telefone ?? '—') ?>
                 </td>
-                <td class="box-danfe" style="width:20%">
+                <td class="box-danfe e5">
                     <b>DANFE</b>
                     <span class="rot">Documento Auxiliar da Nota Fiscal Eletrônica</span>
-                    <div style="margin-top:6px">0 - Entrada<br><b>1 - Saída</b></div>
+                    <div class="e6">0 - Entrada<br><b>1 - Saída</b></div>
                 </td>
-                <td style="width:25%">
+                <td class="e7">
                     <span class="rot">Nº (prévia)</span>
                     <b><?= e(str_pad((string) ($config->proximo_numero_nfe ?? 1), 9, '0', STR_PAD_LEFT)) ?></b><br>
                     <span class="rot">Série</span> <?= html_escape($config->serie_nfe ?? '1') ?><br>
@@ -77,24 +90,24 @@ $homolog = (int) $config->ambiente === 2;
             </tr>
         </table>
 
-        <table style="border-top:0">
+        <table class="e8">
             <tr>
-                <td colspan="3"><span class="rot">Chave de acesso</span> <span class="cen" style="letter-spacing:2px">•••• (gerada na emissão) ••••</span></td>
+                <td colspan="3"><span class="rot">Chave de acesso</span> <span class="cen e9">•••• (gerada na emissão) ••••</span></td>
             </tr>
             <tr>
-                <td style="width:55%"><span class="rot">Natureza da operação</span> VENDA DE MERCADORIA</td>
-                <td style="width:20%"><span class="rot">CNPJ</span> <?= html_escape($emitente->cnpj ?? '—') ?></td>
-                <td style="width:25%"><span class="rot">Inscrição Estadual</span> <?= html_escape($emitente->ie ?? '—') ?></td>
+                <td class="e3"><span class="rot">Natureza da operação</span> VENDA DE MERCADORIA</td>
+                <td class="e5"><span class="rot">CNPJ</span> <?= html_escape($emitente->cnpj ?? '—') ?></td>
+                <td class="e7"><span class="rot">Inscrição Estadual</span> <?= html_escape($emitente->ie ?? '—') ?></td>
             </tr>
         </table>
 
         <!-- Destinatário -->
-        <div class="rot" style="margin-top:8px;font-weight:bold">Destinatário / Remetente</div>
+        <div class="rot e10">Destinatário / Remetente</div>
         <table>
             <tr>
-                <td style="width:55%"><span class="rot">Nome / Razão Social</span> <?= html_escape($os->nomeCliente) ?></td>
-                <td style="width:25%"><span class="rot">CNPJ / CPF</span> <?= html_escape($os->documento) ?></td>
-                <td style="width:20%"><span class="rot">Inscrição Estadual</span> <?= html_escape($os->ie ?? 'ISENTO') ?></td>
+                <td class="e3"><span class="rot">Nome / Razão Social</span> <?= html_escape($os->nomeCliente) ?></td>
+                <td class="e7"><span class="rot">CNPJ / CPF</span> <?= html_escape($os->documento) ?></td>
+                <td class="e5"><span class="rot">Inscrição Estadual</span> <?= html_escape($os->ie ?? 'ISENTO') ?></td>
             </tr>
             <tr>
                 <td><span class="rot">Endereço</span> <?= html_escape(trim(($os->rua ?? '') . ', ' . ($os->numero ?? '') . ' - ' . ($os->bairro ?? ''))) ?></td>
@@ -104,10 +117,10 @@ $homolog = (int) $config->ambiente === 2;
         </table>
 
         <!-- Produtos -->
-        <div class="rot" style="margin-top:8px;font-weight:bold">Dados dos Produtos / Serviços</div>
+        <div class="rot e10">Dados dos Produtos / Serviços</div>
         <table>
             <thead>
-                <tr style="background:#eee">
+                <tr class="e11">
                     <th>Cód.</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th>Un</th>
                     <th class="dir">Qtd</th><th class="dir">V. Unit.</th><th class="dir">V. Total</th>
                 </tr>
@@ -123,7 +136,7 @@ $homolog = (int) $config->ambiente === 2;
                         <tr>
                             <td><?= html_escape($p->produtos_id) ?></td>
                             <td><?= html_escape($p->descricao) ?></td>
-                            <td class="cen"><?= $ncm !== '' ? html_escape($ncm) : '<span style="color:#c00">falta NCM</span>' ?></td>
+                            <td class="cen"><?= $ncm !== '' ? html_escape($ncm) : '<span class="e12">falta NCM</span>' ?></td>
                             <td class="cen"><?= html_escape($cfop) ?></td>
                             <td class="cen"><?= html_escape($p->unidade ?: 'UN') ?></td>
                             <td class="dir"><?= number_format((float) $p->quantidade, 2, ',', '.') ?></td>
@@ -136,7 +149,7 @@ $homolog = (int) $config->ambiente === 2;
         </table>
 
         <!-- Totais -->
-        <div class="rot" style="margin-top:8px;font-weight:bold">Cálculo do Imposto</div>
+        <div class="rot e10">Cálculo do Imposto</div>
         <table>
             <tr>
                 <td>ICMS (Simples Nacional - CSOSN <?= html_escape($config->csosn_padrao ?? '102') ?>)<br><b>R$ 0,00</b></td>
@@ -147,9 +160,9 @@ $homolog = (int) $config->ambiente === 2;
         </table>
 
         <!-- Dados adicionais -->
-        <div class="rot" style="margin-top:8px;font-weight:bold">Dados Adicionais</div>
+        <div class="rot e10">Dados Adicionais</div>
         <table>
-            <tr><td style="height:50px">
+            <tr><td class="e13">
                 DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL. NÃO GERA DIREITO A CRÉDITO FISCAL DE IPI.
                 Ordem de Serviço nr. <?= e($os->idOs) ?>.
             </td></tr>

@@ -258,7 +258,7 @@ if (! function_exists('danfse_oficial')) {
         return [
             'chave' => $chave,
             'numero' => $numero,
-            'municipio' => $v('xLocEmi') === '' || str_starts_with($cTribNac, '99') ? '' : 'Município: ' . $v('xLocEmi') . ' / ' . ($v('emit/enderNac/UF') ?: danfse_municipio($v("$dps/cLocEmi"))[1]),
+            'municipio' => $v('xLocEmi') === '' || str_starts_with($cTribNac, '99') ? '' : 'Município: ' . $junta([$v('xLocEmi'), $v('emit/enderNac/UF') ?: danfse_municipio($v("$dps/cLocEmi"))[1]]),
             'ambienteGerador' => 'Ambiente Gerador: ' . $rotulo(['1' => 'Prefeitura', '2' => 'Sistema Nacional NFS-e'], $v('ambGer')),
             'tipoAmbiente' => 'Tipo de Ambiente: ' . $rotulo(['1' => 'Produção', '2' => 'Homologação'], $tpAmb),
             'homologacao' => $tpAmb === '2',

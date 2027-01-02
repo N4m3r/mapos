@@ -8,17 +8,55 @@ use PHPUnit\Framework\TestCase;
 
 require_once APPPATH . 'helpers/escape_helper.php';
 require_once APPPATH . 'helpers/danfe_helper.php';
+require_once APPPATH . 'helpers/seguranca_cabecalhos_helper.php';
 
 /** Impressão (DANFE/DANFSe) das notas a partir do XML salvo. Dados fictícios. */
 final class NotaFiscalImpressaoTest extends TestCase
 {
     private function renderizar(string $view, array $dados): string
     {
-        extract($dados);
-        ob_start();
-        include APPPATH . 'views/nfe/' . $view . '.php';
+        $contexto = new class() {
+            public object $load;
 
-        return (string) ob_get_clean();
+            public function __construct()
+            {
+                $this->load = new class($this) {
+                    public function __construct(private object $ci)
+                    {
+                    }
+
+                    // Como no CI, o partial enxerga o mesmo $this da view.
+                    public function view($nome, $dados = [])
+                    {
+                        (function () use ($nome, $dados) {
+                            extract($dados);
+                            include APPPATH . 'views/' . $nome . '.php';
+                        })->call($this->ci);
+                    }
+
+                    public function helper($nome)
+                    {
+                        require_once APPPATH . 'helpers/' . $nome . '_helper.php';
+                    }
+                };
+            }
+        };
+
+        return (function () use ($view, $dados) {
+            extract($dados);
+            ob_start();
+            include APPPATH . 'views/nfe/' . $view . '.php';
+
+            return (string) ob_get_clean();
+        })->call($contexto);
+    }
+
+    private function emitente(): object
+    {
+        return (object) [
+            'nome' => 'Empresa', 'cnpj' => '11.222.333/0001-44', 'rua' => 'Rua A', 'numero' => '1', 'bairro' => 'Centro',
+            'cidade' => 'Manaus', 'uf' => 'AM', 'cep' => '69000-000', 'telefone' => '1', 'email' => 'a@b.com', 'url_logo' => '',
+        ];
     }
 
     private function danfse(string $descricao, string $tpAmb = '1'): string
@@ -31,7 +69,7 @@ final class NotaFiscalImpressaoTest extends TestCase
             . '<valores><vServPrest><vServ>100.00</vServ></vServPrest><trib><totTrib><pTotTribSN>5.00</pTotTribSN></totTrib></trib></valores>'
             . '</infDPS></DPS></infNFSe></NFSe>';
 
-        return $this->renderizar('danfse_print', ['d' => danfse_oficial($xml)]);
+        return $this->renderizar('danfse_print', ['d' => danfse_oficial($xml), 'emitente' => $this->emitente()]);
     }
 
     public function testDanfseSegueOsBlocosDoModeloOficial(): void
@@ -39,7 +77,7 @@ final class NotaFiscalImpressaoTest extends TestCase
         $html = $this->danfse('Serviço');
 
         $posicao = 0;
-        foreach (['DANFSe v2.1', 'CHAVE DE ACESSO DA NFS-e', 'PRESTADOR / FORNECEDOR', 'TOMADOR / ADQUIRENTE', 'DESTINATÁRIO DA OPERAÇÃO', 'INTERMEDIÁRIO DA OPERAÇÃO', 'SERVIÇO PRESTADO', 'TRIBUTAÇÃO MUNICIPAL (ISSQN)', 'TRIBUTAÇÃO FEDERAL', 'TRIBUTAÇÃO IBS / CBS', 'VALOR TOTAL DA NFS-e', 'INFORMAÇÕES COMPLEMENTARES', 'DATA CIENTIFICAÇÃO'] as $bloco) {
+        foreach (['DANFSe v2.1', 'NFS-e Nº 7', 'CHAVE DE ACESSO DA NFS-e', 'PRESTADOR / FORNECEDOR', 'TOMADOR / ADQUIRENTE', 'DESTINATÁRIO DA OPERAÇÃO', 'INTERMEDIÁRIO DA OPERAÇÃO', 'SERVIÇO PRESTADO', 'TRIBUTAÇÃO MUNICIPAL (ISSQN)', 'TRIBUTAÇÃO FEDERAL', 'TRIBUTAÇÃO IBS / CBS', 'VALOR TOTAL DA NFS-e', 'INFORMAÇÕES COMPLEMENTARES', 'Data de cientificação'] as $bloco) {
             $nova = strpos($html, $bloco, $posicao);
             $this->assertNotFalse($nova, $bloco);
             $posicao = $nova;
@@ -68,7 +106,7 @@ final class NotaFiscalImpressaoTest extends TestCase
             . '<ide><nNF>1</nNF></ide><emit><xNome>Empresa</xNome></emit></infNFe></NFe>';
         $d = danfe_nfe_data((object) ['xml' => $xml, 'numero' => 1, 'ambiente' => 1]);
 
-        $html = $this->renderizar('danfe_print', ['d' => $d, 'emitente' => (object) ['url_logo' => '']]);
+        $html = $this->renderizar('danfe_print', ['d' => $d, 'emitente' => $this->emitente()]);
 
         $this->assertStringContainsString('<svg ', $html);
         $this->assertStringNotContainsString('&lt;svg', $html);
@@ -88,5 +126,25 @@ final class NotaFiscalImpressaoTest extends TestCase
         $this->assertStringContainsString("'data-nota' => 'tipo-nfse'", $fonte);
         $this->assertStringContainsString("'data-nota' => 'tipo-nfe'", $fonte);
         $this->assertStringContainsString('data-nota="confirmacao"', $fonte);
+    }
+
+    /** A CSP do sistema descarta <style> sem nonce e todo atributo style=: a nota saía sem formatação. */
+    public function testViewsDasNotasRespeitamACsp(): void
+    {
+        foreach (['danfse_print', 'danfe_print', 'modelo_danfe', 'modelo_danfse'] as $view) {
+            $fonte = (string) file_get_contents(APPPATH . 'views/nfe/' . $view . '.php');
+
+            $this->assertDoesNotMatchRegularExpression('/<style>|\\sstyle="/', $fonte, $view);
+        }
+    }
+
+    public function testNotasUsamOEstiloDaImpressaoDaOs(): void
+    {
+        foreach (['danfse_print', 'danfe_print'] as $view) {
+            $fonte = (string) file_get_contents(APPPATH . 'views/nfe/' . $view . '.php');
+
+            $this->assertStringContainsString('assets/dist/imprimir.css', $fonte, $view);
+            $this->assertStringContainsString('comum/_emitente_cabecalho', $fonte, $view);
+        }
     }
 }

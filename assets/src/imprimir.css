@@ -19,6 +19,7 @@
 @source "../../application/views/ponto/comprovante.php";
 @source "../../application/views/conecte/partes/impressao*.php";
 @source "../../application/views/os/partes/impressao*.php";
+@source "../../application/views/nfe/*_print.php";
 @source "../../application/views/comum/_emitente_cabecalho.php";
 
 /*
@@ -70,6 +71,16 @@
 
   .doc-tabela thead tr {
     @apply bg-surface-subtle;
+  }
+
+  /* Campos com rótulo das notas fiscais (DANFE). */
+  .doc-campos {
+    @apply w-full border-collapse break-inside-avoid;
+  }
+
+  .doc-campos th,
+  .doc-campos td {
+    @apply border border-hairline-cool px-2 py-0.5 align-top;
   }
 
   .doc-rodape {
