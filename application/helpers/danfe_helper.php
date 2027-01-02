@@ -159,6 +159,12 @@ if (! function_exists('danfe_nfe_data')) {
             ];
         }
 
+        $duplicatas = [];
+        foreach ($xp->query('//n:cobr/n:dup') as $dup) {
+            $dd = fn ($c) => trim((string) ($xp->query('n:' . $c, $dup)->item(0)->nodeValue ?? ''));
+            $duplicatas[] = ['numero' => $dd('nDup'), 'vencimento' => $dd('dVenc'), 'valor' => $dd('vDup')];
+        }
+
         $end = function ($base) use ($g) {
             return [
                 'lgr' => $g($base . '/n:xLgr'),
@@ -239,6 +245,9 @@ if (! function_exists('danfe_nfe_data')) {
             'dhProt' => $g('//n:protNFe/n:infProt/n:dhRecbto'),
             'xMotivo' => $g('//n:protNFe/n:infProt/n:xMotivo'),
             'itens' => $itens,
+            'emitIEST' => $g('//n:emit/n:IEST'),
+            'duplicatas' => $duplicatas,
+            'fatNumero' => $g('//n:cobr/n:fat/n:nFat'),
         ];
 
         $d['barcodeSvg'] = danfe_barcode_svg($d['chave']);
