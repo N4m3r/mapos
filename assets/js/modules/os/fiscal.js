@@ -31,19 +31,20 @@ export function valorDaParcela(valor, parcelas) {
 }
 
 /** Mesma divisão de cobranca_plano() (PHP), para mostrar antes de transmitir. */
-export function planoDeCobranca(valor, parcelas, metade) {
-    let cents = Math.round((parseFloat(valor) || 0) * 100);
-    const partes = [];
-    if (metade) {
-        const resto = Math.floor(cents / 2);
-        partes.push(cents - resto);
-        cents = resto;
-    }
-    for (let i = 0; i < parcelas; i++) {
-        partes.push(Math.floor(cents / parcelas) + (i < cents % parcelas ? 1 : 0));
+export function planoDeCobranca(valor, parcelas) {
+    const cents = Math.round((parseFloat(valor) || 0) * 100);
+
+    return Array.from({ length: parcelas }, (_, i) => ({ cents: Math.floor(cents / parcelas) + (i < cents % parcelas ? 1 : 0), dias: 30 * (i + 1) }));
+}
+
+/** Valor desta nota: inteira, os 50% de agora ou o saldo da 1ª metade (`anterior`). */
+export function valorDaNota(cheio, metade, anterior) {
+    const cents = Math.round((parseFloat(cheio) || 0) * 100);
+    if (anterior !== null && anterior !== undefined) {
+        return (cents - Math.round(anterior * 100)) / 100;
     }
 
-    return partes.map((parte, i) => ({ cents: parte, dias: 30 * (i + 1), boleto: !metade || i === 0 }));
+    return (metade ? cents - Math.floor(cents / 2) : cents) / 100;
 }
 
 function celula(texto, classe = '') {
@@ -97,15 +98,24 @@ function iniciarEmissao(raiz, doc) {
             corpo.append(tr);
         }
         estado.valor = parseFloat(estado.dados.total) + (incluir ? parseFloat(estado.dados.totalProdutos) : 0);
-        q('total').textContent = dinheiroBr(estado.valor);
         desenharPlano();
     };
 
     const desenharPlano = () => {
-        const ligado = q('prazo').checked;
-        q('prazo-campos').hidden = !ligado;
-        q('plano').textContent = planoDeCobranca(estado.valor, parseInt(q('parcelas').value, 10) || 1, q('metade').checked)
-            .map((p) => `${p.dias} dias: ${dinheiroBr(p.cents / 100)}${p.boleto ? ' (boleto)' : ' (a cobrar depois)'}`)
+        const anterior = estado.dados.anterior ?? null;
+        const segunda = anterior !== null;
+        const metade = !segunda && q('metade').checked;
+        const valor = valorDaNota(estado.valor, metade, anterior);
+        q('metade').closest('label').hidden = segunda;
+        q('parte').hidden = !segunda && !metade;
+        q('parte').textContent = segunda
+            ? `2ª nota de 50%: saldo de ${dinheiroBr(valor)} (total ${dinheiroBr(estado.valor)}).`
+            : `1ª nota de 50%: ${dinheiroBr(valor)} (total ${dinheiroBr(estado.valor)}).`;
+        q('aviso-metade').hidden = estado.tipo !== 'nfe' || (!segunda && !metade);
+        q('total').textContent = dinheiroBr(valor);
+        q('prazo-campos').hidden = !q('prazo').checked;
+        q('plano').textContent = planoDeCobranca(valor, parseInt(q('parcelas').value, 10) || 1)
+            .map((p) => `${segunda ? `${p.dias + 30} dias após a 1ª nota` : `${p.dias} dias`}: ${dinheiroBr(p.cents / 100)} (boleto)`)
             .join(' · ');
     };
 
@@ -140,7 +150,7 @@ function iniciarEmissao(raiz, doc) {
             q('carregando').hidden = true;
             q('cliente').textContent = `${dados.cliente.nome} (${dados.cliente.documento})`;
             q('cliente-linha').hidden = false;
-            estado.dados = { itens: dados.itens ?? [], produtos: dados.produtos ?? [], total: dados.total ?? 0, totalProdutos: dados.totalProdutos ?? 0 };
+            estado.dados = { itens: dados.itens ?? [], produtos: dados.produtos ?? [], total: dados.total ?? 0, totalProdutos: dados.totalProdutos ?? 0, anterior: dados.anterior ?? null };
             if (estado.tipo === 'nfse') {
                 q('escopo-servicos').checked = true;
                 q('escopo').hidden = estado.dados.produtos.length === 0;
@@ -191,11 +201,16 @@ function iniciarEmissao(raiz, doc) {
     q('tipo-nfe').addEventListener('change', () => carregar('nfe'));
     q('escopo-servicos')?.addEventListener('change', desenharItens);
     q('escopo-tudo')?.addEventListener('change', desenharItens);
-    ['prazo', 'metade', 'parcelas'].forEach((nome) => q(nome).addEventListener('change', desenharPlano));
+    ['prazo', 'parcelas'].forEach((nome) => q(nome).addEventListener('change', desenharPlano));
+    // 50% agora costuma ser cobrado em 30 dias: liga o prazo junto (dá para desmarcar).
+    q('metade').addEventListener('change', () => {
+        q('prazo').checked = q('metade').checked || q('prazo').checked;
+        desenharPlano();
+    });
     botoes.avancar.addEventListener('click', () => mostrarPasso(2));
     botoes.voltar.addEventListener('click', () => mostrarPasso(1));
     q('previa').addEventListener('click', () => {
-        window.open(`${modal.dataset.urlModelo}/${encodeURIComponent(estado.os)}/${estado.tipo}`, '_blank', 'noopener');
+        window.open(`${modal.dataset.urlModelo}/${encodeURIComponent(estado.os)}/${estado.tipo}${q('metade').checked ? '?metade=1' : ''}`, '_blank', 'noopener');
     });
 
     botoes.transmitir.addEventListener('click', async () => {
@@ -217,10 +232,10 @@ function iniciarEmissao(raiz, doc) {
             dados.set('info_complementar', q('infocpl-nfe').value);
         }
 
+        dados.set('metade', q('metade').checked ? '1' : '0');
         if (q('prazo').checked) {
             dados.set('cobrar_prazo', '1');
             dados.set('parcelas', q('parcelas').value);
-            dados.set('metade', q('metade').checked ? '1' : '0');
         }
 
         try {

@@ -20,14 +20,34 @@ final class CobrancaPrazoTest extends TestCase
         return $osModel;
     }
 
-    public function testTrintaDiasEMetade(): void
+    public function testTrintaDiasEDuasNotasDeMetade(): void
     {
-        $this->assertSame([['cents' => 10000, 'vencimento' => '2027-02-01', 'boleto' => true]], cobranca_plano(10000, 1, false, '2027-01-02'));
-        // Só 50% com boleto em 30 dias; o restante fica a cobrar.
-        $this->assertSame([
-            ['cents' => 5001, 'vencimento' => '2027-02-01', 'boleto' => true],
-            ['cents' => 5000, 'vencimento' => '2027-03-03', 'boleto' => false],
-        ], cobranca_plano(10001, 1, true, '2027-01-02'));
+        $this->assertSame([['cents' => 10000, 'vencimento' => '2027-02-01']], cobranca_plano(10000, 1, '2027-01-02'));
+
+        $this->assertSame(5001, cobranca_parte_cents(10001, 1));
+        $this->assertSame(5000, cobranca_parte_cents(10001, 2, 5001));
+        // 2ª nota: boleto 60 dias depois da 1ª; se emitida muito tarde, não vence no passado.
+        $base = cobranca_base_segunda('2027-01-02 10:00:00', '2027-01-20');
+        $this->assertSame('2027-03-03', cobranca_plano(5000, 1, $base)[0]['vencimento']);
+        $tarde = cobranca_base_segunda('2027-01-02', '2027-06-01');
+        $this->assertSame('2027-06-02', cobranca_plano(5000, 1, $tarde)[0]['vencimento']);
+
+        $nota = (object) ['xml' => '<infCpl>' . cobranca_texto_parte(1) . '</infCpl>'];
+        $this->assertSame(1, cobranca_nota_parte($nota));
+        $this->assertSame(0, cobranca_nota_parte((object) ['xml' => '<infCpl>x</infCpl>']));
+    }
+
+    public function testItensDaMetadeFechamNoCentavo(): void
+    {
+        $itens = [(object) ['quantidade' => 3, 'preco' => 33.33], (object) ['quantidade' => 1, 'preco' => 0.02]];
+        $cheio = 10001;
+        $soma = static fn (array $l) => (int) array_sum(array_map(static fn ($i) => round($i->quantidade * $i->preco * 100), $l));
+
+        $primeira = cobranca_escalar_itens($itens, cobranca_parte_cents($cheio, 1));
+        $segunda = cobranca_escalar_itens($itens, cobranca_parte_cents($cheio, 2, $soma($primeira)));
+
+        $this->assertSame([5001, 5000], [$soma($primeira), $soma($segunda)]);
+        $this->assertSame(33.33, $itens[0]->preco); // original intacto
     }
 
     public function testProximaParcelaDaNotaSemBoleto(): void
@@ -55,7 +75,7 @@ final class CobrancaPrazoTest extends TestCase
         $itens = [(object) ['produtos_id' => 1, 'descricao' => 'A', 'ncm' => '85171231', 'quantidade' => 1, 'preco' => 100, 'unidade' => 'UN']];
 
         $service = new Libraries\Fiscal\NfeService($config, $emit);
-        $xml = $service->montarXmlRascunho($venda, $itens, 7, ['cobranca' => ['parcelas' => 1, 'metade' => true]]);
+        $xml = $service->montarXmlRascunho($venda, $itens, 7, ['cobranca' => ['parcelas' => 2]]);
 
         $x = simplexml_load_string(preg_replace('/ xmlns="[^"]+"/', '', $xml));
         $this->assertSame('100.00', (string) $x->infNFe->cobr->fat->vLiq);
@@ -87,18 +107,18 @@ final class CobrancaPrazoTest extends TestCase
         $model->db = $db;
         $model->os_model = $osModel = $this->osModel($db);
         $os = (object) ['idOs' => 5, 'faturado' => 0, 'status' => 'Finalizado', 'nomeCliente' => 'A', 'clientes_id' => 1];
-        $pedido = ['parcelas' => 1, 'metade' => true];
+        $pedido = ['parcelas' => 1];
 
         // Nota só de produtos (60 de 100): lança e a OS continua a faturar.
         $this->assertNull($model->impedimento($os, 100.0, 60.0, 0.0, $pedido));
-        $this->assertTrue($model->lancar($os, 100.0, cobranca_plano(6000, 1, true, '2027-01-02'), 'NF-e nº 1', 1));
+        $this->assertTrue($model->lancar($os, 100.0, cobranca_plano(6000, 2, '2027-01-02'), 'NF-e nº 1', 1));
         $this->assertSame(0, (int) $db->query('SELECT faturado FROM os')->row()->faturado);
         $this->assertSame(60.0, $osModel->lancado($os));
 
         // Não cobra de novo o que já está lançado.
         $this->assertNotNull($model->impedimento($os, 100.0, 60.0, 0.0, $pedido));
 
-        $this->assertTrue($model->lancar($os, 100.0, cobranca_plano(4000, 1, false, '2027-01-02'), 'NFS-e', 1));
+        $this->assertTrue($model->lancar($os, 100.0, cobranca_plano(4000, 1, '2027-01-02'), 'NFS-e', 1));
         $linha = $db->query('SELECT faturado, status, lancamento FROM os')->row();
         $this->assertSame([1, 'Faturado'], [(int) $linha->faturado, $linha->status]);
         $this->assertNotEmpty($linha->lancamento);
@@ -112,6 +132,6 @@ final class CobrancaPrazoTest extends TestCase
         $model->db = $db;
         $model->os_model = $this->osModel($db);
 
-        $this->assertStringContainsString('R$ 5,00', (string) $model->impedimento((object) ['idOs' => 1], 40.0, 40.0, 0.0, ['parcelas' => 12, 'metade' => false]));
+        $this->assertStringContainsString('R$ 5,00', (string) $model->impedimento((object) ['idOs' => 1], 40.0, 40.0, 0.0, ['parcelas' => 12]));
     }
 }

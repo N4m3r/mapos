@@ -1496,6 +1496,7 @@ class Os extends MY_Controller
         // Notas fiscais (o módulo fiscal pode não estar migrado neste ambiente).
         $dados['notaFiscal'] = null;
         $dados['notaFiscalNfe'] = null;
+        $dados['segundaNota'] = [];
         $dados['notasFiscais'] = [];
         $dados['boletosPorNota'] = [];
         $dados['proximaParcela'] = [];
@@ -1505,6 +1506,10 @@ class Os extends MY_Controller
             $this->load->model('nfe_model');
             $dados['notaFiscal'] = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $idOs);
             $dados['notaFiscalNfe'] = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs);
+            $this->load->helper('cobranca');
+            foreach (['nfse' => $dados['notaFiscal'], 'nfe' => $dados['notaFiscalNfe']] as $tipoNota => $ativa) {
+                $dados['segundaNota'][$tipoNota] = $ativa && $ativa->status === 'autorizada' && cobranca_nota_parte($ativa) === 1;
+            }
             if ($aba === 'notas' || $aba === 'resumo') {
                 $dados['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $idOs);
                 $dados['boletosPorNota'] = $this->carregarBoletosPorNota($dados['notasFiscais']);

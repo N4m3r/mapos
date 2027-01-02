@@ -366,38 +366,92 @@ if (! function_exists('cobranca_split_estimado')) {
     }
 }
 
+/**
+ * Parcelas de uma nota cobrada a prazo: a primeira em 30 dias, as seguintes a
+ * cada 30.
+ *
+ * @return list<array{cents: int, vencimento: string}>
+ */
 if (! function_exists('cobranca_plano')) {
-    /**
-     * Plano de cobrança a prazo, de 30 em 30 dias a partir de hoje. Com
-     * $metade, cobra só 50% agora (boleto em 30 dias) e o restante fica em
-     * contas a receber, em $parcelas, sem boleto até ser cobrado. Os centavos
-     * que sobram vão para as primeiras partes.
-     *
-     * @return list<array{cents: int, vencimento: string, boleto: bool}>
-     */
-    function cobranca_plano(int $cents, int $parcelas, bool $metade, string $hoje): array
+    function cobranca_plano(int $cents, int $parcelas, string $hoje): array
     {
         $parcelas = max(1, min(12, $parcelas));
         $base = new DateTimeImmutable($hoje);
-        $partes = [];
-        if ($metade) {
-            $partes[] = $cents - intdiv($cents, 2);
-            $cents = intdiv($cents, 2);
-        }
-        for ($i = 0; $i < $parcelas; $i++) {
-            $partes[] = intdiv($cents, $parcelas) + ($i < $cents % $parcelas ? 1 : 0);
-        }
 
         $plano = [];
-        foreach ($partes as $i => $parte) {
+        for ($i = 0; $i < $parcelas; $i++) {
             $plano[] = [
-                'cents' => $parte,
+                'cents' => intdiv($cents, $parcelas) + ($i < $cents % $parcelas ? 1 : 0),
                 'vencimento' => $base->modify('+' . (30 * ($i + 1)) . ' days')->format('Y-m-d'),
-                'boleto' => ! $metade || $i === 0,
             ];
         }
 
         return $plano;
+    }
+}
+
+/* Duas notas de 50%: o texto abaixo vai dentro da nota e é o que a identifica depois. */
+if (! function_exists('cobranca_texto_parte')) {
+    function cobranca_texto_parte(int $parte): string
+    {
+        return "Parcela {$parte} de 2 (50% do valor).";
+    }
+}
+
+if (! function_exists('cobranca_nota_parte')) {
+    /** 1 ou 2 quando a nota é uma das metades, 0 quando é inteira. */
+    function cobranca_nota_parte(object $nota): int
+    {
+        $texto = ($nota->xml ?? '') . ' ' . ($nota->descricao_servico ?? '');
+
+        return preg_match('/Parcela ([12]) de 2 \(50% do valor\)/', $texto, $m) ? (int) $m[1] : 0;
+    }
+}
+
+if (! function_exists('cobranca_parte_cents')) {
+    /** Parte 1 leva o centavo que sobra; a parte 2 é o que falta da primeira. */
+    function cobranca_parte_cents(int $cheio, int $parte, ?int $primeira = null): int
+    {
+        if ($parte === 1) {
+            return $cheio - intdiv($cheio, 2);
+        }
+
+        return $parte === 2 ? $cheio - ($primeira ?? $cheio - intdiv($cheio, 2)) : $cheio;
+    }
+}
+
+if (! function_exists('cobranca_escalar_itens')) {
+    /**
+     * Cópia dos itens (produtos ou serviços) somando exatamente $cents: a
+     * quantidade fica, o preço unitário é reduzido na proporção.
+     */
+    function cobranca_escalar_itens(array $itens, int $cents): array
+    {
+        $quantidades = $pesos = [];
+        foreach (array_values($itens) as $i => $item) {
+            $quantidades[$i] = (float) ($item->quantidade ?? 1) ?: 1;
+            $pesos[$i] = $quantidades[$i] * (float) ($item->preco ?? $item->precoVenda);
+        }
+        $partes = cobranca_ratear_centavos($pesos, $cents);
+
+        $copia = [];
+        foreach (array_values($itens) as $i => $item) {
+            $novo = clone $item;
+            $novo->preco = $partes[$i] / 100 / $quantidades[$i];
+            $copia[] = $novo;
+        }
+
+        return $copia;
+    }
+}
+
+if (! function_exists('cobranca_base_segunda')) {
+    /** Data base da 2ª nota: 1º boleto 60 dias após a 1ª nota, nunca no passado. */
+    function cobranca_base_segunda(string $emissaoPrimeira, string $hoje): string
+    {
+        $base = (new DateTimeImmutable(substr($emissaoPrimeira, 0, 10)))->modify('+30 days')->format('Y-m-d');
+
+        return max($base, (new DateTimeImmutable($hoje))->modify('-29 days')->format('Y-m-d'));
     }
 }
 

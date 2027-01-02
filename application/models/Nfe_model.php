@@ -166,6 +166,18 @@ class Nfe_model extends CI_Model
             ->row();
     }
 
+    /** Todas as notas em vigor da origem, da mais antiga para a mais nova. */
+    public function getNotasAtivas($tipo, $campo, $id)
+    {
+        return $this->db
+            ->where('tipo', $tipo)
+            ->where($campo, $id)
+            ->where_not_in('status', ['cancelada', 'rejeitada', 'erro', 'substituida'])
+            ->order_by('idNota', 'ASC')
+            ->get('notas_fiscais')
+            ->result();
+    }
+
     /**
      * Última nota rejeitada/erro de uma origem (OS/Venda), para reaproveitar o
      * número ao retransmitir após corrigir os dados — evita queimar numeração.

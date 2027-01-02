@@ -86,6 +86,9 @@ $barra[] = ['grupo' => 'documentos', 'label' => 'Enviar por e-mail', 'icon' => '
 foreach ([['nfse', 'NFS-e', 'receipt', $notaFiscal, 'success'], ['nfe', 'NF-e', 'package', $notaFiscalNfe, 'blue']] as [$tipoNota, $rotuloNota, $iconeNota, $nota, $corNota]) {
     if ($nota && $nota->status === 'autorizada') {
         $barra[] = ['grupo' => 'documentos', 'label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => $corNota, 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => $blank];
+        if (! empty($segundaNota[$tipoNota]) && $fork('emitir_nfe')) {
+            $barra[] = ['grupo' => 'cobrar', 'label' => 'Emitir 2ª ' . $rotuloNota . ' (50%)', 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
+        }
     } elseif ($statusNota && $fork('emitir_nfe')) {
         $barra[] = ['grupo' => 'cobrar', 'label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
     }

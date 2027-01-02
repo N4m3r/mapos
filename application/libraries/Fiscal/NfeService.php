@@ -474,8 +474,7 @@ class NfeService
             $parcelas = cobranca_plano(
                 (int) round(($totalProdutos - $desconto) * 100),
                 (int) $opcoes['cobranca']['parcelas'],
-                (bool) $opcoes['cobranca']['metade'],
-                date('Y-m-d')
+                (string) ($opcoes['cobranca']['base'] ?? date('Y-m-d'))
             );
             $std = new stdClass();
             $std->nFat = (string) $numero;

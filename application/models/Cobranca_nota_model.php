@@ -20,7 +20,7 @@ class Cobranca_nota_model extends CI_Model
         if ($valorNota > round($total - $this->os_model->lancado($os), 2) + 0.01) {
             return 'O valor da nota é maior que o saldo da OS (confira o desconto). Desmarque "Cobrar a prazo" para emitir só a nota.';
         }
-        $plano = cobranca_plano((int) round(($valorNota - $iss) * 100), $pedido['parcelas'], $pedido['metade'], date('Y-m-d'));
+        $plano = cobranca_plano((int) round(($valorNota - $iss) * 100), $pedido['parcelas'], date('Y-m-d'));
         if (min(array_column($plano, 'cents')) < self::MINIMO) {
             return 'Cada parcela ficaria abaixo de R$ 5,00. Reduza o número de parcelas.';
         }
