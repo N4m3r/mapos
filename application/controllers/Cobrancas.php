@@ -385,7 +385,24 @@ class Cobrancas extends MY_Controller
         $this->load->library('Gateways/Cora', null, 'PaymentGateway');
 
         try {
+            // "Cobrar próxima parcela": vencimento em 30 dias a partir de hoje.
+            $proxima = null;
+            if ((int) $this->input->post('saldo') === 1) {
+                $this->load->model(['nfe_model', 'cobranca_nota_model']);
+                $nota = $this->nfe_model->getNotaById($notaId);
+                $ativos = $this->db->where('nota_id', $notaId)->where_not_in('status', ['CANCELLED', 'cancelada'])->count_all_results('cobrancas');
+                $proxima = $nota ? $this->cobranca_nota_model->proximaParcela($nota, $ativos) : null;
+                if (! $proxima) {
+                    throw new \Exception('Não há parcela em aberto sem boleto nesta nota.');
+                }
+                $vencimento = date('Y-m-d', strtotime('+30 days'));
+                $opcoes = ['saldo' => true, 'plano' => [['vencimento' => $vencimento] + $proxima]];
+            }
+
             $cobranca = $this->PaymentGateway->gerarBoletoParaNota($notaId, $opcoes);
+            if ($proxima) {
+                $this->db->where('idLancamentos', $proxima['idLancamentos'])->update('lancamentos', ['data_vencimento' => $vencimento]);
+            }
 
             return $this->output
                 ->set_content_type('application/json')

@@ -86,6 +86,9 @@ $barra[] = ['grupo' => 'documentos', 'label' => 'Enviar por e-mail', 'icon' => '
 foreach ([['nfse', 'NFS-e', 'receipt', $notaFiscal, 'success'], ['nfe', 'NF-e', 'package', $notaFiscalNfe, 'blue']] as [$tipoNota, $rotuloNota, $iconeNota, $nota, $corNota]) {
     if ($nota && $nota->status === 'autorizada') {
         $barra[] = ['grupo' => 'documentos', 'label' => $rotuloNota . ' nº ' . $nota->numero, 'icon' => $iconeNota, 'variant' => $corNota, 'href' => site_url('nfe/danfe/' . (int) $nota->idNota), 'attrs' => $blank];
+        if (! empty($segundaNota[$tipoNota]) && $fork('emitir_nfe')) {
+            $barra[] = ['grupo' => 'cobrar', 'label' => 'Emitir 2ª ' . $rotuloNota . ' (50%)', 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
+        }
     } elseif ($statusNota && $fork('emitir_nfe')) {
         $barra[] = ['grupo' => 'cobrar', 'label' => 'Emitir ' . $rotuloNota, 'icon' => $iconeNota, 'variant' => $corNota, 'attrs' => ['data-modal-abrir' => 'emitir-nota', 'data-valor-os' => (string) $idOs, 'data-valor-tipo' => $tipoNota]];
     }
@@ -99,7 +102,7 @@ if ($pode['pode_cobrar'] ?? $pode['cobrar']) {
 if ($fork('ver_nfe') && $fork('gerar_boleto') && in_array($aba, ['resumo', 'notas'], true)) {
     foreach (array_filter([$notaFiscal, $notaFiscalNfe], static fn ($n) => $n && $n->status === 'autorizada') as $nota) {
         $ativos = array_filter(($boletosPorNota ?? [])[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
-        if ($ativos === []) {
+        if ($ativos === [] && empty($proximaParcela[$nota->idNota])) {
             $valores = boletoValoresNota($nota, $configNfe ?? null);
             $barra[] = ['grupo' => 'cobrar', 'label' => 'Boleto ' . ($nota->tipo === 'nfe' ? 'NF-e' : 'NFS-e'), 'icon' => 'barcode', 'variant' => 'blue', 'attrs' => [
                 'data-modal-abrir' => 'gerar-boleto',

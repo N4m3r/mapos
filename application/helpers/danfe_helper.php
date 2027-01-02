@@ -373,3 +373,24 @@ if (! function_exists('danfse_dados_ibscbs')) {
         return array_filter($dados, fn ($v) => $v !== '') === [] ? [] : $dados;
     }
 }
+
+if (! function_exists('nfe_duplicatas')) {
+    /** Duplicatas do XML da NF-e no formato do plano de cobrança. */
+    function nfe_duplicatas(string $xml): array
+    {
+        $doc = new DOMDocument();
+        if ($xml === '' || ! @$doc->loadXML($xml)) {
+            return [];
+        }
+        $parcelas = [];
+        foreach ($doc->getElementsByTagName('dup') as $dup) {
+            $valor = $dup->getElementsByTagName('vDup')->item(0);
+            $vencimento = $dup->getElementsByTagName('dVenc')->item(0);
+            if ($valor && $vencimento) {
+                $parcelas[] = ['cents' => (int) round((float) $valor->textContent * 100), 'vencimento' => $vencimento->textContent];
+            }
+        }
+
+        return $parcelas;
+    }
+}

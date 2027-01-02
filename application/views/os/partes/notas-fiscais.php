@@ -16,6 +16,7 @@
  */
 $notas = (array) ($notasFiscais ?? []);
 $boletosPorNota = (array) ($boletosPorNota ?? []);
+$proximaParcela = (array) ($proximaParcela ?? []);
 $configNfe = $configNfe ?? null;
 $coraStage = ! empty($coraStage);
 
@@ -26,9 +27,22 @@ $statusDaNota = ['autorizada' => 'success', 'rejeitada' => 'danger', 'cancelada'
 $quitados = ['PAID', 'RECEIVED', 'CONFIRMED'];
 $problemas = ['LATE', 'CANCELLED', 'OVERDUE'];
 
-$colunaBoleto = static function ($nota) use ($boletosPorNota, $gateways, $pode, $configNfe, $coraStage, $quitados, $problemas) {
+$colunaBoleto = static function ($nota) use ($boletosPorNota, $gateways, $pode, $configNfe, $coraStage, $quitados, $problemas, $proximaParcela) {
+    // Cobrança a prazo: parcela da nota ainda sem boleto.
+    $cobrarProxima = null;
+    $proxima = $proximaParcela[$nota->idNota] ?? null;
+    if ($proxima && ! empty($pode['gerar_boleto'])) {
+        $cobrarProxima = component('button', ['label' => 'Cobrar parcela ' . $proxima['parcela'] . '/' . $proxima['de'] . ' (R$ ' . number_format($proxima['cents'] / 100, 2, ',', '.') . ')', 'icon' => 'barcode', 'variant' => 'outline', 'size' => 'sm', 'attrs' => [
+            'data-os-boleto-saldo' => true,
+            'data-nota-id' => (string) $nota->idNota,
+            'data-url' => site_url('cobrancas/gerarPorNota'),
+        ]]);
+    }
     $ativos = array_values(array_filter($boletosPorNota[$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true)));
     if ($ativos === []) {
+        if ($cobrarProxima !== null) {
+            return $cobrarProxima;
+        }
         if ($nota->status === 'autorizada' && ! empty($pode['gerar_boleto'])) {
             $valores = boletoValoresNota($nota, $configNfe);
 
@@ -71,6 +85,10 @@ $colunaBoleto = static function ($nota) use ($boletosPorNota, $gateways, $pode, 
         $partes[] = new HtmlSeguro('<span class="basis-full"></span>');
     }
     array_pop($partes);
+    if ($cobrarProxima !== null) {
+        $partes[] = new HtmlSeguro('<span class="basis-full"></span>');
+        $partes[] = $cobrarProxima;
+    }
 
     return $partes;
 };

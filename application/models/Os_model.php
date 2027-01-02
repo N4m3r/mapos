@@ -250,6 +250,18 @@ class Os_model extends CI_Model
         return $this->db->group_end()->count_all_results() > 0;
     }
 
+    /** Soma das receitas já lançadas para a OS (valor antes do desconto). */
+    public function lancado(object $os): float
+    {
+        $this->db->select_sum('valor')->from('lancamentos')->where('tipo', 'receita')->group_start()
+            ->where_in('descricao', osDescricoesDaFatura((int) $os->idOs));
+        if (! empty($os->lancamento)) {
+            $this->db->or_where('idLancamentos', (int) $os->lancamento);
+        }
+
+        return (float) ($this->db->group_end()->get()->row()->valor ?? 0);
+    }
+
     public function excluirFatura(int $idOs, ?int $idLancamento): void
     {
         if ($idLancamento) {

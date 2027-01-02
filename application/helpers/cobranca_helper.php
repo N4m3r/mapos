@@ -365,3 +365,100 @@ if (! function_exists('cobranca_split_estimado')) {
         return ['v_ibs' => $vIbs, 'v_cbs' => $vCbs, 'v_liquido' => round($total - $vIbs - $vCbs, 2)];
     }
 }
+
+/**
+ * Parcelas de uma nota cobrada a prazo: a primeira em 30 dias, as seguintes a
+ * cada 30.
+ *
+ * @return list<array{cents: int, vencimento: string}>
+ */
+if (! function_exists('cobranca_plano')) {
+    function cobranca_plano(int $cents, int $parcelas, string $hoje): array
+    {
+        $parcelas = max(1, min(12, $parcelas));
+        $base = new DateTimeImmutable($hoje);
+
+        $plano = [];
+        for ($i = 0; $i < $parcelas; $i++) {
+            $plano[] = [
+                'cents' => intdiv($cents, $parcelas) + ($i < $cents % $parcelas ? 1 : 0),
+                'vencimento' => $base->modify('+' . (30 * ($i + 1)) . ' days')->format('Y-m-d'),
+            ];
+        }
+
+        return $plano;
+    }
+}
+
+/* Duas notas de 50%: o texto abaixo vai dentro da nota e é o que a identifica depois. */
+if (! function_exists('cobranca_texto_parte')) {
+    function cobranca_texto_parte(int $parte): string
+    {
+        return "Parcela {$parte} de 2 (50% do valor).";
+    }
+}
+
+if (! function_exists('cobranca_nota_parte')) {
+    /** 1 ou 2 quando a nota é uma das metades, 0 quando é inteira. */
+    function cobranca_nota_parte(object $nota): int
+    {
+        $texto = ($nota->xml ?? '') . ' ' . ($nota->descricao_servico ?? '');
+
+        return preg_match('/Parcela ([12]) de 2 \(50% do valor\)/', $texto, $m) ? (int) $m[1] : 0;
+    }
+}
+
+if (! function_exists('cobranca_parte_cents')) {
+    /** Parte 1 leva o centavo que sobra; a parte 2 é o que falta da primeira. */
+    function cobranca_parte_cents(int $cheio, int $parte, ?int $primeira = null): int
+    {
+        if ($parte === 1) {
+            return $cheio - intdiv($cheio, 2);
+        }
+
+        return $parte === 2 ? $cheio - ($primeira ?? $cheio - intdiv($cheio, 2)) : $cheio;
+    }
+}
+
+if (! function_exists('cobranca_escalar_itens')) {
+    /**
+     * Cópia dos itens (produtos ou serviços) somando exatamente $cents: a
+     * quantidade fica, o preço unitário é reduzido na proporção.
+     */
+    function cobranca_escalar_itens(array $itens, int $cents): array
+    {
+        $quantidades = $pesos = [];
+        foreach (array_values($itens) as $i => $item) {
+            $quantidades[$i] = (float) ($item->quantidade ?? 1) ?: 1;
+            $pesos[$i] = $quantidades[$i] * (float) ($item->preco ?? $item->precoVenda);
+        }
+        $partes = cobranca_ratear_centavos($pesos, $cents);
+
+        $copia = [];
+        foreach (array_values($itens) as $i => $item) {
+            $novo = clone $item;
+            $novo->preco = $partes[$i] / 100 / $quantidades[$i];
+            $copia[] = $novo;
+        }
+
+        return $copia;
+    }
+}
+
+if (! function_exists('cobranca_base_segunda')) {
+    /** Data base da 2ª nota: 1º boleto 60 dias após a 1ª nota, nunca no passado. */
+    function cobranca_base_segunda(string $emissaoPrimeira, string $hoje): string
+    {
+        $base = (new DateTimeImmutable(substr($emissaoPrimeira, 0, 10)))->modify('+30 days')->format('Y-m-d');
+
+        return max($base, (new DateTimeImmutable($hoje))->modify('-29 days')->format('Y-m-d'));
+    }
+}
+
+if (! function_exists('cobranca_rotulo_nota')) {
+    /** Identifica a nota nas observações das contas a receber dela. */
+    function cobranca_rotulo_nota(string $tipo, $numero): string
+    {
+        return ($tipo === 'nfse' ? 'NFS-e DPS nº ' : 'NF-e nº ') . $numero;
+    }
+}

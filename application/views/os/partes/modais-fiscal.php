@@ -66,7 +66,16 @@ $colunasItens = '<thead class="bg-surface-subtle text-left text-caption text-mut
             new HtmlSeguro('<div data-so="nfe" class="grid gap-4" hidden>'),
             component('textarea', ['name' => 'info_complementar_nfe', 'id' => 'nota-infocpl-nfe', 'label' => 'Informações complementares', 'rows' => 3, 'placeholder' => 'Texto livre impresso no campo de dados adicionais da NF-e', 'attrs' => ['data-nota' => 'infocpl-nfe', 'maxlength' => '500']]),
             component('alert', ['variant' => 'info', 'message' => 'Impostos: Simples Nacional (CSOSN ' . $csosn . '), sem destaque de ICMS, PIS e COFINS. Confira os dados fiscais dos produtos antes de transmitir.']),
-            new HtmlSeguro('</div></div>'),
+            new HtmlSeguro('</div>'),
+            new HtmlSeguro('<fieldset class="grid gap-3 rounded-md border border-border p-3"><legend class="px-1 text-label-md text-text">Cobrança</legend>'),
+            component('checkbox', ['name' => 'metade', 'label' => 'Emitir esta nota com 50% do valor (a outra de 50% depois)', 'attrs' => ['data-nota' => 'metade']]),
+            new HtmlSeguro('<p data-nota="parte" class="text-caption text-text" hidden></p>'),
+            new HtmlSeguro('<p data-nota="aviso-metade" class="text-caption text-warning-ink" hidden>NF-e de mercadoria com metade do valor pode ser contestada pelo fisco (o usual é CFOP 5922/5117, entrega futura). Confirme com o contador.</p>'),
+            component('checkbox', ['name' => 'cobrar_prazo', 'label' => 'Cobrar a prazo (vencimento em 30 dias, boleto Cora)', 'attrs' => ['data-nota' => 'prazo']]),
+            new HtmlSeguro('<div data-nota="prazo-campos" class="grid gap-3" hidden>'),
+            component('select', ['name' => 'parcelas_nota', 'id' => 'nota-parcelas', 'label' => 'Parcelas (a cada 30 dias)', 'options' => array_combine(range(1, 12), array_map(static fn (int $p) => $p . 'x', range(1, 12))), 'selected' => '1', 'attrs' => ['data-nota' => 'parcelas']]),
+            new HtmlSeguro('<p data-nota="plano" class="text-caption text-muted" aria-live="polite"></p>'),
+            new HtmlSeguro('</div></fieldset></div>'),
 
             // Passo 3: resultado.
             new HtmlSeguro('<div data-nota="passo-3" class="grid gap-3" hidden>'),

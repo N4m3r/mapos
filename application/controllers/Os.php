@@ -1496,18 +1496,35 @@ class Os extends MY_Controller
         // Notas fiscais (o módulo fiscal pode não estar migrado neste ambiente).
         $dados['notaFiscal'] = null;
         $dados['notaFiscalNfe'] = null;
+        $dados['segundaNota'] = [];
         $dados['notasFiscais'] = [];
         $dados['boletosPorNota'] = [];
+        $dados['proximaParcela'] = [];
         $dados['coraStage'] = false;
         $dados['configNfe'] = null;
         if ($this->db->table_exists('notas_fiscais')) {
             $this->load->model('nfe_model');
             $dados['notaFiscal'] = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $idOs);
             $dados['notaFiscalNfe'] = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs);
+            $this->load->helper('cobranca');
+            foreach (['nfse' => $dados['notaFiscal'], 'nfe' => $dados['notaFiscalNfe']] as $tipoNota => $ativa) {
+                $dados['segundaNota'][$tipoNota] = $ativa && $ativa->status === 'autorizada' && cobranca_nota_parte($ativa) === 1;
+            }
             if ($aba === 'notas' || $aba === 'resumo') {
                 $dados['notasFiscais'] = $this->nfe_model->getNotasByOrigem('os_id', $idOs);
                 $dados['boletosPorNota'] = $this->carregarBoletosPorNota($dados['notasFiscais']);
                 $dados['coraStage'] = $this->coraStageAtivo();
+                $this->load->model('cobranca_nota_model');
+                foreach ($dados['notasFiscais'] as $nota) {
+                    if ($nota->status !== 'autorizada') {
+                        continue;
+                    }
+                    $ativos = array_filter($dados['boletosPorNota'][$nota->idNota] ?? [], static fn ($b) => ! in_array($b->status, ['CANCELLED', 'cancelada'], true));
+                    $proxima = $this->cobranca_nota_model->proximaParcela($nota, count($ativos));
+                    if ($proxima) {
+                        $dados['proximaParcela'][$nota->idNota] = $proxima;
+                    }
+                }
                 $dados['configNfe'] = $this->nfe_model->getConfig();
             }
         }
@@ -1840,6 +1857,12 @@ class Os extends MY_Controller
         }
 
         $totais = $this->os_model->totais($os);
+        // Parte já lançada (cobrança a prazo de uma nota): fatura só o saldo.
+        $lancado = $this->os_model->lancado($os);
+        if ($lancado > 0) {
+            $saldo = max(0.0, round($totais['total'] - $lancado, 2));
+            $totais = ['bruto' => $saldo, 'desconto' => 0.0, 'total' => $saldo] + $totais;
+        }
         [$lancamento, $erros] = osFaturaDoFormulario($this->input->post(), $os, $totais, $this->usuarioLogado());
 
         if ($erros !== []) {

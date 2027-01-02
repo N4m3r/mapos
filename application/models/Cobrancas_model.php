@@ -319,6 +319,10 @@ class Cobrancas_model extends CI_Model
             return 0;
         }
 
+        // A parcela paga quita primeiro a conta de mesmo vencimento.
+        $vence = substr((string) ($cobranca->expire_at ?? ''), 0, 10);
+        usort($lancamentos, static fn ($a, $b) => (substr((string) $b->data_vencimento, 0, 10) === $vence) <=> (substr((string) $a->data_vencimento, 0, 10) === $vence));
+
         $baixa = ['baixado' => 1, 'data_pagamento' => date('Y-m-d'), 'forma_pgto' => 'Boleto'];
         $baixados = 0;
         foreach ($lancamentos as $l) {
@@ -366,7 +370,7 @@ class Cobrancas_model extends CI_Model
                 return (int) $l->baixado !== 1;
             });
 
-            return ! $lancamentos || $abertos;
+            return ! $lancamentos || $abertos || array_sum(array_column($lancamentos, 'valor')) + 0.01 < (float) $r->valor;
         }));
     }
 

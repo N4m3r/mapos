@@ -379,7 +379,7 @@ class Cora extends BasePaymentGateway
         }
 
         // Evita boleto duplicado para a mesma nota (ignora cancelados).
-        if ($this->ci->cobrancas_model->getByNota($idNota)) {
+        if (empty($opcoes['saldo']) && $this->ci->cobrancas_model->getByNota($idNota)) {
             throw new \Exception('Já existe um boleto ativo para esta nota fiscal.');
         }
 
@@ -424,7 +424,29 @@ class Cora extends BasePaymentGateway
 
         // Lista de boletos a gerar: um por item da nota OU parcelas do valor total.
         $boletos = [];
-        if (! empty($opcoes['por_item'])) {
+        // Plano pronto (cobrança a prazo do assistente). Gerando depois pela
+        // tela, sem escolher nada, valem as duplicatas da própria NF-e.
+        $plano = $opcoes['plano'] ?? [];
+        if (! $plano && empty($opcoes['por_item']) && (int) ($opcoes['parcelas'] ?? 1) === 1 && empty($opcoes['vencimento']) && $nota->tipo === 'nfe') {
+            $this->ci->load->helper('danfe');
+            $plano = nfe_duplicatas((string) $this->ci->nfe_model->obterXmlConteudo($nota));
+        }
+        if ($plano) {
+            foreach ($plano as $i => $p) {
+                if ($p['cents'] < 500) {
+                    throw new \Exception('Cada parcela ficaria abaixo do mínimo da Cora (R$ 5,00).');
+                }
+                $boletos[] = [
+                    'cents' => $p['cents'],
+                    'iss' => (float) ($p['iss'] ?? 0),
+                    'due' => new DateTime($p['vencimento']),
+                    'sufixo' => ' (' . ($p['parcela'] ?? $i + 1) . '/' . ($p['de'] ?? count($plano)) . ')',
+                    'chave' => (string) ($p['parcela'] ?? $i + 1),
+                    'idem' => 'p' . ($p['parcela'] ?? $i + 1) . '-' . $p['vencimento'] . '-' . $p['cents'],
+                    'itens_ref' => $chavesNota,
+                ];
+            }
+        } elseif (! empty($opcoes['por_item'])) {
             if (count($itensNota) < 2) {
                 throw new \Exception('Esta nota tem só um item; gere um boleto único.');
             }
@@ -534,6 +556,11 @@ class Cora extends BasePaymentGateway
         $primeira['parcelas_geradas'] = count($criadas);
 
         return $primeira;
+    }
+
+    public function emProducao(): bool
+    {
+        return $this->coraConfig['production'] === true;
     }
 
     private function idempotencyKey($seed)

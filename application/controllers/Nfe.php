@@ -432,9 +432,10 @@ class Nfe extends MY_Controller
             return $this->jsonResponse(false, 'OS não encontrada.');
         }
 
-        $notaExistente = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs);
-        if ($notaExistente) {
-            return $this->jsonResponse(false, "Esta OS já possui a NF-e nº {$notaExistente->numero} ({$notaExistente->status}). Cancele-a antes de emitir outra.");
+        $this->load->helper('cobranca');
+        [$parte, $anterior, $existente] = $this->parteDaNota('nfe', $idOs, (int) $this->input->post('metade') === 1);
+        if ($parte === null) {
+            return $this->jsonResponse(false, "Esta OS já possui a NF-e nº {$existente->numero} ({$existente->status}). Cancele-a antes de emitir outra.");
         }
 
         $itens = $this->os_model->getProdutos($idOs);
@@ -447,14 +448,154 @@ class Nfe extends MY_Controller
             $valorTotal += (float) $item->quantidade * (float) $item->preco;
         }
 
+        $nfses = $this->nfe_model->getNotasAtivas('nfse', 'os_id', $idOs);
+        if ($nfses) {
+            $servicos = 0.0;
+            foreach ($this->os_model->getServicos($idOs) as $s) {
+                $servicos += ((float) $s->quantidade ?: 1) * (float) ($s->preco ?: $s->precoVenda);
+            }
+            // Com só a 1ª metade da NFS-e emitida, o limite é metade dos serviços.
+            if (count($nfses) === 1 && cobranca_nota_parte($nfses[0]) === 1) {
+                $servicos = $servicos / 2;
+            }
+            $nfse = $nfses[0];
+            if (array_sum(array_column($nfses, 'valor_total')) > $servicos + 0.02) {
+                return $this->jsonResponse(false, "Os produtos desta OS já estão na NFS-e nº {$nfse->numero}. Emitir a NF-e cobraria imposto em dobro.");
+            }
+        }
+
+        $info = (string) $this->input->post('info_complementar');
+        $desconto = max(0.0, min((float) ($os->desconto ?? 0), $valorTotal));
+        if ($parte > 0) {
+            $cents = cobranca_parte_cents((int) round($valorTotal * 100), $parte, $anterior ? (int) round((float) $anterior->valor_total * 100) : null);
+            if ($cents <= 0) {
+                return $this->jsonResponse(false, 'Não há saldo para a 2ª nota: confira os itens da OS.');
+            }
+            $itens = cobranca_escalar_itens($itens, $cents);
+            $valorTotal = $cents / 100;
+            $desconto = cobranca_parte_cents((int) round($desconto * 100), $parte) / 100;
+            $os = clone $os;
+            $os->desconto = $desconto;
+            $info = trim(cobranca_texto_parte($parte) . ' ' . $info);
+        }
+
+        $pedido = $this->pedidoDeCobranca($anterior);
+        if ($pedido) {
+            $valorNota = $valorTotal - $desconto;
+            $motivo = $this->impedimentoDaCobranca($os, round($valorNota, 2), 0.0, $pedido);
+            if ($motivo !== null) {
+                return $this->jsonResponse(false, $motivo);
+            }
+        }
+
         return $this->processarNfe(
             $os,
             $itens,
             ['os_id' => $idOs],
             round($valorTotal, 2),
             "OS {$idOs}",
-            ['info_complementar' => (string) $this->input->post('info_complementar')]
+            ['info_complementar' => $info, 'cobranca' => $pedido]
         );
+    }
+
+    /**
+     * Qual parte a próxima nota é: 0 inteira, 1 os 50% de agora, 2 o saldo;
+     * null quando já há nota e não cabe outra.
+     *
+     * @return array{0: ?int, 1: ?object, 2: ?object} parte, 1ª metade (se parte 2), nota que impede
+     */
+    private function parteDaNota(string $tipo, $idOs, bool $metade): array
+    {
+        $this->load->helper('cobranca');
+        $ativas = $this->nfe_model->getNotasAtivas($tipo, 'os_id', $idOs);
+        if (! $ativas) {
+            return [$metade ? 1 : 0, null, null];
+        }
+        if (count($ativas) === 1 && $ativas[0]->status === 'autorizada' && cobranca_nota_parte($ativas[0]) === 1) {
+            return [2, $ativas[0], null];
+        }
+
+        return [null, null, end($ativas)];
+    }
+
+    /** "Cobrar a prazo" marcado no assistente: parcelas de 30 em 30 dias. */
+    private function pedidoDeCobranca(?object $primeiraMetade = null): ?array
+    {
+        if ((int) $this->input->post('cobrar_prazo') !== 1) {
+            return null;
+        }
+        $this->load->helper('cobranca');
+
+        return [
+            'parcelas' => max(1, min(12, (int) $this->input->post('parcelas'))),
+            'base' => $primeiraMetade ? cobranca_base_segunda((string) $primeiraMetade->data_emissao, date('Y-m-d')) : date('Y-m-d'),
+        ];
+    }
+
+    private function impedimentoDaCobranca(object $os, float $valorNota, float $iss, array $pedido): ?string
+    {
+        $permissao = $this->session->userdata('permissao');
+        if (! $this->permission->checkPermission($permissao, 'aLancamento') || ! $this->permission->checkPermission($permissao, 'aCobranca')) {
+            return 'Você não tem permissão para lançar ou gerar cobrança.';
+        }
+        $this->load->model('obras_model');
+        $this->load->library('projeto_sync');
+        if (! Projeto_sync::podeFaturarOsSozinha($this->obras_model->getVinculoDaOs((int) $os->idOs))) {
+            return 'Esta OS é cobrada pela medição do projeto. Desmarque "Cobrar a prazo".';
+        }
+        $this->load->model('cobranca_nota_model');
+
+        return $this->cobranca_nota_model->impedimento($os, (float) $this->os_model->totais($os)['total'], $valorNota, $iss, $pedido);
+    }
+
+    /**
+     * Depois da nota autorizada: contas a receber e um boleto Cora por
+     * parcela. Nunca lança exceção: a nota já existe, então o que falhar vira
+     * aviso na mensagem.
+     *
+     * @param list<array{cents: int, vencimento: string}> $parcelas valor bruto de cada uma
+     */
+    private function cobrarNota(object $os, int $idNota, string $rotulo, array $parcelas, float $iss, int $ambiente): string
+    {
+        try {
+            $this->load->helper('cobranca');
+            $this->load->library('Gateways/Cora', null, 'PaymentGateway');
+            if ($ambiente === 2 && $this->PaymentGateway->emProducao()) {
+                return ' Nota de homologação: nada foi lançado nem cobrado (a Cora está em produção).';
+            }
+
+            // O ISS retido não vai no boleto: sai de cada parcela na proporção dela.
+            $issPartes = cobranca_ratear_centavos(array_column($parcelas, 'cents'), (int) round($iss * 100));
+            foreach ($issPartes as $i => $parte) {
+                $parcelas[$i]['iss'] = $parte;
+            }
+
+            $this->load->model('cobranca_nota_model');
+            $usuario = (int) $this->session->userdata('id_admin') ?: null;
+            if (! $this->cobranca_nota_model->lancar($os, (float) $this->os_model->totais($os)['total'], $parcelas, $rotulo, $usuario)) {
+                return ' ATENÇÃO: não foi possível lançar no financeiro. Lance e gere os boletos manualmente.';
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Cobrança da nota: ' . $e->getMessage());
+
+            return ' ATENÇÃO: a cobrança não foi criada (' . $e->getMessage() . ').';
+        }
+
+        $mensagem = ' ' . count($parcelas) . ' parcela(s) em contas a receber.';
+
+        try {
+            $plano = [];
+            foreach ($parcelas as $i => $p) {
+                $plano[] = ['cents' => $p['cents'] - $p['iss'], 'vencimento' => $p['vencimento'], 'iss' => $p['iss'] / 100, 'parcela' => $i + 1, 'de' => count($parcelas)];
+            }
+            $this->PaymentGateway->gerarBoletoParaNota($idNota, ['plano' => $plano]);
+
+            return $mensagem . ' Boletos gerados na Cora.';
+        } catch (\Throwable $e) {
+            log_message('error', 'Boletos da nota: ' . $e->getMessage());
+
+            return $mensagem . ' ATENÇÃO: os boletos não foram todos gerados (' . $e->getMessage() . '). Confira a aba de notas.';
+        }
     }
 
     /**
@@ -544,7 +685,17 @@ class Nfe extends MY_Controller
 
             log_info("Emitiu {$rotulo} nº {$numero} (chave {$resultado['chave']}) da {$rotuloLog}");
 
-            return $this->jsonResponse(true, "{$rotulo} nº {$numero} autorizada com sucesso!", [
+            $cobranca = '';
+            if (! empty($opcoes['cobranca'])) {
+                // Vale o que está no XML autorizado.
+                $this->load->helper('danfe');
+                $parcelas = nfe_duplicatas((string) $xmlConteudo);
+                $cobranca = $parcelas
+                    ? $this->cobrarNota($origem, (int) $idNota, cobranca_rotulo_nota('nfe', $numero), $parcelas, 0.0, (int) $config->ambiente)
+                    : ' ATENÇÃO: XML sem duplicatas, a cobrança não foi criada.';
+            }
+
+            return $this->jsonResponse(true, "{$rotulo} nº {$numero} autorizada com sucesso!" . $cobranca, [
                 'idNota' => $idNota,
                 'chave' => $resultado['chave'],
                 'protocolo' => $resultado['protocolo'],
@@ -581,9 +732,9 @@ class Nfe extends MY_Controller
             return $this->jsonResponse(false, 'OS não encontrada.');
         }
 
-        $notaExistente = $this->nfe_model->getNotaAtiva('nfse', 'os_id', $idOs);
-        if ($notaExistente) {
-            return $this->jsonResponse(false, "Esta OS já possui a NFS-e nº {$notaExistente->numero} ({$notaExistente->status}). Cancele-a antes de emitir outra.");
+        [$parte, $anterior, $existente] = $this->parteDaNota('nfse', $idOs, (int) $this->input->post('metade') === 1);
+        if ($parte === null) {
+            return $this->jsonResponse(false, "Esta OS já possui a NFS-e nº {$existente->numero} ({$existente->status}). Cancele-a antes de emitir outra.");
         }
 
         $config = $this->nfe_model->getConfig();
@@ -601,6 +752,9 @@ class Nfe extends MY_Controller
             // Cada produto entra como um "item" da nota (sem código de serviço —
             // herda o cTribNac dos serviços/padrão configurado).
             $incluirProdutos = (int) $this->input->post('incluir_produtos') === 1;
+            if ($incluirProdutos && ($nfe = $this->nfe_model->getNotaAtiva('nfe', 'os_id', $idOs))) {
+                return $this->jsonResponse(false, "Os produtos desta OS já estão na NF-e nº {$nfe->numero}. Emita a NFS-e só com os serviços.");
+            }
             if ($incluirProdutos) {
                 foreach ($this->os_model->getProdutos($idOs) as $p) {
                     $item = new stdClass();
@@ -619,6 +773,30 @@ class Nfe extends MY_Controller
             $valorTotal = 0.0;
             foreach ($servicos as $s) {
                 $valorTotal += ((float) ($s->quantidade ?? 1) ?: 1) * (float) ($s->preco ?? $s->precoVenda);
+            }
+
+            $info = (string) $this->input->post('info_complementar');
+            if ($parte > 0) {
+                $cents = cobranca_parte_cents((int) round($valorTotal * 100), $parte, $anterior ? (int) round((float) $anterior->valor_total * 100) : null);
+                if ($cents <= 0) {
+                    return $this->jsonResponse(false, 'Não há saldo para a 2ª nota: confira os itens da OS.');
+                }
+                $servicos = cobranca_escalar_itens($servicos, $cents);
+                $valorTotal = $cents / 100;
+                $info = trim(cobranca_texto_parte($parte) . ' ' . $info);
+            }
+
+            $pedido = $this->pedidoDeCobranca($anterior);
+            $issRetido = 0.0;
+            if ($pedido) {
+                if ((int) $this->input->post('tp_ret_issqn') === 2) {
+                    $aliquota = (float) str_replace(',', '.', (string) $this->input->post('aliquota_iss'));
+                    $issRetido = round($valorTotal * $aliquota / 100, 2);
+                }
+                $motivo = $this->impedimentoDaCobranca($os, round($valorTotal, 2), $issRetido, $pedido);
+                if ($motivo !== null) {
+                    return $this->jsonResponse(false, $motivo);
+                }
             }
 
             // Reaproveita o número de uma DPS rejeitada/erro da mesma OS
@@ -654,7 +832,7 @@ class Nfe extends MY_Controller
             }
 
             $opcoes = [
-                'info_complementar' => (string) $this->input->post('info_complementar'),
+                'info_complementar' => $info,
                 'ctribnac' => (string) $this->input->post('ctribnac'),
                 'ctribmun' => (string) $this->input->post('ctribmun'),
                 'desc_servico' => (string) $this->input->post('desc_servico'),
@@ -694,7 +872,14 @@ class Nfe extends MY_Controller
             $this->load->helper('classificacao_fiscal');
             $semCindop = fiscal_aviso_nfse_sem_cindop($servicos, $config);
 
-            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!" . ($semCindop !== null ? ' ' . $semCindop : ''), [
+            $cobranca = '';
+            if ($pedido) {
+                // Contas a receber pelo valor bruto; o plano é o do valor da nota.
+                $parcelas = cobranca_plano((int) round($valorTotal * 100), $pedido['parcelas'], $pedido['base']);
+                $cobranca = $this->cobrarNota($os, (int) $idNota, cobranca_rotulo_nota('nfse', $numero), $parcelas, $issRetido, (int) $config->ambiente);
+            }
+
+            return $this->jsonResponse(true, "NFS-e gerada com sucesso (DPS nº {$numero})!" . $cobranca . ($semCindop !== null ? ' ' . $semCindop : ''), [
                 'idNota' => $idNota,
                 'chave' => $resultado['chave'],
                 'urlXml' => $xmlPath ? site_url("nfe/xml/{$idNota}") : null,
@@ -734,6 +919,11 @@ class Nfe extends MY_Controller
         }
         if (empty($original->os_id)) {
             return $this->jsonResponse(false, 'A NFS-e original não está vinculada a uma OS.');
+        }
+
+        $this->load->helper('cobranca');
+        if (cobranca_nota_parte($original) > 0) {
+            return $this->jsonResponse(false, 'Nota de 50% não pode ser substituída por aqui (sairia com o valor cheio). Cancele e emita novamente.');
         }
 
         $cMotivo = preg_replace('/\D/', '', (string) $this->input->post('cMotivo'));
@@ -857,6 +1047,7 @@ class Nfe extends MY_Controller
         }
 
         $config = $this->nfe_model->getConfig();
+        $anterior = $this->parteDaNota($tipo, $idOs, false)[1];
         $itens = [];
         $avisos = [];
         $defaults = [];
@@ -975,6 +1166,8 @@ class Nfe extends MY_Controller
                 'total' => round($total, 2),
                 'produtos' => $produtos,
                 'totalProdutos' => round($totalProdutos, 2),
+                // 1ª metade já emitida: a próxima nota é o saldo.
+                'anterior' => $anterior ? (float) $anterior->valor_total : null,
                 'avisos' => $avisos,
                 'defaults' => $defaults,
             ]));
@@ -1009,8 +1202,25 @@ class Nfe extends MY_Controller
             'config' => $this->nfe_model->getConfig(),
         ];
 
+        [$parte, $anterior] = $this->parteDaNota($tipo, $idOs, (int) $this->input->get('metade') === 1);
+        $escalar = function (array $itens) use ($parte, $anterior) {
+            if (! $parte || ! $itens) {
+                return $itens;
+            }
+            $cheio = 0.0;
+            foreach ($itens as $i) {
+                $cheio += ((float) $i->quantidade ?: 1) * (float) ($i->preco ?? $i->precoVenda);
+            }
+
+            return cobranca_escalar_itens($itens, cobranca_parte_cents((int) round($cheio * 100), $parte, $anterior ? (int) round((float) $anterior->valor_total * 100) : null));
+        };
+        if ($parte) {
+            $data['os'] = $os = clone $os;
+            $os->desconto = cobranca_parte_cents((int) round((float) ($os->desconto ?? 0) * 100), $parte) / 100;
+        }
+
         if ($tipo === 'nfe') {
-            $produtos = $this->os_model->getProdutos($idOs);
+            $produtos = $escalar($this->os_model->getProdutos($idOs));
 
             // 1ª opção: DANFE real (design oficial) via sped-da, a partir de um
             // XML de rascunho (não assinado). Requer as libs do composer e dados
@@ -1038,7 +1248,7 @@ class Nfe extends MY_Controller
             }
         }
 
-        $data['servicos'] = $this->os_model->getServicos($idOs);
+        $data['servicos'] = $escalar($this->os_model->getServicos($idOs));
         $this->load->view('nfe/modelo_danfse', $data);
     }
 
@@ -1213,7 +1423,7 @@ class Nfe extends MY_Controller
 
             log_info("Cancelou a nota fiscal nº {$nota->numero} ({$nota->tipo})");
 
-            return $this->jsonResponse(true, 'Nota cancelada com sucesso.');
+            return $this->jsonResponse(true, 'Nota cancelada com sucesso. Se ela tinha boletos ou contas a receber, cancele-os também.');
         } catch (\Throwable $e) {
             log_message('error', 'Falha no cancelamento fiscal: ' . $e->getMessage());
 
