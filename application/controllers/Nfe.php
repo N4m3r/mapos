@@ -1148,16 +1148,7 @@ class Nfe extends MY_Controller
     private function danfseHtml($nota)
     {
         $this->load->helper('danfe');
-        $d = danfe_nfse_data($nota);
-
-        $emitente = $this->mapos_model->getEmitente();
-        $configuration = $this->data['configuration'] ?? [];
-
-        $this->load->view('nfe/danfse_print', [
-            'd' => $d,
-            'emitente' => $emitente,
-            'configuration' => $configuration,
-        ]);
+        $this->load->view('nfe/danfse_print', ['d' => danfse_oficial(danfe_xml_conteudo($nota))]);
     }
 
     /**

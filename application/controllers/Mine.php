@@ -725,7 +725,7 @@ class Mine extends CI_Controller
                 return $this->load->view('nfe/danfe_print', ['d' => danfe_nfe_data($nota), 'emitente' => $emitente]);
             }
 
-            return $this->load->view('nfe/danfse_print', ['d' => danfe_nfse_data($nota), 'emitente' => $emitente, 'configuration' => []]);
+            return $this->load->view('nfe/danfse_print', ['d' => danfse_oficial(danfe_xml_conteudo($nota))]);
         } catch (Throwable $e) {
             log_message('error', 'Portal: falha ao gerar DANFE/DANFSe: ' . $e->getMessage());
             $this->session->set_flashdata('error', 'Não foi possível gerar o documento da nota.');
