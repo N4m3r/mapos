@@ -709,6 +709,18 @@ class Mine extends CI_Controller
         try {
             $this->load->helper('danfe');
             $emitente = $this->mapos_model->getEmitente();
+            if ($nota->tipo === 'nfce') {
+                $xml = $this->nfe_model->obterXmlConteudo($nota);
+                if ($xml === null) {
+                    throw new Exception('XML da NFC-e não encontrado (banco ou disco).');
+                }
+                $service = (new \Libraries\Fiscal\NfeService($this->nfe_model->getConfig(), $emitente))->comoNfce();
+
+                return $this->output
+                    ->set_content_type('application/pdf')
+                    ->set_header('Content-Disposition: inline; filename="nfce_' . (int) $nota->numero . '.pdf"')
+                    ->set_output($service->danfe($xml));
+            }
             if ($nota->tipo === 'nfe') {
                 return $this->load->view('nfe/danfe_print', ['d' => danfe_nfe_data($nota), 'emitente' => $emitente]);
             }

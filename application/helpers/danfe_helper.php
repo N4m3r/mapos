@@ -49,6 +49,38 @@ if (! function_exists('danfe_barcode_svg')) {
     }
 }
 
+if (! function_exists('danfe_documento')) {
+    /** CNPJ (14) ou CPF (11) com máscara; outro tamanho sai como veio. */
+    function danfe_documento($doc): string
+    {
+        $doc = (string) $doc;
+
+        return match (strlen($doc)) {
+            14 => preg_replace('/^(.{2})(.{3})(.{3})(.{4})(.{2})$/', '$1.$2.$3/$4-$5', $doc),
+            11 => preg_replace('/^(.{3})(.{3})(.{3})(.{2})$/', '$1.$2.$3-$4', $doc),
+            default => $doc,
+        };
+    }
+}
+
+if (! function_exists('danfse_discriminacao')) {
+    /**
+     * A DPS não aceita quebra de linha, então a lista chega num parágrafo só.
+     * Na impressão, quando há uma lista aberta por ":", cada item " - " e os
+     * fechos "Total:" e "Obs.:" voltam a ter linha própria. O XML não muda.
+     */
+    function danfse_discriminacao($texto): string
+    {
+        $partes = explode(': - ', (string) $texto, 2);
+        if (count($partes) < 2) {
+            return (string) $texto;
+        }
+        $lista = preg_replace('/ (?=- \p{Lu}|Total:|Obs\.:)/u', "\n", '- ' . $partes[1]);
+
+        return $partes[0] . ":\n" . $lista;
+    }
+}
+
 if (! function_exists('danfe_xml_conteudo')) {
     /**
      * Obtém o XML da nota: coluna `xml` no banco ou arquivo em `xml_path`.

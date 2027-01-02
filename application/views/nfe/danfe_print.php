@@ -101,7 +101,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
             <td>
                 <span class="rot">Controle do Fisco</span>
                 <?php if (!empty($d['barcodeSvg'])) : ?>
-                    <div style="height:42px;margin:2px 0"><?= e($d['barcodeSvg']) ?></div>
+                    <div style="height:50px;margin:2px 0"><?= danfe_barcode_svg($d['chave']) ?></div>
                 <?php endif; ?>
                 <span class="rot">Chave de Acesso</span>
                 <div class="chave"><?= html_escape($chaveFmt) ?></div>
@@ -117,7 +117,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
         </tr>
         <tr>
             <td><span class="rot">Inscrição Estadual</span><?= html_escape($d['emitIE']) ?></td>
-            <td><span class="rot">CNPJ</span><?= html_escape($d['emitCnpj']) ?></td>
+            <td><span class="rot">CNPJ</span><?= html_escape(danfe_documento($d['emitCnpj'])) ?></td>
         </tr>
     </table>
 
@@ -126,7 +126,7 @@ $chaveFmt = trim(chunk_split($d['chave'], 4, ' '));
     <table style="border-top:0">
         <tr>
             <td style="width:55%"><span class="rot">Nome / Razão Social</span><?= html_escape($d['destNome']) ?></td>
-            <td style="width:25%"><span class="rot">CNPJ / CPF</span><?= html_escape($d['destDoc']) ?></td>
+            <td style="width:25%"><span class="rot">CNPJ / CPF</span><?= html_escape(danfe_documento($d['destDoc'])) ?></td>
             <td><span class="rot">Data de Emissão</span><?= html_escape($dt($d['dhEmi'])) ?></td>
         </tr>
         <tr>

@@ -27,6 +27,12 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
     <style>
         @page { size: A4; margin: 10mm; }
         body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
+        header { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+        header .emitente { flex: 1; }
+        header .contatoEmitente { text-align: right; }
+        .emissao { float: right; font-size: 11px; font-weight: normal; }
+        .subtitle { break-after: avoid; }
+        tr { break-inside: avoid; }
         .text-center { text-align: center; }
         .align-middle { vertical-align: middle; }
         .img-fluid, .imgLogo { max-width: 100%; height: auto; }
@@ -117,7 +123,7 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
                         <tbody>
                             <tr>
                                 <td style="width:70%"><b>Nome/Razão Social:</b> <?= html_escape($d['tomaNome']) ?></td>
-                                <td><b>CNPJ/CPF:</b> <?= html_escape($d['tomaDoc']) ?></td>
+                                <td><b>CNPJ/CPF:</b> <?= html_escape(danfe_documento($d['tomaDoc'])) ?></td>
                             </tr>
                         </tbody>
                     </table>
@@ -132,7 +138,7 @@ $retencao = match ((string) ($d['tpRet'] ?? '')) {
                                 <td><b>Cód. Tributação Municipal:</b> <?= html_escape($d['cTribMun']) ?></td>
                             </tr>
                             <tr>
-                                <td colspan="2"><b>Discriminação:</b><br><?= nl2br(html_escape($d['servDesc'])) ?></td>
+                                <td colspan="2"><b>Discriminação:</b><br><?= nl2br(html_escape(danfse_discriminacao($d['servDesc']))) ?></td>
                             </tr>
                             <?php if (!empty($d['xTribNac'])) : ?>
                                 <tr><td colspan="2"><b>Item da lista:</b> <?= html_escape($d['xTribNac']) ?></td></tr>

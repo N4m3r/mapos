@@ -31,8 +31,12 @@ $colunasItens = '<thead class="bg-surface-subtle text-left text-caption text-mut
         'body' => [
             new HtmlSeguro('<p class="mb-4 text-body-md text-text"><span data-nota="titulo-tipo" class="font-medium">NFS-e (serviços)</span> <span class="text-muted" aria-hidden="true">·</span> <span data-nota="titulo-passo" class="text-muted">Revisão</span></p>'),
 
-            // Passo 1: revisão dos itens.
+            // Passo 1: tipo da nota e revisão dos itens.
             new HtmlSeguro('<div data-nota="passo-1" class="grid gap-3">'),
+            new HtmlSeguro('<fieldset class="rounded-md border border-border p-3"><legend class="px-1 text-label-md text-text">Qual nota emitir?</legend><div class="flex flex-col gap-2">'),
+            component('radio', ['name' => 'nota-tipo', 'value' => 'nfse', 'label' => 'NFS-e (nota de serviço)', 'checked' => true, 'attrs' => ['data-nota' => 'tipo-nfse']]),
+            component('radio', ['name' => 'nota-tipo', 'value' => 'nfe', 'label' => 'NF-e (nota de produtos)', 'attrs' => ['data-nota' => 'tipo-nfe']]),
+            new HtmlSeguro('</div></fieldset>'),
             new HtmlSeguro('<p data-nota="carregando" role="status" class="rounded-md border border-border p-3 text-caption text-text">Carregando dados da OS…</p>'),
             new HtmlSeguro('<p data-nota="cliente-linha" class="text-body-md text-text" hidden><span class="text-label-md">Cliente:</span> <span data-nota="cliente"></span></p>'),
             new HtmlSeguro('<div class="overflow-x-auto rounded-md border border-border"><table class="w-full text-body-md">' . $colunasItens . '<tbody data-nota="itens"></tbody><tfoot><tr><th scope="row" colspan="3" class="px-2 py-1 text-right font-medium">Total</th><td data-nota="total" class="px-2 py-1 text-right font-medium tabular-nums"></td></tr></tfoot></table></div>'),
@@ -46,6 +50,7 @@ $colunasItens = '<thead class="bg-surface-subtle text-left text-caption text-mut
 
             // Passo 2: dados da emissão.
             new HtmlSeguro('<div data-nota="passo-2" class="grid gap-4" hidden>'),
+            new HtmlSeguro('<p data-nota="confirmacao" class="rounded-md border border-border p-3 text-label-md text-text"></p>'),
             new HtmlSeguro('<div data-so="nfse" class="grid gap-4 sm:grid-cols-2"><div class="sm:col-span-2">'),
             component('input', ['name' => 'ctribnac', 'id' => 'nota-ctribnac', 'label' => 'Código de Tributação Nacional', 'placeholder' => 'Digite para ver sugestões (ex.: 010701)', 'help' => 'Seis dígitos da lista nacional de serviços.', 'attrs' => ['data-nota' => 'ctribnac', 'maxlength' => '6', 'list' => 'listaCtribnac', 'inputmode' => 'numeric']]),
             new HtmlSeguro('</div><div class="sm:col-span-2">'),

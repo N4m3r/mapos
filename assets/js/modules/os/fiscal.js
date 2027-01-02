@@ -83,10 +83,14 @@ function iniciarEmissao(raiz, doc) {
         q('total').textContent = dinheiroBr(parseFloat(estado.dados.total) + (incluir ? parseFloat(estado.dados.totalProdutos) : 0));
     };
 
-    const abrir = async (gatilho) => {
-        estado.os = gatilho.getAttribute('data-valor-os') ?? '';
-        estado.tipo = gatilho.getAttribute('data-valor-tipo') === 'nfe' ? 'nfe' : 'nfse';
-        estado.emitida = false;
+    // Resposta atrasada de um tipo já trocado não pode sobrescrever a tela.
+    let pedido = 0;
+
+    const carregar = async (tipo) => {
+        const este = ++pedido;
+        estado.tipo = tipo;
+        q(`tipo-${tipo}`).checked = true;
+        q('confirmacao').textContent = `Você vai emitir uma ${tipo === 'nfe' ? 'NF-e (produtos)' : 'NFS-e (serviços)'}. Confira antes de transmitir.`;
         modal.querySelectorAll('[data-so]').forEach((el) => { el.hidden = el.dataset.so !== estado.tipo; });
         q('titulo-tipo').textContent = estado.tipo === 'nfe' ? 'NF-e (produtos)' : 'NFS-e (serviços)';
         q('cliente-linha').hidden = true;
@@ -99,6 +103,9 @@ function iniciarEmissao(raiz, doc) {
 
         try {
             const dados = await get(`${modal.dataset.urlPreview}/${encodeURIComponent(estado.os)}/${estado.tipo}`);
+            if (este !== pedido) {
+                return;
+            }
             if (!dados.success) {
                 aviso(q('carregando'), dados.message ?? 'Não foi possível carregar a OS.', true);
 
@@ -132,8 +139,16 @@ function iniciarEmissao(raiz, doc) {
             desenharItens();
             botoes.avancar.disabled = false;
         } catch {
-            aviso(q('carregando'), 'Falha ao carregar os dados da OS.', true);
+            if (este === pedido) {
+                aviso(q('carregando'), 'Falha ao carregar os dados da OS.', true);
+            }
         }
+    };
+
+    const abrir = (gatilho) => {
+        estado.os = gatilho.getAttribute('data-valor-os') ?? '';
+        estado.emitida = false;
+        carregar(gatilho.getAttribute('data-valor-tipo') === 'nfe' ? 'nfe' : 'nfse');
     };
 
     doc.addEventListener('click', (evento) => {
@@ -143,6 +158,8 @@ function iniciarEmissao(raiz, doc) {
         }
     });
 
+    q('tipo-nfse').addEventListener('change', () => carregar('nfse'));
+    q('tipo-nfe').addEventListener('change', () => carregar('nfe'));
     q('escopo-servicos')?.addEventListener('change', desenharItens);
     q('escopo-tudo')?.addEventListener('change', desenharItens);
     botoes.avancar.addEventListener('click', () => mostrarPasso(2));
